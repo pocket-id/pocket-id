@@ -96,6 +96,7 @@ test('Create one time access token', async ({ page, context }) => {
 	await context.clearCookies();
 
 	await page.goto(`/lc/${code!.trim()}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await page.waitForURL('/settings/account');
 });
 

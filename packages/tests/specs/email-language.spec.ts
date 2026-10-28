@@ -79,6 +79,7 @@ test.describe('Login code by email', () => {
 		const code = email.body.match(/\/lc\/([A-Za-z0-9]+)/)?.[1];
 		expect(code).toBeDefined();
 		await page.goto(`/lc/${code}`);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 		await page.waitForURL('/settings/account');
 	});
 });

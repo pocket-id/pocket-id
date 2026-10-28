@@ -24,7 +24,7 @@
 	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { onMount, tick, untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 
 	let { data } = $props();
@@ -37,6 +37,8 @@
 	const redirectQuery =
 		data.redirect === '/settings' ? '' : `?redirect=${encodeURIComponent(data.redirect)}`;
 
+	// A code prefilled from a link is only submitted on a click, so mail scanners that open links can't use up the one-time code before the user does
+	// It also means a crafted link can't sign a browser into someone else's account
 	let code = $state(data.code ?? '');
 	// A code the user just requested by email is always short, any other code can have either length
 	const long = !sentTo;
@@ -95,11 +97,6 @@
 		await tick();
 		document.getElementById('login-code')?.focus();
 	}
-
-	// A signed-in browser only switches accounts on a click, so a crafted link can't sign it into someone else's account
-	onMount(() => {
-		if (code && !$userStore) signIn();
-	});
 </script>
 
 <svelte:head>
@@ -124,6 +121,8 @@
 					inputs={{ email: sentTo, appName: $appConfigStore.appName }}
 				/>
 			</span>
+		{:else if data.code}
+			{m.auth_login_code_from_link_description()}
 		{:else}
 			{m.auth_login_code_description()}
 		{/if}

@@ -101,10 +101,11 @@ test('Authorize existing client after signing in with a login code', async ({ pa
 	await expect(page.getByRole('button', { name: 'Sign in with passkey' })).toBeVisible();
 	const { pathname, search } = new URL(page.url());
 
-	// The code page returns to the interaction, which continues to the client without another click
+	// After signing in, the code page returns to the interaction, which continues to the client without another click
 	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
+	await page.goto(`/lc/${token.token}?redirect=${encodeURIComponent(pathname + search)}`);
 	await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
-		page.goto(`/lc/${token.token}?redirect=${encodeURIComponent(pathname + search)}`)
+		page.getByRole('button', { name: 'Sign in', exact: true }).click()
 	);
 });
 

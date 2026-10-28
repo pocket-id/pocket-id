@@ -13,6 +13,7 @@ test.use({ storageState: signedOutState });
 test('Sign in with login code', async ({ page }) => {
 	const token = oneTimeAccessTokens.filter((t) => !t.expired)[0];
 	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
 	await page.waitForURL('/settings/account');
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).not.toBeVisible();
@@ -37,6 +38,7 @@ test('Sign in with login code without a passkey shows passkey setup', async ({ p
 	await page.context().clearCookies();
 	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
 	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await page.waitForURL('/signup/add-passkey');
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
 
@@ -46,9 +48,29 @@ test('Sign in with login code without a passkey shows passkey setup', async ({ p
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
 });
 
+test('Login code from a link is not used until the user confirms', async ({ page, context }) => {
+	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
+
+	// Simulate a mail scanner opening the link without interacting
+	const scannerPage = await context.newPage();
+	await scannerPage.goto(`/lc/${token.token}`);
+	await expect(scannerPage.getByRole('button', { name: 'Sign in', exact: true })).toBeEnabled();
+	await expect(
+		scannerPage.getByText('Select Sign in to continue with your login code.')
+	).toBeVisible();
+	await expect(scannerPage).toHaveURL(/\/login\/alternative\/code/);
+	await scannerPage.close();
+
+	// The code must still be usable afterwards
+	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await page.waitForURL('/settings/account');
+});
+
 test('Sign in with expired login code fails', async ({ page }) => {
 	const token = oneTimeAccessTokens.filter((t) => t.expired)[0];
 	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 
 	await expect(page.getByText('That code didn’t work. Check it and try again.')).toBeVisible();
 });
