@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"net/http"
+	"reflect"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -115,11 +116,12 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureRateLimit, profil
 	protected := admin.With(m.ProtectAdmins("id"))
 	admin.GET("/users", authz.UsersRead, httpserver.JSON(http.StatusOK, m.handler.listUsersHandler),
 		option.Summary("List users"),
-		option.Description("Get a paginated list of users with optional search and sorting"),
+		option.Description("Get a paginated list of users with optional search, membership filtering and sorting"),
 		option.Tags("Users"),
 		option.Query("search", "Search term to filter users"),
 		option.Query("inGroup", "ID of a user group to list only its members"),
 		option.Query("notInGroup", "ID of a user group to list only users who aren't members"),
+		option.QueryArray("filters[userGroups]", "Match membership in any selected user group", reflect.String),
 		openapi.List[model.User](),
 	)
 	r.GET("/users/me", authz.AccountRead, httpserver.JSON(http.StatusOK, m.handler.getCurrentUserHandler),
