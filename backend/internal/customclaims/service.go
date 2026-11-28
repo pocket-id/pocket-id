@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -38,7 +39,7 @@ func (s *Service) UpdateCustomClaimsForUser(ctx context.Context, userID string, 
 	}()
 
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := ensureCustomClaimOwnerExists(ctx, tx, ownerUser, userID); err != nil {
+	if err := lockCustomClaimOwner(ctx, tx, ownerUser, userID); err != nil {
 		return nil, err
 	}
 
@@ -63,7 +64,7 @@ func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupI
 	}()
 
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := ensureCustomClaimOwnerExists(ctx, tx, ownerUserGroup, userGroupID); err != nil {
+	if err := lockCustomClaimOwner(ctx, tx, ownerUserGroup, userGroupID); err != nil {
 		return nil, err
 	}
 
@@ -80,7 +81,9 @@ func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupI
 	return updatedClaims, nil
 }
 
-func ensureCustomClaimOwnerExists(ctx context.Context, tx *gorm.DB, ownerType idType, ownerID string) error {
+// lockCustomClaimOwner locks the owner of the claims, so concurrent replacements of its claims run one after the other
+// The unique constraint on the claims cannot catch two rows with the same key, since one of the owner columns is always NULL and NULLs never conflict
+func lockCustomClaimOwner(ctx context.Context, tx *gorm.DB, ownerType idType, ownerID string) error {
 	// Select the owner model and corresponding client-safe not-found error
 	var (
 		target   any
@@ -97,8 +100,9 @@ func ensureCustomClaimOwnerExists(ctx context.Context, tx *gorm.DB, ownerType id
 		return fmt.Errorf("unsupported custom claim owner type %q", ownerType)
 	}
 
-	// Verify the owner in the active transaction before changing its claims
+	// Lock the owner in the active transaction before changing its claims
 	err := tx.WithContext(ctx).
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 		Select("id").
 		First(target, "id = ?", ownerID).
 		Error
