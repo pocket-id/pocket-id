@@ -3,17 +3,14 @@ package cmds
 import (
 	"archive/zip"
 	"context"
-	"errors"
 	"fmt"
 	"io"
-	"log/slog"
 	"os"
 	"path/filepath"
-	"time"
 
-	"github.com/italypaleale/francis/clusteradmin"
-	"github.com/italypaleale/francis/components"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/spf13/cobra"
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/bootstrap"
@@ -99,32 +96,14 @@ func runImport(ctx context.Context, flags importFlags) error {
 		return err
 	}
 
-	importCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
-
 	// Take exclusive access to the cluster so no Pocket ID replica is running while we overwrite the database
-	// The lease lives in the actor host's own tables, so it only exists when the runtime is embedded: with a standalone runtime the operator was told to stop the replicas instead
-	var providerOpts components.ProviderOptions
-	if embeddedRuntime {
-		// The cluster admin talks to the same database as the actor host, so build its provider options the same way the host does
-		providerOpts = bootstrap.ActorsProviderOptions(pg)
+	return withExclusiveAccess(ctx, pg, flags.ForcefullyAcquireLock, func(importCtx context.Context) error {
+		return importData(importCtx, db, pg, zipReader, embeddedRuntime)
+	})
+}
 
-		release, lost, err := acquireExclusiveAccess(ctx, providerOpts, flags.ForcefullyAcquireLock)
-		if err != nil {
-			return err
-		}
-		defer release()
-
-		// Abort the import if exclusive access is lost partway through (for example if the lease can no longer be renewed)
-		go func() {
-			select {
-			case <-lost:
-				cancel()
-			case <-importCtx.Done():
-			}
-		}()
-	}
-
+// importData overwrites the database, the storage and, with an embedded runtime, the actor data with the archive's
+func importData(importCtx context.Context, db *gorm.DB, pg *pgxpool.Pool, zipReader *zip.ReadCloser, embeddedRuntime bool) error {
 	// Init the storage provider
 	storage, err := bootstrap.InitStorage(importCtx, db)
 	if err != nil {
@@ -140,7 +119,7 @@ func runImport(ctx context.Context, flags importFlags) error {
 	// Restoring requires exclusive access to the cluster, which was acquired above, and the import service skips the actor data entirely when no provider is passed
 	var actorsProvider backup.ActorsBackupProvider
 	if embeddedRuntime {
-		provider, err := bootstrap.NewActorsBackupProvider(importCtx, providerOpts)
+		provider, err := bootstrap.NewActorsBackupProvider(importCtx, bootstrap.ActorsProviderOptions(pg))
 		if err != nil {
 			return fmt.Errorf("failed to initialize the actor host's data provider: %w", err)
 		}
@@ -162,48 +141,6 @@ func runImport(ctx context.Context, flags importFlags) error {
 
 	fmt.Println("Import completed successfully.")
 	return nil
-}
-
-// acquireExclusiveAccess takes an exclusive-access lease on the cluster so the import can safely overwrite the database.
-//
-// It returns a release function that must be called once the import is done, and a channel that is closed if the lease is lost while it is held.
-func acquireExclusiveAccess(ctx context.Context, providerOpts components.ProviderOptions, force bool) (release func(), lost <-chan struct{}, err error) {
-	// New initializes the provider, applying the actor host's schema migrations, so this also works against a brand-new (empty) database
-	admin, err := clusteradmin.New(ctx, providerOpts, clusteradmin.Options{
-		// Match the actor host so the admin waits the right amount of time for hosts to drain
-		HostHealthCheckDeadline: bootstrap.ActorsHostHealthCheckDeadline(common.EnvConfig.HAEnabled),
-		Logger:                  slog.Default(),
-	})
-	if err != nil {
-		return nil, nil, fmt.Errorf("failed to create cluster admin: %w", err)
-	}
-
-	lost, err = admin.AcquireExclusive(ctx, clusteradmin.AcquireOptions{Force: force})
-	if err != nil {
-		_ = admin.Close()
-		switch {
-		case errors.Is(err, components.ErrHostsConnected):
-			//nolint:staticcheck
-			return nil, nil, errors.New("Pocket ID must be stopped before importing data - please stop the running instance or run with --forcefully-acquire-lock to terminate the other instance")
-		case errors.Is(err, components.ErrExclusiveHeld):
-			return nil, nil, errors.New("another exclusive operation, such as another import, is already in progress; please wait for it to complete and try again")
-		default:
-			return nil, nil, fmt.Errorf("failed to acquire exclusive access: %w", err)
-		}
-	}
-
-	release = func() {
-		// The import preserves the actor host's "francis_" tables, including the lease row, so the lease must be released explicitly
-		// Detach from ctx so the release still runs even if the import was canceled
-		releaseCtx, cancelRelease := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
-		defer cancelRelease()
-		rErr := admin.ReleaseExclusive(releaseCtx)
-		if rErr != nil {
-			slog.WarnContext(ctx, "Failed to release exclusive access", slog.Any("error", rErr))
-		}
-		_ = admin.Close()
-	}
-	return release, lost, nil
 }
 
 func askForConfirmation() (bool, error) {

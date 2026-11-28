@@ -18,10 +18,11 @@ import (
 )
 
 type keyRotateFlags struct {
-	Alg        string
-	Crv        string
-	SessionKey bool
-	Yes        bool
+	Alg                   string
+	Crv                   string
+	SessionKey            bool
+	Yes                   bool
+	ForcefullyAcquireLock bool
 }
 
 func init() {
@@ -36,7 +37,7 @@ func init() {
 				return errors.New("the --alg and --crv flags cannot be used together with --session-key")
 			}
 
-			db, _, err := bootstrap.NewDatabase(cmd.Context())
+			db, pg, err := bootstrap.NewDatabase(cmd.Context())
 			if err != nil {
 				return err
 			}
@@ -46,7 +47,16 @@ func init() {
 				return err
 			}
 
-			return keyRotate(cmd.Context(), flags, db, instanceID, &common.EnvConfig)
+			// Validate and confirm before taking the lease, which may terminate the running instances
+			err = prepareKeyRotate(&flags)
+			if err != nil {
+				return err
+			}
+
+			// Every replica must be stopped, since each one loads the key at startup and would keep publishing and signing with the old one
+			return withExclusiveAccess(cmd.Context(), pg, flags.ForcefullyAcquireLock, func(ctx context.Context) error {
+				return keyRotate(ctx, flags, db, instanceID, &common.EnvConfig)
+			})
 		},
 	}
 
@@ -54,14 +64,16 @@ func init() {
 	keyRotateCmd.Flags().StringVarP(&flags.Crv, "crv", "c", "", "Curve name when using EdDSA keys. Supported values: Ed25519")
 	keyRotateCmd.Flags().BoolVar(&flags.SessionKey, "session-key", false, "Rotate the key that signs the known-browser cookie instead of the token signing key")
 	keyRotateCmd.Flags().BoolVarP(&flags.Yes, "yes", "y", false, "Do not prompt for confirmation")
+	keyRotateCmd.Flags().BoolVarP(&flags.ForcefullyAcquireLock, "forcefully-acquire-lock", "", false, "Forcefully acquire exclusive access by terminating any running Pocket ID instance")
 
 	rootCmd.AddCommand(keyRotateCmd)
 }
 
-func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	// The session key is a separate key, generated with a fixed algorithm, so it's rotated on its own
+// prepareKeyRotate validates and normalizes the flags and asks for confirmation
+func prepareKeyRotate(flags *keyRotateFlags) error {
+	// The session key is a separate key, generated with a fixed algorithm, so only the confirmation applies to it
 	if flags.SessionKey {
-		return sessionKeyRotate(ctx, flags, db, instanceID, envConfig)
+		return confirmRotation(flags.Yes, "WARNING: Rotating the session key makes every browser unknown again, so users get a new sign-in notification the next time they sign in. Sessions and tokens issued to client applications are not affected.", "Confirm")
 	}
 
 	// Validate the flags
@@ -87,16 +99,32 @@ func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceI
 		return errors.New("unsupported key algorithm; supported values: RS256, RS384, RS512, ES256, ES384, ES512, EdDSA")
 	}
 
-	if !flags.Yes {
-		fmt.Println("WARNING: Rotating the private key will invalidate all existing tokens. Both pocket-id and all client applications will likely need to be restarted.")
-		ok, err := promptForConfirmation("Confirm")
-		if err != nil {
-			return err
-		}
-		if !ok {
-			fmt.Println("Aborted")
-			os.Exit(1)
-		}
+	return confirmRotation(flags.Yes, "WARNING: Rotating the private key will invalidate all existing tokens. Both pocket-id and all client applications will likely need to be restarted.", "Confirm")
+}
+
+// confirmRotation prints the warning and asks for confirmation, unless yes is set, and exits when it is declined
+func confirmRotation(yes bool, warning string, prompt string) error {
+	if yes {
+		return nil
+	}
+
+	fmt.Println(warning)
+	ok, err := promptForConfirmation(prompt)
+	if err != nil {
+		return err
+	}
+	if !ok {
+		fmt.Println("Aborted")
+		os.Exit(1)
+	}
+	return nil
+}
+
+// keyRotate replaces the signing key, or the session key, with a new one generated from the flags prepareKeyRotate validated
+func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
+	// The session key is a separate key, generated with a fixed algorithm, so it's rotated on its own
+	if flags.SessionKey {
+		return sessionKeyRotate(ctx, db, instanceID, envConfig)
 	}
 
 	// Get the key provider
@@ -118,24 +146,12 @@ func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceI
 	}
 
 	fmt.Println("Key rotated successfully")
-	fmt.Println("Note: if pocket-id is running, you will need to restart it for the new key to be loaded")
+	fmt.Println("Start Pocket ID again to load the new key.")
 
 	return nil
 }
 
-func sessionKeyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	if !flags.Yes {
-		fmt.Println("WARNING: Rotating the session key makes every browser unknown again, so users get a new sign-in notification the next time they sign in. Sessions and tokens issued to client applications are not affected.")
-		ok, err := promptForConfirmation("Confirm")
-		if err != nil {
-			return err
-		}
-		if !ok {
-			fmt.Println("Aborted")
-			os.Exit(1)
-		}
-	}
-
+func sessionKeyRotate(ctx context.Context, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
 	// Get the key provider for the session key
 	keyProvider, err := jwkutils.GetSessionKeyProvider(db, envConfig, instanceID)
 	if err != nil {
@@ -155,7 +171,7 @@ func sessionKeyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, in
 	}
 
 	fmt.Println("Session key rotated successfully")
-	fmt.Println("Note: if pocket-id is running, you will need to restart it for the new key to be loaded")
+	fmt.Println("Start Pocket ID again to load the new key.")
 
 	return nil
 }

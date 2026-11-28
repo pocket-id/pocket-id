@@ -90,7 +90,10 @@ func testKeyRotateWithDatabaseStorage(t *testing.T, flags keyRotateFlags, wantEr
 	require.NoError(t, err)
 
 	// Run the key rotation
-	err = keyRotate(t.Context(), flags, db, instanceID, envConfig)
+	err = prepareKeyRotate(&flags)
+	if err == nil {
+		err = keyRotate(t.Context(), flags, db, instanceID, envConfig)
+	}
 
 	if wantErr {
 		require.Error(t, err)
