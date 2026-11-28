@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appassets"
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
@@ -146,6 +147,36 @@ func TestCreateUserJoinsTheGivenOrTheDefaultGroups(t *testing.T) {
 	user, err = userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "given", FirstName: "Given", LastName: "Member", UserGroupIds: []string{givenGroup.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
 	require.Equal(t, []string{givenGroup.ID}, groupIDsOf(user.ID))
+}
+
+func TestUpdateUserGroupsWaitsForAChangeOfTheGroupsMembers(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		userService := newTestUserServiceOn(t, db)
+		group := createTestGroup(t, db, "group", "Group")
+		user := model.User{Username: "member"}
+		require.NoError(t, db.Create(&user).Error)
+		_, err := userService.UpdateUserGroups(t.Context(), user.ID, []string{group.ID}, auditlogs.Origin{})
+		require.NoError(t, err)
+
+		// A change of the group's members holds the lock on the group
+		change := db.Begin()
+		defer change.Rollback()
+		require.NoError(t, change.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).First(&model.UserGroup{}, "id = ?", group.ID).Error)
+
+		// Removing the user from the group waits until that change is saved, instead of letting it put the user back afterwards
+		done := make(chan error, 1)
+		go func() {
+			_, err := userService.UpdateUserGroups(t.Context(), user.ID, nil, auditlogs.Origin{})
+			done <- err
+		}()
+		select {
+		case err := <-done:
+			t.Fatalf("UpdateUserGroups did not wait for the lock on the group: %v", err)
+		case <-time.After(300 * time.Millisecond):
+		}
+		require.NoError(t, change.Commit().Error)
+		require.NoError(t, <-done)
+	})
 }
 
 type recordingEmailVerificationSender struct {

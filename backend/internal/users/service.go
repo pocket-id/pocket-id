@@ -334,11 +334,14 @@ func (s *Service) createUserInternal(ctx context.Context, input dto.UserCreateDt
 		return model.User{}, apperror.MissingField("email")
 	}
 
+	// Lock the groups the user joins, like a change of a group's members does, so that change cannot remove the new membership
 	var userGroups []model.UserGroup
 	if len(input.UserGroupIds) > 0 {
 		err := tx.
 			WithContext(ctx).
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 			Where("id IN ?", input.UserGroupIds).
+			Order("id").
 			Find(&userGroups).
 			Error
 		if err != nil {
@@ -413,9 +416,12 @@ func (s *Service) applyDefaultGroups(ctx context.Context, user *model.User, tx *
 			return fmt.Errorf("invalid SignupDefaultUserGroupIDs JSON: %w", err)
 		}
 		if len(groupIDs) > 0 {
+			// Lock the groups like for the groups given for the user
 			var groups []model.UserGroup
 			err = tx.WithContext(ctx).
+				Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 				Where("id IN ?", groupIDs).
+				Order("id").
 				Find(&groups).
 				Error
 			if err != nil {
@@ -770,6 +776,12 @@ func (s *Service) UpdateUserGroups(ctx context.Context, id string, userGroupIds 
 		tx.Rollback()
 	}()
 
+	// Lock the groups the user leaves or joins, like a change of a group's members does, so neither change puts back a membership the other one removed
+	err = lockGroupsOfUser(ctx, tx, id, userGroupIds)
+	if err != nil {
+		return model.User{}, err
+	}
+
 	user, err = s.getUserInternal(ctx, id, tx)
 	if err != nil {
 		return model.User{}, err
@@ -825,6 +837,37 @@ func (s *Service) UpdateUserGroups(ctx context.Context, id string, userGroupIds 
 	}
 
 	return user, nil
+}
+
+// lockGroupsOfUser locks the current groups of the user and the requested ones, ordered by ID so concurrent calls do not deadlock
+// It locks again until it holds every current group, since the user may have joined another group before the first locks were taken
+// Those later locks are out of order, but they are only needed in that rare case, and Postgres aborts one of the transactions should they deadlock
+func lockGroupsOfUser(ctx context.Context, tx *gorm.DB, userID string, requestedGroupIDs []string) error {
+	locked := map[string]struct{}{}
+	toLock := slices.Clone(requestedGroupIDs)
+	for {
+		var currentGroupIDs []string
+		err := tx.WithContext(ctx).Table("user_groups_users").Where("user_id = ?", userID).Pluck("user_group_id", &currentGroupIDs).Error
+		if err != nil {
+			return err
+		}
+		toLock = slices.DeleteFunc(append(toLock, currentGroupIDs...), func(id string) bool {
+			_, ok := locked[id]
+			return ok
+		})
+		if len(toLock) == 0 {
+			return nil
+		}
+
+		err = tx.WithContext(ctx).Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Select("id").Where("id IN ?", toLock).Order("id").Find(&[]model.UserGroup{}).Error
+		if err != nil {
+			return err
+		}
+		for _, id := range toLock {
+			locked[id] = struct{}{}
+		}
+		toLock = nil
+	}
 }
 
 func (s *Service) checkDuplicatedFields(ctx context.Context, user model.User, tx *gorm.DB) error {
