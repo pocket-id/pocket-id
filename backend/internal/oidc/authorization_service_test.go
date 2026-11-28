@@ -2,7 +2,10 @@ package oidc
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"net/url"
+	"sync"
 	"testing"
 	"time"
 
@@ -374,6 +377,33 @@ func TestNarrowInteractionScopes(t *testing.T) {
 		session := &InteractionSession{Scopes: datatype.StringList{"openid", "email"}}
 		require.NoError(t, narrowInteractionScopes(session, []string{}))
 		require.Equal(t, "openid", session.Parameters["scope"])
+	})
+}
+
+func TestAuthorizationServiceConcurrentConsents(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		user := model.User{Username: "test-user"}
+		require.NoError(t, db.Create(&user).Error)
+		client := model.OidcClient{Name: "Test Client"}
+		require.NoError(t, db.Create(&client).Error)
+		service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, &fakeAuditLogger{}, userAccess(nil))
+
+		// Consents of the same user in several tabs all succeed and keep every scope
+		scopes := make([]string, 10)
+		var wg sync.WaitGroup
+		errs := make([]error, len(scopes))
+		for i := range scopes {
+			scopes[i] = fmt.Sprintf("scope-%d", i)
+			wg.Go(func() {
+				_, errs[i] = service.consent(t.Context(), user.ID, client.ID, []string{scopes[i]})
+			})
+		}
+		wg.Wait()
+		require.NoError(t, errors.Join(errs...))
+
+		var authorizedClient model.UserAuthorizedOidcClient
+		require.NoError(t, db.First(&authorizedClient, "user_id = ? AND client_id = ?", user.ID, client.ID).Error)
+		require.ElementsMatch(t, scopes, authorizedClient.Scope)
 	})
 }
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/pocket-id/fosite"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
@@ -889,29 +890,30 @@ func requiresReauthenticationForMaxAge(maxAgeRaw string, authenticationTime time
 }
 
 func (s *authorizationService) consent(ctx context.Context, userID string, clientID string, scope []string) (hasAlreadyAuthorizedClient bool, err error) {
-	db := dbFromContext(ctx, s.db)
-
 	now := datatype.DateTime(time.Now())
+	err = dbFromContext(ctx, s.db).Transaction(func(tx *gorm.DB) error {
+		// Create the record without scopes if the user has not authorized the client yet, so concurrent consents lock the same row instead of racing to insert it
+		res := tx.
+			Clauses(clause.OnConflict{DoNothing: true}).
+			Create(&model.UserAuthorizedOidcClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{}, LastUsedAt: now})
+		if res.Error != nil {
+			return res.Error
+		}
+		created := res.RowsAffected == 1
 
-	var existing model.UserAuthorizedOidcClient
-	err = db.
-		First(&existing, "client_id = ? AND user_id = ?", clientID, userID).
-		Error
-	if err == nil {
-		// If the user has already authorized the client with the same or a superset of the requested scopes, we just update the last_used_at timestamp and return
-		hasAlreadyAuthorizedClient = consentScopesInclude(existing.Scope, scope)
-		if hasAlreadyAuthorizedClient {
-			err = db.
-				Model(&model.UserAuthorizedOidcClient{}).
-				Where("user_id = ? AND client_id = ?", userID, clientID).
-				Update("last_used_at", now).
-				Error
-
-			return hasAlreadyAuthorizedClient, err
+		// Lock the record so concurrent consents merge their scopes one after the other
+		var existing model.UserAuthorizedOidcClient
+		err := tx.
+			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+			First(&existing, "client_id = ? AND user_id = ?", clientID, userID).
+			Error
+		if err != nil {
+			return err
 		}
 
-		// If the user has already authorized the client but with a different set of scopes, we merge the scopes and update the record
-		err = db.
+		// Merge the requested scopes into the authorized ones, since the user may authorize scopes for several resources
+		hasAlreadyAuthorizedClient = !created && consentScopesInclude(existing.Scope, scope)
+		return tx.
 			Model(&model.UserAuthorizedOidcClient{}).
 			Where("user_id = ? AND client_id = ?", userID, clientID).
 			Updates(map[string]any{
@@ -919,25 +921,8 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 				"last_used_at": now,
 			}).
 			Error
-
-		return hasAlreadyAuthorizedClient, err
-	}
-	if !errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, err
-	}
-
-	// The user has not authorized the client yet, so we create a new record
-	err = db.Create(&model.UserAuthorizedOidcClient{
-		UserID:     userID,
-		ClientID:   clientID,
-		Scope:      mergeConsentScopes(nil, scope),
-		LastUsedAt: now,
-	}).Error
-	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return s.consent(ctx, userID, clientID, scope)
-	}
-
-	return false, err
+	})
+	return hasAlreadyAuthorizedClient, err
 }
 
 func (s *authorizationService) hasAuthorizedClient(ctx context.Context, clientID, userID string, scope []string) (bool, error) {
