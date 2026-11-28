@@ -5,8 +5,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 type latestVersionDto struct {
@@ -41,7 +41,7 @@ func (h *handler) getLatestVersion(c *gin.Context) (latestVersionDto, error) {
 }
 
 func (h *handler) getCurrentVersion(c *gin.Context) (currentVersionDto, error) {
-	return currentVersionDto{CurrentVersion: common.Version}, nil
+	return currentVersionDto{CurrentVersion: version.Current}, nil
 }
 
 func (h *handler) getWarnings(c *gin.Context) (warningsDto, error) {

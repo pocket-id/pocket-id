@@ -58,7 +58,7 @@ builds:
     ldflags:
       - -w -s
       - -buildid={{ .Version }}
-      - -X github.com/pocket-id/pocket-id/backend/internal/common.Version={{ .Version }}
+      - -X github.com/pocket-id/pocket-id/backend/internal/version.Current={{ .Version }}
     flags:
       - -trimpath
       - -p=2
@@ -78,7 +78,7 @@ builds:
     ldflags:
       - -w -s
       - -buildid={{ .Version }}
-      - -X github.com/pocket-id/pocket-id/backend/internal/common.Version={{ .Env.NEXT_VERSION }}
+      - -X github.com/pocket-id/pocket-id/backend/internal/version.Current={{ .Env.NEXT_VERSION }}
     flags:
       - -trimpath
       - -p=2

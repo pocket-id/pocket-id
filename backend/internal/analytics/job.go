@@ -13,6 +13,7 @@ import (
 	"github.com/italypaleale/francis/builtin/cronjob"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 const heartbeatUrl = "https://analytics.pocket-id.org/heartbeat"
@@ -55,7 +56,7 @@ func (j *heartbeatJob) createBody(instanceID string) error {
 		Version    string `json:"version"`
 		InstanceID string `json:"instance_id"`
 	}{
-		Version:    common.Version,
+		Version:    version.Current,
 		InstanceID: instanceID,
 	})
 	if err != nil {

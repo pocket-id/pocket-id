@@ -42,7 +42,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   GOOS=linux \
   go build \
     -tags "${BUILD_TAGS}" \
-    -ldflags="-X github.com/pocket-id/pocket-id/backend/internal/common.Version=${VERSION} -buildid=${VERSION}" \
+    -ldflags="-X github.com/pocket-id/pocket-id/backend/internal/version.Current=${VERSION} -buildid=${VERSION}" \
     -trimpath \
     -o /build/pocket-id \
     .

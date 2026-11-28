@@ -13,7 +13,7 @@ import (
 
 const builtInAPIName = "Pocket ID"
 
-// Bootstrap inserts the built-in API that represents Pocket ID itself, or refreshes it when it already exists, so its resource follows APP_URL and its permissions follow the scope catalog
+// Bootstrap inserts the built-in API that represents Pocket ID itself, or refreshes it when it already exists, so its resource follows APP_URL and it has a permission for every scope in the catalog
 // It must run after the database migrations, since it writes into the tables they create
 func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 	audience := authz.ResourceURI(appURL)
@@ -49,25 +49,35 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 		// Every scope an OAuth token may carry for a user becomes a permission, which the frontend labels by its key
 		scopes := authz.UserScopes(true, authz.KindOAuthUser)
 		permissions := make([]Permission, 0, len(scopes))
-		keys := make([]string, 0, len(scopes))
 		for scope := range scopes {
 			permissions = append(permissions, Permission{APIID: BuiltInAPIID, Key: string(scope), Name: string(scope)})
-			keys = append(keys, string(scope))
 		}
-		err = tx.
+		return tx.
 			Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "api_id"}, {Name: "key"}},
 				DoNothing: true,
 			}).
 			Create(&permissions).
 			Error
-		if err != nil {
-			return err
-		}
+	})
+	if err != nil {
+		return fmt.Errorf("failed to bootstrap the built-in Pocket ID API: %w", err)
+	}
 
-		// Remove permissions whose scope left the catalog, together with the grants and access they implied
+	return nil
+}
+
+// PruneBuiltInPermissions removes the permissions of the built-in API whose scope left the catalog, together with the grants and access they implied
+// Only the newest version in a cluster may call it, since an older one would remove the permissions a newer one added
+func PruneBuiltInPermissions(ctx context.Context, db *gorm.DB) error {
+	keys := make([]string, 0)
+	for scope := range authz.UserScopes(true, authz.KindOAuthUser) {
+		keys = append(keys, string(scope))
+	}
+
+	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		var removedIDs []string
-		err = tx.
+		err := tx.
 			Model(&Permission{}).
 			Where("api_id = ? AND key NOT IN ?", BuiltInAPIID, keys).
 			Pluck("id", &removedIDs).
@@ -77,9 +87,4 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 		}
 		return deletePermissions(ctx, tx, removedIDs)
 	})
-	if err != nil {
-		return fmt.Errorf("failed to bootstrap the built-in Pocket ID API: %w", err)
-	}
-
-	return nil
 }

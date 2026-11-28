@@ -12,13 +12,12 @@ import (
 	"github.com/italypaleale/go-kit/servicerunner"
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/api"
 	"github.com/pocket-id/pocket-id/backend/internal/appassets"
-	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/instanceid"
 	"github.com/pocket-id/pocket-id/backend/internal/outbound"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 func Bootstrap(ctx context.Context) error {
@@ -35,7 +34,7 @@ func Bootstrap(ctx context.Context) error {
 	}
 	shutdowns.Add(shutdownFns...)
 
-	slog.InfoContext(ctx, "Pocket ID is starting", slog.String("version", common.Version))
+	slog.InfoContext(ctx, "Pocket ID is starting", slog.String("version", version.Current))
 
 	outboundClients, err := outbound.New(&common.EnvConfig)
 	if err != nil {
@@ -93,14 +92,8 @@ func Bootstrap(ctx context.Context) error {
 		return err
 	}
 
-	// Init built-in claim policy mapping
-	err = claimmappingpolicy.Bootstrap(ctx, db)
-	if err != nil {
-		return err
-	}
-
-	// Init the built-in API that lets OAuth clients call Pocket ID's own API
-	err = api.Bootstrap(ctx, db, common.EnvConfig.AppURL)
+	// Init the built-in claim mapping policy and the built-in API that lets OAuth clients call Pocket ID's own API
+	err = bootstrapBuiltInData(ctx, db)
 	if err != nil {
 		return err
 	}

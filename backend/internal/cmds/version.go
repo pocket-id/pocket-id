@@ -5,7 +5,7 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 func init() {
@@ -13,7 +13,7 @@ func init() {
 		Use:   "version",
 		Short: "Print the version number",
 		Run: func(cmd *cobra.Command, args []string) {
-			fmt.Println("pocket-id " + common.Version)
+			fmt.Println("pocket-id " + version.Current)
 		},
 	})
 }

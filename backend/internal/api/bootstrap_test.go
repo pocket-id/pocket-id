@@ -73,7 +73,7 @@ func TestBootstrapFollowsAppURLAndKeepsAdminSettings(t *testing.T) {
 	})
 }
 
-func TestBootstrapRemovesScopesThatLeftTheCatalog(t *testing.T) {
+func TestPruneBuiltInPermissionsRemovesScopesThatLeftTheCatalog(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
 
@@ -84,7 +84,7 @@ func TestBootstrapRemovesScopesThatLeftTheCatalog(t *testing.T) {
 		require.NoError(t, db.Create(&OidcClientAllowedAPI{OidcClientID: "client-1", APIID: BuiltInAPIID, SubjectType: oidc.SubjectTypeUser}).Error)
 		require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: stale.ID, SubjectType: oidc.SubjectTypeUser}).Error)
 
-		require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
+		require.NoError(t, PruneBuiltInPermissions(t.Context(), db))
 
 		assert.Nil(t, findPermission(loadBuiltInAPI(t, db), "legacy:read"))
 		var access int64

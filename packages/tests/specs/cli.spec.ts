@@ -144,6 +144,11 @@ function compareExports(dir1: string, dir2: string): void {
 		api.audience = api.audience.replace('http://localhost:1411', test.info().project.use.baseURL!);
 	}
 
+	// The newest version that started is the one of the image that started on the imported data
+	actualData.tables.kv = actualData.tables.kv.filter(
+		(row: { key: string }) => row.key !== 'newest_version'
+	);
+
 	// Check special fields
 	validateSpecialFields(actualData);
 

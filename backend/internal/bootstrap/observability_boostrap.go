@@ -24,6 +24,7 @@ import (
 	semconv "go.opentelemetry.io/otel/semconv/v1.30.0"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 func defaultResource() (*resource.Resource, error) {
@@ -31,7 +32,7 @@ func defaultResource() (*resource.Resource, error) {
 		resource.Default(),
 		resource.NewSchemaless(
 			semconv.ServiceName(common.Name),
-			semconv.ServiceVersion(common.Version),
+			semconv.ServiceVersion(version.Current),
 		),
 	)
 }

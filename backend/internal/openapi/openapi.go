@@ -19,10 +19,10 @@ import (
 	"github.com/go-fuego/fuego/option"
 	"github.com/go-fuego/fuego/param"
 
-	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 // tags lists the groups of the API reference in the order a reader meets them in the product, each with the description shown under it
@@ -74,7 +74,7 @@ func Spec(routes []Route, securitySchemes openapi3.SecuritySchemes) ([]byte, err
 		fuego.WithOpenAPIConfig(fuego.OpenAPIConfig{
 			DisableLocalSave: true,
 			DisableMessages:  true,
-			Info:             &openapi3.Info{Title: "Pocket ID API", Description: "The REST API of Pocket ID.", Version: common.Version},
+			Info:             &openapi3.Info{Title: "Pocket ID API", Description: "The REST API of Pocket ID.", Version: version.Current},
 			MiddlewareConfig: fuego.MiddlewareConfig{DisableControllerSection: true, DisableMiddlewareSection: true},
 		}),
 		fuego.WithRequestContentType("application/json"),

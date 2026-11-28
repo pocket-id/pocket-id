@@ -14,6 +14,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 const instructions = "Pocket ID is a user-friendly, passwordless-only OpenID Connect provider and OAuth 2.0 authorization server. " +
@@ -39,7 +40,7 @@ func New(deps Dependencies) *Module {
 	newServer := func(r *http.Request) *sdk.Server {
 		call, _ := r.Context().Value(callContextKey{}).(Call)
 		server := sdk.NewServer(
-			&sdk.Implementation{Name: "pocket-id", Title: "Pocket ID", Version: common.Version},
+			&sdk.Implementation{Name: "pocket-id", Title: "Pocket ID", Version: version.Current},
 			&sdk.ServerOptions{Instructions: instructions, SchemaCache: schemaCache},
 		)
 		deps.Tools.addAllowed(server, call)
