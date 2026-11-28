@@ -46,7 +46,7 @@ func New(deps Dependencies) (*Module, error) {
 
 	return &Module{
 		service:          service,
-		handler:          newHandler(service),
+		handler:          &handler{service: service, actors: deps.Actors.Service()},
 		actors:           deps.Actors.Service(),
 		scheduleDisabled: deps.ScheduleDisabled,
 	}, nil

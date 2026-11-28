@@ -3,25 +3,37 @@ package scimsync
 import (
 	"context"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/italypaleale/francis/actor"
 	"github.com/italypaleale/francis/host/local"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
 type fakeSyncer struct {
-	calls atomic.Int32
-	err   error
+	calls          atomic.Int32
+	err            error
+	syncedProvider string
 }
 
 func (s *fakeSyncer) SyncAll(_ context.Context) error {
 	s.calls.Add(1)
+	return s.err
+}
+
+func (s *fakeSyncer) SyncServiceProvider(_ context.Context, serviceProviderID string) error {
+	s.syncedProvider = serviceProviderID
 	return s.err
 }
 
@@ -108,6 +120,31 @@ func TestActorAlarmSwallowsSyncFailures(t *testing.T) {
 
 	require.NoError(t, act.Alarm(t.Context(), alarmRecurringSync, nil))
 	assert.EqualValues(t, 1, syncer.calls.Load())
+}
+
+func TestActorRunsManualSyncInItsTurn(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, nil, appconfig.StaticResolver{})
+	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://scim.example.com/v1", OidcClientID: "client-1"})
+	require.NoError(t, err)
+
+	syncer := &fakeSyncer{}
+	host := testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+		require.NoError(t, h.RegisterSingletonActor(ActorType, newActor(syncer, true)))
+	})
+	h := &handler{service: service, actors: host.Service()}
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", nil)
+
+	// The sync reaches the service provider even though automatic syncs are disabled
+	c.Params = gin.Params{{Key: "id", Value: provider.ID}}
+	require.NoError(t, h.syncServiceProvider(c))
+	assert.Equal(t, provider.ID, syncer.syncedProvider)
+
+	// A missing provider is reported as such, before the actor is involved
+	c.Params = gin.Params{{Key: "id", Value: "missing"}}
+	require.True(t, apperror.IsCode(h.syncServiceProvider(c), apperror.CodeNotFound))
 }
 
 func TestActorRejectsUnknownOperations(t *testing.T) {

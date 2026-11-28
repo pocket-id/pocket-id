@@ -25,6 +25,8 @@ const (
 
 	// methodScheduleSync moves the debounced synchronization five minutes past the latest change
 	methodScheduleSync = "schedule-sync"
+	// methodSyncProvider synchronizes the service provider whose ID it receives right away and returns its error
+	methodSyncProvider = "sync-provider"
 
 	// recurringSyncInterval is how often the full synchronization runs, as the ISO8601 duration the alarm repetition expects
 	recurringSyncInterval = "PT1H"
@@ -38,6 +40,7 @@ const (
 
 type syncer interface {
 	SyncAll(ctx context.Context) error
+	SyncServiceProvider(ctx context.Context, serviceProviderID string) error
 }
 
 // syncActor is the cluster-wide singleton that triggers SCIM synchronization
@@ -100,13 +103,27 @@ func (a *syncActor) Bootstrap(parentCtx context.Context, _ actor.Envelope) error
 }
 
 // Invoke implements actor.ActorInvoke
-func (a *syncActor) Invoke(ctx context.Context, method string, _ actor.Envelope) (any, error) {
-	if method != methodScheduleSync {
+func (a *syncActor) Invoke(ctx context.Context, method string, data actor.Envelope) (any, error) {
+	switch method {
+	case methodScheduleSync:
+		return nil, a.scheduleSync(ctx)
+	case methodSyncProvider:
+		// A manual sync runs in the actor's turn like the scheduled ones, so a provider never gets the same changes twice from two syncs at once
+		var serviceProviderID string
+		err := data.Decode(&serviceProviderID)
+		if err != nil {
+			return nil, fmt.Errorf("request body is not valid for method '%s': %w", method, err)
+		}
+		return nil, a.syncer.SyncServiceProvider(ctx, serviceProviderID)
+	default:
 		return nil, common.ErrUnsupportedActorMethod{Method: method}
 	}
+}
 
+// scheduleSync moves the debounced synchronization five minutes past the latest change
+func (a *syncActor) scheduleSync(ctx context.Context) error {
 	if a.scheduleDisabled {
-		return nil, nil
+		return nil
 	}
 
 	// Setting the same alarm replaces its due time, which debounces changes across every replica
@@ -114,10 +131,10 @@ func (a *syncActor) Invoke(ctx context.Context, method string, _ actor.Envelope)
 		DueTime: time.Now().Add(scheduledSyncDelay),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("error setting the scheduled SCIM sync alarm: %w", err)
+		return fmt.Errorf("error setting the scheduled SCIM sync alarm: %w", err)
 	}
 
-	return nil, nil
+	return nil
 }
 
 // Alarm implements actor.ActorAlarm
