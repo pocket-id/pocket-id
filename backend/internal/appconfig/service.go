@@ -14,6 +14,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/italypaleale/francis/actor"
 	francishost "github.com/italypaleale/francis/host"
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
@@ -30,7 +31,7 @@ type AppConfigService struct {
 	envOverrides map[string]string
 }
 
-func NewService(ctx context.Context, actors francishost.Host) (service *AppConfigService, err error) {
+func NewService(ctx context.Context, actors francishost.Host, db *gorm.DB) (service *AppConfigService, err error) {
 	service = &AppConfigService{}
 
 	// Load and validate the properties set in the environment
@@ -55,7 +56,10 @@ func NewService(ctx context.Context, actors francishost.Host) (service *AppConfi
 
 	// Register the AppConfig actor, which is a singleton
 	err = actors.RegisterSingletonActor(
-		AppConfigActorType, newAppConfigActor,
+		AppConfigActorType,
+		func(actorID string, service *actor.Service) actor.Actor {
+			return newAppConfigActor(actorID, service, db)
+		},
 		francishost.WithIdleTimeout(-1), // Disable idle timeout for this actor
 	)
 	if err != nil {
@@ -97,17 +101,7 @@ func (s *AppConfigService) getSavedConfig(parentCtx context.Context) (*AppConfig
 	if err != nil {
 		return nil, fmt.Errorf("error retrieving config from actor: %w", err)
 	}
-	if res == nil {
-		return nil, errors.New("config actor response was empty")
-	}
-
-	var cfg AppConfigModel
-	err = res.Decode(&cfg)
-	if err != nil {
-		return nil, fmt.Errorf("error decoding config actor response: %w", err)
-	}
-
-	return &cfg, nil
+	return decodeConfig(res)
 }
 
 // GetCIMDURLAllowlist returns the configured CIMD metadata-document URL
@@ -293,17 +287,27 @@ func (s *AppConfigService) invokeConfigActor(parentCtx context.Context, method s
 	if err != nil {
 		return nil, fmt.Errorf("error invoking config actor method '%s': %w", method, err)
 	}
+	return decodeConfig(res)
+}
+
+// decodeConfig returns the configuration in an actor response, completed with the defaults of this version
+func decodeConfig(res actor.Envelope) (*AppConfigModel, error) {
 	if res == nil {
 		return nil, errors.New("config actor response was empty")
 	}
-
-	var cfg AppConfigModel
-	err = res.Decode(&cfg)
+	var values map[string]string
+	err := res.Decode(&values)
 	if err != nil {
 		return nil, fmt.Errorf("error decoding config actor response: %w", err)
 	}
 
-	return &cfg, nil
+	// The actor runs whichever version holds the singleton, so the secrets and defaults of a newer version are this replica's job
+	cfg, err := configFromMap(values).decryptSecrets()
+	if err != nil {
+		return nil, fmt.Errorf("error decrypting config actor response: %w", err)
+	}
+	cfg.applyDefaults()
+	return cfg, nil
 }
 
 // loadEnvOverrides returns the app configuration properties set in the environment, keyed by their JSON name

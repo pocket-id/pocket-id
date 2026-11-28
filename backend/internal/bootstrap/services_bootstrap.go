@@ -97,7 +97,7 @@ func initServices(
 	}
 
 	// Init the app config service
-	svc.appConfigService, err = appconfig.NewService(ctx, actors)
+	svc.appConfigService, err = appconfig.NewService(ctx, actors, db)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create app config service: %w", err)
 	}

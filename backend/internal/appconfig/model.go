@@ -2,12 +2,14 @@ package appconfig
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/italypaleale/go-kit/utils"
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 )
 
 const (
@@ -198,22 +200,36 @@ func getDefaultConfig() *AppConfigModel {
 	}
 }
 
-// applyDefaults fills empty properties from the default configuration and reports whether the model changed
-func (m *AppConfigModel) applyDefaults() bool {
+// applyDefaults fills the empty properties from the default configuration
+func (m *AppConfigModel) applyDefaults() {
 	defaults := reflect.ValueOf(getDefaultConfig()).Elem()
 	values := reflect.ValueOf(m).Elem()
-	changed := false
-
 	for i := range values.NumField() {
-		if values.Field(i).String() != "" || defaults.Field(i).String() == "" {
-			continue
+		if values.Field(i).String() == "" {
+			values.Field(i).Set(defaults.Field(i))
 		}
-
-		values.Field(i).Set(defaults.Field(i))
-		changed = true
 	}
+}
 
-	return changed
+// configFromMap returns the model with the properties in values, keyed by their field name, leaving out the ones this version does not know
+// The actor state and responses use the field names, because Francis encodes them with msgpack, which names a struct field after it
+func configFromMap(values map[string]string) *AppConfigModel {
+	cfg := &AppConfigModel{}
+	rv := reflect.ValueOf(cfg).Elem()
+	for i := range rv.NumField() {
+		rv.Field(i).SetString(values[rv.Type().Field(i).Name])
+	}
+	return cfg
+}
+
+// toMap returns the properties keyed by their field name
+func (m *AppConfigModel) toMap() map[string]string {
+	rv := reflect.ValueOf(m).Elem()
+	values := make(map[string]string, rv.NumField())
+	for i := range rv.NumField() {
+		values[rv.Type().Field(i).Name] = rv.Field(i).String()
+	}
+	return values
 }
 
 // Update sets configuration properties from the provided key-value pairs
@@ -238,6 +254,11 @@ func (m *AppConfigModel) Update(values map[string]string) error {
 		}
 		if fieldIdx < 0 {
 			return AppConfigKeyNotFoundError{field: key}
+		}
+
+		// The prefix marks the encrypted secrets in the saved config, so a plaintext value carrying it would be taken for one
+		if strings.HasPrefix(value, encryptedSecretPrefix) {
+			return apperror.ValidationMessage(fmt.Sprintf("The value of %s cannot start with %q", key, encryptedSecretPrefix))
 		}
 
 		// An empty string means we use the default value for the property

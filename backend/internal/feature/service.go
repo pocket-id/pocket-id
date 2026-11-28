@@ -66,7 +66,6 @@ func (s *Service) List(ctx context.Context) (map[Feature]Status, error) {
 		}
 	} else if !common.EnvConfig.UiConfigDisabled {
 		// Instances from before features turn on what they use once, so those features stay on after their last object is deleted
-		// This runs on the first read instead of at startup because the configuration actor is bootstrapped after the host is ready
 		enabled = []Feature{}
 		for _, feature := range features {
 			if usage[feature] > 0 {

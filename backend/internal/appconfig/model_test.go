@@ -8,6 +8,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 )
 
 func TestAppConfigModel_FieldTags(t *testing.T) {
@@ -71,7 +73,7 @@ func TestAppConfigModel_TypeTagsHaveDTOValidation(t *testing.T) {
 func TestAppConfigModel_ApplyDefaults(t *testing.T) {
 	m := &AppConfigModel{AppName: "Custom Name"}
 
-	assert.True(t, m.applyDefaults())
+	m.applyDefaults()
 	assert.Equal(t, AppConfigValue("Custom Name"), m.AppName)
 
 	defaults := reflect.ValueOf(getDefaultConfig()).Elem()
@@ -83,8 +85,6 @@ func TestAppConfigModel_ApplyDefaults(t *testing.T) {
 		}
 		assert.Equal(t, defaults.Field(i).Interface(), values.Field(i).Interface(), modelType.Field(i).Name)
 	}
-
-	assert.False(t, m.applyDefaults())
 }
 
 func TestAppConfigModel_Clone(t *testing.T) {
@@ -202,5 +202,12 @@ func TestAppConfigModel_Update(t *testing.T) {
 		notFound, ok := errors.AsType[AppConfigKeyNotFoundError](err)
 		require.True(t, ok)
 		assert.Equal(t, "thisKeyDoesNotExist", notFound.field)
+	})
+
+	t.Run("a value that looks like an encrypted secret is rejected", func(t *testing.T) {
+		m := getDefaultConfig()
+
+		err := m.Update(map[string]string{"smtpPassword": encryptedSecretPrefix + "secret"})
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
 	})
 }

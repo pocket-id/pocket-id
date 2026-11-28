@@ -26,9 +26,13 @@ func (m *AppConfigModel) encryptSecrets() (*AppConfigModel, error) {
 	})
 }
 
-// decryptSecrets returns a copy of the config with its sensitive values decrypted
+// decryptSecrets returns a copy of the config with its encrypted sensitive values decrypted
+// A replica decrypts the secrets the actor returned as stored, which happens when the actor runs an older version that does not know them
 func (m *AppConfigModel) decryptSecrets() (*AppConfigModel, error) {
 	return m.mapSecrets(func(value string) (string, error) {
+		if !strings.HasPrefix(value, encryptedSecretPrefix) {
+			return value, nil
+		}
 		var decrypted datatype.EncryptedString
 		err := decrypted.Scan(strings.TrimPrefix(value, encryptedSecretPrefix))
 		return string(decrypted), err
@@ -55,10 +59,11 @@ func (m *AppConfigModel) mapSecrets(fn func(value string) (string, error)) (*App
 	return clone, nil
 }
 
-// ReencryptSecrets returns the saved config with its sensitive values re-encrypted from oldKey to newKey, or nil if no config is saved yet
+// ReencryptSecrets returns the saved config with its encrypted values re-encrypted from oldKey to newKey, or nil if no config is saved yet
+// It goes by the prefix instead of the sensitive fields, so it also re-encrypts the secrets of a newer version
 // The keys are the ones datatype.DeriveEncryptedStringKey derives from the old and the new ENCRYPTION_KEY
-func ReencryptSecrets(ctx context.Context, store actor.Host, oldKey []byte, newKey []byte) (*AppConfigModel, error) {
-	var state AppConfigModel
+func ReencryptSecrets(ctx context.Context, store actor.Host, oldKey []byte, newKey []byte) (map[string]string, error) {
+	var state map[string]string
 	err := store.GetState(ctx, AppConfigActorType, actor.SingletonActorID, &state)
 	if errors.Is(err, actor.ErrStateNotFound) {
 		return nil, nil
@@ -66,15 +71,20 @@ func ReencryptSecrets(ctx context.Context, store actor.Host, oldKey []byte, newK
 		return nil, fmt.Errorf("failed to load the app config: %w", err)
 	}
 
-	return state.mapSecrets(func(value string) (string, error) {
-		decrypted, err := datatype.DecryptEncryptedStringWithKey(oldKey, strings.TrimPrefix(value, encryptedSecretPrefix))
-		if err != nil {
-			return "", err
+	for key, value := range state {
+		ciphertext, encrypted := strings.CutPrefix(value, encryptedSecretPrefix)
+		if !encrypted {
+			continue
 		}
-		encrypted, err := datatype.EncryptEncryptedStringWithKey(newKey, decrypted)
+		decrypted, err := datatype.DecryptEncryptedStringWithKey(oldKey, ciphertext)
 		if err != nil {
-			return "", err
+			return nil, fmt.Errorf("failed to decrypt the value of %s: %w", key, err)
 		}
-		return encryptedSecretPrefix + encrypted, nil
-	})
+		reencrypted, err := datatype.EncryptEncryptedStringWithKey(newKey, decrypted)
+		if err != nil {
+			return nil, fmt.Errorf("failed to encrypt the value of %s: %w", key, err)
+		}
+		state[key] = encryptedSecretPrefix + reencrypted
+	}
+	return state, nil
 }
