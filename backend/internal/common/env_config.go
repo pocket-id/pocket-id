@@ -417,16 +417,24 @@ func prepareFrancisConfig(config *EnvConfigSchema) error {
 // interfaceAddrs lists the IP addresses of this machine, and is replaced in tests
 var interfaceAddrs = net.InterfaceAddrs
 
-// resolveClusterAddress makes sure CLUSTER_ADDRESS is one the other hosts can dial whenever this replica doesn't run alone
+// resolveClusterAddress replaces the wildcard default of CLUSTER_ADDRESS with an address the hosts of the cluster can dial, since Francis advertises it to them and rejects the wildcard
 // Every replica would otherwise register the same wildcard or loopback address, which the cluster only admits once
 func resolveClusterAddress(config *EnvConfigSchema) error {
+	// ParseIP returns nil for a hostname, which is neither loopback nor unspecified
+	ip := net.ParseIP(config.ClusterAddress)
+
+	// A replica that runs alone is the only host its cluster admits, so nothing ever dials it and it can listen on loopback only
 	if !config.HAEnabled && config.HasEmbeddedFrancisRuntime() {
+		if config.ClusterAddress == "" || ip.IsUnspecified() {
+			config.ClusterAddress = "127.0.0.1"
+			if ip != nil && ip.To4() == nil {
+				config.ClusterAddress = "::1"
+			}
+		}
 		return nil
 	}
 
 	// A loopback address can only have been set on purpose, and no other host can reach it
-	// ParseIP returns nil for a hostname, which is neither loopback nor unspecified
-	ip := net.ParseIP(config.ClusterAddress)
 	if config.ClusterAddress == "localhost" || ip.IsLoopback() {
 		return fmt.Errorf("CLUSTER_ADDRESS must be an address the other replicas can reach this one at when HA_ENABLED is true or FRANCIS_RUNTIME_ADDRESS points to a standalone runtime, but it is the loopback address '%s'", config.ClusterAddress)
 	}
