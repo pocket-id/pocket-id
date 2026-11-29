@@ -824,6 +824,37 @@ func TestHAConfig(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "10.0.0.5", EnvConfig.ClusterAddress)
 	})
+
+	// A replica that runs alone is never dialed, so it listens on loopback instead of detecting an address
+	t.Run("uses loopback for a single replica", func(t *testing.T) {
+		setInterfaceAddrs(t, "10.0.0.5/24", "172.17.0.1/16")
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+
+		err := parseAndValidateEnvConfig(t)
+		require.NoError(t, err)
+		assert.Equal(t, "127.0.0.1", EnvConfig.ClusterAddress)
+	})
+
+	t.Run("uses IPv6 loopback for a single replica on the IPv6 wildcard", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+		t.Setenv("CLUSTER_ADDRESS", "::")
+
+		err := parseAndValidateEnvConfig(t)
+		require.NoError(t, err)
+		assert.Equal(t, "::1", EnvConfig.ClusterAddress)
+	})
+
+	t.Run("keeps the configured address of a single replica", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+		t.Setenv("CLUSTER_ADDRESS", "10.0.0.7")
+
+		err := parseAndValidateEnvConfig(t)
+		require.NoError(t, err)
+		assert.Equal(t, "10.0.0.7", EnvConfig.ClusterAddress)
+	})
 }
 
 func setInterfaceAddrs(t *testing.T, cidrs ...string) {
