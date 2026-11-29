@@ -22,6 +22,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -124,9 +125,9 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 	var conveyance protocol.ConveyancePreference
 	if _, required := requiredAttestation(dbConfig); required {
 		conveyance = protocol.PreferDirectAttestation
-		go func() {
+		background.Go(func() {
 			_, _ = s.fidoMetadata.get()
-		}()
+		})
 	}
 
 	options, session, err := s.webAuthn.BeginRegistration(

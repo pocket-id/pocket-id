@@ -16,6 +16,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -75,7 +76,7 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 	}
 
 	// The work for a registered email runs in the background, so neither the response time nor its outcome reveals whether the email is registered
-	go func() {
+	background.Go(func() {
 		innerCtx := context.WithoutCancel(ctx)
 
 		var userID string
@@ -86,7 +87,7 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 		if innerErr != nil && !errors.Is(innerErr, gorm.ErrRecordNotFound) {
 			slog.ErrorContext(innerCtx, "Failed to create the requested one-time access token", slog.Any("error", innerErr))
 		}
-	}()
+	})
 
 	return deviceToken, nil
 }
@@ -117,7 +118,7 @@ func (s *Service) requestOneTimeAccessEmailInternal(ctx context.Context, userID,
 	}
 	s.auditLog.Record(ctx, auditlogs.EventLoginCodeCreated, origin, user.ID, auditlogs.Data{"delivery": "email"}, nil)
 
-	go func() {
+	background.Go(func() {
 		// This runs in background, so use a context without cancellation (or it would be stopped when the request ends)
 		// We still want to have a context derived from the request's to carry over tracing info
 		innerCtx := context.WithoutCancel(ctx)
@@ -146,7 +147,7 @@ func (s *Service) requestOneTimeAccessEmailInternal(ctx context.Context, userID,
 			slog.ErrorContext(innerCtx, "Failed to send one-time access token email", slog.Any("error", innerErr), slog.String("address", *user.Email))
 			return
 		}
-	}()
+	})
 
 	return nil
 }

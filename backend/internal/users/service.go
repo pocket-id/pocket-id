@@ -22,6 +22,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/backchannellogout"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/customclaims"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
@@ -157,13 +158,13 @@ func (s *Service) GetProfilePicture(ctx context.Context, userID string) (io.Read
 	defaultPictureBytes := defaultPicture.Bytes()
 	//#nosec G118 - We use a background context as this is running in background
 	// nolint:contextcheck
-	go func() {
+	background.Go(func() {
 		// Use bytes.NewReader because we need an io.ReadSeeker
 		rErr := s.cacheStorage.Save(context.Background(), defaultPicturePath, bytes.NewReader(defaultPictureBytes))
 		if rErr != nil {
 			slog.Error("Failed to cache default profile picture", slog.String("initials", initials), slog.Any("error", rErr))
 		}
-	}()
+	})
 
 	return io.NopCloser(bytes.NewReader(defaultPictureBytes)), int64(len(defaultPictureBytes)), nil
 }

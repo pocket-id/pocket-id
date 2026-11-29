@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
@@ -403,7 +404,7 @@ func (s *Service) CreateSignupToken(ctx context.Context, ttl time.Duration, usag
 // SendSignupInvitation emails the signup link of a token to the given address
 // It sends in the background like an admin-sent login code, so a failure is only logged
 func (s *Service) SendSignupInvitation(ctx context.Context, dbConfig *appconfig.AppConfigModel, signupToken SignupToken, recipientEmail string, ttl time.Duration) {
-	go func() {
+	background.Go(func() {
 		// Keep the request's tracing info but not its cancellation, which would stop the delivery when the request ends
 		innerCtx := context.WithoutCancel(ctx)
 
@@ -412,7 +413,7 @@ func (s *Service) SendSignupInvitation(ctx context.Context, dbConfig *appconfig.
 		if err != nil {
 			slog.ErrorContext(innerCtx, "Failed to send signup invitation email", slog.Any("error", err), slog.String("address", recipientEmail))
 		}
-	}()
+	})
 }
 
 // loadUserGroupsByID loads every user group referenced by the given tokens, keyed by ID.

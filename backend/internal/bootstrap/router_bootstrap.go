@@ -28,6 +28,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/frontend"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
@@ -373,8 +374,11 @@ func newHTTPServer(protocols *http.Protocols, config *serverConfig, requestsCtx 
 		BaseContext: func(net.Listener) context.Context {
 			return requestsCtx
 		},
+		// Shutdown waits for the requests still running once the server stopped waiting for them, since they may use the actor host
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			(*config.handler.Load()).ServeHTTP(w, req)
+			background.Do(func() {
+				(*config.handler.Load()).ServeHTTP(w, req)
+			})
 		}),
 	}
 }

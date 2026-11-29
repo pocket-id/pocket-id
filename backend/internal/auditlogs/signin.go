@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -111,7 +112,7 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 	if entry.IpAddress != nil {
 		ipAddress = *entry.IpAddress
 	}
-	go func() {
+	background.Go(func() {
 		// This runs in background, so use a context without cancellation (or it would be stopped when the request ends)
 		// We still want to have a context derived from the request's to carry over tracing info
 		innerCtx := context.WithoutCancel(ctx)
@@ -156,7 +157,7 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 			slog.ErrorContext(innerCtx, "Failed to send notification email", slog.Any("error", innerErr), slog.String("address", *user.Email))
 			return
 		}
-	}()
+	})
 }
 
 // signInMethod returns the email message key that describes the successful login rather than the credential used to approve another device

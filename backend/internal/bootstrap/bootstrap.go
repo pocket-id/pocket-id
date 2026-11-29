@@ -13,12 +13,17 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appassets"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/instanceid"
 	"github.com/pocket-id/pocket-id/backend/internal/outbound"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
+
+// backgroundWorkTimeout bounds how long shutdown waits for the requests and the work they left running
+// Together with the drain and the actor host's own grace period, shutdown stays within the 30 seconds Kubernetes allows by default
+const backgroundWorkTimeout = 5 * time.Second
 
 func Bootstrap(ctx context.Context) error {
 	// List of services to run
@@ -150,7 +155,15 @@ func Bootstrap(ctx context.Context) error {
 	routerRun := actorsReady.Await(router)
 	services = append(services, func(ctx context.Context) error {
 		defer close(routerStopped)
-		return routerRun(ctx)
+		err := routerRun(ctx)
+
+		// Let the requests and the work they left running finish before the actor host stops, such as sending an email the response already reported as sent
+		waitCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), backgroundWorkTimeout)
+		defer cancel()
+		if background.Wait(waitCtx) != nil {
+			slog.WarnContext(ctx, "Stopping before the background work finished", slog.Duration("timeout", backgroundWorkTimeout))
+		}
+		return err
 	})
 
 	// Run all background services

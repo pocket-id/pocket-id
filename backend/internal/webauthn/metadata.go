@@ -13,6 +13,8 @@ import (
 	"github.com/go-webauthn/webauthn/metadata"
 	"github.com/go-webauthn/webauthn/metadata/providers/cached"
 	"github.com/go-webauthn/webauthn/metadata/providers/memory"
+
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 )
 
 // fidoMetadataRetryInterval spaces out downloads after a failure, because the FIDO Metadata Service rate-limits them
@@ -46,7 +48,7 @@ func (m *fidoMetadata) get() (metadata.Provider, error) {
 	if m.provider != nil {
 		if refreshDue && !m.refreshing {
 			m.refreshing = true
-			go m.refresh()
+			background.Go(m.refresh)
 		}
 		return m.provider, nil
 	}
