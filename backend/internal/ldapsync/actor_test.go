@@ -247,3 +247,29 @@ func newSyncActorForTest(t *testing.T, service *Service, appConfig appconfig.App
 
 	return host, act
 }
+
+// Restarting the replicas one by one must not synchronize the directory on every restart, but a run that didn't synchronize must not postpone the next one
+func TestSyncActorBootstrapResumesTheScheduleAfterASync(t *testing.T) {
+	alarmDueTime := func(t *testing.T, cfg *appconfig.AppConfigModel) time.Time {
+		t.Helper()
+		service, _ := newTestLdapService(t, newFakeLDAPClient(ldapSearchResult(), ldapSearchResult()))
+		host, act := newSyncActorForTest(t, service, fakeAppConfigResolver{config: cfg}, false)
+
+		require.NoError(t, act.Alarm(t.Context(), alarmSync, nil))
+		require.NoError(t, act.Bootstrap(t.Context(), nil))
+
+		props, err := host.GetAlarm(t.Context(), SyncActorType, actor.SingletonActorID, alarmSync)
+		require.NoError(t, err)
+		return props.DueTime
+	}
+
+	t.Run("after a sync", func(t *testing.T) {
+		assert.WithinDuration(t, time.Now().Add(syncPeriod), alarmDueTime(t, defaultTestLDAPAppConfig()), time.Second)
+	})
+
+	t.Run("after a skipped sync", func(t *testing.T) {
+		disabledCfg := defaultTestLDAPAppConfig()
+		disabledCfg.LdapEnabled = "false"
+		assert.WithinDuration(t, time.Now().Add(initialSyncDelay), alarmDueTime(t, disabledCfg), time.Second)
+	})
+}

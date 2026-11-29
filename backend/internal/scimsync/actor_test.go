@@ -215,3 +215,21 @@ func newSyncActorForTest(t *testing.T, syncer syncer, scheduleDisabled bool) (*l
 
 	return host, act
 }
+
+// Restarting the replicas one by one must not synchronize the providers on every restart, but a failed sync must not postpone the next one
+func TestActorBootstrapResumesTheScheduleAfterASync(t *testing.T) {
+	alarmDueTime := func(t *testing.T, syncer *fakeSyncer) time.Time {
+		t.Helper()
+		host, act := newSyncActorForTest(t, syncer, false)
+
+		require.NoError(t, act.Alarm(t.Context(), alarmScheduledSync, nil))
+		require.NoError(t, act.Bootstrap(t.Context(), nil))
+
+		properties, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmRecurringSync)
+		require.NoError(t, err)
+		return properties.DueTime
+	}
+
+	assert.WithinDuration(t, time.Now().Add(recurringSyncPeriod), alarmDueTime(t, &fakeSyncer{}), time.Second)
+	assert.WithinDuration(t, time.Now().Add(initialSyncDelay), alarmDueTime(t, &fakeSyncer{err: errors.New("provider unavailable")}), time.Second)
+}
