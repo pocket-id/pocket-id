@@ -121,13 +121,11 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s\n' "$VERSION" > .version
-          jq --arg version "$VERSION" '.version = $version' frontend/package.json > "$RUNNER_TEMP/package.json"
-          mv "$RUNNER_TEMP/package.json" frontend/package.json
           if [[ -n "$UI_VERSION" ]]; then
             jq --arg version "$UI_VERSION" '.version = $version' packages/ui/package.json > "$RUNNER_TEMP/package.json"
             mv "$RUNNER_TEMP/package.json" packages/ui/package.json
+            vp fmt packages/ui/package.json
           fi
-          vp fmt frontend/package.json packages/ui/package.json
           git cliff --prepend CHANGELOG.md --tag "$RELEASE_TAG" --unreleased
 
       - name: Create bot app token
@@ -156,7 +154,7 @@ jobs:
           git config user.email "$bot_id+$bot_name@users.noreply.github.com"
           gh auth setup-git
 
-          git add .version frontend/package.json packages/ui/package.json CHANGELOG.md
+          git add .version packages/ui/package.json CHANGELOG.md
           git commit -m "release: $VERSION"
           git tag "$RELEASE_TAG"
           refs=("refs/tags/$RELEASE_TAG")

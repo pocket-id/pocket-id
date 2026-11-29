@@ -1,14 +1,19 @@
 package tracing
 
 import (
+	"bytes"
+	"encoding/json"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+
+	"github.com/pocket-id/pocket-id/backend/internal/version"
 )
 
 // maxTelemetryBodySize caps the size of a browser telemetry payload we're willing to forward.
@@ -42,9 +47,24 @@ func FrontendTracingEnabled() bool {
 }
 
 func (tc *telemetryController) forwardTraces(c *gin.Context) {
-	body := http.MaxBytesReader(c.Writer, c.Request.Body, maxTelemetryBodySize)
+	// Read the payload, whose size is capped
+	payload, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, maxTelemetryBodySize))
+	if err != nil {
+		_ = c.Error(fmt.Errorf("failed to read telemetry payload: %w", err))
+		c.Status(http.StatusBadRequest)
+		return
+	}
 
-	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, tc.targetURL, body)
+	// The browser does not know which version it runs, so its spans get the version of this build
+	payload, err = withServiceVersion(payload, version.Current)
+	if err != nil {
+		_ = c.Error(fmt.Errorf("invalid telemetry payload: %w", err))
+		c.Status(http.StatusBadRequest)
+		return
+	}
+
+	// Forward the payload to the collector
+	req, err := http.NewRequestWithContext(c.Request.Context(), http.MethodPost, tc.targetURL, bytes.NewReader(payload))
 	if err != nil {
 		_ = c.Error(fmt.Errorf("failed to build telemetry forward request: %w", err))
 		c.Status(http.StatusBadGateway)
@@ -62,6 +82,69 @@ func (tc *telemetryController) forwardTraces(c *gin.Context) {
 	_, _ = io.Copy(io.Discard, resp.Body)
 
 	c.Status(resp.StatusCode)
+}
+
+// withServiceVersion sets the service.version resource attribute of every batch of spans in an OTLP/HTTP JSON payload, replacing one the payload carries
+// Every other value is kept as it was sent
+func withServiceVersion(payload []byte, serviceVersion string) ([]byte, error) {
+	// Decode only the levels down to the resource attributes, so the spans pass through untouched
+	var request map[string]json.RawMessage
+	err := json.Unmarshal(payload, &request)
+	if err != nil {
+		return nil, err
+	}
+	var batches []map[string]json.RawMessage
+	err = unmarshalIfSet(request["resourceSpans"], &batches)
+	if err != nil {
+		return nil, err
+	}
+
+	versionAttribute, err := json.Marshal(map[string]any{"key": "service.version", "value": map[string]string{"stringValue": serviceVersion}})
+	if err != nil {
+		return nil, err
+	}
+	for _, batch := range batches {
+		// Swap the batch's service.version attribute for the one of this build
+		resource := map[string]json.RawMessage{}
+		err = unmarshalIfSet(batch["resource"], &resource)
+		if err != nil {
+			return nil, err
+		}
+		var attributes []json.RawMessage
+		err = unmarshalIfSet(resource["attributes"], &attributes)
+		if err != nil {
+			return nil, err
+		}
+		attributes = slices.DeleteFunc(attributes, func(attribute json.RawMessage) bool {
+			var keyValue struct {
+				Key string `json:"key"`
+			}
+			return json.Unmarshal(attribute, &keyValue) == nil && keyValue.Key == "service.version"
+		})
+
+		// Encode the levels again
+		resource["attributes"], err = json.Marshal(append(attributes, versionAttribute))
+		if err != nil {
+			return nil, err
+		}
+		batch["resource"], err = json.Marshal(resource)
+		if err != nil {
+			return nil, err
+		}
+	}
+	request["resourceSpans"], err = json.Marshal(batches)
+	if err != nil {
+		return nil, err
+	}
+	return json.Marshal(request)
+}
+
+// unmarshalIfSet decodes raw into v unless raw is missing, which leaves v as it is
+func unmarshalIfSet(raw json.RawMessage, v any) error {
+	if raw == nil {
+		return nil
+	}
+	return json.Unmarshal(raw, v)
 }
 
 // otlpTracesEndpoint derives the collector's OTLP/HTTP traces URL from the standard OpenTelemetry environment variables.

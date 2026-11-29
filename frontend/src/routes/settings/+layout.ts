@@ -12,11 +12,10 @@ export const load: LayoutLoad = async ({ url, depends, parent }) => {
 	const versionService = new VersionService();
 	const webauthnService = new WebAuthnService();
 
-	const currentVersion = versionService.getCurrentVersion();
-
 	const { user } = await parent();
 
-	const [newestVersion, warnings, passkeys, features] = await Promise.all([
+	const [currentVersion, newestVersion, warnings, passkeys, features] = await Promise.all([
+		versionService.getCurrentVersion(),
 		versionService.getNewestVersion().catch(() => null),
 		// Only admins may read the warnings, and a failed check shows none
 		user?.isAdmin ? new WarningService().list().catch(() => []) : [],
@@ -26,15 +25,15 @@ export const load: LayoutLoad = async ({ url, depends, parent }) => {
 
 	// If newestVersion is empty, it means the check is disabled or failed.
 	// In this case, we assume the version is up to date.
-	// Next builds (e.g. "v2.19.1-next") are built ahead of the latest release, so they never need an update.
+	// Only release builds (e.g. "2.19.1") can need an update, since next builds (e.g. "v2.19.1-next") are built ahead of the latest release and other builds carry their commit.
 	const isUpToDate =
 		newestVersion === null ||
 		newestVersion === '' ||
 		newestVersion === currentVersion ||
-		currentVersion.endsWith('-next');
+		!/^\d+\.\d+\.\d+$/.test(currentVersion);
 
 	const versionInformation: AppVersionInformation = {
-		currentVersion: versionService.getCurrentVersion(),
+		currentVersion,
 		newestVersion,
 		isUpToDate
 	};

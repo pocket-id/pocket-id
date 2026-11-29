@@ -1,4 +1,3 @@
-import { version as currentVersion } from '$app/env';
 import APIService from './api-service';
 
 export default class VersionService extends APIService {
@@ -9,5 +8,8 @@ export default class VersionService extends APIService {
 		return response.latestVersion;
 	};
 
-	getCurrentVersion = () => currentVersion;
+	getCurrentVersion = async () => {
+		const response = await this.api.get('/version/current').then((res) => res.data);
+		return response.currentVersion as string;
+	};
 }

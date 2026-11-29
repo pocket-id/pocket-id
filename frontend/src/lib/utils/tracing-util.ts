@@ -9,7 +9,7 @@
 // The OpenTelemetry libraries are heavy, so they are only pulled in via dynamic `import()` once tracing is
 // enabled (see `setTracingEnabled`). When tracing is disabled they are never loaded and stay out of the main app bundle.
 
-import { browser, version } from '$app/env';
+import { browser } from '$app/env';
 import { page } from '$app/state';
 // Type-only imports are erased at build time, so they don't pull the OpenTelemetry libraries into the bundle.
 import type { Context, Span } from '@opentelemetry/api';
@@ -69,7 +69,7 @@ async function loadAndRegister(): Promise<void> {
 			{ OTLPTraceExporter },
 			{ resourceFromAttributes },
 			{ BatchSpanProcessor, WebTracerProvider },
-			{ ATTR_SERVICE_NAME, ATTR_SERVICE_VERSION }
+			{ ATTR_SERVICE_NAME }
 		] = await Promise.all([
 			import('@opentelemetry/api'),
 			import('@opentelemetry/exporter-trace-otlp-http'),
@@ -80,8 +80,8 @@ async function loadAndRegister(): Promise<void> {
 
 		const provider = new WebTracerProvider({
 			resource: resourceFromAttributes({
-				[ATTR_SERVICE_NAME]: TRACER_NAME,
-				[ATTR_SERVICE_VERSION]: version
+				// The backend sets the service version when it forwards the spans, since only it knows the version
+				[ATTR_SERVICE_NAME]: TRACER_NAME
 			}),
 			spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: EXPORTER_URL }))]
 		});
