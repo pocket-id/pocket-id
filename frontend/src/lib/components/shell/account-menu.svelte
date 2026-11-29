@@ -29,6 +29,8 @@
 	let jumping = $state(false);
 	let mcpServerOpen = $state(false);
 
+	const name = $derived($userStore?.displayName || $userStore?.username);
+
 	const appearanceLabels = { light: m.light(), dark: m.dark(), system: m.system() };
 </script>
 
@@ -73,7 +75,7 @@
 									<Avatar.Fallback>{$userStore.firstName?.[0]}</Avatar.Fallback>
 								</Avatar.Root>
 								{#if variant === 'row'}
-									<span class="min-w-0 truncate">{$userStore.displayName}</span>
+									<span class="min-w-0 truncate">{name}</span>
 								{/if}
 							</button>
 						{/snippet}
@@ -81,9 +83,7 @@
 				{/snippet}
 			</Tooltip.Trigger>
 			<Tooltip.Content side="right">
-				{$userStore.displayName}{#if version}<span class="text-inverse-muted">
-						· {version}</span
-					>{/if}
+				{name}{#if version}<span class="text-inverse-muted"> · {version}</span>{/if}
 			</Tooltip.Content>
 		</Tooltip.Root>
 
@@ -99,7 +99,7 @@
 					<Avatar.Fallback>{$userStore.firstName?.[0]}</Avatar.Fallback>
 				</Avatar.Root>
 				<div class="flex min-w-0 flex-col">
-					<span class="truncate text-[13px] font-medium">{$userStore.displayName}</span>
+					<span class="truncate text-[13px] font-medium">{name}</span>
 					<span class="text-fg-muted truncate text-xs">{$userStore.email}</span>
 				</div>
 			</div>
