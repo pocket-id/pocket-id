@@ -24,12 +24,14 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/geolite"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/middleware"
-	"github.com/stretchr/testify/require"
 )
 
 func TestCloudflareLocationMiddlewareOnlyWhenEnabled(t *testing.T) {
@@ -314,7 +316,7 @@ func TestHeadResponsesHaveNoBodyAndKeepConnectionOpen(t *testing.T) {
 		c.String(http.StatusOK, "users")
 	})
 
-	server := httptest.NewServer(newHTTPServer(router, nil).Handler)
+	server := httptest.NewServer(headAsGet(router))
 	t.Cleanup(server.Close)
 
 	// The path with the trailing slash is answered by Gin's redirect, which doesn't run any middleware
@@ -436,4 +438,18 @@ func certProviderHasSerial(provider *tlsCertProvider, serial int64) bool {
 
 	parsedCert, err := x509.ParseCertificate(cert.Certificate[0])
 	return err == nil && parsedCert.SerialNumber.Cmp(big.NewInt(serial)) == 0
+}
+
+// While Pocket ID starts, a liveness probe must pass so it isn't restarted in the middle of a migration, and nothing else may look ready
+func TestStartingHandler(t *testing.T) {
+	livez := httptest.NewRecorder()
+	startingHandler(livez, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/livez", nil))
+	assert.Equal(t, http.StatusNoContent, livez.Code)
+
+	for _, path := range []string{"/healthz", "/api/users/me", "/"} {
+		res := httptest.NewRecorder()
+		startingHandler(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil))
+		assert.Equal(t, http.StatusServiceUnavailable, res.Code, path)
+		assert.Equal(t, "5", res.Header().Get("Retry-After"), path)
+	}
 }

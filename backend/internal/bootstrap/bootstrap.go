@@ -36,6 +36,13 @@ func Bootstrap(ctx context.Context) error {
 
 	slog.InfoContext(ctx, "Pocket ID is starting", slog.String("version", version.Current))
 
+	// Answer HTTP requests right away, so a liveness probe passes while the database is migrated
+	server, err := startServer(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to start the HTTP server: %w", err)
+	}
+	defer server.close()
+
 	outboundClients, err := outbound.New(&common.EnvConfig)
 	if err != nil {
 		return fmt.Errorf("failed to initialize outbound HTTP clients: %w", err)
@@ -114,7 +121,9 @@ func Bootstrap(ctx context.Context) error {
 	}
 
 	// Run the actor host as a background service and get a "ready" signal that other services can wait on
-	actorsRun, actorsReady := actorsRunServiceFn(actors)
+	// It stops only after the router, which still serves requests while it drains
+	routerStopped := make(chan struct{})
+	actorsRun, actorsReady := actorsRunServiceFn(actors, routerStopped)
 	services = append(services, actorsRun)
 
 	// Create all services
@@ -132,13 +141,17 @@ func Bootstrap(ctx context.Context) error {
 	// Init the router
 	// The rate-limit middleware invokes the actor host with each request's own context, so the setup context is intentionally not threaded through the router
 	//nolint:contextcheck
-	router, err := initRouter(svc, rateLimitServices)
+	router, err := initRouter(svc, rateLimitServices, server)
 	if err != nil {
 		return fmt.Errorf("failed to initialize router: %w", err)
 	}
 
 	// The router must wait on the actor host being ready, since the rate-limit middleware invokes actors
-	services = append(services, actorsReady.Await(router))
+	routerRun := actorsReady.Await(router)
+	services = append(services, func(ctx context.Context) error {
+		defer close(routerStopped)
+		return routerRun(ctx)
+	})
 
 	// Run all background services
 	// This call blocks until the context is canceled
@@ -156,9 +169,20 @@ func Bootstrap(ctx context.Context) error {
 }
 
 // actorsRunServiceFn wraps the actor host's Run method in a background service and returns a "ready" signal that other services can wait on
-func actorsRunServiceFn(actors francishost.Host) (servicerunner.Service, *servicerunner.Ready) {
+// The host keeps running until stop is closed instead of stopping with the other services, so the requests served until then can still use it
+func actorsRunServiceFn(actors francishost.Host, stop <-chan struct{}) (servicerunner.Service, *servicerunner.Ready) {
 	actorsReady := servicerunner.NewReady()
-	fn := func(ctx context.Context) error {
+	fn := func(parentCtx context.Context) error {
+		ctx, cancel := context.WithCancel(context.WithoutCancel(parentCtx))
+		defer cancel()
+		go func() {
+			select {
+			case <-stop:
+				cancel()
+			case <-ctx.Done():
+			}
+		}()
+
 		runErrCh := make(chan error, 1)
 		go func() {
 			runErrCh <- actors.Run(ctx)
@@ -173,14 +197,22 @@ func actorsRunServiceFn(actors francishost.Host) (servicerunner.Service, *servic
 			// Run returned with an error
 			return runErr
 		case <-ctx.Done():
-			// Context canceled
-			return ctx.Err()
+			// Stopped before it became ready, which Run still has to wind down before the database closes
+			err := <-runErrCh
+			if errors.Is(err, context.Canceled) {
+				return nil
+			}
+			return err
 		}
 
 		// Now the actor host is running
 		// This goroutine must stay up until the actor host returns
-		// Here, context cancellation will surface through this channel too
-		return <-runErrCh
+		// Here, a stop will surface through this channel too, as a cancellation that isn't an error
+		err := <-runErrCh
+		if ctx.Err() != nil && errors.Is(err, context.Canceled) {
+			return nil
+		}
+		return err
 	}
 
 	return fn, actorsReady

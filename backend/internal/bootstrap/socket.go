@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"net"
 	"os"
+	"path/filepath"
 	"strconv"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -17,6 +18,12 @@ type socket struct {
 func unixSocket() (*socket, error) {
 	addr := common.EnvConfig.UnixSocket
 	os.Remove(addr) // remove dangling the socket file to avoid file-exist error
+
+	// The socket may live in the data folder, which a first start creates only after the server listens
+	err := os.MkdirAll(filepath.Dir(addr), 0700)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create the folder of the UNIX socket: %w", err)
+	}
 
 	listener, err := net.Listen("unix", addr) //nolint:noctx
 	if err != nil {

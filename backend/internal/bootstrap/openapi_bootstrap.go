@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"sync/atomic"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/pocket-id/pocket-id/backend/internal/api"
@@ -71,7 +73,7 @@ func routeTable() (*gin.Engine, *authz.Middleware, error) {
 
 	engine := gin.New()
 	auth := middleware.NewAuthorization(nil, nil, nil, nil, nil)
-	if err := registerRoutes(engine, svc, auth, nil); err != nil {
+	if err := registerRoutes(engine, svc, auth, nil, new(atomic.Bool)); err != nil {
 		return nil, nil, err
 	}
 	return engine, auth, nil

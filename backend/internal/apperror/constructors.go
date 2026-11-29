@@ -205,6 +205,10 @@ func OidcClientIDNotMatching() *Error {
 	return New(CodeOidcClientIDNotMatching, http.StatusBadRequest, "Client ID in request doesn't match client ID in token")
 }
 
+func ShuttingDown() *Error {
+	return New(CodeShuttingDown, http.StatusServiceUnavailable, "Pocket ID is shutting down")
+}
+
 func UIConfigDisabled() *Error {
 	return New(CodeUIConfigDisabled, http.StatusForbidden, "The configuration can't be changed since the UI configuration is disabled")
 }

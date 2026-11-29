@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/fsnotify/fsnotify"
@@ -25,6 +26,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/frontend"
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
@@ -43,35 +45,54 @@ type testModule interface {
 // newTestModule is set by builds for the end-to-end tests
 var newTestModule func(db *gorm.DB, svc *services) (testModule, error)
 
-func initRouter(svc *services, rateLimitServices map[string]*ratelimit.RateLimitService) (servicerunner.Service, error) {
+const (
+	// drainDelay is how long a replica in high-availability mode keeps serving after it was told to stop, while load balancers notice it is going away and route requests to the other replicas
+	drainDelay = 5 * time.Second
+	// requestGracePeriod is how long the requests still running when the server stops may take before their context is canceled
+	requestGracePeriod = 2 * time.Second
+)
+
+func initRouter(svc *services, rateLimitServices map[string]*ratelimit.RateLimitService, server *serverConfig) (servicerunner.Service, error) {
 	r, err := initEngine()
 	if err != nil {
 		return nil, err
 	}
 	auth := middleware.NewAuthorization(svc.apiKeyModule, svc.oidcModule, svc.usersModule, svc.sessionModule, svc.appConfigService)
-	err = registerRoutes(r, svc, auth, rateLimitServices)
+	err = registerRoutes(r, svc, auth, rateLimitServices, &server.draining)
 	if err != nil {
 		return nil, err
 	}
 
-	serverConfig, err := initServer(r)
-	if err != nil {
-		return nil, err
-	}
-
+	router := headAsGet(r)
 	runFn := func(ctx context.Context) error {
-		return runServer(ctx, serverConfig)
+		return runServer(ctx, server, router)
 	}
 
 	return runFn, nil
 }
 
+// serverConfig is the HTTP server, which answers from the moment Pocket ID starts, first with startingHandler and then with the router
 type serverConfig struct {
 	addr         string
 	certProvider *tlsCertProvider
+	certWatcher  *fsnotify.Watcher
 	listener     net.Listener
 	server       *http.Server
 	tlsConfig    *tls.Config
+	handler      atomic.Pointer[http.Handler]
+	// draining is set once Pocket ID was told to stop, which /healthz reports so load balancers stop routing requests here
+	draining atomic.Bool
+	// stopRequested ends when Pocket ID is told to stop, as opposed to stopping because a service failed
+	stopRequested context.Context
+	// cancelRequests cancels the context of every request, so the ones still running at shutdown, such as long polls, return
+	cancelRequests context.CancelFunc
+}
+
+// close stops the server and the certificate watcher, which Bootstrap does whichever way it returns
+func (config *serverConfig) close() {
+	config.cancelRequests()
+	_ = config.server.Close()
+	closeCertWatcher(config.certWatcher)
 }
 
 func initEngine() (*gin.Engine, error) {
@@ -156,7 +177,7 @@ func registerTools(t *mcp.Tools, svc *services) {
 	svc.auditLogsModule.RegisterTools(t)
 }
 
-func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLimitServices map[string]*ratelimit.RateLimitService) error {
+func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLimitServices map[string]*ratelimit.RateLimitService, draining *atomic.Bool) error {
 
 	err := frontend.RegisterFrontend(r, svc.userSignUpModule.IsInitialAdminSetupCompleted)
 	if errors.Is(err, frontend.ErrFrontendNotIncluded) {
@@ -219,9 +240,19 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 	}
 
 	// These are not rate-limited.
-	auth.Router(r.Group("/")).GET("/healthz", authz.Public, httpserver.NoContent(func(*gin.Context) error { return nil }),
+	auth.Router(r.Group("/")).GET("/healthz", authz.Public, httpserver.NoContent(func(*gin.Context) error {
+		if draining.Load() {
+			return apperror.ShuttingDown()
+		}
+		return nil
+	}),
 		option.Summary("Responds to healthchecks"),
-		option.Description("Responds with a successful status code to healthcheck requests"),
+		option.Description("Responds with a successful status code while Pocket ID serves requests, and with 503 once it shuts down"),
+		option.Tags("Health"),
+	)
+	auth.Router(r.Group("/")).GET("/livez", authz.Public, httpserver.NoContent(func(*gin.Context) error { return nil }),
+		option.Summary("Responds to liveness checks"),
+		option.Description("Responds with a successful status code as long as the process runs, also while Pocket ID starts, which can include a long database migration, and while it shuts down"),
 		option.Tags("Health"),
 	)
 
@@ -232,7 +263,9 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 	return nil
 }
 
-func initServer(r *gin.Engine) (*serverConfig, error) {
+// startServer starts answering HTTP requests with startingHandler, until runServer hands them to the router
+// With systemd socket activation, requests wait in the socket instead until the router is ready, since systemd only starts Pocket ID for a request
+func startServer(ctx context.Context) (*serverConfig, error) {
 	protocols, tlsConfig, certProvider, err := initServerProtocols()
 	if err != nil {
 		return nil, err
@@ -266,9 +299,37 @@ func initServer(r *gin.Engine) (*serverConfig, error) {
 		}
 	}
 
-	server := newHTTPServer(r, protocols)
+	// Watch the certificate from the start, so one replaced during a long migration is picked up
+	certWatcher, err := startCertWatcher(ctx, certProvider)
+	if err != nil {
+		_ = listener.Close()
+		return nil, err
+	}
 
-	return &serverConfig{addr, certProvider, listener, server, tlsConfig}, nil
+	config := &serverConfig{addr: addr, certProvider: certProvider, certWatcher: certWatcher, listener: listener, tlsConfig: tlsConfig, stopRequested: ctx}
+	starting := http.Handler(http.HandlerFunc(startingHandler))
+	config.handler.Store(&starting)
+	requestsCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))
+	config.cancelRequests = cancelRequests
+	config.server = newHTTPServer(protocols, config, requestsCtx)
+
+	slog.Info("Server listening", slog.String("addr", config.addr), slog.Bool("tls", config.tlsConfig != nil))
+	if !common.EnvConfig.SystemdSocket {
+		startHTTPServer(config)
+	}
+
+	return config, nil
+}
+
+// startingHandler answers while Pocket ID starts
+// It reports the process as alive, so a liveness probe doesn't restart it in the middle of a long database migration, and turns away everything else
+func startingHandler(w http.ResponseWriter, req *http.Request) {
+	if req.URL.Path == "/livez" {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	w.Header().Set("Retry-After", "5")
+	http.Error(w, "Pocket ID is starting", http.StatusServiceUnavailable)
 }
 
 func initServerProtocols() (*http.Protocols, *tls.Config, *tlsCertProvider, error) {
@@ -303,43 +364,54 @@ func initServerProtocols() (*http.Protocols, *tls.Config, *tlsCertProvider, erro
 	return protocols, tlsConfig, certProvider, nil
 }
 
-func newHTTPServer(r *gin.Engine, protocols *http.Protocols) *http.Server {
+func newHTTPServer(protocols *http.Protocols, config *serverConfig, requestsCtx context.Context) *http.Server {
 	return &http.Server{
 		// Some request headers, such as Content-Type, cost a multiple of their size to parse
 		MaxHeaderBytes:    64 << 10,
 		ReadHeaderTimeout: 10 * time.Second,
 		Protocols:         protocols,
+		BaseContext: func(net.Listener) context.Context {
+			return requestsCtx
+		},
 		Handler: http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
-			// HEAD requests don't get matched by Gin routes, so we convert them to GET
-			// middleware.HeadMiddleware will convert them back to HEAD later
-			if req.Method == http.MethodHead {
-				ctx := context.WithValue(req.Context(), middleware.IsHeadRequestCtxKey{}, true)
-				req = req.WithContext(ctx)
-				req.Method = http.MethodGet
-			}
-
-			r.ServeHTTP(w, req)
+			(*config.handler.Load()).ServeHTTP(w, req)
 		}),
 	}
 }
 
-func runServer(ctx context.Context, config *serverConfig) error {
-	slog.Info("Server listening", slog.String("addr", config.addr), slog.Bool("tls", config.tlsConfig != nil))
+// headAsGet converts HEAD requests to GET, since Gin routes don't match them, and middleware.HeadMiddleware converts them back later
+func headAsGet(r *gin.Engine) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, req *http.Request) {
+		if req.Method == http.MethodHead {
+			ctx := context.WithValue(req.Context(), middleware.IsHeadRequestCtxKey{}, true)
+			req = req.WithContext(ctx)
+			req.Method = http.MethodGet
+		}
 
-	certWatcher, err := startCertWatcher(ctx, config.certProvider)
-	if err != nil {
-		return err
+		r.ServeHTTP(w, req)
+	})
+}
+
+// runServer hands the requests to the router, and drains and stops the server once ctx is canceled
+func runServer(ctx context.Context, config *serverConfig, router http.Handler) error {
+	config.handler.Store(&router)
+	if common.EnvConfig.SystemdSocket {
+		startHTTPServer(config)
 	}
-	defer closeCertWatcher(certWatcher)
-
-	startHTTPServer(config)
 	notifySystemdReady()
 
 	<-ctx.Done()
 
+	// Keep serving while load balancers notice from /healthz that this replica goes away, so the requests they still route here don't fail
+	// A replica that runs alone has nowhere else to send them, and one stopping because a service failed shouldn't keep serving with it
+	if common.EnvConfig.HAEnabled && config.stopRequested.Err() != nil {
+		config.draining.Store(true)
+		time.Sleep(drainDelay)
+	}
+
 	// We do not pass the context because it's already been canceled
 	//nolint:contextcheck
-	return shutdownServer(config.server)
+	return shutdownServer(config)
 }
 
 func startCertWatcher(ctx context.Context, certProvider *tlsCertProvider) (*fsnotify.Watcher, error) {
@@ -401,13 +473,15 @@ func notifySystemdReady() {
 	}
 }
 
-func shutdownServer(srv *http.Server) error {
+// shutdownServer stops accepting requests and gives the ones in flight a moment to finish, then cancels the rest, such as long polls, so they return
+// Shutdown waits for their background work afterwards, see Bootstrap
+func shutdownServer(config *serverConfig) error {
 	// Note we use the background context here as ctx has been canceled already
-	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), 5*time.Second)
-	shutdownErr := srv.Shutdown(shutdownCtx) //nolint:contextcheck
+	shutdownCtx, shutdownCancel := context.WithTimeout(context.Background(), requestGracePeriod)
+	shutdownErr := config.server.Shutdown(shutdownCtx) //nolint:contextcheck
 	shutdownCancel()
-	if shutdownErr != nil {
-		// Log the error only (could be context canceled)
+	config.cancelRequests()
+	if shutdownErr != nil && !errors.Is(shutdownErr, context.DeadlineExceeded) {
 		slog.Warn("App server shutdown error", "error", shutdownErr)
 	}
 
@@ -425,6 +499,8 @@ func initLogger(r *gin.Engine) {
 		"GET /fonts",
 		"GET /healthz",
 		"HEAD /healthz",
+		"GET /livez",
+		"HEAD /livez",
 	}
 
 	r.Use(sloggin.SetLogger(
@@ -439,9 +515,11 @@ func initLogger(r *gin.Engine) {
 		}),
 		sloggin.WithContext(enrichRequestLog),
 		// Skip logging for certain paths to reduce noise in the logs
-		// Server errors are always logged because the request log is their only record
+		// Server errors are always logged because the request log is their only record, except /healthz answering 503 on purpose while Pocket ID shuts down
 		sloggin.WithSkipper(func(c *gin.Context) bool {
-			if c.Writer.Status() >= http.StatusInternalServerError {
+			status := c.Writer.Status()
+			draining := status == http.StatusServiceUnavailable && c.Request.URL.Path == "/healthz"
+			if status >= http.StatusInternalServerError && !draining {
 				return false
 			}
 			for _, prefix := range loggerSkipPathsPrefix {

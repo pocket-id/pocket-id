@@ -84,6 +84,7 @@ const (
 	CodeOidcPARRequired                   Code = "oidc_par_required"
 	CodeDocsUnavailable                   Code = "docs_unavailable"
 	CodeOidcClientDisabled                Code = "oidc_client_disabled"
+	CodeShuttingDown                      Code = "shutting_down"
 )
 
 // FieldError describes one safe, client-actionable validation failure
