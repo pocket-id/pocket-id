@@ -188,7 +188,7 @@ func actorsRunServiceFn(actors francishost.Host) (servicerunner.Service, *servic
 
 func InitStorage(ctx context.Context, db *gorm.DB) (fileStorage storage.FileStorage, err error) {
 	switch common.EnvConfig.FileBackend {
-	case storage.TypeFileSystem:
+	case storage.TypeFileSystem, storage.SharedFileSystem:
 		fileStorage, err = storage.NewFilesystemStorage(common.EnvConfig.UploadPath)
 	case storage.TypeDatabase:
 		fileStorage, err = storage.NewDatabaseStorage(db)

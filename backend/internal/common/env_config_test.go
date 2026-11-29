@@ -776,16 +776,40 @@ func TestHAConfig(t *testing.T) {
 		EnvConfig = defaultConfig()
 		t.Setenv("HA_ENABLED", "true")
 		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("FILE_BACKEND", "database")
 		t.Setenv("CLUSTER_ADDRESS", "10.0.0.5")
 
 		err := parseAndValidateEnvConfig(t)
 		require.NoError(t, err)
 	})
 
+	t.Run("rejects files stored on the disk of each replica", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("HA_ENABLED", "true")
+		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("CLUSTER_ADDRESS", "10.0.0.5")
+
+		err := parseAndValidateEnvConfig(t)
+		require.ErrorContains(t, err, "FILE_BACKEND=filesystem can't be used with HA_ENABLED")
+	})
+
+	t.Run("accepts files stored on a folder every replica mounts", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("HA_ENABLED", "true")
+		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("CLUSTER_ADDRESS", "10.0.0.5")
+		t.Setenv("FILE_BACKEND", "shared-filesystem")
+
+		err := parseAndValidateEnvConfig(t)
+		require.NoError(t, err)
+		assert.Equal(t, defaultFsUploadPath, EnvConfig.UploadPath)
+	})
+
 	t.Run("rejects a loopback cluster address", func(t *testing.T) {
 		EnvConfig = defaultConfig()
 		t.Setenv("HA_ENABLED", "true")
 		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("FILE_BACKEND", "database")
 		t.Setenv("CLUSTER_ADDRESS", "127.0.0.1")
 
 		err := parseAndValidateEnvConfig(t)
@@ -797,6 +821,7 @@ func TestHAConfig(t *testing.T) {
 		EnvConfig = defaultConfig()
 		t.Setenv("HA_ENABLED", "true")
 		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("FILE_BACKEND", "database")
 
 		err := parseAndValidateEnvConfig(t)
 		require.NoError(t, err)
@@ -808,6 +833,7 @@ func TestHAConfig(t *testing.T) {
 		EnvConfig = defaultConfig()
 		t.Setenv("HA_ENABLED", "true")
 		t.Setenv("DB_CONNECTION_STRING", "postgres://localhost/db")
+		t.Setenv("FILE_BACKEND", "database")
 
 		err := parseAndValidateEnvConfig(t)
 		require.ErrorContains(t, err, "this machine has several (10.0.0.5, 172.17.0.1): set CLUSTER_ADDRESS to one of them")

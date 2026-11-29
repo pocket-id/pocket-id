@@ -578,13 +578,17 @@ func validateFileBackend(config *EnvConfigSchema) error {
 	switch config.FileBackend {
 	case "s3", "database":
 		return nil
-	case "", "filesystem":
+	case "", "filesystem", "shared-filesystem":
+		// Every replica would keep the files uploaded to it on its own disk, unless the operator vouches that they all mount the same folder
+		if config.HAEnabled && config.FileBackend != "shared-filesystem" {
+			return errors.New("FILE_BACKEND=filesystem can't be used with HA_ENABLED, because each replica stores uploads on its own disk; use 's3', 'database', or 'shared-filesystem' if every replica mounts the same UPLOAD_PATH, such as a ReadWriteMany volume")
+		}
 		if config.UploadPath == "" {
 			config.UploadPath = defaultFsUploadPath
 		}
 		return nil
 	default:
-		return errors.New("invalid FILE_BACKEND value. Must be 'filesystem', 'database', or 's3'")
+		return errors.New("invalid FILE_BACKEND value. Must be 'filesystem', 'shared-filesystem', 'database', or 's3'")
 	}
 }
 

@@ -12,6 +12,9 @@ var (
 	TypeS3         = "s3"
 )
 
+// SharedFileSystem is the FILE_BACKEND value for filesystem storage in a folder every replica mounts, such as a ReadWriteMany volume, which high-availability mode accepts
+const SharedFileSystem = "shared-filesystem"
+
 type ObjectInfo struct {
 	Path    string
 	Size    int64
