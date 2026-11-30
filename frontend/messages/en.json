@@ -373,6 +373,7 @@
 	"activity": "Activity",
 	"configuration": "Configuration",
 	"main": "Main",
+	"menu": "Menu",
 	"update_available": "Update available",
 	"collapse_sidebar": "Collapse sidebar",
 	"expand_sidebar": "Expand sidebar",

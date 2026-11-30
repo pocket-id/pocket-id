@@ -112,7 +112,7 @@
 			<main
 				bind:this={mainEl}
 				class={cn(
-					'settings-content mx-auto flex w-full flex-col gap-4 px-4 pt-6 pb-[calc(var(--clear-end-phone)+env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 sm:pb-20 xl:px-10',
+					'settings-content mx-auto flex w-full flex-col gap-4 px-4 pt-6 pb-[calc(--spacing(20)+env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 xl:px-10',
 					!listPage && 'max-w-[calc(var(--col-content)+5rem)]'
 				)}
 			>

@@ -19,7 +19,7 @@ export type NavItem = {
 };
 export type NavGroup = { label: string; items: NavItem[] };
 
-// The sidebar, the rail and the phone bar share these destinations
+// The sidebar, the rail and the phone drawer share these destinations
 export function navGroups({
 	isAdmin,
 	verificationPending,

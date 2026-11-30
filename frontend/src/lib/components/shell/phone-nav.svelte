@@ -1,18 +1,18 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/logo.svelte';
-	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
+	import * as UiDialog from '@pocket-id/ui/dialog';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { commandPalette } from '#lib/stores/command-palette-store.svelte.ts';
 	import { cn } from '@pocket-id/ui/utils';
-	import Check from '~icons/solar/check-linear';
+	import { Dialog } from 'bits-ui';
+	import CloseIcon from '~icons/solar/close-linear';
+	import MenuIcon from '~icons/solar/hamburger-menu-linear';
 	import CircleChevronUp from '~icons/solar/round-alt-arrow-up-linear';
-	import Ellipsis from '~icons/solar/menu-dots-bold';
 	import Search from '~icons/solar/magnifier-linear';
 	import AccountMenu from './account-menu.svelte';
-	import { activeHref, type NavGroup, type NavItem } from './nav-items.ts';
+	import { activeHref, type NavGroup } from './nav-items.ts';
 
 	let {
 		groups,
@@ -20,120 +20,111 @@
 		newestVersion
 	}: { groups: NavGroup[]; version: string; newestVersion: string | null } = $props();
 
+	let open = $state(false);
 	const current = $derived(activeHref(groups, page.url.pathname));
-	const [accountGroup, ...moreGroups] = $derived(groups);
-	const moreActive = $derived(moreGroups.some((g) => g.items.some((i) => i.href === current)));
-	let jumping = $state(false);
 
-	function jump(href: string) {
-		jumping = true;
-		goto(href);
-	}
+	const ICON_BUTTON =
+		'text-fg-muted hover:bg-fill-hover hover:text-fg focus-visible:outline-ring grid size-9 shrink-0 place-items-center rounded-sm outline-offset-[-2px] focus-visible:outline-2';
 </script>
 
-<header
-	data-slot="phone-top-bar"
-	class="bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center justify-between gap-3 px-4 [view-transition-name:phone-top-bar] sm:hidden"
->
-	<a
-		href="/"
-		class="focus-visible:outline-ring flex min-w-0 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
+<Dialog.Root bind:open>
+	<header
+		data-slot="phone-top-bar"
+		class="bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center gap-2 pr-4 pl-2 [view-transition-name:phone-top-bar] sm:hidden"
 	>
-		<Logo class="size-6 shrink-0" />
-		<span class="text-heading truncate">{$appConfigStore.appName}</span>
-	</a>
-	<AccountMenu variant="avatar" />
-</header>
-
-<nav
-	data-slot="phone-nav"
-	aria-label={m.main()}
-	class="bg-surface-raised border-border shadow-overlay fixed right-[80px] bottom-[calc(12px+env(safe-area-inset-bottom))] left-3 z-(--z-nav) flex h-14 items-stretch rounded-lg border p-1 [view-transition-name:phone-nav] sm:hidden"
->
-	{#each accountGroup.items as item (item.href)}
-		{@render tab(item.href, item.label, item.icon, item.href === current)}
-	{/each}
-	{#if moreGroups.length}
-		<DropdownMenu.Root
-			onOpenChange={(open) => {
-				if (open) jumping = false;
-			}}
+		<Dialog.Trigger class={ICON_BUTTON} aria-label={m.menu()}>
+			<MenuIcon class="size-5" />
+		</Dialog.Trigger>
+		<a
+			href="/"
+			class="focus-visible:outline-ring flex min-w-0 flex-1 items-center gap-2 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2"
 		>
-			<DropdownMenu.Trigger
-				class={cn(
-					'focus-visible:outline-ring flex flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] leading-[14px] focus-visible:outline-2 focus-visible:-outline-offset-2 max-[359px]:flex-auto',
-					moreActive ? 'bg-fill-selected text-fg font-medium' : 'text-fg-muted'
-				)}
+			<Logo class="size-6 shrink-0" />
+			<span class="text-heading truncate">{$appConfigStore.appName}</span>
+		</a>
+		<AccountMenu variant="avatar" />
+	</header>
+
+	<Dialog.Portal>
+		<UiDialog.Overlay />
+		<Dialog.Content
+			class="bg-sidebar text-fg shadow-overlay transition-motion fixed inset-y-0 left-0 z-(--z-overlay) flex w-[min(320px,calc(100%-56px))] flex-col rounded-r-lg border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-(--dur-slow) outline-none data-closed:-translate-x-full data-closed:duration-(--dur-base) data-closed:ease-in starting:-translate-x-full"
+		>
+			<Dialog.Title class="sr-only">{m.main()}</Dialog.Title>
+			<div class="flex h-[52px] shrink-0 items-center gap-2 pr-2 pl-4">
+				<Logo class="size-6 shrink-0" />
+				<span class="text-heading min-w-0 flex-1 truncate">{$appConfigStore.appName}</span>
+				<Dialog.Close class={ICON_BUTTON} aria-label={m.close()}>
+					<CloseIcon class="size-5" />
+				</Dialog.Close>
+			</div>
+
+			<!-- Search hands over to the command palette, which takes the whole screen on a phone -->
+			<button
+				type="button"
+				aria-haspopup="dialog"
+				onclick={() => {
+					open = false;
+					commandPalette.open = true;
+				}}
+				class="bg-fill-muted text-fg-muted focus-visible:outline-ring mx-3 flex h-10 shrink-0 items-center gap-2.5 rounded-md px-3 text-sm outline-offset-[-2px] focus-visible:outline-2"
 			>
-				<Ellipsis class={cn('size-5', moreActive && 'text-primary-control')} />
-				{m.more()}
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content side="top" align="end" class="w-64" data-jumping={jumping || undefined}>
-				{#if newestVersion}
-					<DropdownMenu.Group>
-						<DropdownMenu.Item>
-							{#snippet child({ props })}
-								<a
-									{...props}
-									href="https://github.com/pocket-id/pocket-id/releases/latest"
-									target="_blank"
-									rel="noopener noreferrer"
-								>
-									<CircleChevronUp />
-									<span class="flex flex-col">
-										{m.update_available()}
-										<span class="text-fg-muted text-xs tabular-nums">Pocket ID {newestVersion}</span
-										>
-									</span>
-								</a>
-							{/snippet}
-						</DropdownMenu.Item>
-					</DropdownMenu.Group>
-				{/if}
-				{#each moreGroups as group (group.label)}
-					<DropdownMenu.Group>
-						<DropdownMenu.GroupHeading>{group.label}</DropdownMenu.GroupHeading>
+				<Search class="size-4" />
+				{m.search_or_jump_to()}
+			</button>
+
+			<nav
+				aria-label={m.main()}
+				class="scroll-fade-y flex min-h-0 flex-1 flex-col overflow-y-auto px-3 pt-2 pb-4"
+			>
+				{#each groups as group (group.label)}
+					<h2 class="text-fg-muted px-3 pt-4 pb-2 text-[13px] leading-[18px] font-semibold">
+						{group.label}
+					</h2>
+					<ul class="flex flex-col gap-0.5">
 						{#each group.items as item (item.href)}
-							<DropdownMenu.Item
-								onclick={() => jump(item.href)}
-								aria-current={item.href === current ? 'page' : undefined}
-							>
-								<item.icon />
-								<span class="flex-1">{item.label}</span>
-								{#if item.href === current}<Check class="text-primary-control" />{/if}
-							</DropdownMenu.Item>
+							{@const active = item.href === current}
+							<li>
+								<a
+									href={item.href}
+									aria-current={active ? 'page' : undefined}
+									onclick={() => (open = false)}
+									class={cn(
+										'focus-visible:outline-ring flex h-10 items-center gap-3 rounded-sm px-3 text-[15px] outline-offset-[-2px] transition-colors duration-(--dur-fast) focus-visible:outline-2',
+										active ? 'bg-fill-selected font-semibold' : 'hover:bg-fill-hover font-medium'
+									)}
+								>
+									<item.icon
+										class={cn('size-5 shrink-0', active ? 'text-primary-control' : 'text-fg-muted')}
+									/>
+									<span class="min-w-0 truncate">{item.label}</span>
+								</a>
+							</li>
 						{/each}
-					</DropdownMenu.Group>
+					</ul>
 				{/each}
-				{#if !newestVersion}
-					<p class="text-fg-muted px-1 py-1.5 text-xs tabular-nums">{version}</p>
+			</nav>
+
+			<div class="shrink-0 px-3 pt-2 pb-3 shadow-[inset_0_1px_0_var(--border)]">
+				{#if newestVersion}
+					<a
+						href="https://github.com/pocket-id/pocket-id/releases/latest"
+						target="_blank"
+						rel="noopener noreferrer"
+						class="hover:bg-fill-hover focus-visible:outline-ring flex h-12 items-center gap-3 rounded-sm px-3 text-sm outline-offset-[-2px] focus-visible:outline-2"
+					>
+						<CircleChevronUp class="size-5 shrink-0" />
+						<span class="flex min-w-0 flex-col">
+							{m.update_available()}
+							<span class="text-fg-muted truncate text-xs tabular-nums"
+								>Pocket ID {newestVersion}</span
+							>
+						</span>
+					</a>
+				{:else}
+					<p class="text-fg-muted px-3 py-1 text-xs tabular-nums">{version}</p>
 				{/if}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
-	{/if}
-</nav>
-
-<button
-	data-slot="phone-search"
-	type="button"
-	aria-label={m.search_or_jump_to()}
-	aria-haspopup="dialog"
-	onclick={() => (commandPalette.open = true)}
-	class="bg-surface-raised border-border shadow-overlay text-fg focus-visible:outline-ring fixed right-3 bottom-[calc(12px+env(safe-area-inset-bottom))] z-(--z-nav) grid size-14 place-items-center rounded-lg border [view-transition-name:phone-search] focus-visible:outline-2 focus-visible:-outline-offset-2 sm:hidden"
->
-	<Search class="size-5" />
-</button>
-
-{#snippet tab(href: string, label: string, Icon: NavItem['icon'], active: boolean)}
-	<a
-		{href}
-		aria-current={active ? 'page' : undefined}
-		class={cn(
-			'focus-visible:outline-ring flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-md text-[11px] leading-[14px] transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:-outline-offset-2 max-[359px]:flex-auto',
-			active ? 'bg-fill-selected text-fg font-medium' : 'text-fg-muted'
-		)}
-	>
-		<Icon class={cn('size-5', active && 'text-primary-control')} />
-		<span class="max-w-full truncate px-1">{label}</span>
-	</a>
-{/snippet}
+			</div>
+		</Dialog.Content>
+	</Dialog.Portal>
+</Dialog.Root>

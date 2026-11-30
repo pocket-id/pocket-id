@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { beforeNavigate } from '$app/navigation';
-	import { page } from '$app/state';
 	import { applyAppearance } from '#lib/components/appearance/appearance.svelte.ts';
 	import ConfirmDialog from '#lib/components/confirm-dialog/confirm-dialog.svelte';
 	import Error from '#lib/components/error.svelte';
@@ -36,11 +35,8 @@
 	setUiLabels({ close: m.close, optional: m.field_optional });
 	applyAppearance();
 
-	// Toasts sit above the phone bottom bar, and while the unsaved bar shows they rise above it too (its height plus 8px)
+	// While the unsaved bar shows, toasts rise above it (its height plus 8px)
 	const barOpen = $derived(unsavedChanges.hasChanges || !!unsavedChanges.status);
-	const phoneClearance = $derived(
-		barOpen ? 136 : page.url.pathname.startsWith('/settings') ? 76 : 16
-	);
 </script>
 
 {#if !appConfig}
@@ -52,7 +48,7 @@
 	theme={mode.current}
 	offset={barOpen ? { bottom: 80 } : undefined}
 	mobileOffset={{
-		bottom: `calc(${phoneClearance}px + env(safe-area-inset-bottom))`
+		bottom: `calc(${barOpen ? 80 : 16}px + env(safe-area-inset-bottom))`
 	}}
 />
 <NavigationProgress />

@@ -183,7 +183,7 @@
 	<div
 		bind:this={frame}
 		class={cn(
-			'fixed bottom-5 z-(--z-bar) flex max-sm:bottom-[calc(76px+env(safe-area-inset-bottom))]',
+			'fixed bottom-[calc(--spacing(5)+env(safe-area-inset-bottom))] z-(--z-bar) flex',
 			compact ? 'justify-end' : 'justify-center'
 		)}
 		style:left="{column?.left ?? 0}px"

@@ -8,7 +8,6 @@
 	--table-id-max: clamp(240px, 36vw, 440px);
 	--sidebar-w: 256px;
 	--rail-w: 60px;
-	--clear-end-phone: 148px;
 	/* The height of a shell bar that sticks to the top of the window, which a page's own sticky panels stay below */
 	--clear-top: 0px;
 }
@@ -53,11 +52,9 @@ html:has(.settings-content) {
 	view-transition-name: none;
 }
 
-/* The phone bars swap instantly and stay above the content, whose new snapshot is otherwise painted last because only the new page has its name */
+/* The phone top bar swaps instantly and stays above the content, whose new snapshot is otherwise painted last because only the new page has its name */
 /* The top bar layout's bands join them, because the old page's snapshot covers them where it was scrolled under the tabs */
 ::view-transition-group(phone-top-bar),
-::view-transition-group(phone-nav),
-::view-transition-group(phone-search),
 ::view-transition-group(top-bar-brand),
 ::view-transition-group(top-bar-tabs) {
 	z-index: 1;
@@ -107,7 +104,7 @@ html:has(.settings-content) {
 	animation: app-reveal-slide var(--dur-slow) var(--ease-out) backwards;
 }
 
-.app-reveal :is(.settings-content, [data-slot='phone-nav'], [data-slot='phone-search']) {
+.app-reveal .settings-content {
 	animation: app-reveal-rise var(--dur-slow) var(--ease-out) 40ms backwards;
 }
 
