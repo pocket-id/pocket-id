@@ -724,7 +724,6 @@
 	"auth_login_code": "Login code",
 	"auth_checking_code": "Checking code…",
 	"auth_code_did_not_work": "That code didn’t work. Check it and try again.",
-	"auth_spaces_and_dashes_are_ignored": "Spaces and dashes are ignored.",
 	"auth_check_your_email": "Check your email",
 	"auth_email_code_sent": "If <b>{email}</b> belongs to a {appName} account, we sent it a code.",
 	"auth_resend_code_in": "Resend code in {time}",

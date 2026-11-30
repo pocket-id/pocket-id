@@ -165,8 +165,6 @@
 					{m.auth_checking_code()}
 				{:else if error}
 					{error.message}
-				{:else if long}
-					{m.auth_spaces_and_dashes_are_ignored()}
 				{/if}
 			</CodeLine>
 			<div class="mt-6 flex flex-col items-center gap-3">
