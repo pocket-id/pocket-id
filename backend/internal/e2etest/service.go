@@ -254,6 +254,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				LogoutCallbackURLs:   datatype.StringList{"http://tailscale.localhost/auth/logout/callback"},
 				BackchannelLogoutURL: "http://host.docker.internal:18124/tailscale",
 				IsGroupRestricted:    true,
+				DeviceCodeDisabled:   true,
 				CreatedByID:          new(users[0].ID),
 				AllowedUserGroups: []model.UserGroup{
 					userGroups[0],

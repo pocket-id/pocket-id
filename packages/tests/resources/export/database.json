@@ -50,6 +50,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "8701d196-e242-4cd8-947a-6ecbf9bd63e8",
 				"key": "account:write",
 				"name": "account:write"
@@ -59,6 +60,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "4b9bc99f-a751-4a69-afe0-2acc550d9f77",
 				"key": "users:read",
 				"name": "users:read"
@@ -68,6 +70,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "cbce4662-b509-42e8-b963-3f084b44cb42",
 				"key": "oidc-claim-mapping-policies:read",
 				"name": "oidc-claim-mapping-policies:read"
@@ -77,6 +80,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "debfcdca-8014-4c8b-aed1-13a0435ba358",
 				"key": "apis:write",
 				"name": "apis:write"
@@ -86,6 +90,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "9ae06c8c-f333-4932-a270-79ec75383c81",
 				"key": "account:read",
 				"name": "account:read"
@@ -95,6 +100,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "b8d079fa-2c1e-402d-a733-a38ac19527b5",
 				"key": "account:passkeys",
 				"name": "account:passkeys"
@@ -104,6 +110,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "c9a2dbb6-ae21-4baa-bb41-1f702fa234d3",
 				"key": "users:write",
 				"name": "users:write"
@@ -113,6 +120,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "df8d5d97-592e-402c-bec1-7ba6e88373c9",
 				"key": "oidc-clients:read",
 				"name": "oidc-clients:read"
@@ -122,6 +130,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "06771341-f9be-4a53-a567-de17d4d6cd3a",
 				"key": "config:read",
 				"name": "config:read"
@@ -131,6 +140,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "38adf99a-59c6-4236-9d67-a9e65c325ae0",
 				"key": "account:api-keys",
 				"name": "account:api-keys"
@@ -140,6 +150,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "712a45d4-5558-4a45-a708-df2cca693e7e",
 				"key": "account:apps",
 				"name": "account:apps"
@@ -149,6 +160,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "e7d8bcb3-55dd-4212-b20f-3017b4b808e6",
 				"key": "groups:write",
 				"name": "groups:write"
@@ -158,6 +170,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "f43f5d92-b256-411e-a0a9-7a415113339e",
 				"key": "oidc-clients:write",
 				"name": "oidc-clients:write"
@@ -167,6 +180,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "eeb88e4a-ae19-41b8-87bc-0a2422d46474",
 				"key": "config:write",
 				"name": "config:write"
@@ -176,6 +190,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "c0e56a39-125f-42c3-bb96-269d8e0070f3",
 				"key": "audit-logs:read",
 				"name": "audit-logs:read"
@@ -185,6 +200,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "22287260-932d-44f2-afde-eb04976bd418",
 				"key": "account:audit-logs",
 				"name": "account:audit-logs"
@@ -194,6 +210,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "7e6d01b2-f989-4fee-a59c-2fa13a2141db",
 				"key": "groups:read",
 				"name": "groups:read"
@@ -203,6 +220,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "618e7c44-f1a0-48be-8354-040cc4ff5216",
 				"key": "oidc-claim-mapping-policies:write",
 				"name": "oidc-claim-mapping-policies:write"
@@ -212,6 +230,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "2d896229-9d18-4de5-b2c0-33bdb6d7309a",
 				"key": "apis:read",
 				"name": "apis:read"
@@ -221,6 +240,7 @@
 				"api_id": "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": "Read order data",
+				"icon": "cart-large-2",
 				"id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
 				"key": "read:orders",
 				"name": "Read orders"
@@ -230,6 +250,7 @@
 				"api_id": "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": "Create and modify orders",
+				"icon": "pen-new-square",
 				"id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
 				"key": "write:orders",
 				"name": "Write orders"
@@ -239,6 +260,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "28ab4129-6df4-4dc9-8df2-fa4d5882c0a1",
 				"key": "users:login-codes",
 				"name": "users:login-codes"
@@ -248,6 +270,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "567990c9-f268-4073-bae7-233db5f43525",
 				"key": "users:invite",
 				"name": "users:invite"
@@ -257,6 +280,7 @@
 				"api_id": "00000000-0000-0000-0000-000000000000",
 				"created_at": "2026-11-14T12:09:15Z",
 				"description": null,
+				"icon": "",
 				"id": "5086f6d7-1661-46f6-be28-190f4b6f9586",
 				"key": "admin-access:write",
 				"name": "admin-access:write"
@@ -365,6 +389,7 @@
 				"created_by_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwMSIsImFsZyI6InNoYTI1NiIsImhhc2giOiJkZjMzMWMxOGRhMTM0NDMwOTRkYzJjODQ5NzFkNWNlZmIzNDY0ZTk3OTk5YzM5YmMwMzg0NWVhY2NjNjE3MGEyIiwicHJlZml4IjoidzJtVSIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk3ODM2WiJ9XX0=",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "Nextcloud reads its OIDC settings from the user_oidc app",
 				"disabled": false,
 				"id": "3654a746-35d4-4321-ac61-0bdcff2b4055",
@@ -393,6 +418,7 @@
 				"created_by_id": "1cd19686-f9a6-43f4-a41f-14a0bf5b4036",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwMiIsImFsZyI6InNoYTI1NiIsImhhc2giOiI4ODNiNzFjZjk1MWZlODk3ZTEwMjAxMTdiMTZjOGE2ZTY0MjllMWI5NGViZWY3ZGQ5NjM0OGJjZjc4ZThhMjI0IiwicHJlZml4IjoiUFlqciIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk4NTAzWiJ9XX0=",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "",
 				"disabled": false,
 				"id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
@@ -421,6 +447,7 @@
 				"created_by_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwMyIsImFsZyI6InNoYTI1NiIsImhhc2giOiIzZWY5MzU5YWVlNmRiYjNlNGNhOTYxMTQxZGY3ZjZiYTA2ZGJiOTE5MDBiMGM4MWZhNjk5NjZlNDU4ZjA3MGQ2IiwicHJlZml4IjoibjRWZiIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk4NzUzWiJ9XX0=",
 				"dark_image_type": null,
+				"device_code_disabled": true,
 				"notes": "",
 				"disabled": false,
 				"id": "7c21a609-96b5-4011-9900-272b8d31a9d1",
@@ -449,6 +476,7 @@
 				"created_by_id": "1cd19686-f9a6-43f4-a41f-14a0bf5b4036",
 				"credentials": "eyJmZWRlcmF0ZWRJZGVudGl0aWVzIjpbeyJpc3N1ZXIiOiJodHRwczovL2V4dGVybmFsLWlkcC5sb2NhbCIsInN1YmplY3QiOiJjNDgyMzJmZi1mZjY1LTQ1ZWQtYWU5Ni03YWZhOGE5YjQ0M2IiLCJhdWRpZW5jZSI6ImFwaTovL1BvY2tldElEIiwiandrcyI6Imh0dHA6Ly9sb2NhbGhvc3Q6MTUyMS9hcGkvZXh0ZXJuYWxpZHAvandrcy5qc29uIn1dLCJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwNCIsImFsZyI6InNoYTI1NiIsImhhc2giOiI4ODNiNzFjZjk1MWZlODk3ZTEwMjAxMTdiMTZjOGE2ZTY0MjllMWI5NGViZWY3ZGQ5NjM0OGJjZjc4ZThhMjI0IiwicHJlZml4IjoiUFlqciIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk4OTYxWiJ9XX0=",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "",
 				"disabled": false,
 				"id": "c48232ff-ff65-45ed-ae96-7afa8a9b443b",
@@ -477,6 +505,7 @@
 				"created_by_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwNSIsImFsZyI6InNoYTI1NiIsImhhc2giOiJiZWM3ZjA4YTI4MDhlZmNkYmU2ZmIwYjFmM2EwZjFhMDFjNjYwMGQxMTc1MjYyOTNjMTlhOWRlZDNkOGVjMGZiIiwicHJlZml4IjoiblFiaSIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk5MTdaIn1dfQ==",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "",
 				"disabled": false,
 				"id": "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
@@ -505,6 +534,7 @@
 				"created_by_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwNiIsImFsZyI6InNoYTI1NiIsImhhc2giOiJkZjMzMWMxOGRhMTM0NDMwOTRkYzJjODQ5NzFkNWNlZmIzNDY0ZTk3OTk5YzM5YmMwMzg0NWVhY2NjNjE3MGEyIiwicHJlZml4IjoidzJtVSIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk5Mzc4WiJ9XX0=",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "",
 				"disabled": false,
 				"id": "a1b2c3d4-e5f6-7890-abcd-ef0000000001",
@@ -533,6 +563,7 @@
 				"created_by_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				"credentials": "eyJzZWNyZXRzIjpbeyJpZCI6IjJmMWI4ZjFhLTFkM2UtNGYwYy05YzFhLTAwMDAwMDAwMDAwNyIsImFsZyI6InNoYTI1NiIsImhhc2giOiJkZjMzMWMxOGRhMTM0NDMwOTRkYzJjODQ5NzFkNWNlZmIzNDY0ZTk3OTk5YzM5YmMwMzg0NWVhY2NjNjE3MGEyIiwicHJlZml4IjoidzJtVSIsImNyZWF0ZWRBdCI6IjIwMjYtMTEtMTRUMTI6MDk6MTUuMDY5Nzk5NjdaIn1dfQ==",
 				"dark_image_type": null,
+				"device_code_disabled": false,
 				"notes": "",
 				"disabled": false,
 				"id": "e1f2a3b4-c5d6-7890-abcd-ef0000000002",

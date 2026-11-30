@@ -969,6 +969,22 @@ test('Device authorization flow forces reauthentication when client requires it'
 	expect(reauthCalled).toBe(true);
 });
 
+test('Device authorization is rejected after the client turns it off', async ({ page }) => {
+	const client = oidcClients.immich;
+	await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+	await page.getByRole('button', { name: /^Advanced/ }).click();
+	const deviceCode = page.getByRole('switch', { name: 'Allow device code sign-in' });
+	await expect(deviceCode).toBeChecked();
+	await deviceCode.click();
+	await saveUnsavedChanges(page);
+
+	const response = await page.request.post('/api/oidc/device/authorize', {
+		form: { client_id: client.id, client_secret: client.secret, scope: 'openid' }
+	});
+	expect(response.status()).toBe(400);
+	expect((await response.json()).error).toBe('invalid_grant');
+});
+
 test('Authorize client with device authorization flow with invalid code', async ({ page }) => {
 	await page.goto('/device?user_code=E0000000');
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
