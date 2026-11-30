@@ -17,6 +17,7 @@ async function bindingCookie(context: BrowserContext) {
 async function signInBound(page: Page) {
 	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
 	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await page.waitForURL('/settings/account');
 
 	// Chrome registers the device key in the background and fetches the first binding cookie on its next request to Pocket ID

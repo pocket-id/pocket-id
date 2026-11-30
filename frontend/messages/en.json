@@ -720,6 +720,7 @@
 	"auth_use_your_passkey_instead": "Use your passkey instead",
 	"auth_enter_your_login_code": "Enter your login code",
 	"auth_login_code_description": "Enter the code from your email or administrator.",
+	"auth_login_code_from_link_description": "Select Sign in to continue with your login code.",
 	"auth_login_code": "Login code",
 	"auth_checking_code": "Checking code…",
 	"auth_code_did_not_work": "That code didn’t work. Check it and try again.",
