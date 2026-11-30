@@ -28,6 +28,7 @@ if [ -z "$host_ip" ]; then
   echo "Failed to find the address the pods reach the host at" >&2
   exit 1
 fi
+echo "Pods reach the host at $host_ip"
 kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}' |
   sed "s/^\(  *\)forward /\1hosts {\n\1    $host_ip host.docker.internal\n\1    fallthrough\n\1}\n\1forward /" > .Corefile
 kubectl -n kube-system create configmap coredns --from-file=Corefile=.Corefile --dry-run=client -o yaml | kubectl apply -f -
@@ -37,4 +38,8 @@ kubectl -n kube-system rollout restart deployment coredns
 # CoreDNS keeps its old pods running when it can't load the new configuration, so the name is checked from a pod
 kubectl -n kube-system rollout status deployment coredns --timeout=120s
 wait
-kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.36 -- nslookup host.docker.internal
+if ! kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.36 -- nslookup host.docker.internal; then
+  kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'
+  kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50
+  exit 1
+fi
