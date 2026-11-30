@@ -15,6 +15,7 @@ node_modules
 /packages/ui/dist
 /backend/bin
 pocket-id
+!/charts/pocket-id
 /packages/tests/test-results/*.json
 .tmp/
 

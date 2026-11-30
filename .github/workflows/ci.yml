@@ -26,6 +26,7 @@ jobs:
       backend: ${{ steps.filter.outputs.backend }}
       frontend: ${{ steps.filter.outputs.frontend }}
       e2e: ${{ steps.filter.outputs.e2e }}
+      chart: ${{ steps.filter.outputs.chart }}
       locale-files: ${{ steps.filter.outputs.locale-files }}
 
     steps:
@@ -64,14 +65,15 @@ jobs:
             [ "$all" = true ] || grep -q -E "$1" <<< "$2"
           }
 
-          # Translated locales only come from Crowdin and don't affect the English end-to-end tests
-          e2e_files=$(grep -v -E '^(docs/|\.github/)|\.md$|^frontend/messages/.+\.json$' <<< "$files" || true)
+          # Translated locales only come from Crowdin and don't affect the English end-to-end tests, and neither does the Helm chart
+          e2e_files=$(grep -v -E '^(docs/|\.github/|charts/)|\.md$|^frontend/messages/.+\.json$' <<< "$files" || true)
           e2e_files+=$'\n'$(grep -x 'frontend/messages/en.json' <<< "$files" || true)
 
           {
             matches '^backend/' "$files" && echo "backend=true" || echo "backend=false"
             matches '^(frontend/|packages/ui/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|vite\.config\.ts$|\.github/svelte-check-matcher\.json$)' "$files" && echo "frontend=true" || echo "frontend=false"
             matches '.' "$e2e_files" && echo "e2e=true" || echo "e2e=false"
+            matches '^charts/' "$files" && echo "chart=true" || echo "chart=false"
           } >> "$GITHUB_OUTPUT"
 
           # Every locale except en.json is committed to main by the Crowdin download workflow, so pull requests must not change them
@@ -239,6 +241,26 @@ jobs:
 
       - name: Run svelte-check on the UI package
         run: vp -C packages/ui run check
+
+  chart-lint:
+    name: Helm chart lint
+    needs: changes
+    if: needs.changes.outputs.chart == 'true'
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Each file in ci/ is one supported way to install the chart
+      - name: Lint and render the chart
+        run: |
+          for values in charts/pocket-id/ci/*.yaml; do
+            helm lint charts/pocket-id --strict --values "$values"
+            helm template pocket-id charts/pocket-id --values "$values" > /dev/null
+          done
 
   e2e:
     name: E2E (${{ matrix.db }}, ${{ matrix.storage }}, ${{ matrix.francis }})
@@ -508,7 +530,7 @@ jobs:
   # The only check the ruleset requires, so jobs can be added, renamed or skipped without touching the ruleset
   ci-success:
     name: CI success
-    needs: [changes, translations, backend-lint, backend-test, backend-test-race, svelte-check, e2e]
+    needs: [changes, translations, backend-lint, backend-test, backend-test-race, svelte-check, chart-lint, e2e]
     if: always()
     runs-on: ubuntu-latest
 

@@ -1,0 +1,4 @@
+Pocket ID {{ .Chart.AppVersion }} is starting at {{ .Values.appUrl }}
+{{- if not .Values.ingress.enabled }}
+Expose the Service {{ include "pocket-id.fullname" . }} on port {{ .Values.service.port }} to reach it.
+{{- end }}

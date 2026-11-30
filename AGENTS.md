@@ -10,6 +10,7 @@ the binary for production). This file lists what isn't obvious from reading the 
 - `packages/ui/` — `@pocket-id/ui` on npm: the bits-ui based primitives, design tokens and fonts, shared with other Pocket ID projects. The frontend consumes its source via `workspace:*`, so edits apply without a build step. `release.yml` publishes it with every Pocket ID release that includes commits to it, under its own version derived from those commits and tracked by `ui-v*` tags.
 - `packages/tests/` — Playwright end-to-end tests (drives a Dockerized full stack).
 - `packages/email-templates/` — React Email templates, built into `backend/resources/email-templates`.
+- `charts/pocket-id/` — Helm chart, which always runs Pocket ID in high-availability mode on Postgres. It configures Pocket ID through the `env` and `secretEnv` maps instead of one value per setting, so a new environment variable needs no chart change, and each file in `ci/` is a values file that CI lints and renders.
 
 ## Build / test / lint
 

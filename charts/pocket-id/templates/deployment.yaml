@@ -1,0 +1,162 @@
+{{- /* Collect the environment variables the values set, since the keys of existingSecret can't be read here */ -}}
+{{- $provided := list }}
+{{- range $name, $value := merge (dict) .Values.env .Values.secretEnv }}
+{{- if ne (toString $value) "" }}{{ $provided = append $provided $name }}{{ end }}
+{{- end }}
+{{- range .Values.extraEnv }}{{ $provided = append $provided .name }}{{ end }}
+{{- range list "APP_URL" "HA_ENABLED" "CLUSTER_ADDRESS" }}
+{{- if has . $provided }}
+{{- fail (printf "%s is set by the chart, so remove it from env, secretEnv and extraEnv" .) }}
+{{- end }}
+{{- end }}
+{{- if not .Values.existingSecret }}
+{{- range list "ENCRYPTION_KEY" "DB_CONNECTION_STRING" }}
+{{- if not (or (has . $provided) (has (printf "%s_FILE" .) $provided)) }}
+{{- fail (printf "set %s through existingSecret, secretEnv or extraEnv" .) }}
+{{- end }}
+{{- end }}
+{{- end }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "pocket-id.fullname" . }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      {{- include "pocket-id.selectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- if or .Values.secretEnv .Values.podAnnotations }}
+      annotations:
+        {{- if .Values.secretEnv }}
+        # Restarts the pods when a secret value changes
+        checksum/secret: {{ toJson .Values.secretEnv | sha256sum }}
+        {{- end }}
+        {{- with .Values.podAnnotations }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- end }}
+      labels:
+        {{- include "pocket-id.selectorLabels" . | nindent 8 }}
+        {{- with .Values.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      # Pocket ID never talks to the Kubernetes API
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      containers:
+        - name: pocket-id
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: APP_URL
+              value: {{ required "appUrl is required, such as https://id.example.com" .Values.appUrl | quote }}
+            # High-availability mode lets several replicas run at once, also while a rolling update replaces a single one
+            - name: HA_ENABLED
+              value: "true"
+            # The other replicas reach this one at the IP of its pod
+            - name: CLUSTER_ADDRESS
+              valueFrom:
+                fieldRef:
+                  fieldPath: status.podIP
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+            {{- with .Values.extraEnv }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+          {{- if or .Values.secretEnv .Values.existingSecret }}
+          envFrom:
+            {{- if .Values.secretEnv }}
+            - secretRef:
+                name: {{ include "pocket-id.fullname" . }}
+            {{- end }}
+            {{- with .Values.existingSecret }}
+            - secretRef:
+                name: {{ . }}
+            {{- end }}
+          {{- end }}
+          ports:
+            - name: http
+              containerPort: 1411
+              protocol: TCP
+            - name: cluster
+              containerPort: 1414
+              protocol: UDP
+          # Pocket ID answers /livez as soon as the process runs, also during a long database migration
+          livenessProbe:
+            httpGet:
+              path: /livez
+              port: http
+          # Pocket ID answers /healthz once it serves requests and fails it while it shuts down
+          readinessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+          {{- with .Values.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+            - name: cache
+              mountPath: /app/cache
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      volumes:
+        # Only FILE_BACKEND=shared-filesystem keeps files on disk, on a volume every replica mounts
+        - name: data
+          {{- if include "pocket-id.sharedFilesystem" . }}
+          persistentVolumeClaim:
+            claimName: {{ .Values.persistence.existingClaim | default (include "pocket-id.fullname" .) }}
+          {{- else }}
+          emptyDir: {}
+          {{- end }}
+        # The cache holds files Pocket ID can download or render again, so each pod keeps its own
+        - name: cache
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      topologySpreadConstraints:
+        {{- with .Values.topologySpreadConstraints }}
+        {{- toYaml . | nindent 8 }}
+        {{- else }}
+        # Prefers a node without a replica, so a failing node doesn't stop all of them
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "pocket-id.selectorLabels" . | nindent 14 }}
+        {{- end }}
