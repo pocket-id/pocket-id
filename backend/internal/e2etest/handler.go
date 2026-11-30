@@ -7,6 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 )
 
@@ -15,11 +16,10 @@ type handler struct {
 }
 
 func (tc *handler) resetAndSeedHandler(c *gin.Context) error {
-	var baseURL string
+	// The seeded clients fetch from Pocket ID itself, which a replica behind a proxy only reaches at its own listener
+	baseURL := "http://localhost:" + common.EnvConfig.Port
 	if c.Request.TLS != nil {
-		baseURL = "https://" + c.Request.Host
-	} else {
-		baseURL = "http://" + c.Request.Host
+		baseURL = "https://localhost:" + common.EnvConfig.Port
 	}
 
 	skipLdap := c.Query("skip-ldap") == "true"

@@ -1,0 +1,38 @@
+{{- if .Values.ingress.enabled }}
+{{- /* Pocket ID only answers on the host of its URL, and never below a path */ -}}
+{{- $host := (urlParse .Values.appUrl).hostname | lower }}
+{{- if not $host }}
+{{- fail "appUrl must be a URL with a scheme and a host, such as https://id.example.com" }}
+{{- end }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ include "pocket-id.fullname" . }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+spec:
+  {{- with .Values.ingress.className }}
+  ingressClassName: {{ . }}
+  {{- end }}
+  {{- with .Values.ingress.tlsSecretName }}
+  tls:
+    - secretName: {{ . }}
+      hosts:
+        - {{ $host | quote }}
+  {{- end }}
+  rules:
+    - host: {{ $host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ include "pocket-id.fullname" . }}
+                port:
+                  name: http
+{{- end }}

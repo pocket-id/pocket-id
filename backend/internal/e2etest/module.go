@@ -5,6 +5,7 @@ package e2etest
 import (
 	"fmt"
 
+	"github.com/gin-gonic/gin"
 	francishost "github.com/italypaleale/francis/host"
 	"gorm.io/gorm"
 
@@ -45,6 +46,19 @@ func New(deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("failed to initialize external IdP: %w", err)
 	}
 	return &Module{handler: &handler{service: service}}, nil
+}
+
+// Middleware makes every replica answer with the keys of the last reset, whichever replica handled it
+func (m *Module) Middleware() gin.HandlerFunc {
+	return func(c *gin.Context) {
+		err := m.handler.service.ReloadKeysAfterReset(c.Request.Context())
+		if err != nil {
+			_ = c.Error(err)
+			c.Abort()
+			return
+		}
+		c.Next()
+	}
 }
 
 // RegisterRoutes mounts the endpoints the Playwright suite uses to reset the instance and to mint tokens

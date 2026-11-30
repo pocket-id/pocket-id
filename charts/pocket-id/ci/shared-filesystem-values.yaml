@@ -1,0 +1,6 @@
+# Three replicas that keep the uploaded files on a ReadWriteMany volume, with the secrets in a Secret of your own
+appUrl: https://id.example.com
+existingSecret: pocket-id
+replicaCount: 3
+env:
+  FILE_BACKEND: shared-filesystem

@@ -15,6 +15,7 @@ node_modules
 /packages/ui/dist
 /backend/bin
 pocket-id
+!/charts/pocket-id
 /packages/tests/test-results/*.json
 .tmp/
 
@@ -46,6 +47,7 @@ data
 /cache
 /backend/cache
 /packages/tests/.auth
+/packages/tests/setup/kubernetes/.kubeconfig
 /packages/tests/.report
 /packages/tests/.blob
 /backend/GeoLite2-City.mmdb

@@ -1,0 +1,136 @@
+# The services the end-to-end tests need next to the Helm chart, which up.sh applies after replacing APP_PORT and SCIM_PORT
+apiVersion: v1
+kind: Pod
+metadata:
+  name: postgres
+  labels:
+    app: postgres
+spec:
+  containers:
+    - name: postgres
+      image: postgres:17
+      env:
+        - { name: POSTGRES_USER, value: postgres }
+        - { name: POSTGRES_PASSWORD, value: postgres }
+        - { name: POSTGRES_DB, value: pocket-id }
+      readinessProbe:
+        exec:
+          command: [pg_isready, -U, postgres]
+        periodSeconds: 1
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+spec:
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: lldap
+  labels:
+    app: lldap
+spec:
+  containers:
+    - name: lldap
+      image: pocket-id-test-lldap
+      imagePullPolicy: Never
+      env:
+        - { name: LLDAP_JWT_SECRET, value: secret }
+        - { name: LLDAP_LDAP_USER_EMAIL, value: admin@pocket-id.org }
+        - { name: LLDAP_LDAP_USER_PASS, value: admin_password }
+        - { name: LLDAP_LDAP_BASE_DN, value: 'dc=pocket-id,dc=org' }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lldap
+spec:
+  selector:
+    app: lldap
+  ports:
+    - port: 3890
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: scim-test-server
+  labels:
+    app: scim-test-server
+spec:
+  containers:
+    - name: scim-test-server
+      image: ghcr.io/pocket-id/scim-test-server:latest
+      imagePullPolicy: IfNotPresent
+      ports:
+        - containerPort: 8080
+          hostPort: ${SCIM_PORT}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: scim-test-server
+spec:
+  selector:
+    app: scim-test-server
+  ports:
+    - port: 8080
+---
+# Lists the Pocket ID pods that are ready, so the proxy can send each request to the next one
+apiVersion: v1
+kind: Service
+metadata:
+  name: pocket-id-pods
+spec:
+  clusterIP: None
+  selector:
+    app.kubernetes.io/name: pocket-id
+  ports:
+    - port: 1411
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: proxy
+data:
+  # Serves the test certificate like the Docker Compose stack, and alternates between the replicas on every request so the tests cross them all the time
+  Caddyfile: |
+    {
+    	auto_https off
+    	admin off
+    }
+    https://:8443 {
+    	tls /tls/tls.crt /tls/tls.key
+    	reverse_proxy {
+    		dynamic a pocket-id-pods 1411 {
+    			refresh 1s
+    		}
+    		lb_policy round_robin
+    	}
+    }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: proxy
+spec:
+  containers:
+    - name: caddy
+      image: caddy:2.10
+      ports:
+        - containerPort: 8443
+          hostPort: ${APP_PORT}
+      volumeMounts:
+        - { name: config, mountPath: /etc/caddy }
+        - { name: tls, mountPath: /tls }
+  volumes:
+    - name: config
+      configMap:
+        name: proxy
+    - name: tls
+      secret:
+        secretName: test-tls

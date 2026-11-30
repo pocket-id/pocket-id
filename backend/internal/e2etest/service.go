@@ -6,10 +6,11 @@ import (
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
-	"crypto/rand"
+	"crypto/sha256"
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"sync"
 	"time"
 	"uuid"
 
@@ -65,6 +66,10 @@ type Service struct {
 	ldapSyncer       LdapSyncer
 	fileStorage      storage.FileStorage
 	externalIdPKey   jwk.Key
+
+	// resetID is the reset this replica loaded its keys for, guarded by resetMu
+	resetMu sync.Mutex
+	resetID string
 }
 
 //nolint:gosec // G101 false positive: fixtures the E2E tests share, not credentials
@@ -81,6 +86,11 @@ const (
 
 	// authenticationMethodPhishingResistant is how a passkey sign-in is recorded
 	authenticationMethodPhishingResistant = "phr"
+
+	// testInstanceID is the instance ID every reset switches to, which the key that encrypts the seeded JWK is derived from
+	testInstanceID = "test-instance-id"
+	// resetMarkerKey is the kv row that names the last reset, so the replicas that didn't handle it notice it
+	resetMarkerKey = "e2e_reset"
 )
 
 const (
@@ -92,10 +102,11 @@ const (
 // This creates a new "issuing authority" containing a public JWKS
 // It also stores the private key internally that will be used to issue JWTs
 func (s *Service) initExternalIdP() error {
-	// Generate a new ECDSA key
-	rawKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	// Every replica derives the same key with the same ID, so a token one of them signs verifies against the JWKS another one serves
+	scalar := sha256.Sum256([]byte("pocket-id-e2e-external-idp"))
+	rawKey, err := ecdsa.ParseRawPrivateKey(elliptic.P256(), scalar[:])
 	if err != nil {
-		return fmt.Errorf("failed to generate private key: %w", err)
+		return fmt.Errorf("failed to derive private key: %w", err)
 	}
 
 	s.externalIdPKey, err = jwkutils.ImportRawKey(rawKey, jwa.ES256().String(), "")
@@ -103,7 +114,7 @@ func (s *Service) initExternalIdP() error {
 		return fmt.Errorf("failed to import private key: %w", err)
 	}
 
-	return nil
+	return s.externalIdPKey.Set(jwk.KeyIDKey, "e2e-external-idp")
 }
 
 // seededClientCredentials returns credentials holding a single client secret with the given value, which E2E tests use to authenticate as the client
@@ -787,7 +798,6 @@ func (s *Service) ResetAppConfig(ctx context.Context) error {
 
 	// Manually set the instance ID used to derive the JWK encryption key, so the seeded JWK can be decrypted
 	// Persist the fixed test value so it survives an export/import round-trip
-	const testInstanceID = "test-instance-id"
 	err = s.db.WithContext(ctx).
 		Exec(
 			`INSERT INTO kv (key, value) VALUES ('instance_id', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value`,
@@ -799,11 +809,46 @@ func (s *Service) ResetAppConfig(ctx context.Context) error {
 	}
 
 	// The keys are encrypted with a key derived from the instance ID, so they're reloaded for the new one
-	err = s.signingKey.Reload(ctx, testInstanceID)
+	s.resetMu.Lock()
+	defer s.resetMu.Unlock()
+	err = s.reloadKeys(ctx)
+	if err != nil {
+		return err
+	}
+
+	// Name this reset once its keys are stored, which is when the other replicas can load them
+	s.resetID = uuid.NewV4().String()
+	return s.db.WithContext(ctx).Create(&model.KV{Key: resetMarkerKey, Value: &s.resetID}).Error
+}
+
+func (s *Service) reloadKeys(ctx context.Context) error {
+	err := s.signingKey.Reload(ctx, testInstanceID)
 	if err != nil {
 		return err
 	}
 	return s.browserKey.ReloadBrowserKey(ctx, testInstanceID)
+}
+
+// ReloadKeysAfterReset loads the keys of the last reset if another replica handled it, since each replica keeps its keys in memory
+func (s *Service) ReloadKeysAfterReset(ctx context.Context) error {
+	// No row means that no reset finished yet, or that one is replacing the data right now
+	var row model.KV
+	err := s.db.WithContext(ctx).Where("key = ?", resetMarkerKey).Limit(1).Find(&row).Error
+	if err != nil || row.Value == nil {
+		return err
+	}
+
+	s.resetMu.Lock()
+	defer s.resetMu.Unlock()
+	if *row.Value == s.resetID {
+		return nil
+	}
+	err = s.reloadKeys(ctx)
+	if err != nil {
+		return err
+	}
+	s.resetID = *row.Value
+	return nil
 }
 
 // SyncLdap triggers an LDAP synchronization

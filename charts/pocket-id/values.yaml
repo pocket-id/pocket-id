@@ -1,0 +1,96 @@
+# The URL users reach Pocket ID at, such as https://id.example.com (required)
+appUrl: ""
+
+# Environment variables, as listed on https://pocket-id.org/docs/configuration/environment-variables
+env:
+  # Pocket ID reads the client IP from the headers of the ingress controller in front of it
+  # Set it to "false" if clients reach the Service directly, since they could then fake their IP
+  TRUST_PROXY: "true"
+  # Where the uploaded files are kept, which every replica must reach: database, s3 or shared-filesystem
+  FILE_BACKEND: database
+
+# Environment variables with secret values, which the chart stores in a Secret
+# ENCRYPTION_KEY and DB_CONNECTION_STRING are required here, in existingSecret or in extraEnv, or as a file their *_FILE variable points to
+# Prefer existingSecret for the encryption key, since this Secret is deleted with the release and the data can't be read without the key
+secretEnv: {}
+  # ENCRYPTION_KEY: ""
+  # DB_CONNECTION_STRING: postgres://user:password@host:5432/pocket-id
+
+# Name of a Secret you created yourself, whose keys are added as environment variables
+# Pods read it when they start, so run `kubectl rollout restart deployment/<name>` after changing it
+existingSecret: ""
+
+# Environment variables in the Kubernetes format, for a value that comes from a Secret key with another name
+# A Postgres operator such as CloudNativePG keeps the connection string under the key `uri` of its own Secret
+extraEnv: []
+  # - name: DB_CONNECTION_STRING
+  #   valueFrom:
+  #     secretKeyRef:
+  #       name: pocket-id-db-app
+  #       key: uri
+
+# Pocket ID runs in high-availability mode, so the replicas are replaced one by one on an upgrade
+# They reach each other on UDP port 1414, which a NetworkPolicy must allow between them
+replicaCount: 2
+
+image:
+  repository: ghcr.io/pocket-id/pocket-id
+  # Defaults to the version of the chart
+  tag: ""
+  pullPolicy: IfNotPresent
+
+imagePullSecrets: []
+
+# Name of the resources, instead of the release name
+fullnameOverride: ""
+
+# The volume every replica mounts at /app/data with FILE_BACKEND=shared-filesystem, and the chart mounts none with database or s3
+persistence:
+  # Name of a PersistentVolumeClaim you created yourself, instead of the one the chart creates
+  existingClaim: ""
+  # Empty uses the default StorageClass of the cluster, which must support ReadWriteMany
+  storageClass: ""
+  size: 1Gi
+
+service:
+  type: ClusterIP
+  port: 1411
+  annotations: {}
+
+# Routes the host of appUrl to Pocket ID
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  # Name of the Secret with the TLS certificate of that host, which cert-manager can create
+  tlsSecretName: ""
+
+resources: {}
+
+# The image runs as the user 65532 and only writes to /app/data, /app/cache and /tmp
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 65532
+  runAsGroup: 65532
+  fsGroup: 65532
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop:
+      - ALL
+
+podAnnotations: {}
+podLabels: {}
+nodeSelector: {}
+tolerations: []
+affinity: {}
+# Replaces the default, which prefers a different node for each replica
+topologySpreadConstraints: []
+
+# Additional volumes and mounts, such as a certificate authority or the files that *_FILE variables point to
+extraVolumes: []
+extraVolumeMounts: []

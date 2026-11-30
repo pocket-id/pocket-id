@@ -1,0 +1,21 @@
+{{- if and (include "pocket-id.sharedFilesystem" .) (not .Values.persistence.existingClaim) }}
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: {{ include "pocket-id.fullname" . }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+  # The claim survives `helm uninstall`, so removing the release never deletes the uploaded files
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  # Every replica mounts the volume, also the two that run while a rolling update replaces a single one
+  accessModes:
+    - ReadWriteMany
+  {{- with .Values.persistence.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.persistence.size }}
+{{- end }}
