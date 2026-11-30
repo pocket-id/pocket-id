@@ -36,9 +36,11 @@ rm .Corefile
 kubectl -n kube-system rollout restart deployment coredns
 
 # CoreDNS keeps its old pods running when it can't load the new configuration, so the name is checked from a pod
+# A terminating old pod still answers for a moment after the rollout, so the check retries
 kubectl -n kube-system rollout status deployment coredns --timeout=120s
 wait
-if ! kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.36 -- nslookup host.docker.internal; then
+if ! kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.36 -- \
+  sh -c 'for i in $(seq 30); do nslookup host.docker.internal > /dev/null 2>&1 && exit; sleep 1; done; nslookup host.docker.internal'; then
   kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'
   kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50
   exit 1
