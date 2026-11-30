@@ -121,6 +121,8 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           printf '%s\n' "$VERSION" > .version
+          # The Helm chart is released with Pocket ID and installs the image of the same version
+          sed -i -E "s/^version: .*/version: $VERSION/; s/^appVersion: .*/appVersion: \"$VERSION\"/" charts/pocket-id/Chart.yaml
           if [[ -n "$UI_VERSION" ]]; then
             jq --arg version "$UI_VERSION" '.version = $version' packages/ui/package.json > "$RUNNER_TEMP/package.json"
             mv "$RUNNER_TEMP/package.json" packages/ui/package.json
@@ -154,7 +156,7 @@ jobs:
           git config user.email "$bot_id+$bot_name@users.noreply.github.com"
           gh auth setup-git
 
-          git add .version packages/ui/package.json CHANGELOG.md
+          git add .version charts/pocket-id/Chart.yaml packages/ui/package.json CHANGELOG.md
           git commit -m "release: $VERSION"
           git tag "$RELEASE_TAG"
           refs=("refs/tags/$RELEASE_TAG")
@@ -331,3 +333,28 @@ jobs:
 
       - name: Publish
         run: npm publish "$RUNNER_TEMP/ui.tgz" --access public --provenance
+
+  publish-chart:
+    name: Publish Helm chart
+    needs: [prepare, publish]
+    runs-on: depot-ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Checkout release commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ needs.prepare.outputs.commit }}
+          persist-credentials: false
+
+      # The chart is published once the release is, so the image it installs exists
+      - name: Publish
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          helm package charts/pocket-id --destination "$RUNNER_TEMP/chart"
+          helm registry login ghcr.io --username "$OWNER" --password-stdin <<< "$GITHUB_TOKEN"
+          helm push "$RUNNER_TEMP"/chart/pocket-id-*.tgz "oci://ghcr.io/$OWNER/charts"
