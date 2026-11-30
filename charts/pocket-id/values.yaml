@@ -1,11 +1,11 @@
 # The URL users reach Pocket ID at, such as https://id.example.com (required)
-appUrl: ""
+appUrl: ''
 
 # Environment variables, as listed on https://pocket-id.org/docs/configuration/environment-variables
 env:
   # Pocket ID reads the client IP from the headers of the ingress controller in front of it
   # Set it to "false" if clients reach the Service directly, since they could then fake their IP
-  TRUST_PROXY: "true"
+  TRUST_PROXY: 'true'
   # Where the uploaded files are kept, which every replica must reach: database, s3 or shared-filesystem
   FILE_BACKEND: database
 
@@ -18,7 +18,7 @@ secretEnv: {}
 
 # Name of a Secret you created yourself, whose keys are added as environment variables
 # Pods read it when they start, so run `kubectl rollout restart deployment/<name>` after changing it
-existingSecret: ""
+existingSecret: ''
 
 # Environment variables in the Kubernetes format, for a value that comes from a Secret key with another name
 # A Postgres operator such as CloudNativePG keeps the connection string under the key `uri` of its own Secret
@@ -36,20 +36,20 @@ replicaCount: 2
 image:
   repository: ghcr.io/pocket-id/pocket-id
   # Defaults to the version of the chart
-  tag: ""
+  tag: ''
   pullPolicy: IfNotPresent
 
 imagePullSecrets: []
 
 # Name of the resources, instead of the release name
-fullnameOverride: ""
+fullnameOverride: ''
 
 # The volume every replica mounts at /app/data with FILE_BACKEND=shared-filesystem, and the chart mounts none with database or s3
 persistence:
   # Name of a PersistentVolumeClaim you created yourself, instead of the one the chart creates
-  existingClaim: ""
+  existingClaim: ''
   # Empty uses the default StorageClass of the cluster, which must support ReadWriteMany
-  storageClass: ""
+  storageClass: ''
   size: 1Gi
 
 service:
@@ -60,10 +60,10 @@ service:
 # Routes the host of appUrl to Pocket ID
 ingress:
   enabled: false
-  className: ""
+  className: ''
   annotations: {}
   # Name of the Secret with the TLS certificate of that host, which cert-manager can create
-  tlsSecretName: ""
+  tlsSecretName: ''
 
 resources: {}
 
