@@ -105,6 +105,8 @@ spec:
             httpGet:
               path: /healthz
               port: http
+            # A new pod receives requests soon after it started, which keeps rolling updates short
+            periodSeconds: 2
           {{- with .Values.resources }}
           resources:
             {{- toYaml . | nindent 12 }}

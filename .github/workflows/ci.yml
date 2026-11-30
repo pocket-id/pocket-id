@@ -563,6 +563,13 @@ jobs:
             echo "$status" > /tmp/docker-build.status
           } > /tmp/docker-build.log 2>&1 &
 
+          # Create the cluster meanwhile, since it doesn't need the images
+          {
+            status=0
+            ./kubernetes/cluster.sh || status=$?
+            echo "$status" > /tmp/kind-cluster.status
+          } > /tmp/kind-cluster.log 2>&1 &
+
       - name: Setup Vite+
         uses: voidzero-dev/setup-vp@cab1ab9eaff52d4857875f4f2c016e36af8f2c76 # v1.22.0
         with:
@@ -587,16 +594,15 @@ jobs:
       - name: Install the Helm chart
         working-directory: ./packages/tests/setup/kubernetes
         run: |
-          # Wait for the image build started before the other setup steps
-          timeout 600 sh -c 'until [ -s /tmp/docker-build.status ]; do sleep 1; done'
-          cat /tmp/docker-build.log
-          status=$(cat /tmp/docker-build.status)
-          [ "$status" = 0 ] || exit "$status"
-
-          # The first call creates the cluster, so the stacks are installed one after the other
-          for shard in $(seq "$E2E_SHARDS"); do
-            NAMESPACE="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard)) ./up.sh
+          # Wait for the image build and the cluster, which were started before the other setup steps
+          timeout 600 sh -c 'until [ -s /tmp/docker-build.status ] && [ -s /tmp/kind-cluster.status ]; do sleep 1; done'
+          cat /tmp/docker-build.log /tmp/kind-cluster.log
+          for file in /tmp/docker-build.status /tmp/kind-cluster.status; do
+            status=$(cat "$file")
+            [ "$status" = 0 ] || exit "$status"
           done
+
+          ./up.sh "$E2E_SHARDS"
 
       - name: Run Playwright tests
         working-directory: ./packages/tests
