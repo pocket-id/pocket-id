@@ -27,7 +27,7 @@ import (
 // This file is the only upgrade code in Pocket ID: when it finds such a database it takes that program from a file next to the Pocket ID binary or downloads it, and runs it only if it is the exact file pinned below
 
 const (
-	upgradeToolVersion = "v3.4.0"
+	upgradeToolVersion = "v3.5.0"
 
 	// upgradeToolMaxSize is far above the size of a released file, and a download cut off by it fails the checksum
 	upgradeToolMaxSize = 128 << 20
@@ -38,16 +38,16 @@ const (
 
 // upgradeToolChecksums holds the SHA-256 checksum of each released gzipped binary of upgradeToolVersion, keyed by GOOS/GOARCH
 var upgradeToolChecksums = map[string]string{
-	"darwin/amd64":  "6c3d2adaffc072e6e88f1e037d9688c46c1a2854590ad8a3b0df0bae0de521e5",
-	"darwin/arm64":  "76effd51da7dd90de04fda5dc7227992bdbb0d4d887d80b4360c51dfcdc500fb",
-	"freebsd/amd64": "8d1a2a2634120495f72b0d120663b20d5c77296414f68ff57b1fbddd33779853",
-	"freebsd/arm64": "ec69784d2c73beb08a558532dc9764f11d49261d202d4f4e719929a1eda53d21",
-	"linux/amd64":   "7b380841fa011b1110e525413e15e0bcf34363936712784909e3fbc6df8bcc2c",
-	"linux/arm64":   "ef1dbe39a0170b1c941655cb4255f9cb7b500ff83473a0ceacbf25e03bf099af",
-	"openbsd/amd64": "7f572548306302c0f081fa8056d0f14d980ab8bc863ef900bfeb38f4a9b1a6bf",
-	"openbsd/arm64": "e2c8785e58a99db254171e7989bf68235601d9fe390a70db07fe1c039346ab4e",
-	"windows/amd64": "0494764eee422ae524035b8cb9d4d1370f4ac009a672a357ee454d3555535068",
-	"windows/arm64": "13ea332e0e7c0408da66d19c0d4eff47599bb4c24caa85cf6bb6f11af3982cef",
+	"darwin/amd64":  "709e94a3a78265af7695384f98b084fba775296edb4cefbc2111bfdcbd34139d",
+	"darwin/arm64":  "d2f6733ea99c8affd963eafaad8f54b40c9d13b2126f90953498ebe3ad3de448",
+	"freebsd/amd64": "480fb5459824e1fefac7ff614e0e5802755a51656ab526eafff1aa9f931eae57",
+	"freebsd/arm64": "43ff2d23288fe82eea12be74a00a19662d4c812a6357344b0a7aade79ea899a6",
+	"linux/amd64":   "0f3a905cc51d78fae31eb1cf02635966c0c3da639749f8300577da4ea16e9cea",
+	"linux/arm64":   "262f12a1b8cda68881ecd32cb1d05357732d92463e37c8c9b9dba924082961db",
+	"openbsd/amd64": "98418d19151df0bf69d92d75ce57a01f4c060b6280c51664f88daa9b4700c7ee",
+	"openbsd/arm64": "bcef8dcc88a1d4a867e36c7fe96d7d5442fa596f5136322a1f19b4f6b7bd6a3a",
+	"windows/amd64": "67e2d67798e92dc1e69f3d67af686e5975235dfa8785ea9dc6131c61b74c30ff",
+	"windows/arm64": "538ecb76f8b69ae6fd3c3a50290a55366557a3070b35b3c95ff86d71aa6b0891",
 }
 
 // upgradeLegacyDatabase runs the upgrade tool if the database was last used by Pocket ID v1 or v2
