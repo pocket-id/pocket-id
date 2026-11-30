@@ -1,0 +1,15 @@
+# Installs the Helm chart for the end-to-end tests, with the same settings as the Docker Compose stack
+image:
+  repository: pocket-id
+  tag: test
+  pullPolicy: Never
+
+env:
+  APP_ENV: test
+  OUTBOUND_ALLOWED_HOSTS_BACKCHANNEL_LOGOUT: private,loopback,host.docker.internal
+  OUTBOUND_ALLOWED_HOSTS_SCIM: private,loopback,host.docker.internal
+  OUTBOUND_ALLOWED_HOSTS_FEDERATED_JWKS: private,loopback,host.docker.internal
+
+secretEnv:
+  ENCRYPTION_KEY: test-encryption-key
+  DB_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/pocket-id

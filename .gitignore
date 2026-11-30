@@ -47,6 +47,7 @@ data
 /cache
 /backend/cache
 /packages/tests/.auth
+/packages/tests/setup/kubernetes/.kubeconfig
 /packages/tests/.report
 /packages/tests/.blob
 /backend/GeoLite2-City.mmdb

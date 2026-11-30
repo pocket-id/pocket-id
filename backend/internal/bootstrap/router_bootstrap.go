@@ -40,6 +40,7 @@ import (
 
 // testModule is a module that only builds for the end-to-end tests contain
 type testModule interface {
+	Middleware() gin.HandlerFunc
 	RegisterRoutes(r *authz.Router)
 }
 
@@ -179,6 +180,9 @@ func registerTools(t *mcp.Tools, svc *services) {
 }
 
 func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLimitServices map[string]*ratelimit.RateLimitService, draining *atomic.Bool) error {
+	if svc.testModule != nil {
+		r.Use(svc.testModule.Middleware())
+	}
 
 	err := frontend.RegisterFrontend(r, svc.userSignUpModule.IsInitialAdminSetupCompleted)
 	if errors.Is(err, frontend.ErrFrontendNotIncluded) {

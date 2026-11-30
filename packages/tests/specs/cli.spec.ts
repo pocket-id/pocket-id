@@ -13,12 +13,20 @@ const exampleExportPath = pathFromRoot('resources/export');
 const dockerCommandMaxBuffer = 100 * 1024 * 1024;
 let mode: 'sqlite' | 'postgres' | 's3' | 'francis' = 'sqlite';
 
+// Set when the tests run against the Helm chart in the cluster that setup/kubernetes/up.sh creates, where the commands run with kubectl instead of Docker Compose
+const kubernetesNamespace = process.env.E2E_KUBERNETES_NAMESPACE;
+const kubeconfig = pathFromRoot('setup/kubernetes/.kubeconfig');
+const cliPodName = 'pocket-id-cli';
+
 // With a standalone Francis runtime the actor data lives in the runtime's own store rather than in Pocket ID's database, so an export cannot include francis.bin and an import refuses an archive that carries one.
 function isRemoteFrancis(): boolean {
 	return mode === 'francis';
 }
 
 test.beforeAll(() => {
+	if (kubernetesNamespace) {
+		return;
+	}
 	const dockerComposeLs = runDockerCommand(['compose', 'ls', '--format', 'json']);
 	if (dockerComposeLs.includes('francis')) {
 		mode = 'francis';
@@ -63,10 +71,10 @@ test('Import SQLite export', async () => {
 	archiveExampleExport(exampleExportArchivePath);
 
 	try {
-		runDockerComposeCommand(['stop', containerName]);
+		stopApp();
 		runImport(exampleExportArchivePath);
 	} finally {
-		runDockerComposeCommand(['up', '-d', containerName]);
+		startApp();
 	}
 
 	// Export again from the imported instance
@@ -85,10 +93,10 @@ test('Import SQLite export via stdin', async () => {
 	const exampleExportBuffer = archiveExampleExport(exampleExportArchivePath);
 
 	try {
-		runDockerComposeCommand(['stop', containerName]);
+		stopApp();
 		runImportFromStdin(exampleExportBuffer);
 	} finally {
-		runDockerComposeCommand(['up', '-d', containerName]);
+		startApp();
 	}
 
 	const exportPath = path.join(tmpDir, 'export-from-stdin.zip');
@@ -144,9 +152,9 @@ function compareExports(dir1: string, dir2: string): void {
 		api.audience = api.audience.replace('http://localhost:1411', test.info().project.use.baseURL!);
 	}
 
-	// The newest version that started is the one of the image that started on the imported data
+	// The newest version that started is the one of the image that started on the imported data, and the reset marker names the reset before the export
 	actualData.tables.kv = actualData.tables.kv.filter(
-		(row: { key: string }) => row.key !== 'newest_version'
+		(row: { key: string }) => !['newest_version', 'e2e_reset'].includes(row.key)
 	);
 
 	// Check special fields
@@ -287,7 +295,79 @@ function isValidISODate(value: any): boolean {
 	return !isNaN(date.getTime());
 }
 
+// An import needs Pocket ID stopped, which in the cluster means no replica left
+function stopApp(): void {
+	if (!kubernetesNamespace) {
+		runDockerComposeCommand(['stop', containerName]);
+		return;
+	}
+	runKubectl(['scale', 'deployment', containerName, '--replicas=0']);
+	runKubectl([
+		'wait',
+		'--for=delete',
+		'pod',
+		'-l',
+		'app.kubernetes.io/name=pocket-id',
+		'--timeout=60s'
+	]);
+}
+
+function startApp(): void {
+	if (!kubernetesNamespace) {
+		runDockerComposeCommand(['up', '-d', containerName]);
+		return;
+	}
+	runKubectl(['scale', 'deployment', containerName, '--replicas=2']);
+	runKubectl(['rollout', 'status', 'deployment', containerName, '--timeout=120s']);
+}
+
+// Runs a Pocket ID command in a pod of its own that has the configuration of the deployment, which works while no replica runs
+function runInCliPod(command: string[], input: Buffer): void {
+	const deployment = JSON.parse(
+		runKubectl(['get', 'deployment', containerName, '-o', 'json']).toString()
+	);
+	const spec = deployment.spec.template.spec;
+	const { livenessProbe, readinessProbe, ...container } = spec.containers[0];
+	const overrides = {
+		spec: {
+			...spec,
+			restartPolicy: 'Never',
+			containers: [{ ...container, name: cliPodName, command, stdin: true, stdinOnce: true }]
+		}
+	};
+	runKubectl(
+		[
+			'run',
+			cliPodName,
+			'--rm',
+			'-i',
+			'--quiet',
+			'--restart=Never',
+			`--image=${container.image}`,
+			`--overrides=${JSON.stringify(overrides)}`
+		],
+		{ input }
+	);
+}
+
+function runKubectl(args: string[], options?: ExecFileSyncOptions): Buffer {
+	return execFileSync(
+		'kubectl',
+		['--kubeconfig', kubeconfig, '-n', kubernetesNamespace!, ...args],
+		{
+			stdio: 'pipe',
+			maxBuffer: dockerCommandMaxBuffer,
+			...options
+		}
+	) as Buffer;
+}
+
 function runImport(pathToFile: string) {
+	// The cluster can't mount a file of the host, so the archive goes through stdin there
+	if (kubernetesNamespace) {
+		runImportFromStdin(fs.readFileSync(pathToFile));
+		return;
+	}
 	const importContainerId = runDockerComposeCommand([
 		'run',
 		'-d',
@@ -308,6 +388,10 @@ function runImport(pathToFile: string) {
 }
 
 function runImportFromStdin(archive: Buffer): void {
+	if (kubernetesNamespace) {
+		runInCliPod(['/app/pocket-id', 'import', '--yes', '--path', '-'], archive);
+		return;
+	}
 	runDockerComposeCommandRaw(
 		['run', '--rm', '-T', containerName, '/app/pocket-id', 'import', '--yes', '--path', '-'],
 		{ input: archive }
@@ -315,6 +399,11 @@ function runImportFromStdin(archive: Buffer): void {
 }
 
 function runExport(outputFile: string): void {
+	// The image has no tar to copy a file out of a pod with, so the archive comes through stdout there
+	if (kubernetesNamespace) {
+		fs.writeFileSync(outputFile, runExportToStdout());
+		return;
+	}
 	const containerId = runDockerComposeCommand([
 		'run',
 		'-d',
@@ -337,6 +426,17 @@ function runExport(outputFile: string): void {
 }
 
 function runExportToStdout(): Buffer {
+	if (kubernetesNamespace) {
+		return runKubectl([
+			'exec',
+			`deployment/${containerName}`,
+			'--',
+			'/app/pocket-id',
+			'export',
+			'--path',
+			'-'
+		]);
+	}
 	const res = runDockerComposeCommandRaw([
 		'run',
 		'--rm',
