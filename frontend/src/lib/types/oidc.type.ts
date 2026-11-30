@@ -60,6 +60,7 @@ export type OidcClient = OidcClientMetaData & {
 	requiresReauthentication: boolean;
 	requiresPushedAuthorizationRequests: boolean;
 	skipConsent: boolean;
+	deviceCodeEnabled: boolean;
 	credentials?: OidcClientCredentials;
 	launchURL?: string;
 	isGroupRestricted: boolean;

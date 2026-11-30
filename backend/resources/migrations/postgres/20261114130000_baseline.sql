@@ -137,7 +137,8 @@ CREATE TABLE oidc_clients (
     refresh_token_duration_minutes bigint DEFAULT 43200 NOT NULL,
     backchannel_logout_url text DEFAULT ''::text NOT NULL,
     claim_mapping_policy_id uuid,
-    disabled boolean DEFAULT false NOT NULL
+    disabled boolean DEFAULT false NOT NULL,
+    device_code_disabled boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE oidc_clients_allowed_api_permissions (

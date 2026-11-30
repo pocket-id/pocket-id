@@ -52,7 +52,10 @@ func (c Client) GetGrantTypes() fosite.Arguments {
 	grantTypes := fosite.Arguments{
 		string(fosite.GrantTypeAuthorizationCode),
 		string(fosite.GrantTypeRefreshToken),
-		string(fosite.GrantTypeDeviceCode),
+	}
+	// An admin can turn off the device authorization grant, which otherwise lets anyone who knows a public client's ID start a device code phishing flow with it
+	if c.DeviceCodeEnabled() {
+		grantTypes = append(grantTypes, string(fosite.GrantTypeDeviceCode))
 	}
 	if !c.IsPublic() {
 		grantTypes = append(grantTypes, string(fosite.GrantTypeClientCredentials))

@@ -81,6 +81,7 @@
 		requiresReauthentication: z.boolean(),
 		requiresPushedAuthorizationRequests: z.boolean(),
 		skipConsent: z.boolean(),
+		deviceCodeEnabled: z.boolean(),
 		launchURL: optionalUrl,
 		logoUrl: optionalUrl,
 		darkLogoUrl: optionalUrl,
@@ -101,6 +102,7 @@
 		requiresReauthentication: existingClient.requiresReauthentication,
 		requiresPushedAuthorizationRequests: existingClient.requiresPushedAuthorizationRequests,
 		skipConsent: existingClient.skipConsent,
+		deviceCodeEnabled: existingClient.deviceCodeEnabled,
 		launchURL: existingClient.launchURL || '',
 		logoUrl: '',
 		darkLogoUrl: '',
@@ -115,6 +117,7 @@
 		backchannel: !!$inputs.backchannelLogoutURL.value,
 		consent: $inputs.skipConsent.value,
 		par: $inputs.requiresPushedAuthorizationRequests.value,
+		deviceCode: !$inputs.deviceCodeEnabled.value,
 		access: $inputs.accessTokenDurationMinutes.value !== defaultAccessTokenMinutes,
 		refresh: $inputs.refreshTokenDurationMinutes.value !== defaultRefreshTokenMinutes,
 		claims: !!$inputs.claimMappingPolicyId.value
@@ -271,16 +274,17 @@
 {/snippet}
 
 {#snippet switchRow(
-	key: 'skipConsent' | 'requiresPushedAuthorizationRequests',
+	key: 'skipConsent' | 'requiresPushedAuthorizationRequests' | 'deviceCodeEnabled',
 	title: string,
-	description: string | undefined,
-	isChanged: boolean
+	description: string,
+	isChanged: boolean,
+	defaultValue = false
 )}
 	<SettingRow
 		{title}
 		{description}
 		changed={isChanged}
-		onReset={() => ($inputs[key].value = false)}
+		onReset={() => ($inputs[key].value = defaultValue)}
 	>
 		{#snippet control(props)}
 			<Switch {...props} bind:checked={$inputs[key].value} />
@@ -433,8 +437,15 @@
 				{@render switchRow(
 					'requiresPushedAuthorizationRequests',
 					m.requires_pushed_authorization_requests(),
-					undefined,
+					m.requires_pushed_authorization_requests_description(),
 					changed.par
+				)}
+				{@render switchRow(
+					'deviceCodeEnabled',
+					m.device_code_enabled(),
+					m.device_code_enabled_description(),
+					changed.deviceCode,
+					true
 				)}
 			</div>
 		</SettingsCard>

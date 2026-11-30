@@ -203,7 +203,7 @@ CREATE TABLE "oidc_clients"
     access_token_duration_minutes          INTEGER NOT NULL DEFAULT 60,
     refresh_token_duration_minutes         INTEGER NOT NULL DEFAULT 43200,
     backchannel_logout_url                 TEXT NOT NULL DEFAULT ''
-, claim_mapping_policy_id TEXT REFERENCES oidc_claim_mapping_policies(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE);
+, claim_mapping_policy_id TEXT REFERENCES oidc_claim_mapping_policies(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE, device_code_disabled BOOLEAN NOT NULL DEFAULT FALSE);
 
 CREATE TABLE "reauthentication_tokens"
 (

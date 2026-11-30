@@ -71,6 +71,7 @@
 				requiresReauthentication: false,
 				requiresPushedAuthorizationRequests: false,
 				skipConsent: false,
+				deviceCodeEnabled: true,
 				isGroupRestricted: true,
 				credentials: { federatedIdentities: [] },
 				accessTokenDurationMinutes: 60,

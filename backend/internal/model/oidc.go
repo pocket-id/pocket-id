@@ -58,6 +58,7 @@ type OidcClient struct {
 	RequiresReauthentication            bool `sortable:"true" filterable:"true"`
 	RequiresPushedAuthorizationRequests bool `sortable:"true" filterable:"true"`
 	SkipConsent                         bool `sortable:"true" filterable:"true"`
+	DeviceCodeDisabled                  bool
 	Disabled                            bool `sortable:"true" filterable:"true"`
 	Credentials                         OidcClientCredentials
 	LaunchURL                           *string
@@ -87,6 +88,12 @@ func (c OidcClient) HasLogo() bool {
 
 func (c OidcClient) HasDarkLogo() bool {
 	return c.DarkImageType != nil && *c.DarkImageType != ""
+}
+
+// DeviceCodeEnabled reports whether the client may use the device authorization grant
+// The column stores the inverse so every client, however it is created, has the grant unless an admin turns it off
+func (c OidcClient) DeviceCodeEnabled() bool {
+	return !c.DeviceCodeDisabled
 }
 
 // IsMetadataDocument reports whether the client was synthesized from an OAuth

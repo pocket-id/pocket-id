@@ -26,6 +26,7 @@ type OidcClientDto struct {
 	PkceEnabled                         bool                     `json:"pkceEnabled"`
 	RequiresPushedAuthorizationRequests bool                     `json:"requiresPushedAuthorizationRequests"`
 	SkipConsent                         bool                     `json:"skipConsent"`
+	DeviceCodeEnabled                   bool                     `json:"deviceCodeEnabled"`
 	Credentials                         OidcClientCredentialsDto `json:"credentials"`
 	IsGroupRestricted                   bool                     `json:"isGroupRestricted"`
 	PkceSupported                       bool                     `json:"pkceSupported,omitempty"`
@@ -62,6 +63,7 @@ type OidcClientUpdateDto struct {
 	RequiresReauthentication            bool                     `json:"requiresReauthentication"`
 	RequiresPushedAuthorizationRequests bool                     `json:"requiresPushedAuthorizationRequests"`
 	SkipConsent                         bool                     `json:"skipConsent"`
+	DeviceCodeEnabled                   *bool                    `json:"deviceCodeEnabled"`
 	Credentials                         OidcClientCredentialsDto `json:"credentials"`
 	LaunchURL                           *string                  `json:"launchURL" binding:"omitempty,url"`
 	HasLogo                             bool                     `json:"hasLogo"`

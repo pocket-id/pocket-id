@@ -723,6 +723,37 @@ func TestClientService_UpdateClient_tokenLifetimes(t *testing.T) {
 	assert.Equal(t, model.DefaultRefreshTokenDurationMinutes, fetched.RefreshTokenDurationMinutes)
 }
 
+func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+
+	// A client created without the setting may use the device authorization grant
+	created, _, err := s.CreateClient(t.Context(), dto.OidcClientCreateDto{OidcClientUpdateDto: dto.OidcClientUpdateDto{
+		Name:         "Test Client",
+		CallbackURLs: []string{"https://example.com/callback"},
+	}}, auditlogs.Origin{}, false)
+	require.NoError(t, err)
+	assert.Contains(t, Client{OidcClient: created}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
+
+	// Turning it off removes the grant
+	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"deviceCodeEnabled": false}), auditlogs.Origin{})
+	require.NoError(t, err)
+	assert.NotContains(t, Client{OidcClient: updated}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
+
+	// Updates that leave the setting out keep it off
+	_, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
+	require.NoError(t, err)
+	updated, err = s.UpdateClient(t.Context(), created.ID, dto.Replace(dto.OidcClientUpdateDto{
+		Name:         "Test Client",
+		CallbackURLs: []string{"https://example.com/callback"},
+	}), auditlogs.Origin{})
+	require.NoError(t, err)
+
+	var clientDto dto.OidcClientDto
+	require.NoError(t, dto.MapStruct(updated, &clientDto))
+	assert.False(t, clientDto.DeviceCodeEnabled)
+}
+
 // Every PATCH merges onto the client it locked, so concurrent PATCHes of different fields keep each other's changes
 func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {

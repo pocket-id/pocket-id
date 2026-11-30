@@ -236,6 +236,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 				"RequiresReauthentication",
 				"RequiresPushedAuthorizationRequests",
 				"SkipConsent",
+				"DeviceCodeDisabled",
 				"LaunchURL",
 				"IsGroupRestricted",
 				"AccessTokenDurationMinutes",
@@ -309,6 +310,7 @@ func clientChanges(before, after model.OidcClient) string {
 		"requiresReauthentication":            before.RequiresReauthentication != after.RequiresReauthentication,
 		"requiresPushedAuthorizationRequests": before.RequiresPushedAuthorizationRequests != after.RequiresPushedAuthorizationRequests,
 		"skipConsent":                         before.SkipConsent != after.SkipConsent,
+		"deviceCodeEnabled":                   before.DeviceCodeDisabled != after.DeviceCodeDisabled,
 		"disabled":                            before.Disabled != after.Disabled,
 		"isGroupRestricted":                   before.IsGroupRestricted != after.IsGroupRestricted,
 		"accessTokenDurationMinutes":          before.AccessTokenDurationMinutes != after.AccessTokenDurationMinutes,
@@ -356,6 +358,9 @@ func updateOIDCClientModelFromDto(client *model.OidcClient, input *dto.OidcClien
 	client.RequiresReauthentication = input.RequiresReauthentication
 	client.RequiresPushedAuthorizationRequests = input.RequiresPushedAuthorizationRequests
 	client.SkipConsent = input.SkipConsent
+	if input.DeviceCodeEnabled != nil {
+		client.DeviceCodeDisabled = !*input.DeviceCodeEnabled
+	}
 	client.LaunchURL = input.LaunchURL
 	client.IsGroupRestricted = input.IsGroupRestricted
 	client.Disabled = input.Disabled
