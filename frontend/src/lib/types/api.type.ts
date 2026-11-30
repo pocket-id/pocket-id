@@ -6,6 +6,7 @@ export type ApiPermission = {
 	key: string;
 	name: string;
 	description?: string;
+	icon: string;
 	allowedForCimdClients: boolean;
 };
 
@@ -31,6 +32,7 @@ export type ApiPermissionInput = {
 	key: string;
 	name: string;
 	description: string;
+	icon: string;
 };
 
 export type ApiClientGrant = {

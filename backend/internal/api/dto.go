@@ -19,6 +19,7 @@ type apiPermissionResponseDto struct {
 	Key                   string  `json:"key"`
 	Name                  string  `json:"name"`
 	Description           *string `json:"description,omitempty"`
+	Icon                  string  `json:"icon"`
 	AllowedForCIMDClients bool    `json:"allowedForCimdClients"`
 }
 
@@ -39,6 +40,7 @@ type apiPermissionInputDto struct {
 	Key         string  `json:"key" binding:"required,min=1,max=128" unorm:"nfc"`
 	Name        string  `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
 	Description *string `json:"description" binding:"omitempty,max=200"`
+	Icon        string  `json:"icon" binding:"max=64"`
 }
 
 // apiPermissionsUpdateDto replaces the full permission set of an API

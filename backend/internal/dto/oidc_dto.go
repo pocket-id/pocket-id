@@ -145,6 +145,7 @@ type ScopeInfoDto struct {
 	Key         string `json:"key"`
 	Name        string `json:"name"`
 	Description string `json:"description,omitempty"`
+	Icon        string `json:"icon,omitempty"`
 	BuiltIn     bool   `json:"builtIn"`
 }
 

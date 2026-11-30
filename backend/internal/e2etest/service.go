@@ -427,6 +427,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Key:         "read:orders",
 				Name:        "Read orders",
 				Description: new("Read order data"),
+				Icon:        "cart-large-2",
 			},
 			{
 				Base: model.Base{
@@ -436,6 +437,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Key:         "write:orders",
 				Name:        "Write orders",
 				Description: new("Create and modify orders"),
+				Icon:        "pen-new-square",
 			},
 		}
 		for _, permission := range apiPermissions {

@@ -148,6 +148,7 @@ export type InteractionScopeInfo = {
 	key: string;
 	name: string;
 	description?: string;
+	icon?: string;
 	builtIn: boolean;
 };
 

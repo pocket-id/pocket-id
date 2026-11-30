@@ -604,7 +604,7 @@ func (s *authorizationService) resolveScopeInfoForRequest(ctx context.Context, r
 	// Map custom scopes by key for quick lookup
 	infos := make([]dto.ScopeInfoDto, 0, len(keys))
 	for _, scope := range customScopes {
-		infos = append(infos, dto.ScopeInfoDto{Key: scope.Key, Name: scope.Name, Description: scope.Description})
+		infos = append(infos, dto.ScopeInfoDto{Key: scope.Key, Name: scope.Name, Description: scope.Description, Icon: scope.Icon})
 		keys = slices.DeleteFunc(keys, func(key string) bool { return key == scope.Key })
 	}
 

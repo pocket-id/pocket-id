@@ -269,7 +269,7 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 			err = tx.WithContext(ctx).
 				Model(&Permission{}).
 				Where("id = ?", cur.ID).
-				Updates(map[string]any{"name": in.Name, "description": in.Description}).
+				Updates(map[string]any{"name": in.Name, "description": in.Description, "icon": in.Icon}).
 				Error
 			if err != nil {
 				return API{}, err
@@ -282,6 +282,7 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 			Key:         in.Key,
 			Name:        in.Name,
 			Description: in.Description,
+			Icon:        in.Icon,
 		}
 		if err = tx.WithContext(ctx).Create(&newPermission).Error; err != nil {
 			return API{}, err

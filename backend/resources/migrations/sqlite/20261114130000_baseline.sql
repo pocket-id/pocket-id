@@ -97,7 +97,7 @@ CREATE TABLE api_permissions (
     api_id TEXT NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
     key TEXT NOT NULL,
     name TEXT NOT NULL,
-    description TEXT, allowed_for_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE,
+    description TEXT, allowed_for_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE, icon TEXT NOT NULL DEFAULT '',
     UNIQUE (api_id, key)
 );
 
@@ -270,7 +270,7 @@ CREATE TABLE oidc_custom_scopes (
     key TEXT NOT NULL UNIQUE,
     name TEXT NOT NULL,
     description TEXT NOT NULL
-);
+, icon TEXT NOT NULL DEFAULT '');
 
 CREATE UNIQUE INDEX user_groups_ldap_id ON user_groups (ldap_id);
 

@@ -35,6 +35,7 @@ type CustomScopeDto struct {
 	Key         string            `json:"key" binding:"required,max=128"`
 	Name        string            `json:"name" binding:"required,max=255"`
 	Description string            `json:"description" binding:"required,max=1000"`
+	Icon        string            `json:"icon" binding:"max=64"`
 	// Policies is only set in responses and ignored in requests
 	Policies []string `json:"policies"`
 }
@@ -46,6 +47,7 @@ func customScopeToDto(scope CustomScope) CustomScopeDto {
 		Key:         scope.Key,
 		Name:        scope.Name,
 		Description: scope.Description,
+		Icon:        scope.Icon,
 		Policies:    scope.Policies,
 	}
 }

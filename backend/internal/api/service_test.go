@@ -47,12 +47,13 @@ func TestAPICrudAndPermissionDiff(t *testing.T) {
 	require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: readPerm.ID, SubjectType: oidc.SubjectTypeClient}).Error)
 
 	updated, err = svc.UpdatePermissions(t.Context(), created.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{
-		{Key: "write:orders", Name: "Write orders (renamed)"},
+		{Key: "write:orders", Name: "Write orders (renamed)", Icon: "mail"},
 	}})
 	require.NoError(t, err)
 	require.Len(t, updated.Permissions, 1)
 	assert.Equal(t, "write:orders", updated.Permissions[0].Key)
 	assert.Equal(t, "Write orders (renamed)", updated.Permissions[0].Name)
+	assert.Equal(t, "mail", updated.Permissions[0].Icon)
 
 	var grantCount int64
 	require.NoError(t, db.Model(&OidcClientAllowedAPIPermission{}).Where("api_permission_id = ?", readPerm.ID).Count(&grantCount).Error)
@@ -414,7 +415,7 @@ func TestDescribePermissions(t *testing.T) {
 	require.NoError(t, err)
 	desc := "Read orders"
 	_, err = svc.UpdatePermissions(t.Context(), orders.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{
-		{Key: "read:orders", Name: "Read orders", Description: &desc},
+		{Key: "read:orders", Name: "Read orders", Description: &desc, Icon: "calendar"},
 		{Key: "write:orders", Name: "Write orders"},
 	}})
 	require.NoError(t, err)
@@ -426,6 +427,7 @@ func TestDescribePermissions(t *testing.T) {
 	assert.Equal(t, "Read orders", infos[0].Name)
 	require.NotNil(t, infos[0].Description)
 	assert.Equal(t, "Read orders", *infos[0].Description)
+	assert.Equal(t, "calendar", infos[0].Icon)
 }
 
 // TestCimdClientAccess covers the API-wide opt-in that lets every metadata document client reach an API without an individual grant.

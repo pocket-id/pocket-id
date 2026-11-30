@@ -77,9 +77,17 @@ test('Create a custom scope that shows on the consent screen', async ({ page }) 
 	await sheet.getByLabel('Name').fill('Kubernetes role');
 	await sheet.getByLabel('Scope', { exact: true }).fill('kuber');
 	await sheet.getByLabel('Description').fill('Share your Kubernetes role with this app');
+	await sheet.getByRole('button', { name: 'Icon: Key (default)' }).click();
+	await page.getByRole('option', { name: 'server', exact: true }).click();
+	await expect(sheet.getByRole('button', { name: 'Icon: server' })).toBeVisible();
 	await sheet.getByRole('button', { name: 'Add scope' }).click();
 
 	await expect(page.getByRole('cell', { name: 'Kubernetes role kuber' })).toBeVisible();
+	await expect(
+		page
+			.getByRole('cell', { name: 'Kubernetes role kuber' })
+			.locator('span[style*="/scope-icons/server.svg"]')
+	).toBeVisible();
 	await expect(page.getByText('Not used by any policy')).toBeVisible();
 
 	await assignKubernetesPolicy(page);

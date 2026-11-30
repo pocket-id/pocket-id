@@ -16,6 +16,7 @@
 		type ApiCimdAccessUpdate,
 		type ApiPermissionInput
 	} from '#lib/types/api.type.ts';
+	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import { scopeLabel } from '#lib/utils/api-key-scopes.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges, trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
@@ -45,12 +46,13 @@
 	const backNavigation = backNavigate('/settings/admin/apis');
 
 	function toPermissionInputs(
-		apiPermissions: { key: string; name: string; description?: string }[]
+		apiPermissions: { key: string; name: string; description?: string; icon: string }[]
 	): ApiPermissionInput[] {
 		return apiPermissions.map((p) => ({
 			key: p.key,
 			name: p.name,
-			description: p.description ?? ''
+			description: p.description ?? '',
+			icon: p.icon
 		}));
 	}
 
@@ -198,12 +200,15 @@
 					<ul class="border-t">
 						{#each api.permissions as permission (permission.id)}
 							{@const label = scopeLabel(permission.key)}
-							<li class="flex flex-col gap-0.5 border-b px-4 py-2.5">
-								<span class="text-control text-fg font-medium">{label.name}</span>
-								<span class="text-mono-s text-fg-muted font-mono">{permission.key}</span>
-								{#if label.description}
-									<span class="text-caption text-fg-muted">{label.description}</span>
-								{/if}
+							<li class="flex items-start gap-3 border-b px-4 py-2.5">
+								<ScopeIcon name={label.icon} class="text-fg-muted mt-0.5 size-4 shrink-0" />
+								<div class="flex min-w-0 flex-col gap-0.5">
+									<span class="text-control text-fg font-medium">{label.name}</span>
+									<span class="text-mono-s text-fg-muted font-mono">{permission.key}</span>
+									{#if label.description}
+										<span class="text-caption text-fg-muted">{label.description}</span>
+									{/if}
+								</div>
 							</li>
 						{/each}
 					</ul>

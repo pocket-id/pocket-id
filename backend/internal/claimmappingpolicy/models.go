@@ -33,6 +33,7 @@ type CustomScope struct {
 	Key         string `sortable:"true"`
 	Name        string `sortable:"case-insensitive"`
 	Description string
+	Icon        string
 
 	// Policies holds the names of the policies that release claims with the scope, and is only filled when listing
 	Policies []string `gorm:"-"`

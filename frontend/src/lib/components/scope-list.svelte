@@ -5,7 +5,6 @@
 	import type { InteractionScopeInfo, RequestedApi } from '#lib/types/oidc.type.ts';
 	import { isAdminEquivalentScope, scopeLabel } from '#lib/utils/api-key-scopes.ts';
 	import ClockIcon from '~icons/solar/clock-circle-bold-duotone';
-	import KeyRoundIcon from '~icons/solar/key-minimalistic-bold-duotone';
 	import MailIcon from '~icons/solar/letter-bold-duotone';
 	import ServerIcon from '~icons/solar/server-bold-duotone';
 	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';
@@ -96,7 +95,7 @@
 		{@const info = infoByKey.get(scope)}
 		{@const label = info?.builtIn ? scopeLabel(scope) : info}
 		<ScopeItem
-			icon={KeyRoundIcon}
+			icon={label?.icon ?? ''}
 			name={label?.name ?? scope}
 			description={label?.description || m.access_an_api_on_your_behalf()}
 			adminAccess={info?.builtIn && isAdminEquivalentScope(scope)}

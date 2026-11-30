@@ -91,12 +91,16 @@ test('Add a permission to an API', async ({ page }) => {
 	await page.getByRole('button', { name: 'Add another' }).click();
 	await page.getByPlaceholder('Key', { exact: true }).last().fill('ship:orders');
 	await page.getByPlaceholder('Name', { exact: true }).last().fill('Ship orders');
+	await page.getByRole('button', { name: 'Icon: Key (default)' }).last().click();
+	await page.getByPlaceholder('Search').fill('delivery');
+	await page.getByRole('option', { name: 'delivery', exact: true }).click();
 	await saveUnsavedChanges(page);
 
 	await page.reload();
 	await page.getByRole('tab', { name: 'Permissions' }).click();
-	// The two seeded permissions plus the newly added one
+	// The two seeded permissions plus the newly added one, which keeps its icon
 	await expect(page.getByPlaceholder('Key', { exact: true })).toHaveCount(3);
+	await expect(page.getByRole('button', { name: 'Icon: delivery' })).toBeVisible();
 });
 
 test('Delete an API', async ({ page }) => {
@@ -370,6 +374,14 @@ test('Consent screen shows the friendly permission name for a resource request',
 	await expect(scopeList).toBeVisible();
 	// The permission's friendly name is shown, not the raw scope key
 	await expect(scopeList.getByText(api.permissions.readOrders.name, { exact: true })).toBeVisible();
+
+	// The icon the admin picked loads on demand from a file the build writes
+	// The content type proves the file exists, because the backend answers unknown paths with the app shell
+	const iconUrl = `/scope-icons/${api.permissions.readOrders.icon}.svg`;
+	await expect(scopeList.locator(`span[style*="${iconUrl}"]`)).toBeVisible();
+	const icon = await page.request.get(iconUrl);
+	expect(icon.headers()['content-type']).toBe('image/svg+xml');
+	expect(await icon.text()).toMatch(/^<svg /);
 });
 
 test('Requesting a custom scope without its resource is rejected with invalid_scope', async ({

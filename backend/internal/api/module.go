@@ -98,7 +98,7 @@ func (m *Module) DescribePermissions(ctx context.Context, audience string, keys 
 		if permission.Description != nil {
 			description = *permission.Description
 		}
-		infos[i] = dto.ScopeInfoDto{Key: permission.Key, Name: permission.Name, Description: description, BuiltIn: permission.APIID == BuiltInAPIID}
+		infos[i] = dto.ScopeInfoDto{Key: permission.Key, Name: permission.Name, Description: description, Icon: permission.Icon, BuiltIn: permission.APIID == BuiltInAPIID}
 	}
 
 	return infos, nil

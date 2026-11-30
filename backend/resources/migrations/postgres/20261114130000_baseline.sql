@@ -24,7 +24,8 @@ CREATE TABLE api_permissions (
     key text NOT NULL,
     name text NOT NULL,
     description text,
-    allowed_for_cimd_clients boolean DEFAULT false NOT NULL
+    allowed_for_cimd_clients boolean DEFAULT false NOT NULL,
+    icon text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE apis (
@@ -165,7 +166,8 @@ CREATE TABLE oidc_custom_scopes (
     created_at timestamp with time zone NOT NULL,
     key text NOT NULL,
     name text NOT NULL,
-    description text NOT NULL
+    description text NOT NULL,
+    icon text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE reauthentication_tokens (

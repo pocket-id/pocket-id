@@ -87,7 +87,7 @@ func (s *Service) CreateCustomScope(ctx context.Context, input CustomScopeDto) (
 		return CustomScope{}, err
 	}
 
-	scope := CustomScope{Key: input.Key, Name: input.Name, Description: input.Description}
+	scope := CustomScope{Key: input.Key, Name: input.Name, Description: input.Description, Icon: input.Icon}
 	err = db.Create(&scope).Error
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
 		return CustomScope{}, apperror.AlreadyInUse("key")
@@ -95,7 +95,7 @@ func (s *Service) CreateCustomScope(ctx context.Context, input CustomScopeDto) (
 	return scope, err
 }
 
-// UpdateCustomScope changes the scope's name and description
+// UpdateCustomScope changes the scope's name, description and icon
 // The key can't change, because claim mappings and the apps that request the scope refer to it
 func (s *Service) UpdateCustomScope(ctx context.Context, id string, update dto.Update[CustomScopeDto]) (CustomScope, error) {
 	tx := s.db.Begin()
@@ -121,6 +121,7 @@ func (s *Service) UpdateCustomScope(ctx context.Context, id string, update dto.U
 
 	scope.Name = input.Name
 	scope.Description = input.Description
+	scope.Icon = input.Icon
 	err = tx.WithContext(ctx).Save(&scope).Error
 	if err != nil {
 		return CustomScope{}, err

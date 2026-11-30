@@ -29,6 +29,7 @@ type Permission struct {
 	Name                  string
 	Description           *string
 	AllowedForCIMDClients bool `gorm:"column:allowed_for_cimd_clients"`
+	Icon                  string
 }
 
 func (Permission) TableName() string { return "api_permissions" }

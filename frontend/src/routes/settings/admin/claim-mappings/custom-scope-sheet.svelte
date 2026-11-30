@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FormInput from '#lib/components/form/form-input.svelte';
+	import ScopeIconPicker from '#lib/components/form/scope-icon-picker.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Sheet from '@pocket-id/ui/sheet';
 	import { m } from '#lib/paraglide/messages.js';
@@ -25,6 +26,7 @@
 
 	const policyService = new OidcClaimMappingPolicyService();
 	const formId = $props.id();
+	const iconId = `${formId}-icon`;
 
 	let isLoading = $state(false);
 
@@ -37,9 +39,10 @@
 				.min(1)
 				.max(128)
 				.regex(/^[\x21\x23-\x5B\x5D-\x7E]+$/, m.scope_key_invalid()),
-			description: z.string().min(1).max(1000)
+			description: z.string().min(1).max(1000),
+			icon: z.string()
 		}),
-		{ name: '', key: '', description: '' }
+		{ name: '', key: '', description: '', icon: '' }
 	);
 	const { inputs } = formStore;
 
@@ -49,7 +52,8 @@
 			formStore.commit({
 				name: scope?.name ?? '',
 				key: scope?.key ?? '',
-				description: scope?.description ?? ''
+				description: scope?.description ?? '',
+				icon: scope?.icon ?? ''
 			});
 			formStore.reset();
 		});
@@ -100,6 +104,9 @@
 				autocomplete="off"
 				bind:input={$inputs.description}
 			/>
+			<FormInput label={m.icon()} description={m.scope_icon_helper()} labelFor={iconId}>
+				<ScopeIconPicker id={iconId} bind:value={$inputs.icon.value} />
+			</FormInput>
 		</form>
 		{#snippet footer()}
 			<Button variant="ghost" onclick={() => (open = false)}>{m.cancel()}</Button>

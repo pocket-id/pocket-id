@@ -7,6 +7,8 @@ export type ScopeResource = {
 	id: string;
 	label: () => string;
 	description: () => string;
+	// The Solar icon of the matching page in the navigation, shown next to the scope on the consent screen
+	icon: string;
 	admin: boolean;
 	read?: string;
 	// A resource without a read scope uses its write scope for reading and changing alike
@@ -17,6 +19,7 @@ export type ScopeResource = {
 export const scopeResources: ScopeResource[] = [
 	{
 		id: 'account',
+		icon: 'user-id',
 		label: m.scope_account,
 		description: m.scope_account_description,
 		admin: false,
@@ -25,6 +28,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'passkeys',
+		icon: 'face-scan-square',
 		label: m.passkeys,
 		description: m.scope_passkeys_description,
 		admin: false,
@@ -32,6 +36,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'apps',
+		icon: 'widget',
 		label: m.my_apps,
 		description: m.scope_apps_description,
 		admin: false,
@@ -39,6 +44,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'activity',
+		icon: 'history',
 		label: m.activity,
 		description: m.scope_activity_description,
 		admin: false,
@@ -46,6 +52,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'api-keys',
+		icon: 'key',
 		label: m.api_keys,
 		description: m.scope_api_keys_description,
 		admin: false,
@@ -53,6 +60,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'users',
+		icon: 'user',
 		label: m.users,
 		description: m.scope_users_description,
 		admin: true,
@@ -61,6 +69,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'login-codes',
+		icon: 'password-minimalistic-input',
 		label: m.scope_login_codes,
 		description: m.scope_login_codes_description,
 		admin: true,
@@ -68,6 +77,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'invitations',
+		icon: 'user-plus-rounded',
 		label: m.scope_invitations,
 		description: m.scope_invitations_description,
 		admin: true,
@@ -75,6 +85,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'groups',
+		icon: 'users-group-rounded',
 		label: m.groups,
 		description: m.scope_groups_description,
 		admin: true,
@@ -83,6 +94,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'oidc-clients',
+		icon: 'blocks',
 		label: m.oidc_clients,
 		description: m.scope_oidc_clients_description,
 		admin: true,
@@ -91,6 +103,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'claim-mappings',
+		icon: 'code',
 		label: m.claim_mappings,
 		description: m.scope_claim_mappings_description,
 		admin: true,
@@ -99,6 +112,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'apis',
+		icon: 'server',
 		label: m.apis,
 		description: m.scope_apis_description,
 		admin: true,
@@ -107,6 +121,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'config',
+		icon: 'tuning-2',
 		label: m.configuration,
 		description: m.scope_config_description,
 		admin: true,
@@ -115,6 +130,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'audit-log',
+		icon: 'document-text',
 		label: m.audit_log,
 		description: m.scope_audit_log_description,
 		admin: true,
@@ -122,6 +138,7 @@ export const scopeResources: ScopeResource[] = [
 	},
 	{
 		id: 'admin-access',
+		icon: 'shield-user',
 		label: m.scope_admin_access,
 		description: m.scope_admin_access_description,
 		admin: true,
@@ -177,7 +194,7 @@ export const isAdminScope = (scope: string) =>
 export const isAdminEquivalentScope = (scope: string) => scope === 'admin-access:write';
 
 // Labels a single scope, such as a permission of the built-in Pocket ID API, with the same words the API key picker uses
-export function scopeLabel(scope: string): { name: string; description?: string } {
+export function scopeLabel(scope: string): { name: string; description?: string; icon?: string } {
 	const resource = scopeResources.find((r) => r.read === scope || r.write === scope);
 	if (!resource) return { name: scope };
 	// A resource with a single scope needs no level next to its name
@@ -185,6 +202,7 @@ export function scopeLabel(scope: string): { name: string; description?: string 
 		!resource.read || !resource.write ? '' : scope === resource.read ? m.read() : m.write();
 	return {
 		name: level ? `${resource.label()} · ${level}` : resource.label(),
-		description: resource.description()
+		description: resource.description(),
+		icon: resource.icon
 	};
 }

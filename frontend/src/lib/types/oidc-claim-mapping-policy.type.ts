@@ -88,6 +88,7 @@ export type CustomScope = {
 	key: string;
 	name: string;
 	description: string;
+	icon: string;
 	// The names of the policies that release claims with the scope, only set when listing
 	policies: string[] | null;
 };

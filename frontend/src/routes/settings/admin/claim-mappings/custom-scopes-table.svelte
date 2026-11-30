@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { m } from '#lib/paraglide/messages.js';
@@ -55,9 +56,12 @@
 </script>
 
 {#snippet ScopeCell({ item }: { item: CustomScope })}
-	<div class="flex min-w-0 flex-col">
-		<span class="text-control text-fg truncate font-medium">{item.name}</span>
-		<span class="text-mono-s text-fg-muted truncate font-mono">{item.key}</span>
+	<div class="flex min-w-0 items-center gap-3">
+		<ScopeIcon name={item.icon} class="text-fg-muted size-4 shrink-0" />
+		<div class="flex min-w-0 flex-col">
+			<span class="text-control text-fg truncate font-medium">{item.name}</span>
+			<span class="text-mono-s text-fg-muted truncate font-mono">{item.key}</span>
+		</div>
 	</div>
 {/snippet}
 

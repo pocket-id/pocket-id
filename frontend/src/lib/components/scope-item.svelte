@@ -1,5 +1,6 @@
 <script lang="ts">
 	import AdminAccessMarker from '#lib/components/admin-access-marker.svelte';
+	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import type { Component } from 'svelte';
 
@@ -11,7 +12,8 @@
 		selected = true,
 		onSelectedChange
 	}: {
-		icon: Component;
+		// A string is the Solar icon an admin picked, which loads on demand
+		icon: Component | string;
 		name: string;
 		description: string;
 		// Marks a scope that can lead to full admin access
@@ -24,7 +26,11 @@
 </script>
 
 {#snippet content()}
-	<Icon class="text-fg-muted size-4 shrink-0" />
+	{#if typeof Icon === 'string'}
+		<ScopeIcon name={Icon} class="text-fg-muted size-4 shrink-0" />
+	{:else}
+		<Icon class="text-fg-muted size-4 shrink-0" />
+	{/if}
 	<span id={textId} class="flex min-w-0 flex-1 flex-col gap-0.5 text-start wrap-anywhere">
 		<span class="text-body flex items-center gap-1.5">
 			{name}
