@@ -705,6 +705,7 @@
 	"auth_signed_in": "Signed in",
 	"auth_taking_you_to_your_account": "Taking you to your account…",
 	"auth_passkey_prompt_closed": "The passkey prompt was closed before you finished.",
+	"auth_confirm_its_you_to_continue": "Confirm it’s you to continue.",
 	"auth_new_here": "New here?",
 	"auth_create_an_account": "Create an account",
 	"auth_sign_in_with_passkey": "Sign in with passkey",

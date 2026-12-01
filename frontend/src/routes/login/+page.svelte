@@ -79,11 +79,11 @@
 			{takingYouMessage(data.redirect)}
 		{:else if failure}
 			{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
+		{:else if $appConfigStore.allowUserSignups === 'open'}
+			{m.auth_new_here()}
+			<a href="/signup" class="inline-link">{m.auth_create_an_account()}</a>
 		{:else}
-			{#if $appConfigStore.allowUserSignups === 'open'}
-				{m.auth_new_here()}
-				<a href="/signup" class="inline-link">{m.auth_create_an_account()}</a>
-			{/if}
+			{m.auth_confirm_its_you_to_continue()}
 		{/if}
 	</AuthHeading>
 	{#if !success}
