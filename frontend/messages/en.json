@@ -474,6 +474,8 @@
 	"show_more_apps": "Show more apps",
 	"other_apps": "Others",
 	"other_apps_description": "You’ve used your account for these, but they don’t have a page to open.",
+	"your_apps": "Your apps",
+	"no_launch_url_admin_hint": "Give an app a launch URL so people can open it from here.",
 	"no_apps_yet": "No apps yet",
 	"no_apps_yet_description": "Apps appear here after your administrator gives you access.",
 	"no_apps_yet_admin_description": "Apps like Immich or Jellyfin show up here for everyone you give access.",

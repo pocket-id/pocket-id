@@ -17,6 +17,7 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
+	import LinkIcon from '~icons/solar/link-round-bold-duotone';
 	import PinIcon from '~icons/solar/pin-bold-duotone';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import SearchIcon from '~icons/solar/magnifier-linear';
@@ -78,6 +79,8 @@
 			data.authorizedClientsWithoutLaunchURL.pagination.totalItems >
 			0
 	);
+	// Without any app to open the apps without a launch link become the page's list instead of a collapsed footnote
+	let hasLaunchableApps = $state(data.clients.pagination.totalItems > 0);
 
 	const hour = new Date().getHours();
 	const greeting = (name: string) =>
@@ -106,6 +109,7 @@
 				if (search && authorizedClients.data.length > 0) showOtherApps = true;
 				if (!search) {
 					hasAnyApps = clients.pagination.totalItems + authorizedClients.pagination.totalItems > 0;
+					hasLaunchableApps = clients.pagination.totalItems > 0;
 				}
 			});
 		} catch (e) {
@@ -281,6 +285,35 @@
 	/>
 {/snippet}
 
+{#snippet noMatchesLine()}
+	<p class="text-control text-fg-muted wrap-anywhere">
+		{m.no_apps_match_query({ query: searchValue })}
+		<button
+			class="inline-link focus-visible:outline-ring rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
+			onclick={clearSearch}
+		>
+			{m.clear_search()}
+		</button>
+	</p>
+{/snippet}
+
+{#snippet otherAppsList()}
+	<ul aria-label={m.other_apps()} class="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3">
+		{#each otherApps as client (client.id)}
+			<li
+				class="group/app hover:bg-fill-hover relative -mx-2 flex min-h-14 items-center gap-3 rounded-md px-2"
+			>
+				{@render appRow(client)}
+			</li>
+		{/each}
+	</ul>
+	{#if authorizedClients.pagination.currentPage < authorizedClients.pagination.totalPages}
+		<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreOtherApps}>
+			{m.show_more_apps()}
+		</Button>
+	{/if}
+{/snippet}
+
 <svelte:head>
 	<title>{m.my_apps()}</title>
 </svelte:head>
@@ -290,7 +323,7 @@
 		<h1 class="font-display text-display-l text-fg max-sm:text-display-m wrap-anywhere">
 			{greeting($userStore?.firstName ?? '')}
 		</h1>
-		{#if hasAnyApps}
+		{#if hasLaunchableApps}
 			<p class="text-body text-fg-muted">{m.where_would_you_like_to_go()}</p>
 		{/if}
 	</div>
@@ -371,6 +404,24 @@
 			{/if}
 		</div>
 	</div>
+{:else if !hasLaunchableApps}
+	{#if $userStore?.isAdmin}
+		<div
+			class="text-control text-fg-muted border-border-strong mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-4 py-5"
+		>
+			<LinkIcon class="size-5 shrink-0" />
+			<p class="min-w-0 flex-1">{m.no_launch_url_admin_hint()}</p>
+			<a class="inline-link shrink-0" href="/settings/admin/oidc-clients">{m.oidc_clients()}</a>
+		</div>
+	{/if}
+	<section class="mt-10" aria-labelledby="apps-other">
+		<h2 id="apps-other" class="text-heading text-fg">{m.your_apps()}</h2>
+		<p class="text-caption text-fg-muted mb-3">{m.other_apps_description()}</p>
+		{#if noMatches}
+			{@render noMatchesLine()}
+		{/if}
+		{@render otherAppsList()}
+	</section>
 {:else}
 	{#if !searchValue && clients.data.length > 0}
 		<section class="mt-10" aria-labelledby="apps-pinned">
@@ -449,15 +500,7 @@
 			<h2 id="apps-all" class="text-heading text-fg mb-3">{m.all_apps()}</h2>
 
 			{#if noMatches}
-				<p class="text-control text-fg-muted wrap-anywhere">
-					{m.no_apps_match_query({ query: searchValue })}
-					<button
-						class="inline-link focus-visible:outline-ring rounded-xs focus-visible:outline-2 focus-visible:outline-offset-2"
-						onclick={clearSearch}
-					>
-						{m.clear_search()}
-					</button>
-				</p>
+				{@render noMatchesLine()}
 			{/if}
 
 			<ul
@@ -488,23 +531,7 @@
 			<AdvancedDisclosure bind:open={showOtherApps} title={m.other_apps()} titleSize="heading">
 				<div>
 					<p class="text-caption text-fg-muted -mt-3 mb-3">{m.other_apps_description()}</p>
-					<ul
-						aria-label={m.other_apps()}
-						class="grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3"
-					>
-						{#each otherApps as client (client.id)}
-							<li
-								class="group/app hover:bg-fill-hover relative -mx-2 flex min-h-14 items-center gap-3 rounded-md px-2"
-							>
-								{@render appRow(client)}
-							</li>
-						{/each}
-					</ul>
-					{#if authorizedClients.pagination.currentPage < authorizedClients.pagination.totalPages}
-						<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreOtherApps}>
-							{m.show_more_apps()}
-						</Button>
-					{/if}
+					{@render otherAppsList()}
 				</div>
 			</AdvancedDisclosure>
 		</div>
