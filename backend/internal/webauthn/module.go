@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
 type SessionStore interface {
@@ -37,23 +38,21 @@ type Dependencies struct {
 	// TopOrigins are the origins of the pages that may embed Pocket ID in an iframe to sign in or register a passkey there
 	TopOrigins []string
 
+	// FileStorage is where the cluster keeps the FIDO metadata it downloaded or an admin placed while downloads are disabled, so every replica reads the same copy
+	FileStorage storage.FileStorage
 	// MetadataHTTPClient downloads the attestation metadata and the display metadata
 	MetadataHTTPClient *http.Client
 	// AttestationMetadataURL is where the FIDO metadata that attestations are verified against is downloaded from, and empty never downloads it
 	AttestationMetadataURL string
-	// AttestationMetadataPath is where the attestation metadata is cached across restarts
-	AttestationMetadataPath string
 	// DisplayMetadataURL is where the FIDO convenience metadata with the authenticators' names and icons is downloaded from, and empty never downloads it
 	DisplayMetadataURL string
-	// DisplayMetadataPath is where the display metadata is cached across restarts
-	DisplayMetadataPath string
 
 	Sessions  SessionStore
 	AuditLog  AuditLogger
 	AppConfig appconfig.AppConfigResolver
 
-	// CleanupDisabled skips registering the cron jobs that delete expired rows from the database, for example in tests
-	CleanupDisabled bool
+	// CronJobsDisabled skips registering the cron jobs that delete expired rows from the database and download the FIDO metadata, for example in tests
+	CronJobsDisabled bool
 }
 
 type Module struct {
@@ -67,12 +66,12 @@ func New(deps Dependencies) (*Module, error) {
 		return nil, err
 	}
 
-	// Register the cleanup jobs for expired WebAuthn rows
-	if !deps.CleanupDisabled {
+	if !deps.CronJobsDisabled {
 		if deps.Actors == nil {
-			return nil, errors.New("actor host is required for the WebAuthn cleanup cron jobs")
+			return nil, errors.New("actor host is required for the WebAuthn cron jobs")
 		}
 
+		// Register the cleanup jobs for expired WebAuthn rows
 		jobs, err := newCleanupJobs(deps.DB)
 		if err != nil {
 			return nil, err
@@ -84,6 +83,17 @@ func New(deps Dependencies) (*Module, error) {
 				return nil, fmt.Errorf("error registering WebAuthn cleanup cron actor %q: %w", cj.ActorType(), err)
 			}
 		}
+
+		// Register the job that downloads the FIDO metadata once for the whole cluster, which a registration triggers when the attestation metadata is missing
+		metadataCron, err := newMetadataJob(deps, service.attestationMetadata.decoder).cronJob()
+		if err != nil {
+			return nil, err
+		}
+		err = deps.Actors.RegisterBuiltInActor(metadataCron)
+		if err != nil {
+			return nil, fmt.Errorf("error registering FIDO metadata cron actor: %w", err)
+		}
+		service.attestationMetadata.trigger = metadataCron.Service(deps.Actors.Service()).Trigger
 	}
 
 	return &Module{
@@ -111,7 +121,7 @@ func (m *Module) RegisterRoutes(r *authz.Router, loginRateLimit, reauthRateLimit
 	r.GET("/webauthn/authenticator-icons/:aaguid", authz.Public, httpserver.Handle(m.handler.getAuthenticatorIcon))
 }
 
-// Run keeps the authenticators' names and icons up to date until the context is canceled
+// Run keeps up with the authenticators' names and icons the cluster downloads, until the context is canceled
 // It satisfies servicerunner.Service
 func (m *Module) Run(ctx context.Context) error {
 	m.service.displayMetadata.run(ctx)

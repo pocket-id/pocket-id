@@ -1,19 +1,13 @@
 package webauthn
 
 import (
-	"context"
 	"encoding/base64"
-	"errors"
-	"io"
-	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
-	"testing/synctest"
-	"time"
 
+	"github.com/pocket-id/pocket-id/backend/internal/storage"
+	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -52,22 +46,24 @@ var testDisplayBlob = `{
 	}
 }`
 
-// loadTestBlob caches the blob in a temporary file and returns the metadata loaded from it
+// loadTestBlob places the blob in the file storage by hand and returns the metadata loaded from it
 func loadTestBlob(t *testing.T, blob string) *displayMetadata {
 	t.Helper()
 
-	m := &displayMetadata{path: filepath.Join(t.TempDir(), "c-mds.json")}
-	require.NoError(t, os.WriteFile(m.path, []byte(blob), 0600))
-	m.loadCached()
+	store, err := storage.NewFilesystemStorage(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Save(t.Context(), handPlacedDisplayMetadataPath, strings.NewReader(blob)))
+
+	m := &displayMetadata{storage: store, handPlacedPath: handPlacedDisplayMetadataPath}
+	require.NoError(t, m.reload(t.Context()))
 	return m
 }
 
 func TestDisplayMetadataLookups(t *testing.T) {
 	m := loadTestBlob(t, testDisplayBlob)
-	require.EqualValues(t, 7, m.serial)
 
 	icon := func(aaguid string, light bool) string {
-		mediaType, data, err := m.icon(aaguid, light)
+		mediaType, data, err := m.icon(t.Context(), aaguid, light)
 		if err != nil {
 			require.ErrorIs(t, err, os.ErrNotExist)
 			return ""
@@ -133,174 +129,43 @@ func TestDisplayMetadataLookups(t *testing.T) {
 	}
 }
 
-func TestParseDisplayMetadataRequiresSerial(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "c-mds.json")
-	require.NoError(t, os.WriteFile(path, []byte(`{"00000000-0000-0000-0000-00000000000a": {}}`), 0600))
-
-	_, _, err := parseDisplayMetadata(path)
+func TestParseDisplayMetadataRejectsBlobsInAnotherFormat(t *testing.T) {
+	_, _, err := parseDisplayMetadata(strings.NewReader(`{"00000000-0000-0000-0000-00000000000a": {}}`))
 	require.EqualError(t, err, "the blob has no serial number")
+
+	_, _, err = parseDisplayMetadata(strings.NewReader(`{"no": 8, "legalHeader": "Terms", "entries": [{}]}`))
+	require.EqualError(t, err, "the blob has no authenticators")
 }
 
-func TestDisplayMetadataRun(t *testing.T) {
-	t.Run("downloads when due and waits longer after a failure", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			// The first download is rate-limited and the later ones succeed
-			var requests atomic.Int32
-			m := &displayMetadata{
-				httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-					if requests.Add(1) == 1 {
-						return &http.Response{StatusCode: http.StatusTooManyRequests, Body: http.NoBody}, nil
-					}
-					return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(testDisplayBlob))}, nil
-				})},
-				url:  "https://c-mds.example.com/",
-				path: filepath.Join(t.TempDir(), "c-mds.json"),
-			}
-			ctx, cancel := context.WithCancel(t.Context())
-			stopped := make(chan struct{})
-			go func() {
-				defer close(stopped)
-				m.run(ctx)
-			}()
-
-			// Nothing is cached, so the blob is downloaded right away
-			synctest.Wait()
-			require.EqualValues(t, 1, requests.Load())
-
-			// The failed download is retried after the retry interval
-			time.Sleep(metadataRetryInterval - time.Minute)
-			synctest.Wait()
-			require.EqualValues(t, 1, requests.Load())
-			time.Sleep(2 * time.Minute)
-			synctest.Wait()
-			require.EqualValues(t, 2, requests.Load())
-			require.Equal(t, "Own icons", m.lookup("00000000-0000-0000-0000-00000000000a").name)
-
-			// The downloaded blob is checked again after the refresh interval
-			time.Sleep(displayMetadataRefreshInterval - 2*time.Minute)
-			synctest.Wait()
-			require.EqualValues(t, 2, requests.Load())
-			time.Sleep(2 * time.Minute)
-			synctest.Wait()
-			require.EqualValues(t, 3, requests.Load())
-
-			cancel()
-			<-stopped
-		})
-	})
-
-	t.Run("without a URL only the cached blob is loaded", func(t *testing.T) {
-		synctest.Test(t, func(t *testing.T) {
-			var requests atomic.Int32
-			m := &displayMetadata{
-				httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-					requests.Add(1)
-					return nil, errors.New("offline")
-				})},
-				path: filepath.Join(t.TempDir(), "c-mds.json"),
-			}
-			require.NoError(t, os.WriteFile(m.path, []byte(testDisplayBlob), 0600))
-			ctx, cancel := context.WithCancel(t.Context())
-			stopped := make(chan struct{})
-			go func() {
-				defer close(stopped)
-				m.run(ctx)
-			}()
-
-			time.Sleep(2 * displayMetadataRefreshInterval)
-			synctest.Wait()
-			require.Equal(t, "Own icons", m.lookup("00000000-0000-0000-0000-00000000000a").name)
-			require.Zero(t, requests.Load())
-
-			cancel()
-			<-stopped
-		})
-	})
-}
-
-func TestDisplayMetadataRefresh(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "c-mds.json")
-
-	// Each request is answered with the status and body set by respond, and its URL is recorded
-	var requests []string
-	var status int
-	var body string
-	respond := func(s int, b string) {
-		status, body = s, b
-	}
-	m := &displayMetadata{
-		httpClient: &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
-			requests = append(requests, req.URL.String())
-			return &http.Response{StatusCode: status, Status: http.StatusText(status), Body: io.NopCloser(strings.NewReader(body))}, nil
-		})},
-		url:  "https://c-mds.example.com/",
-		path: path,
-	}
-	var refreshAt time.Time
-	refresh := func() {
-		refreshAt = m.refresh(t.Context())
+func TestDisplayMetadataFollowsTheVersionsOfTheCluster(t *testing.T) {
+	const aaguid = "00000000-0000-0000-0000-00000000000c"
+	db := testutils.NewDatabaseForTest(t)
+	store, err := storage.NewFilesystemStorage(t.TempDir())
+	require.NoError(t, err)
+	m := &displayMetadata{db: db, storage: store}
+	icon := func() string {
+		_, data, err := m.icon(t.Context(), aaguid, true)
+		require.NoError(t, err)
+		return string(data)
 	}
 
-	t.Run("download caches the blob", func(t *testing.T) {
-		respond(http.StatusOK, testDisplayBlob)
-		refresh()
+	// Nothing is loaded before the cluster downloaded a blob
+	require.NoError(t, m.reload(t.Context()))
+	require.Empty(t, m.lookup(aaguid).name)
 
-		require.Equal(t, []string{"https://c-mds.example.com/"}, requests)
-		require.EqualValues(t, 7, m.serial)
-		require.Equal(t, "Light only", m.entries["00000000-0000-0000-0000-00000000000c"].name)
-		require.WithinDuration(t, time.Now().Add(displayMetadataRefreshInterval), refreshAt, time.Minute)
-		require.FileExists(t, path)
-	})
+	require.NoError(t, store.Save(t.Context(), "fido/c-mds-7.json", strings.NewReader(testDisplayBlob)))
+	saveTestMetadataState(t, db, displayMetadataKey, metadataState{Serial: 7, Path: "fido/c-mds-7.json"})
+	require.NoError(t, m.reload(t.Context()))
+	require.Equal(t, "Light only", m.lookup(aaguid).name)
+	require.Equal(t, "<svg>light!</svg>", icon())
 
-	t.Run("not modified keeps the blob", func(t *testing.T) {
-		// Backdate the cached file to see that the check touches it
-		past := time.Now().Add(-48 * time.Hour)
-		require.NoError(t, os.Chtimes(path, past, past))
+	// A newer version doesn't disturb the icons of the loaded one, which are at other offsets
+	newer := `{"no": 8, "` + aaguid + `": {"friendlyNames": {"en-US": "Renamed"}, "icon": "` + dataURL("image/svg+xml", "<svg>new</svg>") + `"}}`
+	require.NoError(t, store.Save(t.Context(), "fido/c-mds-8.json", strings.NewReader(newer)))
+	saveTestMetadataState(t, db, displayMetadataKey, metadataState{Serial: 8, Path: "fido/c-mds-8.json"})
+	require.Equal(t, "<svg>light!</svg>", icon())
 
-		respond(http.StatusNotModified, "")
-		refresh()
-
-		require.Equal(t, "https://c-mds.example.com/?localCopySerial=7", requests[len(requests)-1])
-		require.EqualValues(t, 7, m.serial)
-		require.Len(t, m.entries, 5)
-		info, err := os.Stat(path)
-		require.NoError(t, err)
-		require.WithinDuration(t, time.Now(), info.ModTime(), time.Minute)
-	})
-
-	t.Run("failures keep the stale blob and back off", func(t *testing.T) {
-		respond(http.StatusTooManyRequests, "Too many requests")
-		refresh()
-		respond(http.StatusOK, `{"no": 8, "broken`)
-		refresh()
-
-		require.EqualValues(t, 7, m.serial)
-		require.Len(t, m.entries, 5)
-		require.WithinDuration(t, time.Now().Add(metadataRetryInterval), refreshAt, time.Minute)
-	})
-
-	t.Run("a newer blob replaces the cached one and its icons", func(t *testing.T) {
-		respond(http.StatusOK, `{"no": 8, "00000000-0000-0000-0000-00000000000c": {"icon": "`+dataURL("image/svg+xml", "<svg>new</svg>")+`"}}`)
-		refresh()
-
-		require.EqualValues(t, 8, m.serial)
-		require.Len(t, m.entries, 1)
-		mediaType, data, err := m.icon("00000000-0000-0000-0000-00000000000c", true)
-		require.NoError(t, err)
-		require.Equal(t, "image/svg+xml <svg>new</svg>", mediaType+" "+string(data))
-
-		// Only the cached blob is left behind
-		entries, err := os.ReadDir(filepath.Dir(path))
-		require.NoError(t, err)
-		require.Len(t, entries, 1)
-	})
-
-	t.Run("a restart reads the cached blob without downloading it", func(t *testing.T) {
-		restarted := &displayMetadata{url: m.url, path: path}
-		refreshAt := restarted.loadCached()
-
-		require.EqualValues(t, 8, restarted.serial)
-		require.Len(t, restarted.entries, 1)
-		require.WithinDuration(t, time.Now().Add(displayMetadataRefreshInterval), refreshAt, time.Minute)
-	})
+	require.NoError(t, m.reload(t.Context()))
+	require.Equal(t, "Renamed", m.lookup(aaguid).name)
+	require.Equal(t, "<svg>new</svg>", icon())
 }

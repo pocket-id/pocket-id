@@ -87,21 +87,27 @@ func newService(deps Dependencies) (*Service, error) {
 		return nil, fmt.Errorf("failed to init webauthn object: %w", err)
 	}
 
+	// Replicas read the FIDO blobs the cluster downloaded to the file storage, or the ones an admin placed there while downloads are disabled
+	display := &displayMetadata{db: deps.DB, storage: deps.FileStorage}
+	if deps.DisplayMetadataURL == "" {
+		display.handPlacedPath = handPlacedDisplayMetadataPath
+	}
+	decoder, err := metadata.NewDecoder(metadata.WithIgnoreEntryParsingErrors())
+	if err != nil {
+		return nil, fmt.Errorf("failed to init FIDO metadata decoder: %w", err)
+	}
+	attestation := &attestationMetadata{db: deps.DB, storage: deps.FileStorage, decoder: decoder}
+	if deps.AttestationMetadataURL == "" {
+		attestation.handPlacedPath = attestationMetadataPath
+	}
+
 	return &Service{
-		db:       deps.DB,
-		webAuthn: wa,
-		sessions: deps.Sessions,
-		auditLog: deps.AuditLog,
-		displayMetadata: &displayMetadata{
-			httpClient: deps.MetadataHTTPClient,
-			url:        deps.DisplayMetadataURL,
-			path:       deps.DisplayMetadataPath,
-		},
-		attestationMetadata: &attestationMetadata{
-			httpClient: deps.MetadataHTTPClient,
-			url:        deps.AttestationMetadataURL,
-			path:       deps.AttestationMetadataPath,
-		},
+		db:                  deps.DB,
+		webAuthn:            wa,
+		sessions:            deps.Sessions,
+		auditLog:            deps.AuditLog,
+		displayMetadata:     display,
+		attestationMetadata: attestation,
 	}, nil
 }
 
@@ -128,12 +134,12 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 	}
 
 	// Ask for an attestation only when it will be verified, because browsers prompt before sending one
-	// The FIDO metadata loads while the user completes the ceremony, so a download doesn't delay finishing the registration
+	// The FIDO metadata loads while the user completes the ceremony, and if the cluster has none yet, that also starts its download
 	var conveyance protocol.ConveyancePreference
 	if _, required := requiredAttestation(dbConfig); required {
 		conveyance = protocol.PreferDirectAttestation
 		background.Go(func() {
-			_, _ = s.attestationMetadata.provider()
+			_, _ = s.attestationMetadata.provider(context.WithoutCancel(ctx))
 		})
 	}
 
@@ -185,12 +191,12 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 }
 
 func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, principal authz.Principal, credentialCreationData *protocol.ParsedCredentialCreationData, ipAddress, userAgent string) (WebauthnCredential, error) {
-	// Load the FIDO metadata before the transaction starts, because the first load downloads it
+	// Load the FIDO metadata before the transaction starts, because the first load reads it from the file storage
 	minCertification, attestationRequired := requiredAttestation(dbConfig)
 	var metadataProvider metadata.Provider
 	if attestationRequired {
 		var err error
-		metadataProvider, err = s.attestationMetadata.provider()
+		metadataProvider, err = s.attestationMetadata.provider(ctx)
 		if err != nil {
 			return WebauthnCredential{}, apperror.AttestationUnavailable(err)
 		}

@@ -98,6 +98,21 @@ func (s *s3Storage) Open(ctx context.Context, path string) (io.ReadCloser, int64
 	return resp.Body, aws.ToInt64(resp.ContentLength), nil
 }
 
+func (s *s3Storage) OpenRange(ctx context.Context, path string, offset, length int64) (io.ReadCloser, error) {
+	resp, err := s.client.GetObject(ctx, &s3.GetObjectInput{
+		Bucket: aws.String(s.bucket),
+		Key:    aws.String(s.buildObjectKey(path)),
+		Range:  aws.String(fmt.Sprintf("bytes=%d-%d", offset, offset+length-1)),
+	})
+	if err != nil {
+		if isS3NotFound(err) {
+			return nil, fs.ErrNotExist
+		}
+		return nil, err
+	}
+	return resp.Body, nil
+}
+
 func (s *s3Storage) Delete(ctx context.Context, path string) error {
 	_, err := s.client.DeleteObject(ctx, &s3.DeleteObjectInput{
 		Bucket: aws.String(s.bucket),

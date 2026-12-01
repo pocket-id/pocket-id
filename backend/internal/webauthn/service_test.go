@@ -131,10 +131,10 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			// Loaded metadata keeps the preload from downloading the real blob
+			// Loaded metadata keeps the preload from looking for a blob in the file storage, which the test has none of
 			provider, err := memory.New(memory.WithMetadata(map[uuid.UUID]*metadata.Entry{}))
 			require.NoError(t, err)
-			service.attestationMetadata = &attestationMetadata{loaded: provider, refreshAt: time.Now().Add(time.Hour)}
+			service.attestationMetadata = &attestationMetadata{db: db, loaded: provider}
 
 			dbConfig := &appconfig.AppConfigModel{
 				AppName:                         "Configured App",

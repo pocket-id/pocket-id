@@ -95,6 +95,17 @@ func (s *filesystemStorage) Open(_ context.Context, path string) (io.ReadCloser,
 	return file, info.Size(), nil
 }
 
+func (s *filesystemStorage) OpenRange(_ context.Context, path string, offset, length int64) (io.ReadCloser, error) {
+	file, err := s.root.Open(filepath.FromSlash(path))
+	if err != nil {
+		return nil, err
+	}
+	return struct {
+		io.Reader
+		io.Closer
+	}{io.NewSectionReader(file, offset, length), file}, nil
+}
+
 func (s *filesystemStorage) Delete(_ context.Context, path string) error {
 	path = filepath.FromSlash(path)
 

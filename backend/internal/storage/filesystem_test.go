@@ -41,6 +41,22 @@ func TestFilesystemStorageOperations(t *testing.T) {
 		assert.Equal(t, int64(len("logo-data")), files[0].Size)
 	})
 
+	t.Run("open a range of a file", func(t *testing.T) {
+		err := store.Save(ctx, "ranges/data.txt", bytes.NewBufferString("0123456789"))
+		require.NoError(t, err)
+
+		reader, err := store.OpenRange(ctx, "ranges/data.txt", 3, 4)
+		require.NoError(t, err)
+		defer reader.Close()
+
+		contents, err := io.ReadAll(reader)
+		require.NoError(t, err)
+		assert.Equal(t, "3456", string(contents))
+
+		_, err = store.OpenRange(ctx, "ranges/missing.txt", 0, 1)
+		assert.True(t, IsNotExist(err))
+	})
+
 	t.Run("delete files individually and idempotently", func(t *testing.T) {
 		err := store.Save(ctx, "images/delete-me.txt", bytes.NewBufferString("temp"))
 		require.NoError(t, err)

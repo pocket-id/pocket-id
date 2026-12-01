@@ -8,24 +8,23 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"io/fs"
 	"log/slog"
-	"net/http"
-	"net/url"
 	"os"
-	"path/filepath"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/google/uuid"
+	"gorm.io/gorm"
+
+	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
 const (
-	// displayMetadataRefreshInterval is how often the C-MDS blob is checked for a newer serial
-	// The names and icons are only displayed, so a new authenticator showing up a few days late is worth fewer requests to a rate-limited service
-	displayMetadataRefreshInterval = 7 * 24 * time.Hour
-	// displayMetadataMaxSize caps the download, which was 5.5 MB at the end of 2026
-	displayMetadataMaxSize = 20 << 20
+	// displayMetadataReloadInterval is how often a replica checks whether the cluster downloaded a newer C-MDS blob
+	displayMetadataReloadInterval = 5 * time.Minute
+	// displayMetadataFirstReloadInterval is how often a replica checks while the cluster's first download is still running, so the first passkeys of a new instance already get their names
+	displayMetadataFirstReloadInterval = 10 * time.Second
 )
 
 // displayEntry is the display name and the icons of an authenticator
@@ -35,48 +34,91 @@ type displayEntry struct {
 	iconDark  iconLocation
 }
 
-// iconLocation is where the JSON string with the data URL of an icon is in the cached blob, so the icons stay on disk
+// iconLocation is where the JSON string with the data URL of an icon is in the blob, so the icons stay in the file storage
 // A zero length means there is no icon
 type iconLocation struct {
 	offset int64
 	length int
 }
 
-// displayMetadata loads the names and icons of authenticators from the FIDO Convenience Metadata Service (C-MDS)
-// Each instance downloads and caches the blob itself, because FIDO's terms of use don't allow redistributing it
+// displayMetadata serves the names and icons of authenticators from the FIDO Convenience Metadata Service (C-MDS) blob
+// The cluster downloads the blob itself, because FIDO's terms of use don't allow redistributing it
 type displayMetadata struct {
-	httpClient *http.Client
-	// url is where the blob is downloaded from, and empty never downloads it
-	url string
-	// path is where the blob is cached across restarts
-	path string
+	db      *gorm.DB
+	storage storage.FileStorage
+	// handPlacedPath is the file an admin places in the file storage while downloads are disabled, and empty otherwise
+	handPlacedPath string
 
-	// mu also guards reading icons from the cached blob, so a refresh can't replace it while its icons are located in the previous one
-	mu      sync.Mutex
-	serial  int64
+	mu sync.Mutex
+	// path is the file the icons were located in, which is the only one they may be read from
+	path    string
 	entries map[string]displayEntry
 }
 
-// run reads the cached blob and then keeps it up to date until the context is canceled
+// run loads the blob and then keeps up with the versions the cluster downloads, until the context is canceled
 // The names are known shortly after the startup that way, without delaying it
 func (m *displayMetadata) run(ctx context.Context) {
-	refreshAt := m.loadCached()
-
 	for {
-		// Without a URL nothing ever becomes due, so the loop only waits for the shutdown
-		var due <-chan time.Time
-		if m.url != "" {
-			due = time.After(time.Until(refreshAt))
+		err := m.reload(ctx)
+		if err != nil {
+			slog.WarnContext(ctx, "Failed to load the FIDO convenience metadata", slog.Any("error", err))
 		}
+
+		// Check again soon while there is nothing to show yet
+		interval := displayMetadataReloadInterval
+		m.mu.Lock()
+		if m.path == "" && m.handPlacedPath == "" {
+			interval = displayMetadataFirstReloadInterval
+		}
+		m.mu.Unlock()
 
 		select {
 		case <-ctx.Done():
 			return
-		case <-due:
+		case <-time.After(interval):
 		}
-
-		refreshAt = m.refresh(ctx)
 	}
+}
+
+// reload indexes the current version of the blob unless it already is the loaded one
+func (m *displayMetadata) reload(ctx context.Context) error {
+	// Find the current version, which the downloader names in the kv row
+	path := m.handPlacedPath
+	if path == "" {
+		state, err := loadMetadataState(ctx, m.db, displayMetadataKey)
+		if err != nil {
+			return err
+		}
+		path = state.Path
+	}
+
+	m.mu.Lock()
+	loaded := m.path
+	m.mu.Unlock()
+	if path == "" || path == loaded {
+		return nil
+	}
+
+	// Without a blob the passkeys get generic names and no icons, which isn't worth a warning while nobody placed one
+	blob, _, err := m.storage.Open(ctx, path)
+	if m.handPlacedPath != "" && storage.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer blob.Close()
+
+	_, entries, err := parseDisplayMetadata(blob)
+	if err != nil {
+		return err
+	}
+
+	// Swap the icon locations together with the file they belong to, so an icon is never read from another version
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.path, m.entries = path, entries
+	return nil
 }
 
 // lookup returns what is known about the authenticator behind an AAGUID, which is nothing for an unknown one
@@ -87,137 +129,10 @@ func (m *displayMetadata) lookup(aaguid string) displayEntry {
 	return m.entries[aaguid]
 }
 
-// loadCached reads the blob cached by an earlier download or placed there by an admin, and returns when it is due to be checked for a newer serial
-// The file's modification time is when the blob was last checked, so a restart doesn't download it again before it is due
-func (m *displayMetadata) loadCached() time.Time {
-	// A blob that is missing or can't be read is due right away
-	serial, entries, err := parseDisplayMetadata(m.path)
-	if errors.Is(err, fs.ErrNotExist) {
-		return time.Time{}
-	}
-	if err != nil {
-		slog.Warn("Failed to parse the cached FIDO convenience metadata", slog.Any("error", err))
-		return time.Time{}
-	}
-
-	m.mu.Lock()
-	m.serial, m.entries = serial, entries
-	m.mu.Unlock()
-
-	// A failed stat only means the blob is checked again right away
-	info, err := os.Stat(m.path)
-	if err != nil {
-		return time.Time{}
-	}
-	return info.ModTime().Add(displayMetadataRefreshInterval)
-}
-
-// refresh downloads a newer blob while lookups keep using the loaded one, and returns when the next refresh is due
-func (m *displayMetadata) refresh(ctx context.Context) time.Time {
-	m.mu.Lock()
-	serial := m.serial
-	m.mu.Unlock()
-
-	downloadPath, newSerial, entries, err := m.download(ctx, serial)
-	if downloadPath != "" {
-		defer os.Remove(downloadPath)
-	}
-
-	m.mu.Lock()
-	defer m.mu.Unlock()
-
-	// Replace the cached blob together with the icon locations, so an icon is never read from a blob it wasn't located in
-	if err == nil && downloadPath != "" {
-		err = os.Rename(downloadPath, m.path)
-	}
-
-	// Keep serving the stale blob after a failure and wait before retrying, because the service rate-limits downloads
-	if err != nil {
-		slog.WarnContext(ctx, "Failed to refresh the FIDO convenience metadata", slog.Any("error", err))
-		return time.Now().Add(metadataRetryInterval)
-	}
-
-	if entries != nil {
-		m.serial, m.entries = newSerial, entries
-	}
-	return time.Now().Add(displayMetadataRefreshInterval)
-}
-
-// download fetches the blob into a temporary file next to the cached one and parses it
-// It returns no file when the service reports that the serial of the cached blob is still the latest
-func (m *displayMetadata) download(ctx context.Context, serial int64) (string, int64, map[string]displayEntry, error) {
-	// Send the cached serial so the service can answer with 304 instead of the whole blob
-	u, err := url.Parse(m.url)
-	if err != nil {
-		return "", 0, nil, fmt.Errorf("invalid URL: %w", err)
-	}
-	if serial > 0 {
-		query := u.Query()
-		query.Set("localCopySerial", strconv.FormatInt(serial, 10))
-		u.RawQuery = query.Encode()
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
-	if err != nil {
-		return "", 0, nil, err
-	}
-	resp, err := m.httpClient.Do(req)
-	if err != nil {
-		return "", 0, nil, err
-	}
-	defer resp.Body.Close()
-
-	switch resp.StatusCode {
-	case http.StatusOK:
-	case http.StatusNotModified:
-		// Touch the cached blob so a restart doesn't check it again before the next refresh is due
-		now := time.Now()
-		_ = os.Chtimes(m.path, now, now)
-		return "", 0, nil, nil
-	default:
-		return "", 0, nil, fmt.Errorf("unexpected status %s", resp.Status)
-	}
-
-	// Stream the blob to disk instead of into memory, next to the cached one so it can replace it with a rename
-	err = os.MkdirAll(filepath.Dir(m.path), 0700)
-	if err != nil {
-		return "", 0, nil, err
-	}
-	file, err := os.CreateTemp(filepath.Dir(m.path), filepath.Base(m.path)+".*.tmp")
-	if err != nil {
-		return "", 0, nil, err
-	}
-
-	// Copy one byte past the cap, so an oversized blob is reported as such instead of as truncated JSON
-	size, err := io.Copy(file, io.LimitReader(resp.Body, displayMetadataMaxSize+1))
-	err = errors.Join(err, file.Close())
-	if err == nil && size > displayMetadataMaxSize {
-		err = fmt.Errorf("the blob is larger than %d MB", displayMetadataMaxSize>>20)
-	}
-
-	// Only a blob that parses replaces the cached one, so a broken download leaves a working copy behind
-	var entries map[string]displayEntry
-	if err == nil {
-		serial, entries, err = parseDisplayMetadata(file.Name())
-	}
-	if err != nil {
-		_ = os.Remove(file.Name())
-		return "", 0, nil, err
-	}
-
-	return file.Name(), serial, entries, nil
-}
-
 // parseDisplayMetadata reads a C-MDS blob, which maps every AAGUID to its details next to the serial number "no"
-// It streams the file entry by entry and only keeps where the icons are, so neither the blob nor its icons are held in memory
-func parseDisplayMetadata(path string) (int64, map[string]displayEntry, error) {
-	file, err := os.Open(path)
-	if err != nil {
-		return 0, nil, err
-	}
-	defer file.Close()
-
-	decoder := json.NewDecoder(file)
+// It streams the blob entry by entry and only keeps where the icons are, so neither the blob nor its icons are held in memory
+func parseDisplayMetadata(blob io.Reader) (int64, map[string]displayEntry, error) {
+	decoder := json.NewDecoder(blob)
 	token, err := decoder.Token()
 	if err != nil || token != json.Delim('{') {
 		return 0, nil, errors.New("invalid blob: not a JSON object")
@@ -249,15 +164,31 @@ func parseDisplayMetadata(path string) (int64, map[string]displayEntry, error) {
 			return 0, nil, fmt.Errorf("invalid blob: %w", err)
 		}
 
-		// The decoder stops right after the entry, which locates the entry and so its icons in the file
+		// Other members than authenticators are skipped
+		if uuid.Validate(name) != nil {
+			continue
+		}
+
+		// The decoder stops right after the entry, which locates the entry and so its icons in the blob
 		parsed, ok := parseDisplayEntry(entry, decoder.InputOffset()-int64(len(entry)))
 		if ok {
 			entries[strings.ToLower(name)] = parsed
 		}
 	}
 
+	// A blob that ends early can still end after a complete entry, so only the closing brace shows that it is whole
+	token, err = decoder.Token()
+	if err != nil || token != json.Delim('}') {
+		return 0, nil, errors.New("invalid blob: it ends before its closing brace")
+	}
+
 	if serial <= 0 {
 		return 0, nil, errors.New("the blob has no serial number")
+	}
+
+	// A blob in another format than expected must not replace the names and icons with nothing
+	if len(entries) == 0 {
+		return 0, nil, errors.New("the blob has no authenticators")
 	}
 	return serial, entries, nil
 }
@@ -309,12 +240,12 @@ func parseDisplayEntry(entry json.RawMessage, offset int64) (displayEntry, bool)
 	}, true
 }
 
-// icon reads the icon for the given AAGUID from the cached blob and returns its media type and content, or os.ErrNotExist if there is none
-func (m *displayMetadata) icon(aaguid string, light bool) (string, []byte, error) {
+// icon reads the icon for the given AAGUID from the blob and returns its media type and content, or os.ErrNotExist if there is none
+func (m *displayMetadata) icon(ctx context.Context, aaguid string, light bool) (string, []byte, error) {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	path, entry := m.path, m.entries[aaguid]
+	m.mu.Unlock()
 
-	entry := m.entries[aaguid]
 	location := entry.iconLight
 	if !light {
 		location = entry.iconDark
@@ -324,14 +255,13 @@ func (m *displayMetadata) icon(aaguid string, light bool) (string, []byte, error
 	}
 
 	// Read the JSON string of the icon's data URL from where it was located
-	file, err := os.Open(m.path)
+	file, err := m.storage.OpenRange(ctx, path, location.offset, int64(location.length))
 	if err != nil {
 		return "", nil, err
 	}
 	defer file.Close()
-
-	raw := make([]byte, location.length)
-	_, err = file.ReadAt(raw, location.offset)
+	// A backend that ignores the range must not make every icon request read the whole blob
+	raw, err := io.ReadAll(io.LimitReader(file, int64(location.length)))
 	if err != nil {
 		return "", nil, err
 	}

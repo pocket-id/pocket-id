@@ -143,7 +143,7 @@ func Bootstrap(ctx context.Context) error {
 		services = append(services, svc.geoLiteModule.Run)
 	}
 
-	// Keep the names and icons of passkey authenticators up to date
+	// Keep up with the names and icons of passkey authenticators that the cluster downloads
 	services = append(services, svc.webauthnModule.Run)
 
 	// Init the router

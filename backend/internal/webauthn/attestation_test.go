@@ -142,7 +142,7 @@ func TestVerifyRegistrationAttestation(t *testing.T) {
 				},
 			}))
 			require.NoError(t, err)
-			service.attestationMetadata = &attestationMetadata{loaded: provider, refreshAt: time.Now().Add(time.Hour)}
+			service.attestationMetadata = &attestationMetadata{db: db, loaded: provider}
 
 			dbConfig := &appconfig.AppConfigModel{
 				AppName:                         "Pocket ID",

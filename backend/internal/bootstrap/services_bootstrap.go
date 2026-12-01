@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"net/http"
-	"path/filepath"
 	"time"
 
 	"github.com/go-webauthn/x/revoke"
@@ -154,8 +153,8 @@ func initServices(
 
 	svc.customClaimsModule = customclaims.New(db)
 
-	// Registrations wait for the FIDO metadata download and the revocation checks of its signing certificates, so both get a timeout the shared client doesn't have
-	// The timeout covers the whole 11 MB blob, and a download that times out isn't retried for an hour
+	// The FIDO metadata downloads and the revocation checks of their signing certificates get a timeout the shared client doesn't have, because registrations wait for the checks
+	// The timeout covers the whole 11 MB blob, and a download that times out waits for the downloader's retry interval
 	fidoMetadataClient := &http.Client{Transport: httpClient.Transport, Timeout: 30 * time.Second}
 	// go-webauthn makes the revocation checks through a package-level client, and an unreachable revocation server counts as not revoked, so they may give up early
 	revoke.HTTPClient = &http.Client{Transport: httpClient.Transport, Timeout: 10 * time.Second}
@@ -170,20 +169,19 @@ func initServices(
 	}
 
 	svc.webauthnModule, err = webauthn.New(webauthn.Dependencies{
-		DB:                      db,
-		Actors:                  actors,
-		AppURL:                  common.EnvConfig.AppURL,
-		TopOrigins:              common.EnvConfig.AllowedFrameAncestors,
-		MetadataHTTPClient:      fidoMetadataClient,
-		AttestationMetadataURL:  fidoMetadataURL,
-		AttestationMetadataPath: filepath.Join(common.EnvConfig.CachePath, "fido-mds.jwt"),
-		DisplayMetadataURL:      convenienceMetadataURL,
-		DisplayMetadataPath:     filepath.Join(common.EnvConfig.CachePath, "c-mds.json"),
-		Sessions:                svc.sessionModule,
-		AuditLog:                svc.auditLogsModule,
-		AppConfig:               svc.appConfigService,
+		DB:                     db,
+		Actors:                 actors,
+		AppURL:                 common.EnvConfig.AppURL,
+		TopOrigins:             common.EnvConfig.AllowedFrameAncestors,
+		FileStorage:            fileStorage,
+		MetadataHTTPClient:     fidoMetadataClient,
+		AttestationMetadataURL: fidoMetadataURL,
+		DisplayMetadataURL:     convenienceMetadataURL,
+		Sessions:               svc.sessionModule,
+		AuditLog:               svc.auditLogsModule,
+		AppConfig:              svc.appConfigService,
 		// Disable in test environment
-		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
+		CronJobsDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create WebAuthn module: %w", err)

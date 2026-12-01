@@ -84,7 +84,7 @@ type EnvConfigSchema struct {
 	// Signing in only sticks when they are on the same site as Pocket ID, because its cookies are SameSite=Lax
 	AllowedFrameAncestors FrameAncestorsConfig `env:"ALLOWED_FRAME_ANCESTORS"`
 
-	// CachePath is the folder of the files Pocket ID can download or render again, like the GeoLite database, the FIDO metadata, the FIDO convenience metadata and the default profile pictures
+	// CachePath is the folder of the files Pocket ID can download or render again, like the GeoLite database and the default profile pictures
 	// It should preferably be local to each replica
 	// Files in this folder do not need to be placed on persistent storage
 	CachePath string `env:"CACHE_PATH"`
@@ -132,12 +132,12 @@ type EnvConfigSchema struct {
 	// Setting it to "disabled" turns the icon library off, so Pocket ID never contacts it
 	IconLibraryURL string `env:"ICON_LIBRARY_URL" options:"trimTrailingSlash"`
 
-	// FidoMetadataURL is where the FIDO metadata for passkey attestation is downloaded from and refreshed
-	// Setting it to "disabled" never downloads it, so the blob has to be placed at fido-mds.jwt in the cache folder by hand, e.g. on air-gapped installs
+	// FidoMetadataURL is where the FIDO metadata for passkey attestation is downloaded from and refreshed, once for all replicas and only while attestation is required
+	// Setting it to "disabled" never downloads it, so the blob has to be placed at fido/mds.jwt in the file storage by hand, e.g. on air-gapped installs
 	FidoMetadataURL string `env:"FIDO_MDS_URL"`
 
-	// FidoConvenienceMetadataURL is where the names and icons of passkey authenticators are downloaded from and refreshed weekly
-	// Setting it to "disabled" never downloads them, so passkeys get generic names and no icons unless the blob is placed at c-mds.json in the cache folder by hand
+	// FidoConvenienceMetadataURL is where the names and icons of passkey authenticators are downloaded from and refreshed weekly, once for all replicas
+	// Setting it to "disabled" never downloads them, so passkeys get generic names and no icons unless the blob is placed at fido/c-mds.json in the file storage by hand
 	FidoConvenienceMetadataURL string `env:"FIDO_CMDS_URL"`
 
 	// ClusterAddress and ClusterPort are where this replica listens for the other replicas, which also reach it at that address

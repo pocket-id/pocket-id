@@ -231,7 +231,7 @@ func (h *handler) getAuthenticatorIcon(c *gin.Context) error {
 	// An unparsable light parameter falls back to the light icon, which every authenticator with an icon has
 	light, _ := strconv.ParseBool(c.DefaultQuery("light", "true"))
 
-	mediaType, data, err := h.service.displayMetadata.icon(c.Param("aaguid"), light)
+	mediaType, data, err := h.service.displayMetadata.icon(c.Request.Context(), c.Param("aaguid"), light)
 	if errors.Is(err, os.ErrNotExist) {
 		return apperror.ImageNotFound()
 	}

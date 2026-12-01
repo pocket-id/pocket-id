@@ -1,6 +1,8 @@
 package backup
 
 import (
+	"archive/zip"
+	"bytes"
 	"database/sql"
 	"path/filepath"
 	"strings"
@@ -10,6 +12,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -99,4 +102,22 @@ func newExportTestDB(t *testing.T) *gorm.DB {
 	require.NoError(t, utils.MigrateDatabase(t.Context(), sqlDB, common.DbProviderSqlite))
 
 	return db
+}
+
+func TestExportLeavesOutTheFidoMetadata(t *testing.T) {
+	store, err := storage.NewFilesystemStorage(t.TempDir())
+	require.NoError(t, err)
+	require.NoError(t, store.Save(t.Context(), "fido/mds.jwt", strings.NewReader("blob")))
+	require.NoError(t, store.Save(t.Context(), "fido/c-mds-7.json", strings.NewReader("blob")))
+	require.NoError(t, store.Save(t.Context(), "application-assets/logo.svg", strings.NewReader("logo")))
+
+	var archive bytes.Buffer
+	zipWriter := zip.NewWriter(&archive)
+	require.NoError(t, NewExportService(nil, store, nil).addUploadsToZip(t.Context(), zipWriter))
+	require.NoError(t, zipWriter.Close())
+
+	zipReader, err := zip.NewReader(bytes.NewReader(archive.Bytes()), int64(archive.Len()))
+	require.NoError(t, err)
+	require.Len(t, zipReader.File, 1)
+	require.Equal(t, "uploads/application-assets/logo.svg", zipReader.File[0].Name)
 }

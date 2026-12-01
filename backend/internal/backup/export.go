@@ -262,6 +262,11 @@ func (s *ExportService) addActorsBackupToZip(ctx context.Context, zipWriter *zip
 // addUploadsToZip adds all files from the storage to the ZIP archive under the "uploads/" directory
 func (s *ExportService) addUploadsToZip(ctx context.Context, zipWriter *zip.Writer) error {
 	return s.storage.Walk(ctx, "/", func(p storage.ObjectInfo) error {
+		// The FIDO metadata is downloaded again after an import, and FIDO's terms of use don't allow passing it on
+		if strings.HasPrefix(p.Path, storage.FidoMetadataPrefix+"/") {
+			return nil
+		}
+
 		zipPath := filepath.Join("uploads", p.Path)
 
 		w, err := zipWriter.Create(zipPath)

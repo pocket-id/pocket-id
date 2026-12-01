@@ -3,6 +3,7 @@ package storage
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"io"
@@ -166,6 +167,27 @@ func (s *databaseStorage) Open(ctx context.Context, relativePath string) (io.Rea
 
 	row := loaded.(*storageRow) //nolint:forcetypeassert // The function above only returns a *storageRow
 	return sharedFile{Reader: bytes.NewReader(row.Data), row: row}, row.Size, nil
+}
+
+func (s *databaseStorage) OpenRange(ctx context.Context, relativePath string, offset, length int64) (io.ReadCloser, error) {
+	relativePath = filepath.ToSlash(filepath.Clean(relativePath))
+
+	// Let the database cut the range out, so a large file isn't loaded for a few of its bytes
+	// Both functions count from 1
+	query := "SELECT substr(data, ?, ?) FROM storage WHERE path = ?"
+	if s.db.Name() == "postgres" {
+		query = "SELECT substring(data from ?::int for ?::int) FROM storage WHERE path = ?"
+	}
+
+	var data []byte
+	err := s.db.WithContext(ctx).Raw(query, offset+1, length, relativePath).Row().Scan(&data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, os.ErrNotExist
+	}
+	if err != nil {
+		return nil, fmt.Errorf("failed to read file from database: %w", err)
+	}
+	return io.NopCloser(bytes.NewReader(data)), nil
 }
 
 func (s *databaseStorage) Delete(ctx context.Context, relativePath string) error {
