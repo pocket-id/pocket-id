@@ -1,6 +1,7 @@
 package webauthn
 
 import (
+	"crypto/x509"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -121,7 +122,24 @@ func (m *attestationMetadata) load(update bool) (provider metadata.Provider, nex
 		cached.WithNew(func(mds *metadata.Metadata) (metadata.Provider, error) {
 			nextUpdate = mds.Parsed.NextUpdate
 
-			return memory.New(memory.WithMetadata(mds.ToMap()))
+			entries := mds.ToMap()
+			roots := make(map[string]*x509.Certificate)
+			for _, entry := range entries {
+				// Names and icons come from the display metadata, so the icons of the statements, about half of the blob in memory, are dropped
+				statement := &entry.MetadataStatement
+				statement.Icon, statement.IconDark, statement.ProviderLogoLight, statement.ProviderLogoDark = nil, nil, nil, nil
+
+				// Vendors list the same roots for each of their models, so identical roots share one parsed certificate, which verification only reads
+				for i, root := range statement.AttestationRootCertificates {
+					shared, ok := roots[string(root.Raw)]
+					if !ok {
+						roots[string(root.Raw)] = root
+						continue
+					}
+					statement.AttestationRootCertificates[i] = shared
+				}
+			}
+			return memory.New(memory.WithMetadata(entries))
 		}),
 	}
 	if m.url != "" {
