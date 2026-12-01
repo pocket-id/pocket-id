@@ -121,7 +121,7 @@ test('Authorize new client', async ({ page }) => {
 	);
 });
 
-test('Cancel on the consent screen returns access_denied to the client', async ({ page }) => {
+test('Don’t allow on the consent screen returns access_denied to the client', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	const urlParams = createUrlParams(oidcClient);
 	await page.goto(`/authorize?${urlParams.toString()}`);
@@ -129,7 +129,7 @@ test('Cancel on the consent screen returns access_denied to the client', async (
 	await expectScopes(page, ['Email', 'Profile']);
 
 	const callbackUrl = await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
-		page.getByRole('link', { name: 'Cancel', exact: true }).click()
+		page.getByRole('link', { name: 'Don’t allow', exact: true }).click()
 	);
 	expect(callbackUrl.searchParams.get('error')).toBe('access_denied');
 	expect(callbackUrl.searchParams.get('code')).toBeNull();

@@ -1032,6 +1032,7 @@
 	"auth_confirm_with_passkey": "{name} asks you to confirm with your passkey before continuing.",
 	"auth_sign_in_with_your_account": "Sign in with your {appName} account",
 	"auth_continue_with_passkey": "Continue with passkey",
+	"auth_dont_allow": "Don’t allow",
 	"auth_not_registered_by_admin": "Not registered by your administrator",
 	"auth_not_registered_by_admin_description": "It describes itself at {host}. Continue only if you trust that site.",
 	"auth_could_not_sign_you_in": "We couldn’t sign you in",

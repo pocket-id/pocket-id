@@ -287,13 +287,16 @@
 						</Button>
 					{/if}
 					<!-- Cancel goes back through authorize, so the app hears access_denied instead of the person being left on Pocket ID -->
-					<Button
-						variant="link"
-						class={authQuietClass}
-						href={`/authorize?interaction=${encodeURIComponent(interactionSession.id)}&cancel=true`}
-					>
-						{m.cancel()}
-					</Button>
+					<!-- Signing in asks nothing of the person yet, so that step leaves it out -->
+					{#if view !== 'sign-in'}
+						<Button
+							variant="link"
+							class={authQuietClass}
+							href={`/authorize?interaction=${encodeURIComponent(interactionSession.id)}&cancel=true`}
+						>
+							{view === 'consent' ? m.auth_dont_allow() : m.cancel()}
+						</Button>
+					{/if}
 				</div>
 			</ActionPanel>
 		{/if}
