@@ -530,7 +530,10 @@
 
 {#snippet userAvatar(id: string, name: string)}
 	<Avatar.Root class="size-5 shrink-0">
-		<Avatar.Image src={cachedProfilePicture.getUrl(id)} alt="" />
+		<!-- A deleted user has no ID left to load a picture for, so only the monogram shows -->
+		{#if id}
+			<Avatar.Image src={cachedProfilePicture.getUrl(id)} alt="" />
+		{/if}
 		<Avatar.Fallback>{name[0]?.toUpperCase()}</Avatar.Fallback>
 	</Avatar.Root>
 {/snippet}

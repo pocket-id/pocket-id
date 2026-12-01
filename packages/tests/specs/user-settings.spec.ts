@@ -120,6 +120,12 @@ test('Delete user', async ({ page }) => {
 			name: `${users.craig.firstname} ${users.craig.lastname}`
 		})
 	).not.toBeVisible();
+
+	// The audit log entry keeps the username but loses the user ID, so it has no profile picture to load
+	await page.goto('/settings/audit-log/global');
+	await expect(page.getByRole('listitem').filter({ hasText: 'Account deleted' })).toContainText(
+		users.craig.username
+	);
 });
 
 test('Delete user from the details page', async ({ page }) => {
