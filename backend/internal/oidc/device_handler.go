@@ -1,7 +1,6 @@
 package oidc
 
 import (
-	"errors"
 	"log/slog"
 	"net/http"
 
@@ -68,10 +67,6 @@ func (h *deviceHandler) verifyDeviceCode(c *gin.Context) {
 		requestMetaFromGin(c),
 	)
 	if err != nil {
-		if errors.Is(err, fosite.ErrAccessDenied) {
-			c.JSON(http.StatusForbidden, gin.H{"error": "You're not allowed to access this service."})
-			return
-		}
 		_ = c.Error(err)
 		return
 	}

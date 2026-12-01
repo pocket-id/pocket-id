@@ -259,7 +259,8 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 	}
 
 	if !IsUserGroupAllowedToAuthorize(user, req.client.OidcClient) {
-		return authorizationResult{}, fosite.ErrAccessDenied.WithHint("You are not allowed to access this service.")
+		// The wrapped application error lets the interaction error page translate the message by its code
+		return authorizationResult{}, fosite.ErrAccessDenied.WithWrap(apperror.OidcAccessDenied())
 	}
 
 	// The completed steps of an interaction count only for the session they were answered in, so any other session, also one of the same user, goes through them itself

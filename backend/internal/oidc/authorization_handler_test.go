@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/pocket-id/fosite"
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
@@ -80,6 +82,7 @@ func TestAuthorizationHandlerRedirectsAuthorizationErrors(t *testing.T) {
 		require.NoError(t, err)
 		require.Equal(t, "/interaction/error", location.Path)
 		require.Equal(t, "You must verify your email address before you can access this service.", location.Query().Get("error"))
+		require.Equal(t, "email_verification_required", location.Query().Get("code"))
 	})
 
 	t.Run("leaves an authorized request to the authorize handler", func(t *testing.T) {
@@ -88,6 +91,23 @@ func TestAuthorizationHandlerRedirectsAuthorizationErrors(t *testing.T) {
 		require.Equal(t, http.StatusNoContent, recorder.Code)
 		require.Empty(t, recorder.Header().Get("Location"))
 	})
+}
+
+// The interaction error page translates a denial by its code, so the code must survive Fosite's wrapping
+func TestAuthorizationHandlerRedirectsAccessDeniedWithCode(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	recorder := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(recorder)
+	c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/authorize", nil)
+
+	handler := &authorizationHandler{}
+	handler.writeAuthorizeError(t.Context(), c, nil, fosite.ErrAccessDenied.WithWrap(apperror.OidcAccessDenied()))
+
+	require.Equal(t, http.StatusFound, recorder.Code)
+	location, err := url.Parse(recorder.Header().Get("Location"))
+	require.NoError(t, err)
+	require.Equal(t, "/interaction/error", location.Path)
+	require.Equal(t, "oidc_access_denied", location.Query().Get("code"))
 }
 
 func TestAuthorizationHandlerRequiresPAR(t *testing.T) {
