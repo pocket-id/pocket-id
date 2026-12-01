@@ -121,7 +121,7 @@
 				</button>
 				{#if showCustomClientId}
 					<FormInput
-						class="transition-motion duration-(--dur-base) starting:-translate-y-(--rise) starting:opacity-0"
+						class="transition-motion duration-(--dur-base) starting:[translate:0_calc(var(--rise)*-1)] starting:opacity-0"
 						label={m.client_id()}
 						optional
 						placeholder={m.generated()}

@@ -420,7 +420,7 @@
 						{#if open}
 							<div
 								id={`audit-detail-${log.id}`}
-								class="transition-motion px-4 pt-2 pb-5 duration-(--dur-base) starting:-translate-y-1 starting:opacity-0"
+								class="transition-motion px-4 pt-2 pb-5 duration-(--dur-base) starting:[translate:0_-0.25rem] starting:opacity-0"
 							>
 								<dl class="grid gap-x-6 gap-y-4 sm:grid-cols-2">
 									<div class="flex min-w-0 flex-col gap-0.5">

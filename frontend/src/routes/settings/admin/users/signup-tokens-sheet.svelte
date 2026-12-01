@@ -226,7 +226,7 @@
 							{#if open}
 								<div
 									id={`signup-token-${token.id}`}
-									class="transition-motion flex flex-col items-start gap-4 px-4 pt-1 pb-4 duration-(--dur-base) starting:-translate-y-1 starting:opacity-0"
+									class="transition-motion flex flex-col items-start gap-4 px-4 pt-1 pb-4 duration-(--dur-base) starting:[translate:0_-0.25rem] starting:opacity-0"
 								>
 									{@render details(token)}
 									<Button

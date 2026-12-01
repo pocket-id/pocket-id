@@ -48,7 +48,7 @@
 	<Dialog.Portal>
 		<UiDialog.Overlay />
 		<Dialog.Content
-			class="bg-sidebar text-fg shadow-overlay transition-motion fixed inset-y-0 left-0 z-(--z-overlay) flex w-[min(320px,calc(100%-56px))] flex-col rounded-r-lg border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-(--dur-slow) outline-none data-closed:-translate-x-full data-closed:duration-(--dur-base) data-closed:ease-in starting:-translate-x-full"
+			class="bg-sidebar text-fg shadow-overlay transition-motion fixed inset-y-0 left-0 z-(--z-overlay) flex w-[min(320px,calc(100%-56px))] flex-col border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-(--dur-slow) outline-none data-closed:-translate-x-full data-closed:duration-(--dur-base) data-closed:ease-in starting:[translate:-100%_0]"
 		>
 			<Dialog.Title class="sr-only">{m.main()}</Dialog.Title>
 			<div class="flex h-[52px] shrink-0 items-center gap-2 pr-2 pl-4">
