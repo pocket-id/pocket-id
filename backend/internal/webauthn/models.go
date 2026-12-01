@@ -41,21 +41,10 @@ type WebauthnCredential struct {
 	// AttestationVerified is set when the authenticator's make and model were proven through the FIDO Metadata Service at registration
 	AttestationVerified bool
 
+	HasIcon                   bool   `gorm:"-"`
+	VerifiedAuthenticatorName string `gorm:"-"`
+
 	UserID string
-}
-
-// HasIcon reports whether an icon is embedded for this credential's authenticator
-// It is mapped onto the DTO so the frontend knows upfront whether an icon is worth requesting
-func (c WebauthnCredential) HasIcon() bool {
-	return hasAuthenticatorIcon(c.AAGUID)
-}
-
-// VerifiedAuthenticatorName is the authenticator's model name if its attestation was verified, because the AAGUID of an unverified passkey is only a claim
-func (c WebauthnCredential) VerifiedAuthenticatorName() string {
-	if !c.AttestationVerified {
-		return ""
-	}
-	return getAuthenticatorName(c.AAGUID)
 }
 
 type AuthenticatorTransportList []protocol.AuthenticatorTransport //nolint:recvcheck

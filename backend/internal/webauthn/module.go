@@ -37,12 +37,16 @@ type Dependencies struct {
 	// TopOrigins are the origins of the pages that may embed Pocket ID in an iframe to sign in or register a passkey there
 	TopOrigins []string
 
-	// HTTPClient downloads the FIDO metadata that attestations are verified against
-	HTTPClient *http.Client
-	// FidoMetadataURL is where the FIDO metadata is downloaded from, and empty never downloads it
-	FidoMetadataURL string
-	// FidoMetadataPath is where the FIDO metadata is cached across restarts
-	FidoMetadataPath string
+	// MetadataHTTPClient downloads the attestation metadata and the display metadata
+	MetadataHTTPClient *http.Client
+	// AttestationMetadataURL is where the FIDO metadata that attestations are verified against is downloaded from, and empty never downloads it
+	AttestationMetadataURL string
+	// AttestationMetadataPath is where the attestation metadata is cached across restarts
+	AttestationMetadataPath string
+	// DisplayMetadataURL is where the FIDO convenience metadata with the authenticators' names and icons is downloaded from, and empty never downloads it
+	DisplayMetadataURL string
+	// DisplayMetadataPath is where the display metadata is cached across restarts
+	DisplayMetadataPath string
 
 	Sessions  SessionStore
 	AuditLog  AuditLogger
@@ -104,7 +108,14 @@ func (m *Module) RegisterRoutes(r *authz.Router, loginRateLimit, reauthRateLimit
 	r.PATCH("/webauthn/credentials/:id", authz.AccountPasskeys, httpserver.Handle(m.handler.updateCredential))
 	r.DELETE("/webauthn/credentials/:id", authz.AccountPasskeys, httpserver.Handle(m.handler.deleteCredential))
 
-	r.GET("/webauthn/authenticator-icons/:aaguid", authz.Public, httpserver.Handle(m.handler.getThemedAuthenticatorIcon))
+	r.GET("/webauthn/authenticator-icons/:aaguid", authz.Public, httpserver.Handle(m.handler.getAuthenticatorIcon))
+}
+
+// Run keeps the authenticators' names and icons up to date until the context is canceled
+// It satisfies servicerunner.Service
+func (m *Module) Run(ctx context.Context) error {
+	m.service.displayMetadata.run(ctx)
+	return nil
 }
 
 // ConsumeReauthenticationToken implements the OIDC module's ReauthenticationTokenConsumer interface

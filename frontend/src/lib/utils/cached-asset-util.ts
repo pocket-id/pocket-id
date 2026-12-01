@@ -87,7 +87,7 @@ function oidcClientLogoUrl(clientId: string, light: boolean) {
 }
 
 // Builds the URL of an authenticator icon
-// Unlike the assets above these are static assets that only change with a new release, so they skip the cache busting helper and rely on the backend's cache headers
+// Unlike the assets above these change at most once a week with the FIDO convenience metadata, so they skip the cache busting helper and rely on the backend's cache headers
 export function authenticatorIconUrl(aaguid: string, light = true) {
 	const url = new URL(
 		`/api/webauthn/authenticator-icons/${pathSegment(aaguid)}`,

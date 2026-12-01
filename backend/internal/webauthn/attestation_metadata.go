@@ -17,20 +17,20 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/background"
 )
 
-// fidoMetadataRetryInterval spaces out downloads after a failure, because the FIDO Metadata Service rate-limits them
-const fidoMetadataRetryInterval = time.Hour
+// metadataRetryInterval spaces out downloads after a failure, because the FIDO metadata services rate-limit them
+const metadataRetryInterval = time.Hour
 
-// fidoMetadata loads the FIDO Metadata Service blob that attestations are verified against
+// attestationMetadata loads the FIDO Metadata Service blob that attestations are verified against
 // It is loaded on first use, so instances that don't require attestation never download it
-type fidoMetadata struct {
+type attestationMetadata struct {
 	httpClient *http.Client
 	// url is where the blob is downloaded from, and empty never downloads it
 	url string
 	// path is where the blob is cached across restarts
 	path string
 
-	mu       sync.Mutex
-	provider metadata.Provider
+	mu     sync.Mutex
+	loaded metadata.Provider
 	// refreshAt is when the loaded blob is due for its next update, or when a failed download may be retried
 	refreshAt time.Time
 	// refreshing is set while a background refresh downloads a new blob
@@ -39,25 +39,26 @@ type fidoMetadata struct {
 	downloadErr error
 }
 
-func (m *fidoMetadata) get() (metadata.Provider, error) {
+// provider returns the metadata to verify an attestation against, which the first call loads
+func (m *attestationMetadata) provider() (metadata.Provider, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
 	// Serve loaded metadata right away and refresh it in the background once it is due, so no registration waits for a download
 	refreshDue := m.url != "" && !time.Now().Before(m.refreshAt)
-	if m.provider != nil {
+	if m.loaded != nil {
 		if refreshDue && !m.refreshing {
 			m.refreshing = true
 			background.Go(m.refresh)
 		}
-		return m.provider, nil
+		return m.loaded, nil
 	}
 
 	// Without metadata in memory the registration has to wait for the cached blob, which downloads a new one when it is missing or outdated
 	if refreshDue {
 		m.finishRefresh(m.load(true))
-		if m.provider != nil {
-			return m.provider, nil
+		if m.loaded != nil {
+			return m.loaded, nil
 		}
 	}
 
@@ -76,12 +77,12 @@ func (m *fidoMetadata) get() (metadata.Provider, error) {
 		m.refreshAt = time.Time{}
 		return nil, fmt.Errorf("failed to load the cached FIDO metadata: %w", errors.Join(err, os.Remove(m.path)))
 	}
-	m.provider = provider
+	m.loaded = provider
 	return provider, nil
 }
 
 // refresh downloads a new blob while registrations keep using the loaded one
-func (m *fidoMetadata) refresh() {
+func (m *attestationMetadata) refresh() {
 	provider, nextUpdate, err := m.load(true)
 
 	m.mu.Lock()
@@ -91,22 +92,22 @@ func (m *fidoMetadata) refresh() {
 }
 
 // finishRefresh keeps a loaded blob until its next update, or waits before retrying after a failed one
-func (m *fidoMetadata) finishRefresh(provider metadata.Provider, nextUpdate time.Time, err error) {
+func (m *attestationMetadata) finishRefresh(provider metadata.Provider, nextUpdate time.Time, err error) {
 	now := time.Now()
 	if err != nil {
-		m.refreshAt, m.downloadErr = now.Add(fidoMetadataRetryInterval), err
+		m.refreshAt, m.downloadErr = now.Add(metadataRetryInterval), err
 		slog.Warn("Failed to refresh the FIDO metadata", slog.Any("error", err))
 		return
 	}
 
 	// The service may still serve the previous blob past its announced next update, so refreshes stay spaced out regardless
-	m.provider, m.refreshAt = provider, nextUpdate
-	if retryAt := now.Add(fidoMetadataRetryInterval); m.refreshAt.Before(retryAt) {
+	m.loaded, m.refreshAt = provider, nextUpdate
+	if retryAt := now.Add(metadataRetryInterval); m.refreshAt.Before(retryAt) {
 		m.refreshAt = retryAt
 	}
 }
 
-func (m *fidoMetadata) load(update bool) (provider metadata.Provider, nextUpdate time.Time, err error) {
+func (m *attestationMetadata) load(update bool) (provider metadata.Provider, nextUpdate time.Time, err error) {
 	err = os.MkdirAll(filepath.Dir(m.path), 0700)
 	if err != nil {
 		return nil, time.Time{}, err
@@ -119,6 +120,7 @@ func (m *fidoMetadata) load(update bool) (provider metadata.Provider, nextUpdate
 		cached.WithClient(m.httpClient),
 		cached.WithNew(func(mds *metadata.Metadata) (metadata.Provider, error) {
 			nextUpdate = mds.Parsed.NextUpdate
+
 			return memory.New(memory.WithMetadata(mds.ToMap()))
 		}),
 	}

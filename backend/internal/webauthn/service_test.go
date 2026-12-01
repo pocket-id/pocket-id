@@ -21,6 +21,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -133,7 +134,7 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 			// Loaded metadata keeps the preload from downloading the real blob
 			provider, err := memory.New(memory.WithMetadata(map[uuid.UUID]*metadata.Entry{}))
 			require.NoError(t, err)
-			service.fidoMetadata = &fidoMetadata{provider: provider, refreshAt: time.Now().Add(time.Hour)}
+			service.attestationMetadata = &attestationMetadata{loaded: provider, refreshAt: time.Now().Add(time.Hour)}
 
 			dbConfig := &appconfig.AppConfigModel{
 				AppName:                         "Configured App",
@@ -442,7 +443,7 @@ func TestUpdateCredentialKeepsAAGUID(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&credential).Error)
 
-	service := &Service{db: db}
+	service := &Service{db: db, displayMetadata: &displayMetadata{}}
 
 	updated, err := service.UpdateCredential(t.Context(), userID, credential.ID, "New name")
 	require.NoError(t, err)
@@ -453,6 +454,32 @@ func TestUpdateCredentialKeepsAAGUID(t *testing.T) {
 	require.NoError(t, db.First(&stored, "id = ?", credential.ID).Error)
 	assert.Equal(t, "New name", stored.Name)
 	assert.Equal(t, aaguid, stored.AAGUID)
+}
+
+func TestDescribeFillsTheCredentialDto(t *testing.T) {
+	const withIcon = "00000000-0000-0000-0000-00000000000a"
+	service := &Service{displayMetadata: loadTestBlob(t, testDisplayBlob)}
+
+	credentials := []WebauthnCredential{
+		{Name: "Verified", AAGUID: withIcon, AttestationVerified: true},
+		{Name: "Claimed only", AAGUID: withIcon},
+		{Name: "Unknown authenticator", AAGUID: "ffffffff-ffff-ffff-ffff-ffffffffffff", AttestationVerified: true},
+	}
+	for i := range credentials {
+		service.describe(&credentials[i])
+	}
+
+	var dtos []WebauthnCredentialDto
+	require.NoError(t, dto.MapStructList(credentials, &dtos))
+
+	assert.True(t, dtos[0].HasIcon)
+	assert.Equal(t, "Own icons", dtos[0].VerifiedAuthenticatorName)
+
+	assert.True(t, dtos[1].HasIcon)
+	assert.Empty(t, dtos[1].VerifiedAuthenticatorName, "the AAGUID of an unverified passkey is only a claim")
+
+	assert.False(t, dtos[2].HasIcon)
+	assert.Empty(t, dtos[2].VerifiedAuthenticatorName)
 }
 
 func TestHasOversizedPublicKey(t *testing.T) {

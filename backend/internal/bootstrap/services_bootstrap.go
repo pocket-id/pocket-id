@@ -161,22 +161,27 @@ func initServices(
 	revoke.HTTPClient = &http.Client{Transport: httpClient.Transport, Timeout: 10 * time.Second}
 
 	// An empty URL keeps the FIDO metadata from ever being downloaded
-	var fidoMetadataURL string
+	var fidoMetadataURL, convenienceMetadataURL string
 	if common.EnvConfig.FidoMetadataURL != common.URLDisabled {
 		fidoMetadataURL = common.EnvConfig.FidoMetadataURL
 	}
+	if common.EnvConfig.FidoConvenienceMetadataURL != common.URLDisabled {
+		convenienceMetadataURL = common.EnvConfig.FidoConvenienceMetadataURL
+	}
 
 	svc.webauthnModule, err = webauthn.New(webauthn.Dependencies{
-		DB:               db,
-		Actors:           actors,
-		AppURL:           common.EnvConfig.AppURL,
-		TopOrigins:       common.EnvConfig.AllowedFrameAncestors,
-		HTTPClient:       fidoMetadataClient,
-		FidoMetadataURL:  fidoMetadataURL,
-		FidoMetadataPath: filepath.Join(common.EnvConfig.CachePath, "fido-mds.jwt"),
-		Sessions:         svc.sessionModule,
-		AuditLog:         svc.auditLogsModule,
-		AppConfig:        svc.appConfigService,
+		DB:                      db,
+		Actors:                  actors,
+		AppURL:                  common.EnvConfig.AppURL,
+		TopOrigins:              common.EnvConfig.AllowedFrameAncestors,
+		MetadataHTTPClient:      fidoMetadataClient,
+		AttestationMetadataURL:  fidoMetadataURL,
+		AttestationMetadataPath: filepath.Join(common.EnvConfig.CachePath, "fido-mds.jwt"),
+		DisplayMetadataURL:      convenienceMetadataURL,
+		DisplayMetadataPath:     filepath.Join(common.EnvConfig.CachePath, "c-mds.json"),
+		Sessions:                svc.sessionModule,
+		AuditLog:                svc.auditLogsModule,
+		AppConfig:               svc.appConfigService,
 		// Disable in test environment
 		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})

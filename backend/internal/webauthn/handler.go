@@ -225,24 +225,27 @@ func (h *handler) reauthenticate(c *gin.Context) error {
 	return nil
 }
 
-// getThemedAuthenticatorIcon serves the embedded icon of the authenticator behind an AAGUID
-// The route needs no authentication because the icons are static vendor branding that ships with the binary and reveals nothing about the instance or its users
-func (h *handler) getThemedAuthenticatorIcon(c *gin.Context) error {
+// getAuthenticatorIcon serves the icon of the authenticator behind an AAGUID from the FIDO convenience metadata
+// The route needs no authentication because the icons are public vendor branding that reveal nothing about the instance or its users
+func (h *handler) getAuthenticatorIcon(c *gin.Context) error {
 	// An unparsable light parameter falls back to the light icon, which every authenticator with an icon has
 	light, _ := strconv.ParseBool(c.DefaultQuery("light", "true"))
 
-	file, size, err := openAuthenticatorIcon(c.Param("aaguid"), light)
+	mediaType, data, err := h.service.displayMetadata.icon(c.Param("aaguid"), light)
 	if errors.Is(err, os.ErrNotExist) {
 		return apperror.ImageNotFound()
 	}
 	if err != nil {
 		return err
 	}
-	defer file.Close()
 
-	// Icons only change when a new version is deployed, so they can be cached aggressively
+	// The SVGs come from vendors unreviewed, so scripts and external resources stay blocked even when an icon is opened directly
+	c.Header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+	c.Header("X-Content-Type-Options", "nosniff")
+
+	// Icons change at most once a week with the convenience metadata, so they can be cached aggressively
 	utils.SetCacheControlHeader(c, 24*time.Hour, 7*24*time.Hour)
 
-	c.DataFromReader(http.StatusOK, size, "image/svg+xml", file, nil)
+	c.Data(http.StatusOK, mediaType, data)
 	return nil
 }

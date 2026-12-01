@@ -46,12 +46,14 @@ const (
 	defaultFsUploadPath     string     = "data/uploads"
 	AppUrl                  string     = "http://localhost:1411"
 
-	// URLDisabled is the ICON_LIBRARY_URL or FIDO_MDS_URL value that keeps Pocket ID from ever contacting that source
+	// URLDisabled is the ICON_LIBRARY_URL, FIDO_MDS_URL or FIDO_CMDS_URL value that keeps Pocket ID from ever contacting that source
 	URLDisabled string = "disabled"
 	// DefaultIconLibraryURL serves the selfh.st icon collection through jsDelivr
 	DefaultIconLibraryURL string = "https://cdn.jsdelivr.net/gh/selfhst/icons@main"
 	// DefaultFidoMetadataURL is the FIDO Alliance Metadata Service that passkey attestations are verified against
 	DefaultFidoMetadataURL string = "https://mds.fidoalliance.org"
+	// DefaultFidoConvenienceMetadataURL is the FIDO Alliance Convenience Metadata Service that the names and icons of passkey authenticators come from
+	DefaultFidoConvenienceMetadataURL string = "https://c-mds.fidoalliance.org/"
 
 	// FrancisRuntimeEmbedded is the FRANCIS_RUNTIME_ADDRESS value that keeps the Francis actor runtime embedded in the Pocket ID process
 	FrancisRuntimeEmbedded string = "embedded"
@@ -82,7 +84,7 @@ type EnvConfigSchema struct {
 	// Signing in only sticks when they are on the same site as Pocket ID, because its cookies are SameSite=Lax
 	AllowedFrameAncestors FrameAncestorsConfig `env:"ALLOWED_FRAME_ANCESTORS"`
 
-	// CachePath is the folder of the files Pocket ID can download or render again, like the GeoLite database, the FIDO metadata and the default profile pictures
+	// CachePath is the folder of the files Pocket ID can download or render again, like the GeoLite database, the FIDO metadata, the FIDO convenience metadata and the default profile pictures
 	// It should preferably be local to each replica
 	// Files in this folder do not need to be placed on persistent storage
 	CachePath string `env:"CACHE_PATH"`
@@ -133,6 +135,10 @@ type EnvConfigSchema struct {
 	// FidoMetadataURL is where the FIDO metadata for passkey attestation is downloaded from and refreshed
 	// Setting it to "disabled" never downloads it, so the blob has to be placed at fido-mds.jwt in the cache folder by hand, e.g. on air-gapped installs
 	FidoMetadataURL string `env:"FIDO_MDS_URL"`
+
+	// FidoConvenienceMetadataURL is where the names and icons of passkey authenticators are downloaded from and refreshed weekly
+	// Setting it to "disabled" never downloads them, so passkeys get generic names and no icons unless the blob is placed at c-mds.json in the cache folder by hand
+	FidoConvenienceMetadataURL string `env:"FIDO_CMDS_URL"`
 
 	// ClusterAddress and ClusterPort are where this replica listens for the other replicas, which also reach it at that address
 	ClusterPort    string `env:"CLUSTER_PORT"`
@@ -187,22 +193,23 @@ func init() {
 
 func defaultConfig() EnvConfigSchema {
 	return EnvConfigSchema{
-		AppEnv:                    AppEnvProduction,
-		LogLevel:                  "info",
-		DbProvider:                "sqlite",
-		FileBackend:               "filesystem",
-		CachePath:                 "cache",
-		AuditLogRetentionDays:     90,
-		AllowInsecureCallbackURLs: true, // TODO: Default to false in major v3
-		AppURL:                    AppUrl,
-		Port:                      "1411",
-		Host:                      "0.0.0.0",
-		ClusterPort:               "1414",
-		ClusterAddress:            "0.0.0.0",
-		FrancisRuntimeAddress:     FrancisRuntimeEmbedded,
-		GeoLiteDBUrl:              MaxMindGeoLiteCityUrl,
-		IconLibraryURL:            DefaultIconLibraryURL,
-		FidoMetadataURL:           DefaultFidoMetadataURL,
+		AppEnv:                     AppEnvProduction,
+		LogLevel:                   "info",
+		DbProvider:                 "sqlite",
+		FileBackend:                "filesystem",
+		CachePath:                  "cache",
+		AuditLogRetentionDays:      90,
+		AllowInsecureCallbackURLs:  true, // TODO: Default to false in major v3
+		AppURL:                     AppUrl,
+		Port:                       "1411",
+		Host:                       "0.0.0.0",
+		ClusterPort:                "1414",
+		ClusterAddress:             "0.0.0.0",
+		FrancisRuntimeAddress:      FrancisRuntimeEmbedded,
+		GeoLiteDBUrl:               MaxMindGeoLiteCityUrl,
+		IconLibraryURL:             DefaultIconLibraryURL,
+		FidoMetadataURL:            DefaultFidoMetadataURL,
+		FidoConvenienceMetadataURL: DefaultFidoConvenienceMetadataURL,
 		// These targets usually run next to Pocket ID on the same Docker network, cluster or LAN
 		OutboundAllowedHostsSCIM:              "private,loopback",
 		OutboundAllowedHostsBackchannelLogout: "private,loopback",
@@ -308,6 +315,11 @@ func ValidateEnvConfig(config *EnvConfigSchema) error {
 	}
 
 	err = validateURLOrDisabled("FIDO_MDS_URL", &config.FidoMetadataURL, DefaultFidoMetadataURL)
+	if err != nil {
+		return err
+	}
+
+	err = validateURLOrDisabled("FIDO_CMDS_URL", &config.FidoConvenienceMetadataURL, DefaultFidoConvenienceMetadataURL)
 	if err != nil {
 		return err
 	}

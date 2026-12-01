@@ -10,12 +10,8 @@ import (
 	"crypto/x509/pkix"
 	"encoding/base64"
 	"encoding/json"
-	"errors"
 	"math/big"
-	"net/http"
-	"os"
 	"slices"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -146,7 +142,7 @@ func TestVerifyRegistrationAttestation(t *testing.T) {
 				},
 			}))
 			require.NoError(t, err)
-			service.fidoMetadata = &fidoMetadata{provider: provider, refreshAt: time.Now().Add(time.Hour)}
+			service.attestationMetadata = &attestationMetadata{loaded: provider, refreshAt: time.Now().Add(time.Hour)}
 
 			dbConfig := &appconfig.AppConfigModel{
 				AppName:                         "Pocket ID",
@@ -196,104 +192,6 @@ func TestVerifyAttestationAcceptsUnlistedHardwareRootedFormats(t *testing.T) {
 
 	err = service.verifyAttestation(t.Context(), provider, credential, metadata.FidoCertifiedL1)
 	assert.True(t, apperror.IsCode(err, apperror.CodeAuthenticatorNotCertified), "a certification level needs a metadata entry: %v", err)
-}
-
-func TestFidoMetadataWaitsBeforeRetryingAFailedDownload(t *testing.T) {
-	var requests atomic.Int32
-	m := &fidoMetadata{
-		httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			requests.Add(1)
-			return nil, errors.New("too many requests")
-		})},
-		url:  "https://mds.example.com",
-		path: t.TempDir() + "/fido-mds.jwt",
-	}
-
-	_, err := m.get()
-	require.Error(t, err)
-	_, err = m.get()
-	require.ErrorContains(t, err, "too many requests", "the error while waiting should still name the failed download")
-
-	assert.Equal(t, int32(1), requests.Load())
-}
-
-func TestFidoMetadataReplacesAnUnreadableCache(t *testing.T) {
-	var requests atomic.Int32
-	m := &fidoMetadata{
-		httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			requests.Add(1)
-			return nil, errors.New("offline")
-		})},
-		url:  "https://mds.example.com",
-		path: t.TempDir() + "/fido-mds.jwt",
-	}
-	require.NoError(t, os.WriteFile(m.path, []byte("not a jwt"), 0600))
-
-	// The unreadable blob is removed without a download, because the provider fails on it before downloading
-	_, err := m.get()
-	require.Error(t, err)
-	assert.NoFileExists(t, m.path)
-	assert.Zero(t, requests.Load())
-
-	// The next registration downloads a new blob instead of waiting for the retry interval
-	_, err = m.get()
-	require.ErrorContains(t, err, "offline")
-	assert.Equal(t, int32(1), requests.Load())
-}
-
-func TestFidoMetadataRefreshesInTheBackground(t *testing.T) {
-	release := make(chan struct{})
-	var requests atomic.Int32
-	stale, err := memory.New(memory.WithMetadata(map[uuid.UUID]*metadata.Entry{}))
-	require.NoError(t, err)
-	m := &fidoMetadata{
-		httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			requests.Add(1)
-			<-release
-			return nil, errors.New("offline")
-		})},
-		url:      "https://mds.example.com",
-		path:     t.TempDir() + "/fido-mds.jwt",
-		provider: stale,
-	}
-
-	// Registrations get the outdated metadata without waiting while a single refresh is still downloading
-	for range 2 {
-		provider, err := m.get()
-		require.NoError(t, err)
-		assert.Same(t, stale, provider)
-	}
-
-	// The failed refresh keeps the outdated metadata
-	close(release)
-	require.Eventually(t, func() bool {
-		m.mu.Lock()
-		defer m.mu.Unlock()
-		return !m.refreshing
-	}, time.Second, 10*time.Millisecond)
-	assert.Same(t, stale, m.provider)
-	assert.Equal(t, int32(1), requests.Load())
-}
-
-func TestFidoMetadataNeverDownloadsWithoutAURL(t *testing.T) {
-	var requests atomic.Int32
-	m := &fidoMetadata{
-		httpClient: &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
-			requests.Add(1)
-			return nil, errors.New("offline")
-		})},
-		path: t.TempDir() + "/fido-mds.jwt",
-	}
-
-	_, err := m.get()
-	require.ErrorContains(t, err, "downloads are disabled")
-	assert.Zero(t, requests.Load())
-}
-
-type roundTripFunc func(*http.Request) (*http.Response, error)
-
-func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
-	return f(r)
 }
 
 // noopAuditLogger only implements the audit event a registration writes

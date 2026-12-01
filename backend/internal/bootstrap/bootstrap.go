@@ -143,6 +143,9 @@ func Bootstrap(ctx context.Context) error {
 		services = append(services, svc.geoLiteModule.Run)
 	}
 
+	// Keep the names and icons of passkey authenticators up to date
+	services = append(services, svc.webauthnModule.Run)
+
 	// Init the router
 	// The rate-limit middleware invokes the actor host with each request's own context, so the setup context is intentionally not threaded through the router
 	//nolint:contextcheck
