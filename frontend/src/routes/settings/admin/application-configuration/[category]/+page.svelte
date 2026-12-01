@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import DocsLink from '#lib/components/docs-link.svelte';
+	import PagedBanner from '#lib/components/paged-banner.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
-	import * as Alert from '@pocket-id/ui/alert';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import AppConfigService from '#lib/services/app-config-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
+	import LockIcon from '~icons/solar/lock-keyhole-minimalistic-bold-duotone';
 	import { fade } from 'svelte/transition';
 	import type { Category } from '../categories.ts';
 	import AppConfigAppearanceForm from '../forms/appearance/app-config-appearance-form.svelte';
@@ -124,19 +124,6 @@
 </svelte:head>
 
 <div class="flex flex-col">
-	{#if $appConfigStore.uiConfigDisabled}
-		<Alert.Root variant="info" class="mb-6">
-			<InfoIcon />
-			<Alert.Title>{m.config_env_managed_title()}</Alert.Title>
-			<Alert.Description>
-				{m.config_env_managed_description()}
-				<DocsLink
-					href="https://pocket-id.org/docs/configuration/environment-variables#overriding-the-ui-configuration"
-				/>
-			</Alert.Description>
-		</Alert.Root>
-	{/if}
-
 	<PageHeader title={m.configuration()} description={intro} />
 
 	<Tabs.Root
@@ -158,9 +145,23 @@
 			</div>
 		</div>
 
-		<Tabs.Content value={data.category}>
+		<Tabs.Content value={data.category} class="mt-8 flex flex-col gap-4">
+			{#if $appConfigStore.uiConfigDisabled}
+				<PagedBanner
+					items={[
+						{
+							tone: 'info',
+							title: m.config_env_managed_title(),
+							description: m.config_env_managed_description(),
+							icon: LockIcon,
+							docsHref:
+								'https://pocket-id.org/docs/configuration/environment-variables#overriding-the-ui-configuration'
+						}
+					]}
+				/>
+			{/if}
 			{#key data.category}
-				<div class="mt-8 flex flex-col gap-4" in:fade={{ duration: cssMs('--dur-base') }}>
+				<div class="flex flex-col gap-4" in:fade={{ duration: cssMs('--dur-base') }}>
 					{#if data.category === 'general'}
 						<AppConfigGeneralForm
 							{appConfig}

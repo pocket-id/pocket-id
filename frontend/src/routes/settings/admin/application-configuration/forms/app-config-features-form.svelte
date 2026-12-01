@@ -2,7 +2,7 @@
 	import { invalidate } from '$app/navigation';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
-	import * as Alert from '@pocket-id/ui/alert';
+	import PagedBanner from '#lib/components/paged-banner.svelte';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
@@ -52,12 +52,17 @@
 	class="flex min-w-0 flex-col gap-4"
 	disabled={$appConfigStore.uiConfigDisabled || envOverrides.has('enabledFeatures')}
 >
-	{#if envOverrides.has('enabledFeatures')}
-		<Alert.Root variant="info">
-			<LockIcon />
-			<Alert.Title>{m.config_set_by_env()}</Alert.Title>
-			<Alert.Description>{m.config_set_by_env_description()}</Alert.Description>
-		</Alert.Root>
+	{#if envOverrides.has('enabledFeatures') && !$appConfigStore.uiConfigDisabled}
+		<PagedBanner
+			items={[
+				{
+					tone: 'info',
+					title: m.config_set_by_env(),
+					description: m.config_set_by_env_description(),
+					icon: LockIcon
+				}
+			]}
+		/>
 	{/if}
 	{#each sections as section (section.title)}
 		<SettingsCard title={section.title}>

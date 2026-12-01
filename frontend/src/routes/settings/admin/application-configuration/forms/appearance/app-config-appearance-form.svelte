@@ -1,4 +1,5 @@
 <script lang="ts">
+	import PagedBanner from '#lib/components/paged-banner.svelte';
 	import AppearancePreview from '#lib/components/appearance/appearance-preview.svelte';
 	import {
 		appearance,
@@ -15,7 +16,6 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
 	import { deepEqual } from '#lib/utils/form-util.ts';
-	import * as Alert from '@pocket-id/ui/alert';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Input } from '@pocket-id/ui/input';
@@ -69,12 +69,19 @@
 </script>
 
 <div class="flex w-full flex-col">
-	{#if envOverrides.has('appearance')}
-		<Alert.Root variant="info" class="mb-6">
-			<LockIcon />
-			<Alert.Title>{m.config_set_by_env()}</Alert.Title>
-			<Alert.Description>{m.config_set_by_env_description()}</Alert.Description>
-		</Alert.Root>
+	{#if envOverrides.has('appearance') && !$appConfigStore.uiConfigDisabled}
+		<div class="mb-6">
+			<PagedBanner
+				items={[
+					{
+						tone: 'info',
+						title: m.config_set_by_env(),
+						description: m.config_set_by_env_description(),
+						icon: LockIcon
+					}
+				]}
+			/>
+		</div>
 	{/if}
 	<!-- Layout and Colors share one preview, which stays beside both while they scroll past -->
 	<!-- On phones it sits between them, on desktop it spans both rows of the second column -->
