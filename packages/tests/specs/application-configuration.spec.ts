@@ -15,18 +15,16 @@ test('Update general configuration', async ({ page }) => {
 	await page.waitForURL(`${configUrl}/general`);
 
 	await page.getByLabel('Application name', { exact: true }).fill('Updated Name');
-	await page.getByLabel('Session duration', { exact: true }).fill('30');
 
 	await page.getByRole('combobox', { name: 'Home page' }).click();
 	await page.getByRole('option', { name: 'My apps' }).click();
-	await expect(unsavedChangesBar(page)).toContainText('3 unsaved changes');
+	await expect(unsavedChangesBar(page)).toContainText('2 unsaved changes');
 
 	await saveUnsavedChanges(page);
 
 	await page.reload();
 
 	await expect(page.getByLabel('Application name', { exact: true })).toHaveValue('Updated Name');
-	await expect(page.getByLabel('Session duration', { exact: true })).toHaveValue('30');
 
 	await page.getByRole('link', { name: 'Updated Name', exact: true }).click();
 	await page.waitForURL('/settings/apps');
@@ -190,7 +188,7 @@ test.describe('Update sign-up configuration', () => {
 });
 
 test('Update passkey configuration', async ({ page }) => {
-	await page.goto(`${configUrl}/passkeys`);
+	await page.goto(`${configUrl}/signin`);
 
 	const userVerification = page.getByLabel('User verification');
 	const authenticatorType = page.getByLabel('Allowed authenticator type');
@@ -251,7 +249,6 @@ test('Update email configuration', async ({ page }) => {
 	await page.getByLabel('From address').fill('test@gmail.com');
 	await page.getByLabel('Sign-in notifications').click();
 	await page.getByRole('option', { name: /^Unrecognized browser/ }).click();
-	await page.getByLabel('Login codes requested by people').click();
 	await page.getByLabel('Login codes sent by admins').click();
 	await page.getByLabel('API key expiry warnings').click();
 	await page.getByLabel('Email verification', { exact: true }).click();
@@ -268,10 +265,39 @@ test('Update email configuration', async ({ page }) => {
 	await expect(page.getByLabel('Password')).toHaveValue('XXXXXXXXXX');
 	await expect(page.getByLabel('From address')).toHaveValue('test@gmail.com');
 	await expect(page.getByLabel('Sign-in notifications')).toContainText('Unrecognized browser');
-	await expect(page.getByLabel('Login codes requested by people')).toBeChecked();
 	await expect(page.getByLabel('Login codes sent by admins')).toBeChecked();
 	await expect(page.getByLabel('API key expiry warnings')).toBeChecked();
 	await expect(page.getByLabel('Email verification', { exact: true })).toContainText('Required');
+});
+
+test('Login codes requested by people need a mail server', async ({ page }) => {
+	await page.goto(`${configUrl}/signin`);
+	const loginCodes = page.getByRole('switch', { name: 'Login codes requested by people' });
+	await expect(loginCodes).toBeDisabled();
+	await expect(page.getByText('Set up a mail server on the Email tab first.')).toBeVisible();
+
+	await setAppConfigValues(page.request, {
+		smtpHost: 'smtp.example.com',
+		smtpPort: '587',
+		smtpFrom: 'id@example.com'
+	});
+	await page.reload();
+
+	await loginCodes.click();
+	await page.getByLabel('Session duration', { exact: true }).fill('30');
+	await saveUnsavedChanges(page);
+
+	await page.reload();
+	await expect(loginCodes).toBeChecked();
+	await expect(page.getByLabel('Session duration', { exact: true })).toHaveValue('30');
+
+	// The mail server can no longer be cleared, because the login codes on the other tab depend on it
+	await page.goto(`${configUrl}/email`);
+	await page.getByLabel('Host').fill('');
+	await page.getByLabel('Port').fill('');
+	await page.getByLabel('From address').fill('');
+	await page.getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(page.getByLabel('Host')).toHaveAttribute('aria-invalid', 'true');
 });
 
 test('Required email verification turns off treating new addresses as verified', async ({

@@ -2,7 +2,7 @@ export const categories = [
 	'general',
 	'features',
 	'signup',
-	'passkeys',
+	'signin',
 	'email',
 	'ldap',
 	'oidc',

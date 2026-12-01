@@ -18,7 +18,6 @@
 	import BadgeCheckIcon from '~icons/solar/verified-check-bold-duotone';
 	import BellIcon from '~icons/solar/bell-bold-duotone';
 	import CircleAlertIcon from '~icons/solar/danger-circle-bold-duotone';
-	import HashIcon from '~icons/solar/hashtag-bold-duotone';
 	import LockIcon from '~icons/solar/lock-bold-duotone';
 	import MailCheckIcon from '~icons/solar/letter-opened-bold-duotone';
 	import SendIcon from '~icons/solar/letter-bold';
@@ -32,10 +31,12 @@
 	let {
 		callback,
 		appConfig,
-		envOverrides
+		envOverrides,
+		showApiKeyExpiry
 	}: {
 		appConfig: AllAppConfig;
 		envOverrides: Set<keyof AllAppConfig>;
+		showApiKeyExpiry: boolean;
 		callback: (appConfig: Partial<AllAppConfig>) => Promise<void>;
 	} = $props();
 
@@ -81,19 +82,20 @@
 
 	const requiredSmtpFields = ['smtpHost', 'smtpPort', 'smtpFrom'] as const;
 
+	// The login codes people request are switched on the Sign-in tab, so the saved value counts here
+	// Without API keys no expiry warning is ever sent, so its hidden switch asks for no mail server
 	function emailFeaturesOn(data: {
 		emailLoginNotificationMode: string;
 		emailVerification: string;
-		emailOneTimeAccessAsUnauthenticatedEnabled: boolean;
 		emailOneTimeAccessAsAdminEnabled: boolean;
 		emailApiKeyExpirationEnabled: boolean;
 	}) {
 		return (
 			data.emailLoginNotificationMode !== 'disabled' ||
 			data.emailVerification !== 'disabled' ||
-			data.emailOneTimeAccessAsUnauthenticatedEnabled ||
+			appConfig.emailOneTimeAccessAsUnauthenticatedEnabled ||
 			data.emailOneTimeAccessAsAdminEnabled ||
-			data.emailApiKeyExpirationEnabled
+			(showApiKeyExpiry && data.emailApiKeyExpirationEnabled)
 		);
 	}
 
@@ -111,7 +113,6 @@
 			smtpFrom: z.email().or(z.literal('')).optional(),
 			smtpTls: z.enum(['none', 'starttls', 'tls']),
 			smtpSkipCertVerify: z.boolean(),
-			emailOneTimeAccessAsUnauthenticatedEnabled: z.boolean(),
 			emailVerification: z.enum(['disabled', 'optional', 'required']),
 			emailOneTimeAccessAsAdminEnabled: z.boolean(),
 			emailLoginNotificationMode: z.enum([
@@ -154,8 +155,6 @@
 		emailFeaturesOn({
 			emailLoginNotificationMode: $inputs.emailLoginNotificationMode.value,
 			emailVerification: $inputs.emailVerification.value,
-			emailOneTimeAccessAsUnauthenticatedEnabled:
-				$inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value,
 			emailOneTimeAccessAsAdminEnabled: $inputs.emailOneTimeAccessAsAdminEnabled.value,
 			emailApiKeyExpirationEnabled: $inputs.emailApiKeyExpirationEnabled.value
 		}) && requiredSmtpFields.some((field) => !$inputs[field]?.value)
@@ -375,31 +374,17 @@
 					<Switch {...props} bind:checked={$inputs.emailOneTimeAccessAsAdminEnabled.value} />
 				{/snippet}
 			</SettingRow>
-			<SettingRow
-				title={m.config_api_key_expiry()}
-				icon={AlarmClockIcon}
-				envOverride={envOverrides.has('emailApiKeyExpirationEnabled')}
-			>
-				{#snippet control(props)}
-					<Switch {...props} bind:checked={$inputs.emailApiKeyExpirationEnabled.value} />
-				{/snippet}
-			</SettingRow>
-			<SettingRow
-				title={m.config_user_login_codes()}
-				description={m.config_user_login_codes_description()}
-				consequence={$inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value
-					? m.config_user_login_codes_note()
-					: undefined}
-				icon={HashIcon}
-				envOverride={envOverrides.has('emailOneTimeAccessAsUnauthenticatedEnabled')}
-			>
-				{#snippet control(props)}
-					<Switch
-						{...props}
-						bind:checked={$inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value}
-					/>
-				{/snippet}
-			</SettingRow>
+			{#if showApiKeyExpiry}
+				<SettingRow
+					title={m.config_api_key_expiry()}
+					icon={AlarmClockIcon}
+					envOverride={envOverrides.has('emailApiKeyExpirationEnabled')}
+				>
+					{#snippet control(props)}
+						<Switch {...props} bind:checked={$inputs.emailApiKeyExpirationEnabled.value} />
+					{/snippet}
+				</SettingRow>
+			{/if}
 		</fieldset>
 	</SettingsCard>
 </div>

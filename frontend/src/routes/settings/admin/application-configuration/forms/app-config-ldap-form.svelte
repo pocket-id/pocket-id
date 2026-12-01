@@ -305,7 +305,7 @@
 		</SettingsCard>
 
 		<SettingsCard title={m.config_search()}>
-			<div class="flex flex-col gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)]">
+			<div class="flex flex-col gap-4 py-4">
 				<FormInput
 					inputClass="font-mono"
 					label={m.config_user_search_filter()}
@@ -321,6 +321,9 @@
 					bind:input={$inputs.ldapUserGroupSearchFilter}
 				/>
 			</div>
+		</SettingsCard>
+
+		<SettingsCard title={m.config_ldap_synced_people()}>
 			<SettingRow
 				title={m.config_keep_removed_ldap_users()}
 				description={m.config_keep_removed_ldap_users_description()}

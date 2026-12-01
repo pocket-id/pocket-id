@@ -160,7 +160,7 @@ test('Add passkey to an account', async ({ page }) => {
 });
 
 test('Adding a device passkey fails when only security keys are allowed', async ({ page }) => {
-	await page.goto('/settings/admin/application-configuration/passkeys');
+	await page.goto('/settings/admin/application-configuration/signin');
 	await page.getByLabel('Allowed authenticator type').click();
 	await page.getByRole('option', { name: /^Security keys only/ }).click();
 	await saveUnsavedChanges(page);

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DurationInput from '#lib/components/form/duration-input.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import { Switch } from '@pocket-id/ui/switch';
@@ -8,6 +9,7 @@
 	import { createForm, pickSchemaValues } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import FingerprintIcon from '~icons/solar/face-scan-square-bold-duotone';
+	import HashIcon from '~icons/solar/hashtag-bold-duotone';
 	import KeyRoundIcon from '~icons/solar/key-minimalistic-bold-duotone';
 	import RefreshCwIcon from '~icons/solar/refresh-bold-duotone';
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
@@ -28,7 +30,15 @@
 		webauthnUserVerification: z.enum(['required', 'preferred']),
 		webauthnAllowSyncedPasskeys: z.boolean(),
 		webauthnAuthenticatorAttachment: z.enum(['any', 'platform', 'cross-platform']),
-		webauthnAttestation: z.enum(['none', 'verified', 'l1', 'l2', 'l3'])
+		webauthnAttestation: z.enum(['none', 'verified', 'l1', 'l2', 'l3']),
+		emailOneTimeAccessAsUnauthenticatedEnabled: z.boolean(),
+		sessionDuration: z
+			.number()
+			.min(1)
+			.max(43200, { message: m.config_session_duration_maximum() })
+			.refine((minutes) => Number.isInteger(minutes), {
+				message: m.config_session_duration_whole_minutes()
+			})
 	});
 
 	const userVerificationOptions = [
@@ -95,11 +105,18 @@
 
 	const attestationRequired = $derived($inputs.webauthnAttestation.value !== 'none');
 
+	// Login codes go out by email, so they can only be turned on once the Email tab has a mail server
+	// A switch that is already on stays usable, so it can still be turned off
+	const loginCodesLocked = $derived(
+		!appConfig.emailOneTimeAccessAsUnauthenticatedEnabled &&
+			(!appConfig.smtpHost || !appConfig.smtpPort || !appConfig.smtpFrom)
+	);
+
 	trackFormChanges(() => formStore, callback);
 </script>
 
 <fieldset class="flex min-w-0 flex-col gap-4" disabled={$appConfigStore.uiConfigDisabled}>
-	<SettingsCard title={m.config_registration()} description={m.config_registration_description()}>
+	<SettingsCard title={m.passkeys()} description={m.config_registration_description()}>
 		<SettingRow
 			title={m.user_verification()}
 			description={m.config_user_verification_description()}
@@ -163,5 +180,38 @@
 				/>
 			{/snippet}
 		</SettingRow>
+	</SettingsCard>
+
+	<SettingsCard title={m.auth_other_ways_to_sign_in()}>
+		<SettingRow
+			title={m.config_user_login_codes()}
+			description={m.config_user_login_codes_description()}
+			consequence={loginCodesLocked
+				? m.config_user_login_codes_needs_mail_server()
+				: $inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value
+					? m.config_user_login_codes_note()
+					: undefined}
+			icon={HashIcon}
+			envOverride={envOverrides.has('emailOneTimeAccessAsUnauthenticatedEnabled')}
+		>
+			{#snippet control(props)}
+				<Switch
+					{...props}
+					disabled={loginCodesLocked}
+					bind:checked={$inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value}
+				/>
+			{/snippet}
+		</SettingRow>
+	</SettingsCard>
+
+	<SettingsCard title={m.config_sessions()}>
+		<div class="max-w-[400px] py-4">
+			<DurationInput
+				id="session-duration"
+				label={m.session_duration()}
+				envOverride={envOverrides.has('sessionDuration')}
+				bind:input={$inputs.sessionDuration}
+			/>
+		</div>
 	</SettingsCard>
 </fieldset>

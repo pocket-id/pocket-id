@@ -1,5 +1,4 @@
 <script lang="ts">
-	import DurationInput from '#lib/components/form/duration-input.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
@@ -32,13 +31,6 @@
 	const formSchema = z.object({
 		appName: z.string().min(2).max(30),
 		homePageUrl: z.string(),
-		sessionDuration: z
-			.number()
-			.min(1)
-			.max(43200, { message: m.config_session_duration_maximum() })
-			.refine((minutes) => Number.isInteger(minutes), {
-				message: m.config_session_duration_whole_minutes()
-			}),
 		allowOwnAccountEdit: z.boolean()
 	});
 
@@ -50,21 +42,13 @@
 
 <fieldset class="flex min-w-0 flex-col gap-4" disabled={$appConfigStore.uiConfigDisabled}>
 	<SettingsCard title={m.application()}>
-		<div class="flex flex-col gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)]">
+		<div class="py-4 shadow-[inset_0_-1px_0_var(--border)]">
 			<FormInput
 				class="max-w-[400px]"
 				label={m.application_name()}
 				envOverride={envOverrides.has('appName')}
 				bind:input={$inputs.appName}
 			/>
-			<div class="max-w-[400px]">
-				<DurationInput
-					id="session-duration"
-					label={m.session_duration()}
-					envOverride={envOverrides.has('sessionDuration')}
-					bind:input={$inputs.sessionDuration}
-				/>
-			</div>
 		</div>
 		<SettingRow
 			title={m.app_config_home_page()}

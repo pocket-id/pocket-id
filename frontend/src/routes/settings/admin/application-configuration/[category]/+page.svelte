@@ -18,7 +18,7 @@
 	import AppConfigGeneralForm from '../forms/app-config-general-form.svelte';
 	import AppConfigLdapForm from '../forms/app-config-ldap-form.svelte';
 	import AppConfigOidcForm from '../forms/app-config-oidc-form.svelte';
-	import AppConfigPasskeysForm from '../forms/app-config-passkeys-form.svelte';
+	import AppConfigSigninForm from '../forms/app-config-signin-form.svelte';
 	import AppConfigSignupForm from '../forms/app-config-signup-form.svelte';
 
 	let { data } = $props();
@@ -54,10 +54,10 @@
 			docs: 'https://pocket-id.org/docs/setup/user-management#signup-links'
 		},
 		{
-			id: 'passkeys',
-			label: m.passkeys(),
-			intro: m.config_passkeys_intro,
-			docs: 'https://pocket-id.org/docs/guides/sign-in-methods#passkey'
+			id: 'signin',
+			label: m.config_tab_signin(),
+			intro: m.config_signin_intro,
+			docs: 'https://pocket-id.org/docs/guides/sign-in-methods'
 		},
 		{
 			id: 'email',
@@ -180,8 +180,8 @@
 							showCustomClaims={!!data.features?.customClaims.enabled}
 							callback={updateAppConfig}
 						/>
-					{:else if data.category === 'passkeys'}
-						<AppConfigPasskeysForm
+					{:else if data.category === 'signin'}
+						<AppConfigSigninForm
 							{appConfig}
 							envOverrides={data.envOverrides}
 							callback={updateAppConfig}
@@ -190,6 +190,7 @@
 						<AppConfigEmailForm
 							{appConfig}
 							envOverrides={data.envOverrides}
+							showApiKeyExpiry={!!data.features?.apiKeys.enabled}
 							callback={updateAppConfig}
 						/>
 					{:else if data.category === 'ldap'}
