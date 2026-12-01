@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -50,8 +49,7 @@ var testDisplayBlob = `{
 func loadTestBlob(t *testing.T, blob string) *displayMetadata {
 	t.Helper()
 
-	store, err := storage.NewFilesystemStorage(t.TempDir())
-	require.NoError(t, err)
+	store := newTestStorage(t, t.TempDir())
 	require.NoError(t, store.Save(t.Context(), handPlacedDisplayMetadataPath, strings.NewReader(blob)))
 
 	m := &displayMetadata{storage: store, handPlacedPath: handPlacedDisplayMetadataPath}
@@ -140,8 +138,7 @@ func TestParseDisplayMetadataRejectsBlobsInAnotherFormat(t *testing.T) {
 func TestDisplayMetadataFollowsTheVersionsOfTheCluster(t *testing.T) {
 	const aaguid = "00000000-0000-0000-0000-00000000000c"
 	db := testutils.NewDatabaseForTest(t)
-	store, err := storage.NewFilesystemStorage(t.TempDir())
-	require.NoError(t, err)
+	store := newTestStorage(t, t.TempDir())
 	m := &displayMetadata{db: db, storage: store}
 	icon := func() string {
 		_, data, err := m.icon(t.Context(), aaguid, true)

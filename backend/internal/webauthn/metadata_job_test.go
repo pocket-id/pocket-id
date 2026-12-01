@@ -48,8 +48,7 @@ func newTestMetadataJob(t *testing.T, attestation appconfig.AppConfigValue) *tes
 	t.Helper()
 
 	job := &testMetadataJob{storagePath: t.TempDir()}
-	store, err := storage.NewFilesystemStorage(job.storagePath)
-	require.NoError(t, err)
+	store := newTestStorage(t, job.storagePath)
 	_, decoder := exampleAttestationBlob(t)
 
 	job.metadataJob = newMetadataJob(Dependencies{

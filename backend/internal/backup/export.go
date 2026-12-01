@@ -7,7 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"path/filepath"
+	"path"
 	"strings"
 
 	"gorm.io/gorm"
@@ -267,7 +267,7 @@ func (s *ExportService) addUploadsToZip(ctx context.Context, zipWriter *zip.Writ
 			return nil
 		}
 
-		zipPath := filepath.Join("uploads", p.Path)
+		zipPath := path.Join("uploads", p.Path)
 
 		w, err := zipWriter.Create(zipPath)
 		if err != nil {

@@ -26,11 +26,22 @@ func exampleAttestationBlob(t *testing.T) (string, *metadata.Decoder) {
 	return string(blob), decoder
 }
 
+// newTestStorage opens a file storage in dir and closes it before the test's temporary directories are removed, which Windows refuses while the storage holds the folder open
+func newTestStorage(t *testing.T, dir string) storage.FileStorage {
+	t.Helper()
+
+	store, err := storage.NewFilesystemStorage(dir)
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, store.Close())
+	})
+	return store
+}
+
 func TestAttestationMetadataFollowsTheVersionsOfTheCluster(t *testing.T) {
 	blob, decoder := exampleAttestationBlob(t)
 	db := testutils.NewDatabaseForTest(t)
-	store, err := storage.NewFilesystemStorage(t.TempDir())
-	require.NoError(t, err)
+	store := newTestStorage(t, t.TempDir())
 	triggered := 0
 	m := &attestationMetadata{db: db, storage: store, decoder: decoder, trigger: func(context.Context) error {
 		triggered++
@@ -38,7 +49,7 @@ func TestAttestationMetadataFollowsTheVersionsOfTheCluster(t *testing.T) {
 	}}
 
 	// Without a blob the registration fails and the downloader is asked to run
-	_, err = m.provider(t.Context())
+	_, err := m.provider(t.Context())
 	require.ErrorContains(t, err, "hasn't been downloaded yet")
 	require.Equal(t, 1, triggered)
 
@@ -74,8 +85,7 @@ func TestAttestationMetadataFollowsTheVersionsOfTheCluster(t *testing.T) {
 func TestAttestationMetadataDeletesAStoredBlobItCannotVerify(t *testing.T) {
 	_, decoder := exampleAttestationBlob(t)
 	db := testutils.NewDatabaseForTest(t)
-	store, err := storage.NewFilesystemStorage(t.TempDir())
-	require.NoError(t, err)
+	store := newTestStorage(t, t.TempDir())
 	triggered := 0
 	m := &attestationMetadata{db: db, storage: store, decoder: decoder, trigger: func(context.Context) error {
 		triggered++
@@ -85,7 +95,7 @@ func TestAttestationMetadataDeletesAStoredBlobItCannotVerify(t *testing.T) {
 	saveTestMetadataState(t, db, attestationMetadataKey, metadataState{Serial: 15, Path: attestationMetadataPath})
 
 	// The downloader only replaces a blob before its next update when the blob is missing
-	_, err = m.provider(t.Context())
+	_, err := m.provider(t.Context())
 	require.ErrorIs(t, err, errUnverifiedAttestationMetadata)
 	require.Equal(t, 1, triggered)
 	_, _, err = store.Open(t.Context(), attestationMetadataPath)
@@ -94,11 +104,10 @@ func TestAttestationMetadataDeletesAStoredBlobItCannotVerify(t *testing.T) {
 
 func TestAttestationMetadataReadsTheHandPlacedBlobWithoutDownloads(t *testing.T) {
 	blob, decoder := exampleAttestationBlob(t)
-	store, err := storage.NewFilesystemStorage(t.TempDir())
-	require.NoError(t, err)
+	store := newTestStorage(t, t.TempDir())
 	m := &attestationMetadata{storage: store, handPlacedPath: attestationMetadataPath, decoder: decoder}
 
-	_, err = m.provider(t.Context())
+	_, err := m.provider(t.Context())
 	require.ErrorContains(t, err, "downloads are disabled")
 
 	require.NoError(t, store.Save(t.Context(), attestationMetadataPath, strings.NewReader(blob)))

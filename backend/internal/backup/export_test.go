@@ -107,6 +107,9 @@ func newExportTestDB(t *testing.T) *gorm.DB {
 func TestExportLeavesOutTheFidoMetadata(t *testing.T) {
 	store, err := storage.NewFilesystemStorage(t.TempDir())
 	require.NoError(t, err)
+	t.Cleanup(func() {
+		require.NoError(t, store.Close())
+	})
 	require.NoError(t, store.Save(t.Context(), "fido/mds.jwt", strings.NewReader("blob")))
 	require.NoError(t, store.Save(t.Context(), "fido/c-mds-7.json", strings.NewReader("blob")))
 	require.NoError(t, store.Save(t.Context(), "application-assets/logo.svg", strings.NewReader("logo")))
