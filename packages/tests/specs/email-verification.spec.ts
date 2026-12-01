@@ -56,10 +56,10 @@ test.describe('Required email verification', () => {
 	test('Unverified user cannot sign in to a client', async ({ page }) => {
 		await page.goto(`/authorize?${nextcloudAuthorizeParams().toString()}`);
 
-		await expect(page).toHaveURL(/\/interaction\/error\?error=/);
+		await expect(page).toHaveURL(/\/interaction\/error\?code=email_verification_required/);
 		await expect(
 			page.getByRole('paragraph').filter({
-				hasText: 'You must verify your email address before you can access this service.'
+				hasText: 'You must verify your email address before you can sign in to applications'
 			})
 		).toBeVisible();
 
