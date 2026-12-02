@@ -76,25 +76,41 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 		return "", err
 	}
 
-	// The work for a registered email runs in the background, so neither the response time nor its outcome reveals whether the email is registered
-	// A user who turned off email login codes is treated like an unknown address, which keeps that choice hidden as well
+	// The work for a registered email runs in the background, so neither the response time nor its outcome reveals whether the email is registered or takes login codes
 	background.Go(func() {
 		innerCtx := context.WithoutCancel(ctx)
-
-		var userID string
-		innerErr := s.db.WithContext(innerCtx).Model(&model.User{}).Select("users.id").
-			Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
-			Where("users.email = ? AND user_preferences.email_login_codes = ?", email, true).
-			First(&userID).Error
-		if innerErr == nil {
-			innerErr = s.requestOneTimeAccessEmailInternal(innerCtx, userID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
-		}
+		innerErr := s.sendRequestedLoginCode(innerCtx, dbConfig, email, redirectPath, deviceToken, origin)
 		if innerErr != nil && !errors.Is(innerErr, gorm.ErrRecordNotFound) {
-			slog.ErrorContext(innerCtx, "Failed to create the requested one-time access token", slog.Any("error", innerErr))
+			slog.ErrorContext(innerCtx, "Failed to handle the requested one-time access token", slog.Any("error", innerErr))
 		}
 	})
 
 	return deviceToken, nil
+}
+
+func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfig.AppConfigModel, email, redirectPath, deviceToken string, origin auditlogs.Origin) error {
+	// An unknown address gets nothing
+	var recipient struct {
+		ID              string
+		EmailLoginCodes bool
+	}
+	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, user_preferences.email_login_codes").
+		Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
+		Where("users.email = ?", email).
+		First(&recipient).Error
+	if err != nil {
+		return err
+	}
+	if recipient.EmailLoginCodes {
+		return s.requestOneTimeAccessEmailInternal(ctx, recipient.ID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
+	}
+
+	// A user who turned off login codes gets no code, but learns that someone asked for one and how to turn them back on
+	user, err := s.userProvider.GetUser(ctx, recipient.ID)
+	if err != nil {
+		return err
+	}
+	return s.emailSender.SendLoginCodesOff(ctx, dbConfig, user.FullName(), *user.Email, user.Locale)
 }
 
 // byAdmin marks a code an admin requests for the user, as opposed to one the user requests for themselves

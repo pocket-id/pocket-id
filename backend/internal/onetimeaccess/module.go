@@ -19,9 +19,10 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
-// EmailSender sends the one-time access email
+// EmailSender sends the one-time access email, or the notice that login codes are off
 type EmailSender interface {
 	SendOneTimeAccessEmail(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, code, loginLink, loginLinkWithCode string, expiration time.Duration) error
+	SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string) error
 }
 
 type SessionCreator interface {

@@ -3,6 +3,7 @@ package onetimeaccess
 import (
 	"context"
 	"errors"
+	"sync"
 	"testing"
 	"time"
 
@@ -58,10 +59,26 @@ func (f fakeUserProvider) GetUser(ctx context.Context, userID string) (model.Use
 	return user, err
 }
 
-type fakeEmailSender struct{}
+// fakeEmailSender records each email as its kind and recipient, and is safe to call from the background work that sends them
+type fakeEmailSender struct {
+	mu   sync.Mutex
+	sent []string
+}
 
-func (fakeEmailSender) SendOneTimeAccessEmail(_ context.Context, _ *appconfig.AppConfigModel, _, _ string, _ *string, _, _, _ string, _ time.Duration) error {
+func (f *fakeEmailSender) SendOneTimeAccessEmail(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string, _, _, _ string, _ time.Duration) error {
+	f.record("code to " + userEmail)
 	return nil
+}
+
+func (f *fakeEmailSender) SendLoginCodesOff(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string) error {
+	f.record("codes off to " + userEmail)
+	return nil
+}
+
+func (f *fakeEmailSender) record(email string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sent = append(f.sent, email)
 }
 
 // newServiceForTest sets up a Service backed by an in-memory test actor host, and returns it together with the host and the audit logger it records into
@@ -80,7 +97,7 @@ func newServiceForTest(t *testing.T, db *gorm.DB) (*Service, *local.Host, *fakeA
 			Sessions:     &fakeSessionCreator{},
 			AuditLog:     auditLog,
 			UserProvider: fakeUserProvider{db: db},
-			EmailSender:  fakeEmailSender{},
+			EmailSender:  &fakeEmailSender{},
 		}, h.Service())
 	})
 	require.NotNil(t, svc)
@@ -350,7 +367,7 @@ func TestLoginCodesForAdminsRequireSudoModeFromSessions(t *testing.T) {
 	require.NoError(t, err)
 }
 
-func TestRequestOneTimeAccessEmailSkipsUserWhoTurnedOffEmailCodes(t *testing.T) {
+func TestRequestOneTimeAccessEmailTellsUserWhoTurnedOffEmailCodes(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc, _, auditLog := newServiceForTest(t, db)
 	testutils.CreateUser(t, db, &model.User{Username: "allowed", Email: new("allowed@example.com")})
@@ -366,6 +383,7 @@ func TestRequestOneTimeAccessEmailSkipsUserWhoTurnedOffEmailCodes(t *testing.T) 
 	}
 	require.NoError(t, background.Wait(t.Context()))
 
-	// Only the user who still allows email login codes gets one
+	// Only the user who still allows email login codes gets one, and the other learns that someone asked
 	require.Equal(t, []auditlogs.Event{auditlogs.EventLoginCodeCreated}, auditLog.events)
+	require.ElementsMatch(t, []string{"code to allowed@example.com", "codes off to passkeys-only@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
 }

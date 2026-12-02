@@ -20,6 +20,13 @@ var oneTimeAccessTemplate = template[oneTimeAccessTemplateData]{
 	},
 }
 
+var loginCodesOffTemplate = template[struct{}]{
+	path: "login-codes-off",
+	title: func(data *templateData[struct{}]) (string, error) {
+		return data.T("login_codes_off_subject", "appName", data.AppName)
+	},
+}
+
 var signupInvitationTemplate = template[signupInvitationTemplateData]{
 	path: "signup-invitation",
 	title: func(data *templateData[signupInvitationTemplateData]) (string, error) {
@@ -84,6 +91,7 @@ type emailVerificationTemplateData struct {
 var templatePaths = []string{
 	newLoginTemplate.path,
 	oneTimeAccessTemplate.path,
+	loginCodesOffTemplate.path,
 	signupInvitationTemplate.path,
 	testTemplate.path,
 	apiKeyExpiringSoonTemplate.path,

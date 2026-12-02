@@ -149,7 +149,7 @@ test('Change Locale', async ({ page }) => {
 });
 
 smtpTest(
-	'Turning off login codes by email stops them from being sent',
+	'Turning off login codes by email sends a notice instead of a code',
 	async ({ browser, baseURL, page, smtp }) => {
 		await setAppConfigValues(page.request, {
 			...smtpSinkConfig,
@@ -168,7 +168,7 @@ smtpTest(
 		await page.reload();
 		await expect(loginCodes).not.toBeChecked();
 
-		// Both requests look the same to the person asking, but only the user who still allows login codes gets an email
+		// Both requests look the same to the person asking, but only the user who still allows login codes gets one
 		const signedOut = await browser.newContext({ baseURL, storageState: signedOutState });
 		const signedOutPage = await signedOut.newPage();
 		for (const user of [users.tim, users.craig]) {
@@ -179,8 +179,10 @@ smtpTest(
 		}
 		await signedOut.close();
 
-		await expect.poll(() => smtp.emails.length).toBe(1);
-		expect(smtp.emails[0].recipients).toEqual([users.craig.email]);
+		await expect.poll(() => smtp.emails.length).toBe(2);
+		expect(lastEmailTo(smtp, users.craig.email).subject).toMatch(/login code$/);
+		expect(lastEmailTo(smtp, users.tim.email).subject).toMatch(/^Login code requested/);
+		expect(lastEmailTo(smtp, users.tim.email).body).not.toMatch(/\/lc\//);
 	}
 );
 

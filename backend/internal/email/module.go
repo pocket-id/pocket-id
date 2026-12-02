@@ -124,6 +124,15 @@ func (m *Module) SendOneTimeAccessEmail(ctx context.Context, dbConfig *appconfig
 	})
 }
 
+// SendLoginCodesOff tells a user who turned off login codes by email that someone asked for one
+func (m *Module) SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string) error {
+	return send(ctx, m, dbConfig, address{
+		name:   userFullName,
+		email:  userEmail,
+		locale: userLocale,
+	}, loginCodesOffTemplate, nil)
+}
+
 // SendSignupInvitation sends in the language of the admin who invites, as the recipient has no account to take a language from
 func (m *Module) SendSignupInvitation(ctx context.Context, dbConfig *appconfig.AppConfigModel, recipientEmail, signupLink string, expiration time.Duration) error {
 	return send(ctx, m, dbConfig, address{
