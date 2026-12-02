@@ -11,6 +11,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -63,33 +64,35 @@ func TestGetLatestVersionIsSharedBetweenReplicas(t *testing.T) {
 		replicaA := newService(Dependencies{DB: db, HTTPClient: client})
 		replicaB := newService(Dependencies{DB: db, HTTPClient: client})
 
-		// The version one replica fetched is served by the other without asking GitHub again
-		version, err := replicaA.GetLatestVersion(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "3.1.0", version)
-		version, err = replicaB.GetLatestVersion(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "3.1.0", version)
+		// getLatest returns what a replica serves right away, then waits for the refresh it started
+		getLatest := func(replica *Service) string {
+			version, err := replica.GetLatestVersion(t.Context())
+			require.NoError(t, err)
+			require.NoError(t, background.Wait(t.Context()))
+			return version
+		}
+
+		// Nothing is served before the first fetch finished, and the version one replica fetched is served by the other without asking GitHub again
+		assert.Empty(t, getLatest(replicaA))
+		assert.Equal(t, "3.1.0", getLatest(replicaB))
 		assert.Equal(t, 1, requests)
 
-		// Once the stored version expired, it's fetched again
+		// Once the stored version expired, it's still served while it's fetched again
 		expire := func() {
 			err := db.Model(&model.KV{}).Where("key = ?", latestVersionKey).Update("value", `{"version":"3.1.0","fetchedAt":"`+time.Now().Add(-versionTTL).Format(time.RFC3339)+`"}`).Error
 			require.NoError(t, err)
 		}
 		expire()
 		tag = "v3.2.0"
-		version, err = replicaB.GetLatestVersion(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "3.2.0", version)
+		assert.Equal(t, "3.1.0", getLatest(replicaB))
+		assert.Equal(t, "3.2.0", getLatest(replicaA))
 		assert.Equal(t, 2, requests)
 
-		// While GitHub is down, the expired version is served rather than an error
+		// While GitHub is down, the expired version keeps being served
 		expire()
 		down = true
-		version, err = replicaA.GetLatestVersion(t.Context())
-		require.NoError(t, err)
-		assert.Equal(t, "3.1.0", version)
-		assert.Equal(t, 3, requests)
+		assert.Equal(t, "3.1.0", getLatest(replicaA))
+		assert.Equal(t, "3.1.0", getLatest(replicaA))
+		assert.Equal(t, 4, requests)
 	})
 }

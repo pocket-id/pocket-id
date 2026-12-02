@@ -8,12 +8,13 @@ import (
 	"log/slog"
 	"net/http"
 	"strings"
+	"sync/atomic"
 	"time"
 
-	"golang.org/x/sync/singleflight"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -46,8 +47,8 @@ const (
 type Service struct {
 	db         *gorm.DB
 	httpClient *http.Client
-	// fetching lets concurrent requests on this replica share one call to GitHub
-	fetching singleflight.Group
+	// refreshing keeps this replica to one call to GitHub at a time
+	refreshing atomic.Bool
 
 	sqliteOnNetworkedFilesystem bool
 }
@@ -60,12 +61,13 @@ func newService(deps Dependencies) *Service {
 	}
 }
 
+// GetLatestVersion returns the latest release any replica fetched, which is empty until the first fetch finished
 func (s *Service) GetLatestVersion(ctx context.Context) (string, error) {
 	if common.EnvConfig.VersionCheckDisabled {
 		return "", nil
 	}
 
-	// Serve the version any replica fetched recently
+	// Serve the version any replica fetched last
 	var row model.KV
 	err := s.db.WithContext(ctx).Where("key = ?", latestVersionKey).Limit(1).Find(&row).Error
 	if err != nil {
@@ -78,33 +80,36 @@ func (s *Service) GetLatestVersion(ctx context.Context) (string, error) {
 			return "", err
 		}
 	}
-	if time.Since(stored.FetchedAt) < versionTTL {
-		return stored.Version, nil
-	}
 
-	// Ask GitHub and share the answer with the other replicas
-	version, err, _ := s.fetching.Do("latest", func() (any, error) {
-		version, err := s.fetchLatestVersion(ctx)
-		if err != nil {
-			return "", err
-		}
-		value, err := json.Marshal(latestVersion{Version: version, FetchedAt: time.Now()})
-		if err != nil {
-			return "", err
-		}
-		err = s.db.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&model.KV{Key: latestVersionKey, Value: new(string(value))}).Error
-		if err != nil {
-			return "", fmt.Errorf("failed to store the latest version: %w", err)
-		}
-		return version, nil
-	})
-
-	// An outdated version beats none while GitHub is unreachable
-	if err != nil && stored.Version != "" {
-		slog.WarnContext(ctx, "Failed to fetch latest version, returning the stored one", slog.Any("error", err))
-		return stored.Version, nil
+	// A missing or expired version is refreshed in the background, so no request waits for GitHub
+	if time.Since(stored.FetchedAt) >= versionTTL && s.refreshing.CompareAndSwap(false, true) {
+		refreshCtx := context.WithoutCancel(ctx)
+		background.Go(func() {
+			defer s.refreshing.Store(false)
+			err := s.refreshLatestVersion(refreshCtx)
+			if err != nil {
+				slog.WarnContext(refreshCtx, "Failed to refresh the latest version", slog.Any("error", err))
+			}
+		})
 	}
-	return version.(string), err
+	return stored.Version, nil
+}
+
+// refreshLatestVersion asks GitHub for the latest release and shares it with the other replicas
+func (s *Service) refreshLatestVersion(ctx context.Context) error {
+	version, err := s.fetchLatestVersion(ctx)
+	if err != nil {
+		return err
+	}
+	value, err := json.Marshal(latestVersion{Version: version, FetchedAt: time.Now()})
+	if err != nil {
+		return err
+	}
+	err = s.db.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&model.KV{Key: latestVersionKey, Value: new(string(value))}).Error
+	if err != nil {
+		return fmt.Errorf("failed to store the latest version: %w", err)
+	}
+	return nil
 }
 
 func (s *Service) fetchLatestVersion(ctx context.Context) (string, error) {

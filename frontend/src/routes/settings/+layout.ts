@@ -16,8 +16,8 @@ export const load: LayoutLoad = async ({ url, depends, parent }) => {
 
 	const [currentVersion, newestVersion, warnings, passkeys, features] = await Promise.all([
 		versionService.getCurrentVersion(),
-		versionService.getNewestVersion().catch(() => null),
-		// Only admins may read the warnings, and a failed check shows none
+		// Only admins see updates and may read the warnings, and a failed check shows none
+		user?.isAdmin ? versionService.getNewestVersion().catch(() => null) : null,
 		user?.isAdmin ? new WarningService().list().catch(() => []) : [],
 		webauthnService.listCredentials(),
 		new FeatureService().list()
