@@ -115,12 +115,7 @@
 									{layout.description()}
 								</span>
 							</span>
-							<CheckIcon
-								class={cn(
-									'text-primary-control size-5 shrink-0 transition-opacity',
-									!checked && 'opacity-0'
-								)}
-							/>
+							{@render check(checked)}
 						{/snippet}
 					</RadioGroup.Item>
 				{/each}
@@ -166,11 +161,14 @@
 							value={option.value}
 							class={cn(tileClass, 'flex h-28 flex-col justify-between p-3.5')}
 						>
-							<span class="text-[34px] leading-none" style:font-family={fontFamily(option.value)}
-								>Aa</span
-							>
-							{@const name = option.label ?? customFont?.name}
-							<span class="text-caption text-fg-muted w-full truncate" title={name}>{name}</span>
+							{#snippet children({ checked })}
+								<span class="text-[34px] leading-none" style:font-family={fontFamily(option.value)}
+									>Aa</span
+								>
+								{@const name = option.label ?? customFont?.name}
+								<span class="text-caption text-fg-muted w-full truncate" title={name}>{name}</span>
+								{@render check(checked, 'absolute top-3 right-3')}
+							{/snippet}
 						</RadioGroup.Item>
 					{/each}
 				</RadioGroup.Root>
@@ -206,12 +204,15 @@
 						value={String(size.value)}
 						class={cn(tileClass, 'flex flex-col items-start gap-3 p-3.5')}
 					>
-						<span
-							aria-hidden="true"
-							class="flex h-6 items-end leading-none"
-							style:font-size="{size.value + 6}px">Aa</span
-						>
-						<span class="text-control font-medium">{size.label()}</span>
+						{#snippet children({ checked })}
+							<span
+								aria-hidden="true"
+								class="flex h-6 items-end leading-none"
+								style:font-size="{size.value + 6}px">Aa</span
+							>
+							<span class="text-control font-medium">{size.label()}</span>
+							{@render check(checked, 'absolute top-3 right-3')}
+						{/snippet}
 					</RadioGroup.Item>
 				{/each}
 			</RadioGroup.Root>
@@ -222,24 +223,26 @@
 		<RadioGroup.Root
 			aria-label={m.appearance_corner_radius()}
 			orientation="horizontal"
-			class="grid grid-cols-5 gap-2"
+			class="grid grid-cols-3 gap-2"
 			bind:value={
 				() => String(appearance.value.radius), (v) => (appearance.value.radius = Number(v))
 			}
 		>
+			<!-- The tiles take the text size tiles' shape and wrap onto a second row, so each has room for its check -->
 			{#each radii as option (option.value)}
 				<RadioGroup.Item
 					value={String(option.value)}
-					class={cn(tileClass, 'flex flex-col items-center gap-3 px-1 pt-4 pb-3')}
+					class={cn(tileClass, 'flex flex-col items-start gap-3 p-3.5')}
 				>
-					<span
-						aria-hidden="true"
-						class="border-fg size-8 border-t-2 border-l-2"
-						style:border-top-left-radius="{option.value * 16}px"
-					></span>
-					<span class="text-caption text-fg-muted w-full truncate text-center"
-						>{option.label()}</span
-					>
+					{#snippet children({ checked })}
+						<span
+							aria-hidden="true"
+							class="border-fg size-6 border-t-2 border-l-2"
+							style:border-top-left-radius="{option.value * 12}px"
+						></span>
+						<span class="text-control font-medium">{option.label()}</span>
+						{@render check(checked, 'absolute top-3 right-3')}
+					{/snippet}
 				</RadioGroup.Item>
 			{/each}
 		</RadioGroup.Root>
@@ -247,6 +250,17 @@
 
 	<ImageSections />
 </div>
+
+<!-- Every tile marks its choice with the same check, beside a row's text or in a tile's corner -->
+{#snippet check(checked: boolean, className?: string)}
+	<CheckIcon
+		class={cn(
+			'text-primary-control size-5 shrink-0 transition-opacity',
+			!checked && 'opacity-0',
+			className
+		)}
+	/>
+{/snippet}
 
 {#snippet typePreview()}
 	<div
