@@ -4,7 +4,13 @@ import { isEmailVerificationPending } from './email-verification-util.ts';
 
 // Returns the path to redirect to based on the current path and user authentication status
 // If no redirect is needed, it returns null
-export function getAuthRedirectPath(url: URL, user: User | null, appConfig: AppConfig | null) {
+// The hash is passed separately because load functions can't read it from the URL
+export function getAuthRedirectPath(
+	url: URL,
+	hash: string,
+	user: User | null,
+	appConfig: AppConfig | null
+) {
 	const path = url.pathname;
 	const isSignedIn = !!user;
 	const isAdmin = user?.isAdmin;
@@ -33,7 +39,7 @@ export function getAuthRedirectPath(url: URL, user: User | null, appConfig: AppC
 	const isSettingsPath = path == '/settings' || path.startsWith('/settings/');
 
 	if (!isUnauthenticatedOnlyPath && !isPublicPath && !isSignedIn) {
-		const redirect = url.pathname + url.search;
+		const redirect = url.pathname + url.search + hash;
 		return `/login?redirect=${encodeURIComponent(redirect)}`;
 	}
 

@@ -1,5 +1,7 @@
 import test, { expect } from '@playwright/test';
+import { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
+import passkeyUtil from '../utils/passkey.util';
 import { unsavedChangesBar } from '../utils/unsaved-changes.util';
 
 test.beforeEach(async () => await cleanupBackend());
@@ -41,4 +43,24 @@ test('unsaved changes block navigation until they are discarded', async ({ page 
 	await myApps.click();
 	await expect(page).toHaveURL(/\/settings\/apps$/);
 	await expect(unsavedChangesBar(page)).toHaveCount(0);
+});
+
+test.describe('signed out', () => {
+	test.use({ storageState: signedOutState });
+
+	test('signing in returns to the tab the link pointed at', async ({ page }) => {
+		await page.goto('/settings/account#preferences');
+		await expect(page).toHaveURL(
+			`/login?redirect=${encodeURIComponent('/settings/account#preferences')}`
+		);
+
+		await (await passkeyUtil.init(page)).addPasskey();
+		await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+
+		await page.waitForURL('/settings/account#preferences');
+		await expect(page.getByRole('tab', { name: 'Preferences' })).toHaveAttribute(
+			'aria-selected',
+			'true'
+		);
+	});
 });

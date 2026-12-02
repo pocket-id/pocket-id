@@ -14,6 +14,11 @@ import type { LayoutLoad } from './$types';
 export const ssr = false;
 
 export const load: LayoutLoad = async ({ url }) => {
+	// SvelteKit hides the hash from load functions, but on a full page load, such as a link from an email, the browser still shows the address being loaded
+	// Signing in keeps the hash this way, so a link to a tab like #preferences opens that tab afterwards
+	const hash =
+		location.pathname + location.search === url.pathname + url.search ? location.hash : '';
+
 	const userService = new UserService();
 	const appConfigService = new AppConfigService();
 
@@ -32,7 +37,7 @@ export const load: LayoutLoad = async ({ url }) => {
 
 	const [user, appConfig] = await Promise.all([userPromise, appConfigPromise]);
 
-	const redirectPath = getAuthRedirectPath(url, user, appConfig);
+	const redirectPath = getAuthRedirectPath(url, hash, user, appConfig);
 	if (redirectPath) {
 		redirect(302, redirectPath);
 	}
