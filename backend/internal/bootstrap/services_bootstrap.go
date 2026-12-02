@@ -201,10 +201,11 @@ func initServices(
 	}
 
 	svc.scimSyncModule, err = scimsync.New(scimsync.Dependencies{
-		DB:         db,
-		Actors:     actors,
-		HTTPClient: outboundClients.Client(outbound.PurposeSCIM),
-		AppConfig:  svc.appConfigService,
+		DB:                       db,
+		Actors:                   actors,
+		HTTPClient:               outboundClients.Client(outbound.PurposeSCIM),
+		SkipCertVerifyHTTPClient: outboundClients.SCIMSkipCertVerifyClient(),
+		AppConfig:                svc.appConfigService,
 		// Disable in test environment
 		ScheduleDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})

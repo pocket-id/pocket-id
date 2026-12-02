@@ -67,7 +67,7 @@ func newSCIMSyncFixture(t *testing.T, restricted bool) *scimSyncFixture {
 
 	transport := newMockSCIMTransport(providerToken)
 	config := appconfig.NewTestConfig(nil)
-	service := newService(db, &http.Client{Transport: transport}, appconfig.StaticResolver{Config: config})
+	service := newService(db, &http.Client{Transport: transport}, nil, appconfig.StaticResolver{Config: config})
 
 	return &scimSyncFixture{
 		db:        db,

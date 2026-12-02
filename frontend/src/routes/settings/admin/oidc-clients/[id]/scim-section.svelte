@@ -2,9 +2,11 @@
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import DocsLink from '#lib/components/docs-link.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
+	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
+	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import ScimService from '#lib/services/scim-service.ts';
@@ -38,14 +40,16 @@
 
 	const formSchema = z.object({
 		endpoint: z.url(),
-		token: z.string().optional()
+		token: z.string().optional(),
+		skipCertVerify: z.boolean()
 	});
 	type FormSchema = typeof formSchema;
 
 	const formStore = createForm<FormSchema>(formSchema, {
 		endpoint: existingProvider?.endpoint || '',
 		// The saved token is never sent to the browser, so undefined leaves it out of the request to keep it, while an empty string removes it
-		token: existingProvider?.hasToken ? undefined : ''
+		token: existingProvider?.hasToken ? undefined : '',
+		skipCertVerify: existingProvider?.skipCertVerify ?? false
 	});
 	const { inputs } = formStore;
 
@@ -95,8 +99,9 @@
 					}
 					formStore.setValue('endpoint', '');
 					formStore.setValue('token', '');
+					formStore.setValue('skipCertVerify', false);
 					// The cleared fields are the saved state now, so they aren't unsaved changes
-					formStore.commit({ endpoint: '', token: '' });
+					formStore.commit({ endpoint: '', token: '', skipCertVerify: false });
 				}
 			}
 		});
@@ -154,7 +159,6 @@
 		{/if}
 		<FormInput
 			label={m.scim_endpoint()}
-			description={m.scim_endpoint_helper({ name: client.name })}
 			placeholder="https://scim.example.com/v2"
 			inputClass="font-mono"
 			bind:input={$inputs.endpoint}
@@ -169,6 +173,17 @@
 			inputClass="font-mono"
 			bind:input={$inputs.token}
 		/>
+		<!-- Wrapped so the row is a last child and draws no hairline above the buttons -->
+		<div>
+			<SettingRow
+				title={m.skip_certificate_verification()}
+				description={m.config_self_signed_only()}
+			>
+				{#snippet control(props)}
+					<Switch {...props} bind:checked={$inputs.skipCertVerify.value} />
+				{/snippet}
+			</SettingRow>
+		</div>
 		<div class="flex flex-wrap gap-2">
 			{#if existingProvider}
 				<Button variant="secondary" size="sm" isLoading={isSyncing} onclick={onSync}>

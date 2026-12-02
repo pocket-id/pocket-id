@@ -8,18 +8,20 @@ import (
 
 // ScimServiceProviderDTO leaves out the token because it lets whoever holds it manage the users of the downstream app
 type ScimServiceProviderDTO struct {
-	ID           string             `json:"id"`
-	Endpoint     string             `json:"endpoint"`
-	HasToken     bool               `json:"hasToken"`
-	LastSyncedAt *datatype.DateTime `json:"lastSyncedAt"`
-	CreatedAt    datatype.DateTime  `json:"createdAt"`
+	ID             string             `json:"id"`
+	Endpoint       string             `json:"endpoint"`
+	HasToken       bool               `json:"hasToken"`
+	SkipCertVerify bool               `json:"skipCertVerify"`
+	LastSyncedAt   *datatype.DateTime `json:"lastSyncedAt"`
+	CreatedAt      datatype.DateTime  `json:"createdAt"`
 }
 
 type ScimServiceProviderCreateDTO struct {
 	Endpoint string `json:"endpoint" binding:"required,url"`
 	// Token is a pointer so an update can keep the stored token when it's omitted and remove it when it's empty
-	Token        *string `json:"token"`
-	OidcClientID string  `json:"oidcClientId" binding:"required"`
+	Token          *string `json:"token"`
+	OidcClientID   string  `json:"oidcClientId" binding:"required"`
+	SkipCertVerify bool    `json:"skipCertVerify"`
 }
 
 type ScimUser struct {

@@ -1,6 +1,7 @@
 package outbound
 
 import (
+	"crypto/tls"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -63,6 +64,27 @@ func TestNewKeepsPurposeAllowlistsSeparate(t *testing.T) {
 			assert.True(t, blocked, "%s should be blocked, got %v", purpose, err)
 		}
 	}
+}
+
+func TestSCIMSkipCertVerifyClient(t *testing.T) {
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	}))
+	t.Cleanup(server.Close)
+
+	clients, err := New(&common.EnvConfigSchema{OutboundAllowedHostsSCIM: "loopback"})
+	require.NoError(t, err)
+
+	// The regular client rejects the self-signed certificate, while the opt-out client accepts it
+	_, isCertError := errors.AsType[*tls.CertificateVerificationError](get(t, clients.Client(PurposeSCIM), server.URL))
+	assert.True(t, isCertError)
+	require.NoError(t, get(t, clients.SCIMSkipCertVerifyClient(), server.URL))
+
+	// Skipping certificate verification must keep the address check
+	clients, err = New(&common.EnvConfigSchema{})
+	require.NoError(t, err)
+	_, blocked := errors.AsType[*BlockedError](get(t, clients.SCIMSkipCertVerifyClient(), server.URL))
+	assert.True(t, blocked)
 }
 
 func TestNewNamesTheInvalidVariable(t *testing.T) {

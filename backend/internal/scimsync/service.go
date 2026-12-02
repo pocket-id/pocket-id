@@ -59,20 +59,22 @@ type scimSyncStats struct {
 
 // Service handles SCIM provisioning to external service providers
 type Service struct {
-	db         *gorm.DB
-	httpClient *http.Client
-	appConfig  appconfig.AppConfigResolver
+	db                       *gorm.DB
+	httpClient               *http.Client
+	skipCertVerifyHTTPClient *http.Client
+	appConfig                appconfig.AppConfigResolver
 }
 
-func newService(db *gorm.DB, httpClient *http.Client, appConfig appconfig.AppConfigResolver) *Service {
+func newService(db *gorm.DB, httpClient, skipCertVerifyHTTPClient *http.Client, appConfig appconfig.AppConfigResolver) *Service {
 	if httpClient == nil {
 		httpClient = http.DefaultClient
 	}
 
 	return &Service{
-		db:         db,
-		httpClient: httpClient,
-		appConfig:  appConfig,
+		db:                       db,
+		httpClient:               httpClient,
+		skipCertVerifyHTTPClient: skipCertVerifyHTTPClient,
+		appConfig:                appConfig,
 	}
 }
 
@@ -135,8 +137,9 @@ func (s *Service) CreateServiceProvider(ctx context.Context, input *ScimServiceP
 	}
 
 	provider := ServiceProvider{
-		Endpoint:     input.Endpoint,
-		OidcClientID: input.OidcClientID,
+		Endpoint:       input.Endpoint,
+		OidcClientID:   input.OidcClientID,
+		SkipCertVerify: input.SkipCertVerify,
 	}
 	if input.Token != nil {
 		provider.Token = datatype.EncryptedString(*input.Token)
@@ -173,7 +176,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 
 	// Compute the update from the locked provider without its stored token, so a PATCH that changes the endpoint has to send the token again like a PUT
-	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, OidcClientID: provider.OidcClientID})
+	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, OidcClientID: provider.OidcClientID, SkipCertVerify: provider.SkipCertVerify})
 	if err != nil {
 		return ServiceProvider{}, err
 	}
@@ -193,6 +196,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 		provider.Token = datatype.EncryptedString(*input.Token)
 	}
 	provider.OidcClientID = input.OidcClientID
+	provider.SkipCertVerify = input.SkipCertVerify
 
 	err = tx.WithContext(ctx).Save(&provider).Error
 	if err != nil {
@@ -886,7 +890,11 @@ func (s *Service) scimRequest(ctx context.Context, provider ServiceProvider, met
 			slog.String("provider_id", provider.ID),
 		)
 
-		resp, err := s.httpClient.Do(req)
+		client := s.httpClient
+		if provider.SkipCertVerify {
+			client = s.skipCertVerifyHTTPClient
+		}
+		resp, err := client.Do(req)
 		if err != nil {
 			return nil, err
 		}

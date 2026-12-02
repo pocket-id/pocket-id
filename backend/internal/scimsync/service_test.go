@@ -20,7 +20,7 @@ import (
 )
 
 func TestServiceProviderOperationsReturnSpecificNotFoundErrors(t *testing.T) {
-	service := newService(testutils.NewDatabaseForTest(t), nil, appconfig.StaticResolver{})
+	service := newService(testutils.NewDatabaseForTest(t), nil, nil, appconfig.StaticResolver{})
 
 	_, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
 		Endpoint:     "https://scim.example.com",
@@ -37,7 +37,7 @@ func TestServiceProviderOperationsReturnSpecificNotFoundErrors(t *testing.T) {
 
 func TestServiceProviderCreateAndUpdate(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db, nil, appconfig.StaticResolver{})
+	service := newService(db, nil, nil, appconfig.StaticResolver{})
 
 	// Create two clients so provider creation and reassignment both satisfy the foreign key
 	require.NoError(t, db.Create(&[]model.OidcClient{
@@ -79,7 +79,7 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 	const userCount = 32767
 
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db, nil, appconfig.StaticResolver{})
+	service := newService(db, nil, nil, appconfig.StaticResolver{})
 	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
 	provider := ServiceProvider{Endpoint: "https://scim.example.com/v2", OidcClientID: "client"}
 	require.NoError(t, db.Create(&provider).Error)
@@ -103,7 +103,7 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 
 func TestUpdateServiceProviderToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db, nil, appconfig.StaticResolver{})
+	service := newService(db, nil, nil, appconfig.StaticResolver{})
 	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
 
 	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
