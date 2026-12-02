@@ -106,7 +106,7 @@
 			</Field.Field>
 			<Dialog.Footer>
 				<Button variant="ghost" onclick={close}>{m.cancel()}</Button>
-				{#if $appConfigStore.emailOneTimeAccessAsAdminEnabled && user?.email}
+				{#if $appConfigStore.smtpEnabled && user?.email}
 					<Button
 						variant="secondary"
 						isLoading={busy === 'email'}

@@ -6,15 +6,14 @@ import (
 
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
-// CreateSignIn records a successful login and applies the global notification policy
+// CreateSignIn records a successful login and applies the user's notification preference
 // The caller must send the notification only after the login commits
-func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB, notificationMode appconfig.AppConfigValue) SignInResult {
+func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB) SignInResult {
 	// A client that hangs up must neither lose the entry nor turn the history lookup into "no new browser"
 	ctx = context.WithoutCancel(ctx)
 
@@ -31,12 +30,20 @@ func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, user
 		return result
 	}
 
-	// Only browser recognition uses a persistent cookie; other modes rely on the selected notification policy
-	switch notificationMode {
-	case appconfig.LoginNotificationAlways:
+	// A failed lookup must not fail the sign-in, which only costs the user this notification
+	var preference model.UserPreference
+	err := tx.WithContext(ctx).Where("user_id = ?", userID).First(&preference).Error
+	if err != nil {
+		slog.ErrorContext(ctx, "Failed to load the user's notification preference", slog.Any("error", err))
+		return result
+	}
+
+	// Only notifications for unrecognized browsers need the persistent browser cookie
+	switch preference.SignInNotifications {
+	case model.SignInNotificationsAlways:
 		result.Notify = true
 		return result
-	case appconfig.LoginNotificationBrowserRecognition:
+	case model.SignInNotificationsUnrecognizedBrowser:
 		known, token, err := s.rememberBrowser(userID, browserToken)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to remember sign-in browser", slog.Any("error", err))
@@ -45,13 +52,11 @@ func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, user
 		if known {
 			return result
 		}
-	case appconfig.LoginNotificationIPAndUserAgent:
-		// Check sign-in history without reading or renewing the browser token
 	default:
 		return result
 	}
 
-	// Only earlier successful sign-ins for this user can satisfy the fallback
+	// A browser without the cookie is still recognized by an earlier successful sign-in from the same address and User-Agent
 	var count int64
 	query := tx.WithContext(ctx).Model(&AuditLog{}).
 		Where("user_id = ? AND user_agent = ? AND id <> ?", userID, userAgent, entry.ID).
@@ -121,6 +126,11 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 		dbConfig, innerErr := s.appConfigService.GetConfig(innerCtx)
 		if innerErr != nil {
 			slog.ErrorContext(innerCtx, "Failed to load app configuration to send notification email", slog.Any("error", innerErr))
+			return
+		}
+
+		// Notifications are on by default, so an instance with emails turned off must not fail to send one on every sign-in
+		if !dbConfig.SmtpEnabled.IsTrue() {
 			return
 		}
 

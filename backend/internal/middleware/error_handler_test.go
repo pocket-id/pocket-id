@@ -209,28 +209,26 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 	}).Handler)
 
 	input := appconfig.AppConfigUpdateDto{
-		AppName:                          "Pocket ID",
-		SessionDuration:                  "60",
-		HomePageURL:                      "/settings/account",
-		EmailsVerified:                   "false",
-		AllowOwnAccountEdit:              "true",
-		AllowUserSignups:                 "disabled",
-		RequireUserEmail:                 "hello",
-		SmtpTls:                          "none",
-		SmtpSkipCertVerify:               "false",
-		LdapEnabled:                      "false",
-		LdapSkipCertVerify:               "false",
-		LdapSoftDeleteUsers:              "true",
-		LdapAllowProfilePictureOverride:  "false",
-		WebauthnUserVerification:         "preferred",
-		WebauthnAllowSyncedPasskeys:      "true",
-		WebauthnAuthenticatorAttachment:  "any",
-		WebauthnAttestation:              "none",
-		EmailOneTimeAccessAsAdminEnabled: "false",
+		AppName:                         "Pocket ID",
+		SessionDuration:                 "60",
+		HomePageURL:                     "/settings/account",
+		EmailsVerified:                  "false",
+		AllowOwnAccountEdit:             "true",
+		AllowUserSignups:                "disabled",
+		RequireUserEmail:                "hello",
+		SmtpEnabled:                     "false",
+		SmtpTls:                         "none",
+		SmtpSkipCertVerify:              "false",
+		LdapEnabled:                     "false",
+		LdapSkipCertVerify:              "false",
+		LdapSoftDeleteUsers:             "true",
+		LdapAllowProfilePictureOverride: "false",
+		WebauthnUserVerification:        "preferred",
+		WebauthnAllowSyncedPasskeys:     "true",
+		WebauthnAuthenticatorAttachment: "any",
+		WebauthnAttestation:             "none",
 
 		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
-		EmailLoginNotificationMode:                 "disabled",
-		EmailApiKeyExpirationEnabled:               "false",
 		EmailVerification:                          "disabled",
 		AutoCreateOIDCClientSecret:                 "true",
 	}
@@ -258,7 +256,7 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 	}}, body.Details.Fields)
 }
 
-func TestAppConfigBindingValidatesRequiredEmailVerification(t *testing.T) {
+func TestAppConfigBindingValidatesEmailSettings(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
 	router.Use(NewErrorHandlerMiddleware().Add())
@@ -267,30 +265,48 @@ func TestAppConfigBindingValidatesRequiredEmailVerification(t *testing.T) {
 		return httpserver.BindJSON(c, &input)
 	}).Handler)
 
-	const (
-		smtpHost = "smtp.example.com"
-		smtpFrom = "pocket-id@example.com"
-	)
 	for _, tt := range []struct {
-		name, mode, required, verified, host, from string
-		status                                     int
+		name       string
+		change     func(input *appconfig.AppConfigUpdateDto)
+		wantField  string
+		wantStatus int
 	}{
-		{"required with trusted emails", "required", "true", "true", smtpHost, smtpFrom, http.StatusBadRequest},
-		{"required without email", "required", "false", "false", smtpHost, smtpFrom, http.StatusBadRequest},
-		{"required without SMTP host", "required", "true", "false", "", smtpFrom, http.StatusBadRequest},
-		{"required without sender address", "required", "true", "false", smtpHost, "", http.StatusBadRequest},
-		{"valid required", "required", "true", "false", smtpHost, smtpFrom, http.StatusOK},
-		{"optional with trusted emails", "optional", "false", "true", "", "", http.StatusOK},
-		{"disabled with trusted emails", "disabled", "false", "true", "", "", http.StatusOK},
+		{"emails on", func(input *appconfig.AppConfigUpdateDto) {}, "", http.StatusOK},
+		{"emails on without SMTP host", func(input *appconfig.AppConfigUpdateDto) { input.SmtpHost = "" }, "smtpEnabled", http.StatusBadRequest},
+		{"emails on without sender address", func(input *appconfig.AppConfigUpdateDto) { input.SmtpFrom = "" }, "smtpEnabled", http.StatusBadRequest},
+		{"login codes with emails off", func(input *appconfig.AppConfigUpdateDto) {
+			input.SmtpEnabled = "false"
+			input.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
+		}, "emailOneTimeAccessAsUnauthenticatedEnabled", http.StatusBadRequest},
+		{"optional verification with emails off", func(input *appconfig.AppConfigUpdateDto) {
+			input.SmtpEnabled = "false"
+			input.EmailVerification = "optional"
+		}, "emailVerification", http.StatusBadRequest},
+		{"optional verification with trusted emails", func(input *appconfig.AppConfigUpdateDto) {
+			input.EmailVerification = "optional"
+			input.EmailsVerified = "true"
+		}, "", http.StatusOK},
+		{"required verification", func(input *appconfig.AppConfigUpdateDto) { input.EmailVerification = "required" }, "", http.StatusOK},
+		{"required verification with trusted emails", func(input *appconfig.AppConfigUpdateDto) {
+			input.EmailVerification = "required"
+			input.EmailsVerified = "true"
+		}, "emailVerification", http.StatusBadRequest},
+		{"required verification without user emails", func(input *appconfig.AppConfigUpdateDto) {
+			input.EmailVerification = "required"
+			input.RequireUserEmail = "false"
+		}, "emailVerification", http.StatusBadRequest},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
+			// Start from emails that are on and verification that is off, which is valid
 			var input appconfig.AppConfigUpdateDto
 			require.NoError(t, dto.MapStruct(appconfig.NewTestConfig(nil), &input))
-			input.EmailVerification = tt.mode
-			input.RequireUserEmail = tt.required
-			input.EmailsVerified = tt.verified
-			input.SmtpHost = tt.host
-			input.SmtpFrom = tt.from
+			input.RequireUserEmail = "true"
+			input.EmailsVerified = "false"
+			input.SmtpEnabled = "true"
+			input.SmtpHost = "smtp.example.com"
+			input.SmtpFrom = "pocket-id@example.com"
+			tt.change(&input)
+
 			payload, err := json.Marshal(input)
 			require.NoError(t, err)
 			request := httptest.NewRequestWithContext(t.Context(), http.MethodPut, "/config", strings.NewReader(string(payload)))
@@ -298,15 +314,17 @@ func TestAppConfigBindingValidatesRequiredEmailVerification(t *testing.T) {
 			recorder := httptest.NewRecorder()
 			router.ServeHTTP(recorder, request)
 
-			require.Equal(t, tt.status, recorder.Code, recorder.Body.String())
-			if tt.status == http.StatusBadRequest {
+			require.Equal(t, tt.wantStatus, recorder.Code, recorder.Body.String())
+			if tt.wantField != "" {
 				var body struct {
 					Details struct {
 						Fields []apperror.FieldError `json:"fields"`
 					} `json:"details"`
 				}
 				require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
-				require.Equal(t, []apperror.FieldError{{Field: "emailVerification", Code: "invalid_configuration", Message: "requires user emails, an SMTP host and sender address, and forbids emails verified by default"}}, body.Details.Fields)
+				require.Len(t, body.Details.Fields, 1)
+				require.Equal(t, tt.wantField, body.Details.Fields[0].Field)
+				require.Equal(t, "invalid_configuration", body.Details.Fields[0].Code)
 			}
 		})
 	}

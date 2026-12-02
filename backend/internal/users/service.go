@@ -385,6 +385,12 @@ func (s *Service) createUserInternal(ctx context.Context, input dto.UserCreateDt
 		return model.User{}, err
 	}
 
+	// Insert only the user ID so the preferences start at the defaults the schema sets
+	err = tx.WithContext(ctx).Select("UserID").Create(&model.UserPreference{UserID: user.ID}).Error
+	if err != nil {
+		return model.User{}, err
+	}
+
 	// The signup and admins record the accounts they create themselves, but the LDAP sync has no request to record it with
 	if isLdapSync {
 		s.auditLog.Record(ctx, auditlogs.EventAccountCreated, auditlogs.LDAPSync, user.ID, nil, tx)
@@ -769,6 +775,42 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 	}
 
 	return user, nil
+}
+
+// GetPreferences returns the user's preferences
+func (s *Service) GetPreferences(ctx context.Context, userID string) (preference model.UserPreference, err error) {
+	err = s.db.WithContext(ctx).Where("user_id = ?", userID).First(&preference).Error
+	return preference, err
+}
+
+// UpdatePreferences applies the update to the user's preferences
+func (s *Service) UpdatePreferences(ctx context.Context, userID string, update dto.Update[dto.UserPreferencesDto]) (model.UserPreference, error) {
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
+
+	// Lock the row so a PATCH merges onto the state it saves over
+	var preference model.UserPreference
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Where("user_id = ?", userID).First(&preference).Error
+	if err != nil {
+		return model.UserPreference{}, err
+	}
+
+	// Apply the update to the locked row
+	updated, err := update(preference)
+	if err != nil {
+		return model.UserPreference{}, err
+	}
+	preference.SignInNotifications = updated.SignInNotifications
+	preference.APIKeyExpiryEmails = updated.APIKeyExpiryEmails
+	preference.EmailLoginCodes = updated.EmailLoginCodes
+	err = tx.WithContext(ctx).Save(&preference).Error
+	if err != nil {
+		return model.UserPreference{}, err
+	}
+
+	return preference, tx.Commit().Error
 }
 
 func (s *Service) UpdateUserGroups(ctx context.Context, id string, userGroupIds []string, origin auditlogs.Origin) (user model.User, err error) {

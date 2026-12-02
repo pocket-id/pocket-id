@@ -235,6 +235,13 @@ CREATE TABLE users (
     email_verification_deadline timestamp with time zone
 );
 
+CREATE TABLE user_preferences (
+    user_id uuid NOT NULL,
+    sign_in_notifications text DEFAULT 'unrecognizedBrowser'::text NOT NULL,
+    api_key_expiry_emails boolean DEFAULT true NOT NULL,
+    email_login_codes boolean DEFAULT true NOT NULL
+);
+
 CREATE TABLE webauthn_credentials (
     id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
@@ -356,6 +363,9 @@ ALTER TABLE ONLY users
 ALTER TABLE ONLY users
     ADD CONSTRAINT users_username_key UNIQUE (username);
 
+ALTER TABLE ONLY user_preferences
+    ADD CONSTRAINT user_preferences_pkey PRIMARY KEY (user_id);
+
 ALTER TABLE ONLY webauthn_credentials
     ADD CONSTRAINT webauthn_credentials_credential_id_key UNIQUE (credential_id);
 
@@ -474,6 +484,9 @@ ALTER TABLE ONLY user_groups_users
 
 ALTER TABLE ONLY user_groups_users
     ADD CONSTRAINT user_groups_users_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+
+ALTER TABLE ONLY user_preferences
+    ADD CONSTRAINT user_preferences_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY webauthn_credentials
     ADD CONSTRAINT webauthn_credentials_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;

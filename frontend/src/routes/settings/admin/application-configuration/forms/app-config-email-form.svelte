@@ -1,9 +1,10 @@
 <script lang="ts">
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
-	import * as Alert from '@pocket-id/ui/alert';
+	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
@@ -13,55 +14,41 @@
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { createForm, pickSchemaValues } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
-	import AlarmClockIcon from '~icons/solar/alarm-bold-duotone';
+	import BanIcon from '~icons/solar/forbidden-circle-bold';
 	import AtSignIcon from '~icons/solar/mention-circle-bold-duotone';
 	import BadgeCheckIcon from '~icons/solar/verified-check-bold-duotone';
-	import BellIcon from '~icons/solar/bell-bold-duotone';
 	import CircleAlertIcon from '~icons/solar/danger-circle-bold-duotone';
 	import LockIcon from '~icons/solar/lock-bold-duotone';
 	import MailCheckIcon from '~icons/solar/letter-opened-bold-duotone';
 	import SendIcon from '~icons/solar/letter-bold';
-	import PlaneIcon from '~icons/solar/plain-bold-duotone';
 	import ShieldOffIcon from '~icons/solar/shield-cross-bold-duotone';
-	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';
+	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
-	import OptionSelect from './option-select.svelte';
+	import OptionSelect from '#lib/components/form/option-select.svelte';
 
 	let {
 		callback,
 		appConfig,
-		envOverrides,
-		showApiKeyExpiry
+		envOverrides
 	}: {
 		appConfig: AllAppConfig;
 		envOverrides: Set<keyof AllAppConfig>;
-		showApiKeyExpiry: boolean;
 		callback: (appConfig: Partial<AllAppConfig>) => Promise<void>;
 	} = $props();
 
 	const appConfigService = new AppConfigService();
 	const appName = $derived($appConfigStore.appName);
 
+	let smtpEnabled = $state(appConfig.smtpEnabled);
+
+	// Enabling validates as if emails were already on, so it asks for the server fields every email needs
+	let enabling = false;
+
 	const tlsOptions = [
 		{ value: 'none' as const, label: m.smtp_tls_none() },
 		{ value: 'starttls' as const, label: 'StartTLS' },
 		{ value: 'tls' as const, label: 'TLS' }
-	];
-
-	const notificationOptions = [
-		{ value: 'disabled' as const, label: m.never() },
-		{ value: 'always' as const, label: m.login_notification_always() },
-		{
-			value: 'ipAndUserAgent' as const,
-			label: m.login_notification_ip_and_user_agent(),
-			description: m.config_notify_ip_description()
-		},
-		{
-			value: 'browserRecognition' as const,
-			label: m.login_notification_browser_recognition(),
-			description: m.config_notify_browser_description()
-		}
 	];
 
 	const emailVerificationOptions = [
@@ -82,23 +69,6 @@
 
 	const requiredSmtpFields = ['smtpHost', 'smtpPort', 'smtpFrom'] as const;
 
-	// The login codes people request are switched on the Sign-in tab, so the saved value counts here
-	// Without API keys no expiry warning is ever sent, so its hidden switch asks for no mail server
-	function emailFeaturesOn(data: {
-		emailLoginNotificationMode: string;
-		emailVerification: string;
-		emailOneTimeAccessAsAdminEnabled: boolean;
-		emailApiKeyExpirationEnabled: boolean;
-	}) {
-		return (
-			data.emailLoginNotificationMode !== 'disabled' ||
-			data.emailVerification !== 'disabled' ||
-			appConfig.emailOneTimeAccessAsUnauthenticatedEnabled ||
-			data.emailOneTimeAccessAsAdminEnabled ||
-			(showApiKeyExpiry && data.emailApiKeyExpirationEnabled)
-		);
-	}
-
 	const formSchema = z
 		.object({
 			requireUserEmail: z.boolean(),
@@ -113,29 +83,20 @@
 			smtpFrom: z.email().or(z.literal('')).optional(),
 			smtpTls: z.enum(['none', 'starttls', 'tls']),
 			smtpSkipCertVerify: z.boolean(),
-			emailVerification: z.enum(['disabled', 'optional', 'required']),
-			emailOneTimeAccessAsAdminEnabled: z.boolean(),
-			emailLoginNotificationMode: z.enum([
-				'disabled',
-				'always',
-				'ipAndUserAgent',
-				'browserRecognition'
-			]),
-			emailApiKeyExpirationEnabled: z.boolean()
+			emailVerification: z.enum(['disabled', 'optional', 'required'])
 		})
 		.superRefine((data, ctx) => {
-			function requireSmtpFieldsWhen(condition: boolean, message: string) {
-				if (!condition) return;
+			if (smtpEnabled || enabling) {
 				for (const field of requiredSmtpFields) {
-					if (!data[field]) ctx.addIssue({ code: 'custom', path: [field], message });
+					if (!data[field]) {
+						ctx.addIssue({
+							code: 'custom',
+							path: [field],
+							message: m.config_required_while_emails_on()
+						});
+					}
 				}
 			}
-
-			requireSmtpFieldsWhen(emailFeaturesOn(data), m.config_required_while_emails_on());
-			requireSmtpFieldsWhen(
-				requiredSmtpFields.some((field) => !!data[field]),
-				m.config_required_with_mail_server()
-			);
 
 			// Requiring verification only protects accounts that have an email
 			if (data.emailVerification === 'required' && !data.requireUserEmail) {
@@ -147,18 +108,18 @@
 			}
 		});
 
-	const formStore = createForm(formSchema, pickSchemaValues(formSchema, appConfig));
+	// The config service loads a numeric port as a number, but validating turns it back into text, which would count as a change
+	const formStore = createForm(
+		formSchema,
+		pickSchemaValues(formSchema, { ...appConfig, smtpPort: String(appConfig.smtpPort) })
+	);
 	const inputs = formStore.inputs;
 
 	const verificationRequired = $derived($inputs.emailVerification.value === 'required');
-	const smtpMissing = $derived(
-		emailFeaturesOn({
-			emailLoginNotificationMode: $inputs.emailLoginNotificationMode.value,
-			emailVerification: $inputs.emailVerification.value,
-			emailOneTimeAccessAsAdminEnabled: $inputs.emailOneTimeAccessAsAdminEnabled.value,
-			emailApiKeyExpirationEnabled: $inputs.emailApiKeyExpirationEnabled.value
-		}) && requiredSmtpFields.some((field) => !$inputs[field]?.value)
-	);
+
+	// Verification links go out by email, so verification can only be turned on while emails are on
+	// A setting that is already on stays usable, so it can still be turned off
+	const verificationLocked = $derived(!smtpEnabled && appConfig.emailVerification === 'disabled');
 
 	trackFormChanges(() => formStore, callback);
 
@@ -193,6 +154,69 @@
 		});
 	}
 
+	async function onEnable() {
+		enabling = true;
+		const data = formStore.validate();
+		enabling = false;
+		if (!data) {
+			await tick();
+			document.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+			return;
+		}
+		openConfirmDialog({
+			title: m.config_enable_emails_title({ host: data.smtpHost! }),
+			message: m.config_enable_emails_message({ appName }),
+			confirm: {
+				label: m.config_enable_emails_confirm(),
+				action: async () => {
+					try {
+						await callback({ ...data, smtpEnabled: true });
+					} catch (e) {
+						axiosErrorToast(e);
+						return;
+					}
+					formStore.commit(data);
+					smtpEnabled = true;
+					toast.success(m.config_emails_enabled());
+				}
+			}
+		});
+	}
+
+	// The features that only work by email are turned off in the same save, since the server refuses them while emails are off
+	function onDisable() {
+		const verificationOn = appConfig.emailVerification !== 'disabled';
+		const loginCodesOn = appConfig.emailOneTimeAccessAsUnauthenticatedEnabled;
+		openConfirmDialog({
+			title: m.config_disable_emails_title(),
+			message: [
+				m.config_disable_emails_message({ appName }),
+				verificationOn ? m.config_disable_emails_turns_off_verification() : '',
+				loginCodesOn ? m.config_disable_emails_turns_off_login_codes() : ''
+			]
+				.filter(Boolean)
+				.join(' '),
+			confirm: {
+				label: m.config_disable_emails_confirm(),
+				destructive: true,
+				icon: BanIcon,
+				action: async () => {
+					await callback({
+						smtpEnabled: false,
+						...(verificationOn ? { emailVerification: 'disabled' as const } : {}),
+						...(loginCodesOn ? { emailOneTimeAccessAsUnauthenticatedEnabled: false } : {})
+					});
+					smtpEnabled = false;
+					if (verificationOn) {
+						formStore.setValue('emailVerification', 'disabled');
+						formStore.commit({ emailVerification: 'disabled' });
+					}
+					toast.success(m.config_emails_disabled());
+				}
+			}
+		});
+	}
+
 	async function sendTestEmail() {
 		isSendingTestEmail = true;
 		await appConfigService
@@ -211,6 +235,51 @@
 {/snippet}
 
 <div class="flex min-w-0 flex-col gap-4">
+	<SettingsCard title={m.status()}>
+		<div class="flex min-h-13 flex-wrap items-center gap-x-4 gap-y-3 py-3">
+			<div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5" aria-live="polite">
+				{#if smtpEnabled}
+					<Badge variant="success">{m.on()}</Badge>
+				{:else}
+					<Badge variant="muted">{m.off()}</Badge>
+				{/if}
+			</div>
+			<div class="flex flex-wrap items-center gap-2">
+				{#if smtpEnabled}
+					<!-- Sending changes nothing, so it stays available while the configuration is managed by environment variables -->
+					<Button
+						size="sm"
+						variant="secondary"
+						isLoading={isSendingTestEmail}
+						onclick={onTestEmail}
+					>
+						<SendIcon />
+						{m.send_test_email()}
+					</Button>
+					<Button
+						size="sm"
+						variant="ghost"
+						disabled={$appConfigStore.uiConfigDisabled || envOverrides.has('smtpEnabled')}
+						onclick={onDisable}
+					>
+						{m.config_disable_emails()}
+					</Button>
+				{:else}
+					<Button
+						size="sm"
+						disabled={$appConfigStore.uiConfigDisabled || envOverrides.has('smtpEnabled')}
+						onclick={onEnable}
+					>
+						{m.config_enable_emails()}
+					</Button>
+				{/if}
+				{#if envOverrides.has('smtpEnabled')}
+					<EnvOverrideLock />
+				{/if}
+			</div>
+		</div>
+	</SettingsCard>
+
 	<SettingsCard title={m.config_email_addresses()}>
 		<fieldset class="contents" disabled={$appConfigStore.uiConfigDisabled}>
 			<SettingRow
@@ -227,6 +296,7 @@
 				title={m.email_verification()}
 				description={$inputs.emailVerification.error ? verificationError : undefined}
 				consequence={verificationRequired ? m.config_verification_required_note() : undefined}
+				disabledReason={verificationLocked ? m.config_needs_emails() : undefined}
 				icon={MailCheckIcon}
 				envOverride={envOverrides.has('emailVerification')}
 			>
@@ -234,6 +304,7 @@
 					<OptionSelect
 						{...props}
 						aria-invalid={!!$inputs.emailVerification.error}
+						disabled={verificationLocked}
 						value={$inputs.emailVerification.value}
 						options={emailVerificationOptions}
 						onValueChange={(value) => {
@@ -263,13 +334,6 @@
 
 	<SettingsCard title={m.config_mail_server()} description={m.config_mail_server_description()}>
 		<fieldset class="contents" disabled={$appConfigStore.uiConfigDisabled}>
-			{#if smtpMissing}
-				<Alert.Root variant="warning" class="mt-4">
-					<TriangleAlertIcon />
-					<Alert.Title>{m.config_smtp_missing_title()}</Alert.Title>
-					<Alert.Description>{m.config_smtp_missing_description()}</Alert.Description>
-				</Alert.Root>
-			{/if}
 			<div class="flex flex-col gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)]">
 				<FormInput
 					class="max-w-[400px]"
@@ -337,54 +401,6 @@
 					<Switch {...props} bind:checked={$inputs.smtpSkipCertVerify.value} />
 				{/snippet}
 			</SettingRow>
-		</fieldset>
-		<!-- Sending changes nothing, so it stays available while the configuration is managed by environment variables -->
-		<div class="flex border-t py-4">
-			<Button size="sm" variant="secondary" isLoading={isSendingTestEmail} onclick={onTestEmail}>
-				<SendIcon />
-				{m.send_test_email()}
-			</Button>
-		</div>
-	</SettingsCard>
-
-	<SettingsCard title={m.config_emails_app_sends({ appName })}>
-		<fieldset class="contents" disabled={$appConfigStore.uiConfigDisabled}>
-			<SettingRow
-				title={m.config_signin_notifications()}
-				description={m.config_signin_notifications_description()}
-				icon={BellIcon}
-				envOverride={envOverrides.has('emailLoginNotificationMode')}
-			>
-				{#snippet control(props)}
-					<OptionSelect
-						{...props}
-						value={$inputs.emailLoginNotificationMode.value}
-						options={notificationOptions}
-						onValueChange={(v) => ($inputs.emailLoginNotificationMode.value = v)}
-					/>
-				{/snippet}
-			</SettingRow>
-			<SettingRow
-				title={m.config_admin_login_codes()}
-				description={m.config_admin_login_codes_description()}
-				icon={PlaneIcon}
-				envOverride={envOverrides.has('emailOneTimeAccessAsAdminEnabled')}
-			>
-				{#snippet control(props)}
-					<Switch {...props} bind:checked={$inputs.emailOneTimeAccessAsAdminEnabled.value} />
-				{/snippet}
-			</SettingRow>
-			{#if showApiKeyExpiry}
-				<SettingRow
-					title={m.config_api_key_expiry()}
-					icon={AlarmClockIcon}
-					envOverride={envOverrides.has('emailApiKeyExpirationEnabled')}
-				>
-					{#snippet control(props)}
-						<Switch {...props} bind:checked={$inputs.emailApiKeyExpirationEnabled.value} />
-					{/snippet}
-				</SettingRow>
-			{/if}
 		</fieldset>
 	</SettingsCard>
 </div>

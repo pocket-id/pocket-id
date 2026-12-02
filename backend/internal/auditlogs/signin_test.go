@@ -47,7 +47,7 @@ func TestSignInBrowserRecognition(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-			require.NoError(t, db.Create(&user).Error)
+			testutils.CreateUser(t, db, &user)
 			historyUserID := user.ID
 			if tt.otherUser {
 				other := model.User{Base: model.Base{ID: "other"}, Username: "other"}
@@ -62,7 +62,7 @@ func TestSignInBrowserRecognition(t *testing.T) {
 			require.True(t, created)
 			s.browserTokens = browserTokenStub{userID: historyUserID}
 
-			result := s.CreateSignIn(t.Context(), EventSignIn, tt.ip, tt.agent, user.ID, tt.cookie, db, appconfig.LoginNotificationBrowserRecognition)
+			result := s.CreateSignIn(t.Context(), EventSignIn, tt.ip, tt.agent, user.ID, tt.cookie, db)
 			require.True(t, result.Created)
 			require.Equal(t, tt.wantNotify, result.Notify)
 
@@ -77,11 +77,11 @@ func TestSignInWithoutAddress(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-	require.NoError(t, db.Create(&user).Error)
-	first := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db, appconfig.LoginNotificationBrowserRecognition)
+	testutils.CreateUser(t, db, &user)
+	first := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db)
 	require.True(t, first.Notify)
 	require.Nil(t, first.AuditLog.IpAddress)
-	second := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db, appconfig.LoginNotificationBrowserRecognition)
+	second := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db)
 	require.False(t, second.Notify)
 }
 
@@ -89,15 +89,15 @@ func TestSignInWithOverlongUserAgent(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-	require.NoError(t, db.Create(&user).Error)
+	testutils.CreateUser(t, db, &user)
 	agent := "Mozilla/5.0 " + strings.Repeat("a", 10_000)
 
 	// The stored User-Agent is truncated and a repeated sign-in still matches it
-	first := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", agent, user.ID, "", db, appconfig.LoginNotificationIPAndUserAgent)
+	first := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", agent, user.ID, "", db)
 	require.True(t, first.Notify)
 	require.Equal(t, utils.TruncateUserAgent(agent), first.AuditLog.UserAgent)
 	require.Len(t, first.AuditLog.UserAgent, 512)
-	second := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", agent, user.ID, "", db, appconfig.LoginNotificationIPAndUserAgent)
+	second := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", agent, user.ID, "", db)
 	require.False(t, second.Notify)
 }
 
@@ -105,10 +105,10 @@ func TestSignInAuditRollsBackWithLogin(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-	require.NoError(t, db.Create(&user).Error)
+	testutils.CreateUser(t, db, &user)
 	tx := db.Begin()
 	require.NoError(t, tx.Error)
-	result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "browser", user.ID, "", tx, appconfig.LoginNotificationBrowserRecognition)
+	result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "browser", user.ID, "", tx)
 	require.True(t, result.Created)
 	require.True(t, result.Notify)
 	require.NoError(t, tx.Rollback().Error)
@@ -144,13 +144,13 @@ func TestSignInNotificationsForEveryMethod(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			email := "user@example.test"
 			user := model.User{Base: model.Base{ID: "user"}, Username: "user", Email: &email}
-			require.NoError(t, db.Create(&user).Error)
+			testutils.CreateUser(t, db, &user)
 			sender := loginNotificationSender{sent: make(chan loginNotification, 1)}
-			config := &appconfig.AppConfigModel{EmailLoginNotificationMode: appconfig.LoginNotificationBrowserRecognition}
+			config := &appconfig.AppConfigModel{SmtpEnabled: "true"}
 			service := newService(db, sender, signInLocationResolver{}, notificationConfig{config}, browserTokenStub{})
 
 			// Each successful sign-in method delivers a notification for an unfamiliar browser
-			result := service.CreateSignIn(t.Context(), tt.event, "192.0.2.1", "browser", user.ID, "", db, appconfig.LoginNotificationBrowserRecognition)
+			result := service.CreateSignIn(t.Context(), tt.event, "192.0.2.1", "browser", user.ID, "", db)
 			require.True(t, result.Created)
 			require.True(t, result.Notify)
 			service.SendSignInNotification(t.Context(), result)
@@ -192,10 +192,10 @@ func TestSignInBrowserSigningFailurePreservesLogin(t *testing.T) {
 				userID: "user", signErr: errors.New("signing failed"),
 			})
 			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-			require.NoError(t, db.Create(&user).Error)
+			testutils.CreateUser(t, db, &user)
 			tx := db.Begin()
 			require.NoError(t, tx.Error)
-			result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "browser", user.ID, token, tx, appconfig.LoginNotificationBrowserRecognition)
+			result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "browser", user.ID, token, tx)
 			require.NoError(t, tx.Commit().Error)
 			require.True(t, result.Created)
 			require.Equal(t, token, result.KnownBrowserToken)
@@ -205,39 +205,38 @@ func TestSignInBrowserSigningFailurePreservesLogin(t *testing.T) {
 	}
 }
 
-func TestSignInNotificationModes(t *testing.T) {
+func TestSignInNotificationPreferences(t *testing.T) {
 	for _, event := range []Event{EventSignIn, EventOneTimeAccessTokenSignIn, EventRemoteSignIn} {
 		for _, tt := range []struct {
-			mode         appconfig.AppConfigValue
+			preference   string
 			knownHistory bool
 			wantNotify   bool
 		}{
-			{appconfig.LoginNotificationDisabled, false, false},
-			{appconfig.LoginNotificationDisabled, true, false},
-			{appconfig.LoginNotificationAlways, false, true},
-			{appconfig.LoginNotificationAlways, true, true},
-			{appconfig.LoginNotificationIPAndUserAgent, false, true},
-			{appconfig.LoginNotificationIPAndUserAgent, true, false},
-			{appconfig.LoginNotificationBrowserRecognition, false, false},
-			{appconfig.LoginNotificationBrowserRecognition, true, false},
+			{model.SignInNotificationsDisabled, false, false},
+			{model.SignInNotificationsDisabled, true, false},
+			{model.SignInNotificationsAlways, false, true},
+			{model.SignInNotificationsAlways, true, true},
+			{model.SignInNotificationsUnrecognizedBrowser, false, false},
+			{model.SignInNotificationsUnrecognizedBrowser, true, false},
 		} {
-			t.Run(string(event)+"/"+string(tt.mode)+"/"+strconv.FormatBool(tt.knownHistory), func(t *testing.T) {
+			t.Run(string(event)+"/"+tt.preference+"/"+strconv.FormatBool(tt.knownHistory), func(t *testing.T) {
 				db := testutils.NewDatabaseForTest(t)
-				// A nil token service proves cookie-free modes never verify or issue browser tokens
+				// A nil token service proves that only notifications for unrecognized browsers verify or issue browser tokens
 				s := newService(db, nil, signInLocationResolver{}, nil, nil)
-				if tt.mode == appconfig.LoginNotificationBrowserRecognition {
+				if tt.preference == model.SignInNotificationsUnrecognizedBrowser {
 					s.browserTokens = browserTokenStub{userID: "user"}
 				}
 				user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
 				require.NoError(t, db.Create(&user).Error)
+				require.NoError(t, db.Create(&model.UserPreference{UserID: user.ID, SignInNotifications: tt.preference}).Error)
 				if tt.knownHistory {
 					_, created := s.Create(t.Context(), EventSignIn, "192.0.2.1", "browser", user.ID, Data{}, db)
 					require.True(t, created)
 				}
-				result := s.CreateSignIn(t.Context(), event, "192.0.2.1", "browser", user.ID, "known", db, tt.mode)
+				result := s.CreateSignIn(t.Context(), event, "192.0.2.1", "browser", user.ID, "known", db)
 				require.True(t, result.Created)
 				require.Equal(t, tt.wantNotify, result.Notify)
-				if tt.mode == appconfig.LoginNotificationBrowserRecognition {
+				if tt.preference == model.SignInNotificationsUnrecognizedBrowser {
 					require.Equal(t, "renewed:user", result.KnownBrowserToken)
 				} else {
 					require.Empty(t, result.KnownBrowserToken)
@@ -268,13 +267,13 @@ func TestSignInFlagsNewBrowser(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
-			require.NoError(t, db.Create(&user).Error)
+			testutils.CreateUser(t, db, &user)
 			for _, entry := range tt.previous {
 				_, created := s.Create(t.Context(), entry.Event, "192.0.2.1", entry.UserAgent, user.ID, Data{}, db)
 				require.True(t, created)
 			}
 
-			result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", tt.agent, user.ID, "", db, appconfig.LoginNotificationDisabled)
+			result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", tt.agent, user.ID, "", db)
 			require.True(t, result.Created)
 			require.Equal(t, tt.want, result.AuditLog.Data["newBrowser"] == "true")
 		})

@@ -191,7 +191,6 @@
 						<AppConfigEmailForm
 							{appConfig}
 							envOverrides={data.envOverrides}
-							showApiKeyExpiry={!!data.features?.apiKeys.enabled}
 							callback={updateAppConfig}
 						/>
 					{:else if data.category === 'ldap'}

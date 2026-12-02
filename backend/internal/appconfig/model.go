@@ -13,13 +13,6 @@ import (
 )
 
 const (
-	LoginNotificationDisabled           = "disabled"
-	LoginNotificationAlways             = "always"
-	LoginNotificationIPAndUserAgent     = "ipAndUserAgent"
-	LoginNotificationBrowserRecognition = "browserRecognition"
-)
-
-const (
 	EmailVerificationDisabled = "disabled"
 	EmailVerificationOptional = "optional"
 	EmailVerificationRequired = "required"
@@ -41,6 +34,7 @@ type AppConfigModel struct {
 	SignupDefaultCustomClaims AppConfigValue `json:"signupDefaultCustomClaims" env:"SIGNUP_DEFAULT_CUSTOM_CLAIMS"`  // JSON-encoded array of {key:string,value:string}
 	// Email
 	RequireUserEmail                           AppConfigValue `json:"requireUserEmail" env:"REQUIRE_USER_EMAIL" type:"bool" public:"true"`
+	SmtpEnabled                                AppConfigValue `json:"smtpEnabled" env:"SMTP_ENABLED" type:"bool" public:"true"`
 	SmtpHost                                   AppConfigValue `json:"smtpHost" env:"SMTP_HOST"`
 	SmtpPort                                   AppConfigValue `json:"smtpPort" env:"SMTP_PORT"`
 	SmtpFrom                                   AppConfigValue `json:"smtpFrom" env:"SMTP_FROM"`
@@ -48,10 +42,7 @@ type AppConfigModel struct {
 	SmtpPassword                               AppConfigValue `json:"smtpPassword" env:"SMTP_PASSWORD" sensitive:"true"`
 	SmtpTls                                    AppConfigValue `json:"smtpTls" env:"SMTP_TLS"`
 	SmtpSkipCertVerify                         AppConfigValue `json:"smtpSkipCertVerify" env:"SMTP_SKIP_CERT_VERIFY" type:"bool"`
-	EmailLoginNotificationMode                 AppConfigValue `json:"emailLoginNotificationMode" env:"EMAIL_LOGIN_NOTIFICATION_MODE"`
 	EmailOneTimeAccessAsUnauthenticatedEnabled AppConfigValue `json:"emailOneTimeAccessAsUnauthenticatedEnabled" env:"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED" type:"bool" public:"true"`
-	EmailOneTimeAccessAsAdminEnabled           AppConfigValue `json:"emailOneTimeAccessAsAdminEnabled" env:"EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED" type:"bool" public:"true"`
-	EmailApiKeyExpirationEnabled               AppConfigValue `json:"emailApiKeyExpirationEnabled" env:"EMAIL_API_KEY_EXPIRATION_ENABLED" type:"bool"`
 	EmailVerification                          AppConfigValue `json:"emailVerification" env:"EMAIL_VERIFICATION" public:"true"`
 	// LDAP
 	LdapEnabled                        AppConfigValue `json:"ldapEnabled" env:"LDAP_ENABLED" type:"bool" public:"true"`
@@ -150,18 +141,16 @@ func getDefaultConfig() *AppConfigModel {
 		SignupDefaultCustomClaims: "[]",
 		Appearance:                "{}",
 		// Email
-		RequireUserEmail:           "true",
-		SmtpHost:                   "",
-		SmtpPort:                   "",
-		SmtpFrom:                   "",
-		SmtpUser:                   "",
-		SmtpPassword:               "",
-		SmtpTls:                    "none",
-		SmtpSkipCertVerify:         "false",
-		EmailLoginNotificationMode: LoginNotificationDisabled,
+		RequireUserEmail:   "true",
+		SmtpEnabled:        "false",
+		SmtpHost:           "",
+		SmtpPort:           "",
+		SmtpFrom:           "",
+		SmtpUser:           "",
+		SmtpPassword:       "",
+		SmtpTls:            "none",
+		SmtpSkipCertVerify: "false",
 		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
-		EmailOneTimeAccessAsAdminEnabled:           "false",
-		EmailApiKeyExpirationEnabled:               "false",
 		EmailVerification:                          EmailVerificationDisabled,
 		// LDAP
 		LdapEnabled:                        "false",

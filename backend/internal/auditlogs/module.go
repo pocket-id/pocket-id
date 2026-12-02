@@ -133,8 +133,8 @@ func (m *Module) KeepUsername(ctx context.Context, userID, username string, tx *
 }
 
 // CreateSignIn prepares browser recognition and notification delivery within the caller's transaction
-func (m *Module) CreateSignIn(ctx context.Context, event Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB, notificationMode appconfig.AppConfigValue) SignInResult {
-	return m.service.CreateSignIn(ctx, event, ipAddress, userAgent, userID, browserToken, tx, notificationMode)
+func (m *Module) CreateSignIn(ctx context.Context, event Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB) SignInResult {
+	return m.service.CreateSignIn(ctx, event, ipAddress, userAgent, userID, browserToken, tx)
 }
 
 // SendSignInNotification must be called only after the login commits successfully

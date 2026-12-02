@@ -13,6 +13,7 @@
 		id?: string;
 		'aria-describedby'?: string;
 		'aria-invalid'?: boolean;
+		disabled?: boolean;
 	} = $props();
 </script>
 

@@ -93,14 +93,23 @@ func init() {
 		"integer_string": func(fl validator.FieldLevel) bool {
 			return validateIntegerString(fl.Field().String())
 		},
-		"email_verification": func(fl validator.FieldLevel) bool {
-			// Required verification needs emails that aren't trusted by default and the SMTP host and sender address without which no verification link can be sent
+		"smtp_enabled": func(fl validator.FieldLevel) bool {
+			// Emails can only be turned on with the host and sender address every email needs
 			parent := fl.Parent()
-			return fl.Field().String() != "required" ||
-				(parent.FieldByName("RequireUserEmail").String() == "true" &&
-					parent.FieldByName("EmailsVerified").String() == "false" &&
-					parent.FieldByName("SmtpHost").String() != "" &&
-					parent.FieldByName("SmtpFrom").String() != "")
+			return fl.Field().String() != "true" ||
+				(parent.FieldByName("SmtpHost").String() != "" && parent.FieldByName("SmtpFrom").String() != "")
+		},
+		"needs_smtp": func(fl validator.FieldLevel) bool {
+			return fl.Field().String() != "true" || fl.Parent().FieldByName("SmtpEnabled").String() == "true"
+		},
+		"email_verification": func(fl validator.FieldLevel) bool {
+			// Verification links go out by email, and required verification also needs emails that aren't trusted by default
+			parent := fl.Parent()
+			value := fl.Field().String()
+			return value == "disabled" ||
+				(parent.FieldByName("SmtpEnabled").String() == "true" &&
+					(value != "required" ||
+						(parent.FieldByName("RequireUserEmail").String() == "true" && parent.FieldByName("EmailsVerified").String() == "false")))
 		},
 	}
 	for k, v := range validators {
@@ -193,7 +202,11 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 	case "integer_string":
 		return "invalid_format", "must be an integer"
 	case "email_verification":
-		return "invalid_configuration", "requires user emails, an SMTP host and sender address, and forbids emails verified by default"
+		return "invalid_configuration", "requires emails to be on, and when required also user emails and no emails verified by default"
+	case "smtp_enabled":
+		return "invalid_configuration", "requires an SMTP host and sender address"
+	case "needs_smtp":
+		return "invalid_configuration", "requires emails to be on"
 	default:
 		return validationError.Tag(), "is invalid"
 	}

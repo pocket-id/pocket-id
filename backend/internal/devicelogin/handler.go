@@ -59,7 +59,7 @@ func (h *handler) exchangeRequest(c *gin.Context) error {
 	sessionDuration := dbConfig.SessionDuration.AsDurationMinutes()
 	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
 	remember := cookie.RememberSignIn(c)
-	user, tokens, status, err := h.service.Exchange(c.Request.Context(), requestID, deviceToken, c.ClientIP(), c.Request.UserAgent(), browserToken, sessionDuration, remember, dbConfig.EmailLoginNotificationMode)
+	user, tokens, status, err := h.service.Exchange(c.Request.Context(), requestID, deviceToken, c.ClientIP(), c.Request.UserAgent(), browserToken, sessionDuration, remember)
 	if err != nil {
 		if c.Request.Context().Err() != nil {
 			// Context canceled = the client stopped the request

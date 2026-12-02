@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -102,7 +103,7 @@ func TestRequestOneTimeAccessEmailDoesNotWaitForRegisteredUser(t *testing.T) {
 	release := make(chan struct{})
 	t.Cleanup(func() { close(release) })
 	svc.userProvider = blockingUserProvider{release: release}
-	require.NoError(t, db.Create(&model.User{Username: "registered", Email: new("registered@example.com")}).Error)
+	testutils.CreateUser(t, db, &model.User{Username: "registered", Email: new("registered@example.com")})
 
 	dbConfig := appconfig.NewTestConfig(nil)
 	dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
@@ -152,7 +153,6 @@ func TestExchangeTokenSuccess(t *testing.T) {
 	require.NoError(t, err)
 
 	dbConfig := appconfig.NewTestConfig(nil)
-	dbConfig.EmailLoginNotificationMode = appconfig.LoginNotificationBrowserRecognition
 	exchangedUser, accessToken, err := svc.ExchangeToken(t.Context(), dbConfig, token, "", "1.2.3.4", "test-agent", "", true)
 	require.NoError(t, err)
 	require.Equal(t, user.ID, exchangedUser.ID)
@@ -295,10 +295,10 @@ func TestExchangeTokenRejectsDisabledUser(t *testing.T) {
 	require.Empty(t, auditLog.notifications)
 }
 
-func (f *fakeAuditLogger) CreateSignIn(ctx context.Context, event auditlogs.Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB, mode appconfig.AppConfigValue) auditlogs.SignInResult {
+func (f *fakeAuditLogger) CreateSignIn(ctx context.Context, event auditlogs.Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB) auditlogs.SignInResult {
 	entry, created := f.Create(ctx, event, ipAddress, userAgent, userID, auditlogs.Data{}, tx)
 	entry.Event = event
-	return auditlogs.SignInResult{AuditLog: entry, Created: created, Notify: mode != appconfig.LoginNotificationDisabled, KnownBrowserToken: "recognized-browser"}
+	return auditlogs.SignInResult{AuditLog: entry, Created: created, Notify: true, KnownBrowserToken: "recognized-browser"}
 }
 
 func (f *fakeAuditLogger) SendSignInNotification(_ context.Context, result auditlogs.SignInResult) {
@@ -314,7 +314,7 @@ func TestLoginCodesForAdminsRequireAdminAccess(t *testing.T) {
 	require.NoError(t, db.Create(&member).Error)
 	loginCodes := auditlogs.Origin{Principal: authz.Principal{Scopes: authz.NewScopeSet(authz.UsersLoginCodes)}}
 	dbConfig := appconfig.NewTestConfig(nil)
-	dbConfig.EmailOneTimeAccessAsAdminEnabled = "true"
+	dbConfig.SmtpEnabled = "true"
 
 	// Neither a link nor an emailed code may be created for an admin
 	_, err := svc.CreateToken(t.Context(), admin.ID, time.Minute, loginCodes)
@@ -348,4 +348,24 @@ func TestLoginCodesForAdminsRequireSudoModeFromSessions(t *testing.T) {
 	session.Principal.SudoUntil = time.Now().Add(time.Minute)
 	_, err = svc.CreateToken(t.Context(), admin.ID, time.Minute, session)
 	require.NoError(t, err)
+}
+
+func TestRequestOneTimeAccessEmailSkipsUserWhoTurnedOffEmailCodes(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, auditLog := newServiceForTest(t, db)
+	testutils.CreateUser(t, db, &model.User{Username: "allowed", Email: new("allowed@example.com")})
+	passkeysOnly := model.User{Username: "passkeys-only", Email: new("passkeys-only@example.com")}
+	require.NoError(t, db.Create(&passkeysOnly).Error)
+	require.NoError(t, db.Create(&model.UserPreference{UserID: passkeysOnly.ID, SignInNotifications: model.SignInNotificationsUnrecognizedBrowser, APIKeyExpiryEmails: true}).Error)
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
+	for _, email := range []string{"allowed@example.com", "passkeys-only@example.com"} {
+		_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, email, "", auditlogs.Origin{})
+		require.NoError(t, err)
+	}
+	require.NoError(t, background.Wait(t.Context()))
+
+	// Only the user who still allows email login codes gets one
+	require.Equal(t, []auditlogs.Event{auditlogs.EventLoginCodeCreated}, auditLog.events)
 }

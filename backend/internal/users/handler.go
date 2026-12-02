@@ -110,6 +110,28 @@ func (h *handler) getCurrentUserHandler(c *gin.Context) (dto.UserDto, error) {
 	return userDto, nil
 }
 
+func (h *handler) getCurrentUserPreferencesHandler(c *gin.Context) (dto.UserPreferencesDto, error) {
+	preference, err := h.service.GetPreferences(c.Request.Context(), authz.PrincipalFrom(c).UserID)
+	if err != nil {
+		return dto.UserPreferencesDto{}, err
+	}
+
+	var preferenceDto dto.UserPreferencesDto
+	err = dto.MapStruct(preference, &preferenceDto)
+	return preferenceDto, err
+}
+
+func (h *handler) updateCurrentUserPreferencesHandler(c *gin.Context, update dto.Update[dto.UserPreferencesDto]) (dto.UserPreferencesDto, error) {
+	preference, err := h.service.UpdatePreferences(c.Request.Context(), authz.PrincipalFrom(c).UserID, update)
+	if err != nil {
+		return dto.UserPreferencesDto{}, err
+	}
+
+	var preferenceDto dto.UserPreferencesDto
+	err = dto.MapStruct(preference, &preferenceDto)
+	return preferenceDto, err
+}
+
 func (h *handler) deleteUserHandler(c *gin.Context) error {
 	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
 	if err != nil {

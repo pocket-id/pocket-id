@@ -1,0 +1,17 @@
+package model
+
+// When a user gets an email about a sign-in to their account
+const (
+	SignInNotificationsDisabled            = "disabled"
+	SignInNotificationsAlways              = "always"
+	SignInNotificationsUnrecognizedBrowser = "unrecognizedBrowser"
+)
+
+// UserPreference holds the choices a user makes for their own account
+// Every user has a row from the moment they are created, with the defaults the schema sets
+type UserPreference struct {
+	UserID              string `gorm:"primaryKey"`
+	SignInNotifications string
+	APIKeyExpiryEmails  bool
+	EmailLoginCodes     bool
+}

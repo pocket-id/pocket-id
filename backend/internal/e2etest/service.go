@@ -181,6 +181,9 @@ func (s *Service) SeedDatabase(baseURL string) error {
 			if err := tx.Create(&user).Error; err != nil {
 				return err
 			}
+			if err := tx.Select("UserID").Create(&model.UserPreference{UserID: user.ID}).Error; err != nil {
+				return err
+			}
 		}
 
 		userGroups := []model.UserGroup{

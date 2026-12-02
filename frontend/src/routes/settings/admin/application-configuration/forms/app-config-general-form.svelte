@@ -11,7 +11,7 @@
 	import HouseIcon from '~icons/solar/home-2-bold-duotone';
 	import UserPenIcon from '~icons/solar/pen-new-square-bold-duotone';
 	import { z } from 'zod/v4';
-	import OptionSelect from './option-select.svelte';
+	import OptionSelect from '#lib/components/form/option-select.svelte';
 
 	let {
 		callback,

@@ -127,6 +127,9 @@ async function setEmailLoginEnabled(browser: Browser) {
 			)
 		);
 		config.emailOneTimeAccessAsUnauthenticatedEnabled = 'true';
+		config.smtpEnabled = 'true';
+		config.smtpHost = 'smtp.example.com';
+		config.smtpFrom = 'id@example.com';
 
 		const updateResponse = await page.request.put('/api/admin/application-configuration', {
 			data: config

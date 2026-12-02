@@ -59,7 +59,7 @@ func TestAPIKeyExpiryCronJobNotifiesAndMarksExpiringKeys(t *testing.T) {
 		LastName:    "Job",
 		DisplayName: "Expiry Job",
 	}
-	require.NoError(t, db.Create(&user).Error)
+	testutils.CreateUser(t, db, &user)
 
 	now := time.Now()
 	expiringKey := ApiKey{
@@ -79,7 +79,7 @@ func TestAPIKeyExpiryCronJobNotifiesAndMarksExpiringKeys(t *testing.T) {
 
 	service := newService(db, "", nopAuditLogger{})
 	config := expiryJobTestConfig{config: &appconfig.AppConfigModel{
-		EmailApiKeyExpirationEnabled: "true",
+		SmtpEnabled: "true",
 	}}
 	sender := &expiryJobTestSender{}
 
@@ -111,7 +111,7 @@ func TestAPIKeyExpiryCronJobNotifiesAgainAfterRenewal(t *testing.T) {
 		LastName:    "User",
 		DisplayName: "Renewal User",
 	}
-	require.NoError(t, db.Create(&user).Error)
+	testutils.CreateUser(t, db, &user)
 
 	// The key already expired, and its owner was notified before that
 	renewedKey := ApiKey{
@@ -133,7 +133,7 @@ func TestAPIKeyExpiryCronJobNotifiesAgainAfterRenewal(t *testing.T) {
 	job := &expiryJob{
 		service: service,
 		appConfig: expiryJobTestConfig{config: &appconfig.AppConfigModel{
-			EmailApiKeyExpirationEnabled: "true",
+			SmtpEnabled: "true",
 		}},
 		email: sender,
 	}
@@ -142,4 +142,26 @@ func TestAPIKeyExpiryCronJobNotifiesAgainAfterRenewal(t *testing.T) {
 
 	require.NoError(t, db.First(&renewedKey, "id = ?", renewedKey.ID).Error)
 	require.True(t, renewedKey.ExpirationEmailSent)
+}
+
+func TestAPIKeyExpiryCronJobSkipsUserWhoTurnedWarningsOff(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{Username: "quiet-user", Email: new("quiet@example.com")}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.UserPreference{UserID: user.ID, SignInNotifications: model.SignInNotificationsUnrecognizedBrowser}).Error)
+	key := ApiKey{Name: "Expiring", Key: "quiet-hash", ExpiresAt: datatype.DateTime(time.Now().Add(3 * 24 * time.Hour)), UserID: user.ID}
+	require.NoError(t, db.Create(&key).Error)
+
+	sender := &expiryJobTestSender{}
+	job := &expiryJob{
+		service:   newService(db, "", nopAuditLogger{}),
+		appConfig: expiryJobTestConfig{config: &appconfig.AppConfigModel{SmtpEnabled: "true"}},
+		email:     sender,
+	}
+	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
+	require.Empty(t, sender.keyNames)
+
+	// The key isn't marked as notified, so turning the warnings back on still warns about it
+	require.NoError(t, db.First(&key, "id = ?", key.ID).Error)
+	require.False(t, key.ExpirationEmailSent)
 }

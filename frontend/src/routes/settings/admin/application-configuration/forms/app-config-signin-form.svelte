@@ -14,7 +14,7 @@
 	import RefreshCwIcon from '~icons/solar/refresh-bold-duotone';
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
 	import { z } from 'zod/v4';
-	import OptionSelect from './option-select.svelte';
+	import OptionSelect from '#lib/components/form/option-select.svelte';
 
 	let {
 		callback,
@@ -105,11 +105,10 @@
 
 	const attestationRequired = $derived($inputs.webauthnAttestation.value !== 'none');
 
-	// Login codes go out by email, so they can only be turned on once the Email tab has a mail server
+	// Login codes go out by email, so they can only be turned on while emails are on
 	// A switch that is already on stays usable, so it can still be turned off
 	const loginCodesLocked = $derived(
-		!appConfig.emailOneTimeAccessAsUnauthenticatedEnabled &&
-			(!appConfig.smtpHost || !appConfig.smtpPort || !appConfig.smtpFrom)
+		!appConfig.emailOneTimeAccessAsUnauthenticatedEnabled && !appConfig.smtpEnabled
 	);
 
 	trackFormChanges(() => formStore, callback);
@@ -187,7 +186,7 @@
 			title={m.config_user_login_codes()}
 			description={m.config_user_login_codes_description()}
 			consequence={loginCodesLocked
-				? m.config_user_login_codes_needs_mail_server()
+				? m.config_user_login_codes_needs_emails()
 				: $inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value
 					? m.config_user_login_codes_note()
 					: undefined}

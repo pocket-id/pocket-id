@@ -16,6 +16,7 @@ const smtpSinkPort = 18125;
 
 // The application configuration that makes Pocket ID send its emails to the sink
 export const smtpSinkConfig = {
+	smtpEnabled: 'true',
 	smtpHost: 'host.docker.internal',
 	smtpPort: String(smtpSinkPort),
 	smtpFrom: 'pocket-id@test.com',

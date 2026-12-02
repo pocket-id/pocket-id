@@ -347,11 +347,12 @@ func newSMTPTestConfig(t *testing.T, address string) *appconfig.AppConfigModel {
 	require.NoError(t, err)
 
 	return &appconfig.AppConfigModel{
-		AppName:  "Pocket ID Test",
-		SmtpHost: appconfig.AppConfigValue(host),
-		SmtpPort: appconfig.AppConfigValue(port),
-		SmtpFrom: "sender@example.test",
-		SmtpTls:  "none",
+		AppName:     "Pocket ID Test",
+		SmtpEnabled: "true",
+		SmtpHost:    appconfig.AppConfigValue(host),
+		SmtpPort:    appconfig.AppConfigValue(port),
+		SmtpFrom:    "sender@example.test",
+		SmtpTls:     "none",
 	}
 }
 

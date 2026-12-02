@@ -75,6 +75,13 @@ CREATE TABLE "users"
     email_verification_deadline DATETIME
 );
 
+CREATE TABLE user_preferences (
+    user_id TEXT NOT NULL PRIMARY KEY REFERENCES users ON DELETE CASCADE,
+    sign_in_notifications TEXT NOT NULL DEFAULT 'unrecognizedBrowser',
+    api_key_expiry_emails BOOLEAN NOT NULL DEFAULT TRUE,
+    email_login_codes BOOLEAN NOT NULL DEFAULT TRUE
+);
+
 CREATE TABLE "user_authorized_oidc_clients" (
     scope BLOB NOT NULL DEFAULT X'5B5D',
     user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,

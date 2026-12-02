@@ -143,6 +143,18 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.Han
 	)
 	r.PUT("/users/me", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserHandler), updateCurrentUserDocs)
 	r.PATCH("/users/me", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserHandler), updateCurrentUserDocs)
+	r.GET("/users/me/preferences", authz.AccountRead, httpserver.JSON(http.StatusOK, m.handler.getCurrentUserPreferencesHandler),
+		option.Summary("Get current user preferences"),
+		option.Description("Retrieve which emails the currently authenticated user gets and whether they may request login codes by email"),
+		option.Tags("Users"),
+	)
+	updateCurrentUserPreferencesDocs := option.Group(
+		option.Summary("Update current user preferences"),
+		option.Description("Update the currently authenticated user's preferences, where PATCH changes only the fields in the body"),
+		option.Tags("Users"),
+	)
+	r.PUT("/users/me/preferences", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserPreferencesHandler), updateCurrentUserPreferencesDocs)
+	r.PATCH("/users/me/preferences", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserPreferencesHandler), updateCurrentUserPreferencesDocs)
 	protected.DELETE("/users/:id", authz.UsersWrite, httpserver.NoContent(m.handler.deleteUserHandler),
 		option.Summary("Delete user"),
 		option.Description("Delete a specific user by ID"),

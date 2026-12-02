@@ -90,7 +90,7 @@ export function createForm<T extends z.ZodType<any, any>>(schema: T, initialValu
 
 	// Moves the baseline forward, e.g. after a successful save whose data isn't reflected back
 	// into a reactive prop that would otherwise rebuild the form.
-	function commit(values: z.infer<T>) {
+	function commit(values: Partial<z.infer<T>>) {
 		baseline = { ...baseline, ...deepCopy(values) };
 		// Notify subscribers, so that anything comparing the inputs against the baseline
 		// (e.g. the unsaved-changes tracking) is re-evaluated.

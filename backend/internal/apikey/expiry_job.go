@@ -50,12 +50,13 @@ func (j *expiryJob) checkAndNotifyExpiringAPIKeys(ctx context.Context) error {
 		return fmt.Errorf("error loading app config: %w", err)
 	}
 
-	// Skip the database query when expiration notifications are disabled
-	if !dbConfig.EmailApiKeyExpirationEnabled.IsTrue() {
+	// The warnings are on by default, so an instance with emails turned off must not fail to send them every night
+	if !dbConfig.SmtpEnabled.IsTrue() {
 		return nil
 	}
 
-	// Load API keys that entered the notification window since the last occurrence
+	// Load API keys that entered the notification window since the last occurrence, of users who want the warning
+	// A skipped key isn't marked as notified, so turning the warnings back on still warns about it
 	apiKeys, err := j.service.ListExpiringApiKeys(ctx, 7)
 	if err != nil {
 		return fmt.Errorf("failed to list expiring API keys: %w", err)

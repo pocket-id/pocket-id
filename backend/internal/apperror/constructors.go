@@ -313,6 +313,10 @@ func UserEmailNotSet() *Error {
 	return New(CodeUserEmailNotSet, http.StatusConflict, "The user does not have an email address set")
 }
 
+func EmailDisabled() *Error {
+	return New(CodeEmailDisabled, http.StatusConflict, "Emails are turned off")
+}
+
 func ImageNotFound() *Error {
 	return New(CodeImageNotFound, http.StatusNotFound, "Image not found")
 }

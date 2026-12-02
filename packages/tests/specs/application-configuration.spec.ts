@@ -106,8 +106,16 @@ test('Invalid email configuration is not saved', async ({ page }) => {
 		}
 	});
 
+	// Emails that are on need the whole server, so clearing the port must fail
+	await setAppConfigValues(page.request, {
+		smtpEnabled: 'true',
+		smtpHost: 'smtp.example.com',
+		smtpPort: '25',
+		smtpFrom: 'id@example.com'
+	});
 	await page.goto(`${configUrl}/email`);
 	await page.getByLabel('Host').fill('smtp.validation.test');
+	await page.getByLabel('Port').fill('');
 	await page.getByLabel('From address').fill('validation@example.com');
 
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
@@ -242,15 +250,22 @@ test('Update passkey configuration', async ({ page }) => {
 test('Update email configuration', async ({ page }) => {
 	await page.goto(`${configUrl}/email`);
 
+	// Verification links go out by email, so verification waits until emails are enabled
+	await expect(page.getByLabel('Email verification', { exact: true })).toBeDisabled();
+
+	// Enabling asks for the server fields every email needs
+	await page.getByRole('button', { name: 'Enable emails…' }).click();
+	await expect(page.getByLabel('Host')).toHaveAttribute('aria-invalid', 'true');
+
 	await page.getByLabel('Host').fill('smtp.gmail.com');
 	await page.getByLabel('Port').fill('587');
 	await page.getByLabel('Username').fill('test@gmail.com');
 	await page.getByLabel('Password').fill('password');
 	await page.getByLabel('From address').fill('test@gmail.com');
-	await page.getByLabel('Sign-in notifications').click();
-	await page.getByRole('option', { name: /^Unrecognized browser/ }).click();
-	await page.getByLabel('Login codes sent by admins').click();
-	await page.getByLabel('API key expiry warnings').click();
+	await page.getByRole('button', { name: 'Enable emails…' }).click();
+	await page.getByRole('button', { name: 'Enable emails', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Disable emails…' })).toBeVisible();
+
 	await page.getByLabel('Email verification', { exact: true }).click();
 	await page.getByRole('option', { name: /^Required/ }).click();
 
@@ -264,19 +279,31 @@ test('Update email configuration', async ({ page }) => {
 	// The saved password is never sent back to the browser
 	await expect(page.getByLabel('Password')).toHaveValue('XXXXXXXXXX');
 	await expect(page.getByLabel('From address')).toHaveValue('test@gmail.com');
-	await expect(page.getByLabel('Sign-in notifications')).toContainText('Unrecognized browser');
-	await expect(page.getByLabel('Login codes sent by admins')).toBeChecked();
-	await expect(page.getByLabel('API key expiry warnings')).toBeChecked();
 	await expect(page.getByLabel('Email verification', { exact: true })).toContainText('Required');
 });
 
-test('Login codes requested by people need a mail server', async ({ page }) => {
+test('Canceling enabling emails leaves no unsaved changes', async ({ page }) => {
+	await setAppConfigValues(page.request, {
+		smtpHost: 'smtp.example.com',
+		smtpPort: '587',
+		smtpFrom: 'id@example.com'
+	});
+	await page.goto(`${configUrl}/email`);
+
+	await page.getByRole('button', { name: 'Enable emails…' }).click();
+	await page.getByRole('button', { name: 'Cancel' }).click();
+	await expect(page.getByRole('alertdialog')).toBeHidden();
+	await expect(unsavedChangesBar(page)).toBeHidden();
+});
+
+test('Login codes requested by people need emails', async ({ page }) => {
 	await page.goto(`${configUrl}/signin`);
 	const loginCodes = page.getByRole('switch', { name: 'Login codes requested by people' });
 	await expect(loginCodes).toBeDisabled();
-	await expect(page.getByText('Set up a mail server on the Email tab first.')).toBeVisible();
+	await expect(page.getByText('Enable emails on the Email tab first.')).toBeVisible();
 
 	await setAppConfigValues(page.request, {
+		smtpEnabled: 'true',
 		smtpHost: 'smtp.example.com',
 		smtpPort: '587',
 		smtpFrom: 'id@example.com'
@@ -291,18 +318,35 @@ test('Login codes requested by people need a mail server', async ({ page }) => {
 	await expect(loginCodes).toBeChecked();
 	await expect(page.getByLabel('Session duration', { exact: true })).toHaveValue('30');
 
-	// The mail server can no longer be cleared, because the login codes on the other tab depend on it
+	// The mail server can't be cleared while emails are on
 	await page.goto(`${configUrl}/email`);
 	await page.getByLabel('Host').fill('');
 	await page.getByLabel('Port').fill('');
 	await page.getByLabel('From address').fill('');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(page.getByLabel('Host')).toHaveAttribute('aria-invalid', 'true');
+	await page.reload();
+
+	// Disabling emails also turns off the login codes, which can't work without them
+	await page.getByRole('button', { name: 'Disable emails…' }).click();
+	await expect(page.getByText('Login codes requested by people are turned off too.')).toBeVisible();
+	await page.getByRole('button', { name: 'Disable emails', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Enable emails…' })).toBeVisible();
+
+	await page.goto(`${configUrl}/signin`);
+	await expect(loginCodes).not.toBeChecked();
+	await expect(loginCodes).toBeDisabled();
 });
 
 test('Required email verification turns off treating new addresses as verified', async ({
 	page
 }) => {
+	await setAppConfigValues(page.request, {
+		smtpEnabled: 'true',
+		smtpHost: 'smtp.example.com',
+		smtpPort: '587',
+		smtpFrom: 'id@example.com'
+	});
 	await page.goto(`${configUrl}/email`);
 
 	const treatAsVerified = page.getByLabel('Treat new addresses as verified');

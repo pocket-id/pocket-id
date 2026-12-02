@@ -163,6 +163,10 @@ func (m *Module) SendAPIKeyExpiringSoon(ctx context.Context, dbConfig *appconfig
 }
 
 func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppConfigModel, recipient address, tmpl template[V], data *V) error {
+	if !dbConfig.SmtpEnabled.IsTrue() {
+		return apperror.EmailDisabled()
+	}
+
 	// Write in the recipient's language, else in that of the user whose request caused the email, such as the admin who sent a login code, else in the base language
 	locale := recipient.locale
 	if actorID := authz.PrincipalFromContext(ctx).UserID; locale == nil && actorID != "" {

@@ -14,6 +14,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import AppConfigService from '#lib/services/app-config-service.ts';
+	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import UserService from '#lib/services/user-service.ts';
 	import type { SignupToken } from '#lib/types/signup-token.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
@@ -41,7 +42,6 @@
 	let created = $state<SignupToken>();
 	let expandedId = $state<string | null>(null);
 	let isLoading = $state(false);
-	let smtpConfigured = $state(false);
 
 	const DAY = 60 * 60 * 24;
 	const formSchema = z.object({
@@ -95,14 +95,12 @@
 	}
 
 	// New tokens start with the configured default groups, so they get the same groups as open sign-ups
-	// The link can only be emailed once SMTP is set up
 	async function showCreate() {
 		formStore.reset();
 		view = 'create';
 		try {
 			const config = await appConfigService.list(true);
 			formStore.setValue('userGroupIds', config.signupDefaultUserGroupIDs ?? []);
-			smtpConfigured = !!config.smtpHost;
 		} catch (e) {
 			axiosErrorToast(e);
 		}
@@ -247,7 +245,8 @@
 			</div>
 		{:else if view === 'create'}
 			<form id={formId} onsubmit={preventDefault(onSubmit)} class="flex flex-col gap-6" novalidate>
-				{#if smtpConfigured}
+				<!-- The link can only be emailed while emails are on -->
+				{#if $appConfigStore.smtpEnabled}
 					<FormInput
 						label={m.email()}
 						optional

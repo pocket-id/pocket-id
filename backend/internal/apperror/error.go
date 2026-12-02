@@ -75,6 +75,7 @@ const (
 	CodeOpenSignupDisabled                Code = "open_signup_disabled"
 	CodeClientIDAlreadyExists             Code = "client_id_already_exists"
 	CodeUserEmailNotSet                   Code = "user_email_not_set"
+	CodeEmailDisabled                     Code = "email_disabled"
 	CodeImageNotFound                     Code = "image_not_found"
 	CodeLogoDownloadFailed                Code = "logo_download_failed"
 	CodeLogoTypeNotSupported              Code = "logo_type_not_supported"

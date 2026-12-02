@@ -487,6 +487,7 @@ func TestService_EnvOverrides(t *testing.T) {
 
 	t.Run("a rule that reads several properties sees the values set in the environment", func(t *testing.T) {
 		setUIConfigDisabled(t, false)
+		t.Setenv("SMTP_ENABLED", "true")
 		t.Setenv("SMTP_HOST", "smtp.example.com")
 		t.Setenv("SMTP_FROM", "id@example.com")
 		svc := newActorBackedService(t)
@@ -694,26 +695,27 @@ func TestService_LoadEnvConfig(t *testing.T) {
 		for _, setting := range []struct{ name, value string }{
 			{"EMAILS_VERIFIED", "true"},
 			{"REQUIRE_USER_EMAIL", "false"},
-			{"SMTP_HOST", ""},
-			{"SMTP_FROM", ""},
+			{"SMTP_ENABLED", "false"},
 		} {
 			t.Run(setting.name, func(t *testing.T) {
 				setUIConfigDisabled(t, true)
 				t.Setenv("EMAIL_VERIFICATION", "required")
 				t.Setenv("EMAILS_VERIFIED", "false")
 				t.Setenv("REQUIRE_USER_EMAIL", "true")
+				t.Setenv("SMTP_ENABLED", "true")
 				t.Setenv("SMTP_HOST", "smtp.example.com")
 				t.Setenv("SMTP_FROM", "pocket-id@example.com")
 				t.Setenv(setting.name, setting.value)
 
 				_, err := loadEnvConfig()
-				require.ErrorContains(t, err, "EMAIL_VERIFICATION requires user emails, an SMTP host and sender address, and forbids emails verified by default")
+				require.ErrorContains(t, err, "EMAIL_VERIFICATION requires emails to be on, and when required also user emails and no emails verified by default")
 			})
 		}
 	})
 
 	t.Run("required verification accepts consistent settings", func(t *testing.T) {
 		t.Setenv("EMAIL_VERIFICATION", "required")
+		t.Setenv("SMTP_ENABLED", "true")
 		t.Setenv("SMTP_HOST", "smtp.example.com")
 		t.Setenv("SMTP_FROM", "pocket-id@example.com")
 

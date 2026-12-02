@@ -17,6 +17,7 @@
 	import { toast } from 'svelte-sonner';
 	import AccountForm from './account-form.svelte';
 	import ApiKeysRow from './api-keys-row.svelte';
+	import EmailPreferences from './email-preferences.svelte';
 	import LocalePicker from './locale-picker.svelte';
 	import PasskeyList from './passkey-list.svelte';
 
@@ -177,11 +178,14 @@
 					<LocalePicker {...props} />
 				{/snippet}
 			</SettingRow>
+			{#await Promise.all([data.preferences, data.apiKeyCount]) then [preferences, apiKeyCount]}
+				<EmailPreferences account={user} {preferences} hasApiKeys={apiKeyCount > 0} />
+			{/await}
 		</Tabs.Content>
 
 		{#if data.features?.apiKeys.enabled}
 			<Tabs.Content value="developers" class="*:first:-mt-4">
-				<ApiKeysRow />
+				<ApiKeysRow count={data.apiKeyCount} />
 			</Tabs.Content>
 		{/if}
 	</HashTabs>

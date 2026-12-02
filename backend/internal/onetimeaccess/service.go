@@ -58,8 +58,9 @@ func newService(deps Dependencies, actorService *actor.Service) *Service {
 }
 
 func (s *Service) RequestOneTimeAccessEmailAsAdmin(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string, ttl time.Duration, origin auditlogs.Origin) error {
-	if !dbConfig.EmailOneTimeAccessAsAdminEnabled.IsTrue() {
-		return apperror.OneTimeAccessDisabled()
+	// The email goes out in the background, so turned-off emails would otherwise look like a sent code
+	if !dbConfig.SmtpEnabled.IsTrue() {
+		return apperror.EmailDisabled()
 	}
 
 	return s.requestOneTimeAccessEmailInternal(ctx, userID, "", ttl, nil, dbConfig, origin, true)
@@ -76,11 +77,15 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 	}
 
 	// The work for a registered email runs in the background, so neither the response time nor its outcome reveals whether the email is registered
+	// A user who turned off email login codes is treated like an unknown address, which keeps that choice hidden as well
 	background.Go(func() {
 		innerCtx := context.WithoutCancel(ctx)
 
 		var userID string
-		innerErr := s.db.WithContext(innerCtx).Model(&model.User{}).Select("id").Where("email = ?", email).First(&userID).Error
+		innerErr := s.db.WithContext(innerCtx).Model(&model.User{}).Select("users.id").
+			Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
+			Where("users.email = ? AND user_preferences.email_login_codes = ?", email, true).
+			First(&userID).Error
 		if innerErr == nil {
 			innerErr = s.requestOneTimeAccessEmailInternal(innerCtx, userID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
 		}
@@ -243,7 +248,7 @@ func (s *Service) completeTokenExchange(ctx context.Context, dbConfig *appconfig
 
 	// Recognize the receiving browser after the login code has been consumed and the user validated
 	// The entry comes before the session, so a sign-in that can't be recorded leaves no session behind
-	signIn := s.auditLog.CreateSignIn(ctx, auditlogs.EventOneTimeAccessTokenSignIn, ipAddress, userAgent, user.ID, browserToken, s.db, dbConfig.EmailLoginNotificationMode)
+	signIn := s.auditLog.CreateSignIn(ctx, auditlogs.EventOneTimeAccessTokenSignIn, ipAddress, userAgent, user.ID, browserToken, s.db)
 	if !signIn.Created {
 		return model.User{}, model.LoginTokens{}, errors.New("failed to create login code sign-in audit log")
 	}

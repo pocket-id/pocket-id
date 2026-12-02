@@ -69,8 +69,9 @@ test.describe('Signup Token Creation', () => {
 	});
 
 	test('Send signup link by email', async ({ page }) => {
-		// The link is sent in the background, so SMTP only has to look configured for the form to offer it
+		// The link is sent in the background, so emails only have to be on for the form to offer it
 		await setAppConfigValues(page.request, {
+			smtpEnabled: 'true',
 			smtpHost: 'smtp.example.com',
 			smtpPort: '25',
 			smtpFrom: 'noreply@example.com'
@@ -350,6 +351,7 @@ test.describe('User Signup', () => {
 			// Required verification needs an SMTP server, but nothing listens on it, so the email sent at signup just fails
 			await setAppConfigValues(page.request, {
 				emailVerification: 'required',
+				smtpEnabled: 'true',
 				smtpHost: 'localhost',
 				smtpFrom: 'pocket-id@test.com'
 			});
