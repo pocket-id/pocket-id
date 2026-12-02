@@ -70,7 +70,7 @@
 	{#if Icon}
 		<span
 			aria-hidden="true"
-			class="bg-surface text-fg grid size-9 shrink-0 place-items-center rounded-full shadow-[inset_0_0_0_1px_var(--border)]"
+			class="bg-surface text-fg grid size-9 shrink-0 place-items-center self-start rounded-full shadow-[inset_0_0_0_1px_var(--border)]"
 		>
 			<Icon class="size-[18px]" />
 		</span>
