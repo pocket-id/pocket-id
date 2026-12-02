@@ -244,7 +244,6 @@
 				{:else}
 					<Button
 						size="sm"
-						variant="secondary"
 						disabled={$appConfigStore.uiConfigDisabled || envOverrides.has('ldapEnabled')}
 						onclick={onEnable}
 					>
