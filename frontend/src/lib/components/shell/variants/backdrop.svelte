@@ -3,7 +3,7 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import { PersistedState } from 'runed';
 	import PhoneNav from '../phone-nav.svelte';
-	import ClassicSidebar from './classic-sidebar.svelte';
+	import AppSidebar from './app-sidebar.svelte';
 	import type { ShellProps } from './registry.ts';
 
 	let { groups, versionInformation, showUpdate, children }: ShellProps = $props();
@@ -27,7 +27,7 @@
 			onerror={() => (failed = true)}
 		/>
 	{/if}
-	<ClassicSidebar
+	<AppSidebar
 		{groups}
 		{versionInformation}
 		{showUpdate}

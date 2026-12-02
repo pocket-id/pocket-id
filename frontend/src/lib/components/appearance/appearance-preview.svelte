@@ -143,7 +143,7 @@
 		background: var(--sidebar);
 	}
 
-	.classic .side {
+	.sidebar .side {
 		box-shadow: inset -1px 0 0 var(--border);
 	}
 
@@ -193,6 +193,37 @@
 	.top-bar .page {
 		border-radius: 0;
 		padding-inline: 12cqw;
+	}
+
+	/* Classic puts the logo on a header row above a plain nav, and the page is a card on the background */
+	.classic {
+		display: grid;
+		grid-template-columns: 24% 1fr;
+		grid-template-rows: auto 1fr;
+		column-gap: 2cqw;
+		padding: 3cqw 4cqw;
+	}
+
+	.classic .side {
+		display: contents;
+	}
+
+	.classic :global(.mark) {
+		grid-column: 1 / -1;
+	}
+
+	.classic .nav u {
+		display: none;
+	}
+
+	.classic .nav.active {
+		background: var(--surface);
+		box-shadow: 0 0 0 1px var(--border);
+	}
+
+	.classic .page {
+		padding: 3cqw 3.6cqw;
+		box-shadow: inset 0 0 0 1px var(--border);
 	}
 
 	.backdrop .side,
@@ -263,7 +294,7 @@
 		background: var(--surface);
 	}
 
-	.classic .page {
+	.sidebar .page {
 		border-radius: 0;
 	}
 

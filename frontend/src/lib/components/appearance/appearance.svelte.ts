@@ -17,7 +17,7 @@ import { mode } from 'mode-watcher';
 import { fromStore } from 'svelte/store';
 
 export type Mode = 'light' | 'dark';
-export type Layout = 'classic' | 'backdrop' | 'top-bar';
+export type Layout = 'backdrop' | 'sidebar' | 'top-bar' | 'classic';
 export type SurfaceRole = 'background' | 'sidebar' | 'surface';
 export type Surfaces = Record<SurfaceRole, string>;
 export type Font = { kind: 'serif' } | { kind: 'custom'; name: string };
@@ -35,22 +35,53 @@ export type Appearance = {
 	radius: number;
 };
 
+const recessed: Record<Mode, Surfaces> = {
+	light: { background: '#f0f0f0', sidebar: '#fafafa', surface: '#ffffff' },
+	dark: { background: '#1a1a1a', sidebar: '#161616', surface: '#111111' }
+};
+
+// Each layout paints the colors differently, so each starts from colors of its own
+// Classic lays its page card in the Surface color on a darker Background, like v2's cards, so in dark mode its card is the lighter of the two
+export const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
+	backdrop: recessed,
+	sidebar: recessed,
+	'top-bar': recessed,
+	classic: {
+		light: recessed.light,
+		dark: { background: '#0f0f0f', sidebar: '#111111', surface: '#1a1a1a' }
+	}
+};
+
 export const defaultAppearance: Appearance = {
 	layout: 'backdrop',
-	surfaces: {
-		light: { background: '#f0f0f0', sidebar: '#fafafa', surface: '#ffffff' },
-		dark: { background: '#1a1a1a', sidebar: '#161616', surface: '#111111' }
-	},
+	surfaces: layoutSurfaces.backdrop,
 	primary: null,
 	font: { kind: 'serif' },
 	textSize: 16,
 	radius: 1.25
 };
 
-export const layouts: { value: Layout; label: () => string }[] = [
-	{ value: 'backdrop', label: m.appearance_layout_backdrop },
-	{ value: 'classic', label: m.appearance_layout_classic },
-	{ value: 'top-bar', label: m.appearance_layout_top_bar }
+export const layouts: { value: Layout; label: () => string; description: () => string }[] = [
+	{
+		value: 'backdrop',
+		label: m.appearance_layout_backdrop,
+		description: m.appearance_layout_backdrop_description
+	},
+	{
+		value: 'sidebar',
+		label: m.appearance_layout_sidebar,
+		description: m.appearance_layout_sidebar_description
+	},
+	{
+		value: 'top-bar',
+		label: m.appearance_layout_top_bar,
+		description: m.appearance_layout_top_bar_description
+	},
+	{
+		value: 'classic',
+		label: m.appearance_layout_classic,
+		description: m.appearance_layout_classic_description
+	}
 ];
 
 export const surfaceRoles: { value: SurfaceRole; label: () => string }[] = [
@@ -186,16 +217,19 @@ const setColors = (colors?: Partial<Record<SurfaceRole, string | null>>) =>
 	Object.fromEntries(Object.entries(colors ?? {}).filter(([, color]) => color));
 
 // Settings saved before a field existed lack it, and older ones may name a layout or a font that is gone
-const withDefaults = (a: Partial<Appearance>): Appearance => ({
-	...defaultAppearance,
-	...a,
-	layout: layouts.some((l) => l.value === a.layout) ? a.layout! : defaultAppearance.layout,
-	font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
-	surfaces: {
-		light: { ...defaultAppearance.surfaces.light, ...setColors(a.surfaces?.light) },
-		dark: { ...defaultAppearance.surfaces.dark, ...setColors(a.surfaces?.dark) }
-	}
-});
+const withDefaults = (a: Partial<Appearance>): Appearance => {
+	const layout = layouts.some((l) => l.value === a.layout) ? a.layout! : defaultAppearance.layout;
+	return {
+		...defaultAppearance,
+		...a,
+		layout,
+		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
+		surfaces: {
+			light: { ...layoutSurfaces[layout].light, ...setColors(a.surfaces?.light) },
+			dark: { ...layoutSurfaces[layout].dark, ...setColors(a.surfaces?.dark) }
+		}
+	};
+};
 
 const appConfigService = new AppConfigService();
 const config = fromStore(appConfigStore);
@@ -246,6 +280,19 @@ class AppearanceDraft {
 	setImage(key: BrandImageKey, file: File | null | undefined) {
 		if (file === undefined) delete this.images[key];
 		else this.images[key] = file;
+	}
+
+	// Colors still at the old layout's defaults move to the new layout's, while colors an admin picked stay
+	setLayout(layout: Layout) {
+		const from = layoutSurfaces[this.value.layout];
+		const to = layoutSurfaces[layout];
+		for (const mode of ['light', 'dark'] as const) {
+			for (const role of Object.keys(to[mode]) as SurfaceRole[]) {
+				if (this.value.surfaces[mode][role] === from[mode][role])
+					this.value.surfaces[mode][role] = to[mode][role];
+			}
+		}
+		this.value.layout = layout;
 	}
 
 	setFont(kind: Font['kind']) {

@@ -17,8 +17,15 @@
 	let {
 		groups,
 		version,
-		newestVersion
-	}: { groups: NavGroup[]; version: string; newestVersion: string | null } = $props();
+		newestVersion,
+		class: className
+	}: {
+		groups: NavGroup[];
+		version: string;
+		newestVersion: string | null;
+		// Overrides when the bar gives way to the shell's own navigation, which is from sm up by default
+		class?: string;
+	} = $props();
 
 	let open = $state(false);
 	const current = $derived(activeHref(groups, page.url.pathname));
@@ -30,7 +37,10 @@
 <Dialog.Root bind:open>
 	<header
 		data-slot="phone-top-bar"
-		class="bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center gap-2 pr-4 pl-2 [view-transition-name:phone-top-bar] sm:hidden"
+		class={cn(
+			'bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center gap-2 pr-4 pl-2 [view-transition-name:phone-top-bar] sm:hidden',
+			className
+		)}
 	>
 		<Dialog.Trigger class={ICON_BUTTON} aria-label={m.menu()}>
 			<MenuIcon class="size-5" />

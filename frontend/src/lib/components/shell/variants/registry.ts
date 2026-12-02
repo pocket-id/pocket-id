@@ -4,6 +4,7 @@ import type { Component, Snippet } from 'svelte';
 import type { NavGroup } from '../nav-items.ts';
 import Backdrop from './backdrop.svelte';
 import Classic from './classic.svelte';
+import Sidebar from './sidebar.svelte';
 import TopBar from './top-bar.svelte';
 
 // Every shell frames the same <main> content, which the settings layout passes as children
@@ -15,7 +16,8 @@ export type ShellProps = {
 };
 
 export const shells: Record<Layout, Component<ShellProps>> = {
-	classic: Classic,
 	backdrop: Backdrop,
-	'top-bar': TopBar
+	sidebar: Sidebar,
+	'top-bar': TopBar,
+	classic: Classic
 };

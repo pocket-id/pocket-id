@@ -95,16 +95,26 @@
 			<RadioGroup.Root
 				aria-label={m.appearance_layout()}
 				class="flex flex-col gap-2"
-				bind:value={() => appearance.value.layout, (v) => (appearance.value.layout = v as Layout)}
+				bind:value={() => appearance.value.layout, (v) => appearance.setLayout(v as Layout)}
 			>
 				{#each layouts as layout (layout.value)}
+					<!-- The name alone labels the option, so the description is read as its description -->
 					<RadioGroup.Item
 						value={layout.value}
+						aria-labelledby="{uid}-{layout.value}"
+						aria-describedby="{uid}-{layout.value}-description"
 						class={cn(tileClass, 'flex items-center gap-4 p-2.5 pe-4')}
 					>
 						{#snippet children({ checked })}
 							<AppearancePreview layout={layout.value} class="w-24 shrink-0" />
-							<span class="text-control min-w-0 flex-1 font-medium">{layout.label()}</span>
+							<span class="flex min-w-0 flex-1 flex-col">
+								<span id="{uid}-{layout.value}" class="text-control font-medium">
+									{layout.label()}
+								</span>
+								<span id="{uid}-{layout.value}-description" class="text-caption text-fg-muted">
+									{layout.description()}
+								</span>
+							</span>
 							<CheckIcon
 								class={cn(
 									'text-primary-control size-5 shrink-0 transition-opacity',
