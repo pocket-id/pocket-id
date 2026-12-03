@@ -694,6 +694,26 @@
 				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
 			}
 		],
+		"user_preferences": [
+			{
+				"api_key_expiry_emails": true,
+				"email_login_codes": true,
+				"sign_in_notifications": "unrecognizedBrowser",
+				"user_id": "1cd19686-f9a6-43f4-a41f-14a0bf5b4036"
+			},
+			{
+				"api_key_expiry_emails": true,
+				"email_login_codes": true,
+				"sign_in_notifications": "unrecognizedBrowser",
+				"user_id": "d9256384-98ad-49a7-bc58-99ad0b4dc23c"
+			},
+			{
+				"api_key_expiry_emails": true,
+				"email_login_codes": true,
+				"sign_in_notifications": "unrecognizedBrowser",
+				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
+			}
+		],
 		"users": [
 			{
 				"created_at": "2026-11-14T12:09:15Z",
