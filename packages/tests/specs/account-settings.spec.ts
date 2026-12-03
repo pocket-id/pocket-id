@@ -4,7 +4,7 @@ import { setAppConfigValues } from '../utils/app-config.util';
 import authUtil, { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import passkeyUtil from '../utils/passkey.util';
-import { lastEmailTo, smtpSinkConfig, test as smtpTest } from '../utils/smtp.util';
+import { lastEmailTo, test as smtpTest } from '../utils/smtp.util';
 import { saveUnsavedChanges, unsavedChangesBar } from '../utils/unsaved-changes.util';
 
 test.beforeEach(async () => await cleanupBackend());
@@ -152,7 +152,7 @@ smtpTest(
 	'Turning off login codes by email sends a notice instead of a code',
 	async ({ browser, baseURL, page, smtp }) => {
 		await setAppConfigValues(page.request, {
-			...smtpSinkConfig,
+			...smtp.config,
 			emailOneTimeAccessAsUnauthenticatedEnabled: 'true'
 		});
 		await page.goto('/settings/account#preferences');
@@ -187,7 +187,7 @@ smtpTest(
 );
 
 smtpTest('Sign-in notifications follow the user’s choice', async ({ browser, page, smtp }) => {
-	await setAppConfigValues(page.request, smtpSinkConfig);
+	await setAppConfigValues(page.request, smtp.config);
 	await page.goto('/settings/account#preferences');
 
 	// A sign-in from the same address and browser isn't new, so only notifying on every sign-in sends an email for it

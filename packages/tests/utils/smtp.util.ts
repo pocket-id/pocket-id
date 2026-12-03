@@ -1,5 +1,5 @@
 import base from '@playwright/test';
-import { createServer } from 'node:net';
+import { createServer, type AddressInfo } from 'node:net';
 
 export type CapturedEmail = {
 	recipients: string[];
@@ -9,24 +9,15 @@ export type CapturedEmail = {
 
 export type SmtpSink = {
 	emails: CapturedEmail[];
+	// The application configuration that makes Pocket ID send its emails to this sink
+	config: Record<string, string>;
 	close: () => Promise<void>;
-};
-
-const smtpSinkPort = 18125;
-
-// The application configuration that makes Pocket ID send its emails to the sink
-export const smtpSinkConfig = {
-	smtpEnabled: 'true',
-	smtpHost: 'host.docker.internal',
-	smtpPort: String(smtpSinkPort),
-	smtpFrom: 'pocket-id@test.com',
-	smtpTls: 'none'
 };
 
 // A test that gets an SMTP sink, which is closed again after the test
 export const test = base.extend<{ smtp: SmtpSink }>({
 	smtp: async ({}, use) => {
-		const sink = await startSmtpSink(smtpSinkPort);
+		const sink = await startSmtpSink();
 		try {
 			await use(sink);
 		} finally {
@@ -37,7 +28,8 @@ export const test = base.extend<{ smtp: SmtpSink }>({
 
 // Starts a minimal SMTP server that accepts every message, so tests can read the emails Pocket ID sends
 // Docker reaches it through the host gateway, like the back-channel logout receiver
-async function startSmtpSink(port: number): Promise<SmtpSink> {
+// It listens on a free port because the CI shards run their tests in parallel on the same host
+async function startSmtpSink(): Promise<SmtpSink> {
 	const emails: CapturedEmail[] = [];
 
 	const server = createServer((socket) => {
@@ -91,11 +83,18 @@ async function startSmtpSink(port: number): Promise<SmtpSink> {
 
 	await new Promise<void>((resolve, reject) => {
 		server.once('error', reject);
-		server.listen(port, '0.0.0.0', resolve);
+		server.listen(0, '0.0.0.0', resolve);
 	});
 
 	return {
 		emails,
+		config: {
+			smtpEnabled: 'true',
+			smtpHost: 'host.docker.internal',
+			smtpPort: String((server.address() as AddressInfo).port),
+			smtpFrom: 'pocket-id@test.com',
+			smtpTls: 'none'
+		},
 		close: () =>
 			new Promise<void>((resolve, reject) => server.close((e) => (e ? reject(e) : resolve())))
 	};

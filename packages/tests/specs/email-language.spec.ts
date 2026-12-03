@@ -5,7 +5,7 @@ import { setAppConfigValues } from '../utils/app-config.util';
 import { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { authFile } from '../utils/fs.util';
-import { lastEmailTo, smtpSinkConfig, test } from '../utils/smtp.util';
+import { lastEmailTo, test } from '../utils/smtp.util';
 
 // A browser of its own does not inherit the project options, so it gets the base URL explicitly
 const baseURL = playwrightConfig.use!.baseURL;
@@ -59,7 +59,7 @@ test.describe('Login code by email', () => {
 		// Changing the configuration needs an admin session
 		const admin = await browser.newContext({ baseURL, storageState: authFile });
 		await setAppConfigValues(admin.request, {
-			...smtpSinkConfig,
+			...smtp.config,
 			emailOneTimeAccessAsUnauthenticatedEnabled: 'true'
 		});
 		await admin.close();
