@@ -228,7 +228,7 @@ CREATE TABLE "scim_service_providers"
     endpoint       TEXT NOT NULL,
     token          TEXT NOT NULL,
     last_synced_at DATETIME,
-    oidc_client_id TEXT NOT NULL, skip_cert_verify BOOLEAN NOT NULL DEFAULT FALSE,
+    oidc_client_id TEXT NOT NULL, skip_cert_verify BOOLEAN NOT NULL DEFAULT FALSE, disabled BOOLEAN NOT NULL DEFAULT FALSE,
     FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients (id) ON DELETE CASCADE
 );
 

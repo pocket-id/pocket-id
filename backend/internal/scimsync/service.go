@@ -98,10 +98,11 @@ func getServiceProvider(ctx context.Context, db *gorm.DB, serviceProviderID stri
 	return provider, nil
 }
 
-func (s *Service) ListServiceProviders(ctx context.Context) ([]ServiceProvider, error) {
+func (s *Service) ListEnabledServiceProviders(ctx context.Context) ([]ServiceProvider, error) {
 	var providers []ServiceProvider
 	err := s.db.WithContext(ctx).
 		Select("id").
+		Where("disabled = ?", false).
 		Find(&providers).
 		Error
 	if err != nil {
@@ -140,6 +141,7 @@ func (s *Service) CreateServiceProvider(ctx context.Context, input *ScimServiceP
 		Endpoint:       input.Endpoint,
 		OidcClientID:   input.OidcClientID,
 		SkipCertVerify: input.SkipCertVerify,
+		Disabled:       input.Disabled,
 	}
 	if input.Token != nil {
 		provider.Token = datatype.EncryptedString(*input.Token)
@@ -176,7 +178,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 
 	// Compute the update from the locked provider without its stored token, so a PATCH that changes the endpoint has to send the token again like a PUT
-	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, OidcClientID: provider.OidcClientID, SkipCertVerify: provider.SkipCertVerify})
+	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, OidcClientID: provider.OidcClientID, SkipCertVerify: provider.SkipCertVerify, Disabled: provider.Disabled})
 	if err != nil {
 		return ServiceProvider{}, err
 	}
@@ -197,6 +199,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 	provider.OidcClientID = input.OidcClientID
 	provider.SkipCertVerify = input.SkipCertVerify
+	provider.Disabled = input.Disabled
 
 	err = tx.WithContext(ctx).Save(&provider).Error
 	if err != nil {
@@ -239,7 +242,7 @@ func (s *Service) DeleteServiceProvider(ctx context.Context, serviceProviderID s
 }
 
 func (s *Service) SyncAll(ctx context.Context) error {
-	providers, err := s.ListServiceProviders(ctx)
+	providers, err := s.ListEnabledServiceProviders(ctx)
 	if err != nil {
 		return err
 	}

@@ -184,6 +184,10 @@ func LdapUserGroupUpdate() *Error {
 	return New(CodeLdapUserGroupUpdate, http.StatusForbidden, "LDAP user groups can't be updated")
 }
 
+func ScimProviderDisabled() *Error {
+	return New(CodeScimProviderDisabled, http.StatusConflict, "SCIM provisioning is not enabled")
+}
+
 func BuiltInClaimMappingPolicyReadOnly(message string) *Error {
 	return New(CodeBuiltInClaimMappingPolicyReadOnly, http.StatusForbidden, message)
 }

@@ -93,9 +93,15 @@ test.describe('SCIM Configuration', () => {
 
 		await page.reload();
 
+		// Disabling keeps the configuration, so provisioning can be enabled again as it was
 		await expect(page.getByRole('button', { name: 'Enable provisioning' })).toBeVisible();
-		await expect(page.getByLabel('SCIM endpoint')).toHaveValue('');
-		await expect(page.getByLabel('SCIM token')).toHaveValue('');
+		await expect(page.getByLabel('SCIM endpoint')).toHaveValue(
+			process.env.SCIM_SERVICE_PROVIDER_URL_INTERNAL || 'http://scim.provider/api'
+		);
+
+		await page.getByRole('button', { name: 'Enable provisioning' }).click();
+		await expect(page.locator('[data-type="success"]').last()).toHaveText('Provisioning enabled');
+		await expect(page.getByRole('button', { name: 'Sync now' })).toBeVisible();
 	});
 });
 

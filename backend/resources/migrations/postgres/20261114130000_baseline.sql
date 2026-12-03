@@ -185,7 +185,8 @@ CREATE TABLE scim_service_providers (
     token text NOT NULL,
     last_synced_at timestamp with time zone,
     oidc_client_id text NOT NULL,
-    skip_cert_verify boolean DEFAULT false NOT NULL
+    skip_cert_verify boolean DEFAULT false NOT NULL,
+    disabled boolean DEFAULT false NOT NULL
 );
 
 CREATE TABLE storage (

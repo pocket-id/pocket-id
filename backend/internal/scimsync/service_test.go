@@ -74,6 +74,32 @@ func TestServiceProviderCreateAndUpdate(t *testing.T) {
 	require.Equal(t, provider.ID, snapshot.provider.ID)
 }
 
+func TestDisabledServiceProviderIsNotSynced(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, nil, nil, appconfig.StaticResolver{})
+	require.NoError(t, db.Create(&[]model.OidcClient{
+		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
+		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
+	}).Error)
+
+	enabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", OidcClientID: "client-1"})
+	require.NoError(t, err)
+	disabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://two.example.com", OidcClientID: "client-2"})
+	require.NoError(t, err)
+
+	// Disabling keeps the endpoint, so the provider can be enabled again without entering it anew
+	disabled, err = service.UpdateServiceProvider(t.Context(), disabled.ID, dto.MergePatch[ScimServiceProviderCreateDTO](map[string]any{"disabled": true}))
+	require.NoError(t, err)
+	require.True(t, disabled.Disabled)
+	require.Equal(t, "https://two.example.com", disabled.Endpoint)
+
+	// Scheduled synchronizations only reach the enabled provider
+	providers, err := service.ListEnabledServiceProviders(t.Context())
+	require.NoError(t, err)
+	require.Len(t, providers, 1)
+	require.Equal(t, enabled.ID, providers[0].ID)
+}
+
 func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 	// One more user than SQLite allows variables in a statement
 	const userCount = 32767

@@ -12,6 +12,7 @@ type ScimServiceProviderDTO struct {
 	Endpoint       string             `json:"endpoint"`
 	HasToken       bool               `json:"hasToken"`
 	SkipCertVerify bool               `json:"skipCertVerify"`
+	Disabled       bool               `json:"disabled"`
 	LastSyncedAt   *datatype.DateTime `json:"lastSyncedAt"`
 	CreatedAt      datatype.DateTime  `json:"createdAt"`
 }
@@ -22,6 +23,7 @@ type ScimServiceProviderCreateDTO struct {
 	Token          *string `json:"token"`
 	OidcClientID   string  `json:"oidcClientId" binding:"required"`
 	SkipCertVerify bool    `json:"skipCertVerify"`
+	Disabled       bool    `json:"disabled"`
 }
 
 type ScimUser struct {

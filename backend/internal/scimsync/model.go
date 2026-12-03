@@ -11,6 +11,7 @@ type ServiceProvider struct {
 	Endpoint       string `sortable:"true"`
 	Token          datatype.EncryptedString
 	SkipCertVerify bool
+	Disabled       bool
 	LastSyncedAt   *datatype.DateTime `sortable:"true"`
 
 	OidcClientID string

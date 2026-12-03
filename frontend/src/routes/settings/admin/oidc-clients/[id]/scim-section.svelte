@@ -18,19 +18,21 @@
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
-	import PlugIcon from '~icons/solar/plug-circle-bold';
 	import RefreshCwIcon from '~icons/solar/refresh-bold';
+	import ShieldOffIcon from '~icons/solar/shield-cross-bold-duotone';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
 
 	let {
 		client,
 		existingProvider,
-		onSave
+		onSave,
+		onDisable
 	}: {
 		client: OidcClient;
 		existingProvider?: ScimServiceProvider;
-		onSave: (provider: ScimServiceProviderCreate | null) => Promise<void>;
+		onSave: (provider: ScimServiceProviderCreate) => Promise<void>;
+		onDisable: () => Promise<void>;
 	} = $props();
 
 	const scimService = new ScimService();
@@ -53,16 +55,22 @@
 	});
 	const { inputs } = formStore;
 
-	async function saveProvider(data: z.infer<FormSchema>) {
-		await onSave({ ...data, oidcClientId: client.id });
+	// A disabled provider keeps its configuration, so its fields can still be changed without enabling it
+	const isEnabled = $derived(!!existingProvider && !existingProvider.disabled);
+
+	async function saveProvider(
+		data: z.infer<FormSchema>,
+		disabled = existingProvider?.disabled ?? false
+	) {
+		await onSave({ ...data, oidcClientId: client.id, disabled });
 	}
 
 	// Enable, disable and sync have their own buttons rather than going through the unsaved-changes bar, so they report their outcome themselves
-	async function trySaveProvider() {
+	async function trySaveProvider(disabled?: boolean) {
 		const data = formStore.validate();
 		if (!data) return false;
 		try {
-			await saveProvider(data);
+			await saveProvider(data, disabled);
 			formStore.commit(data);
 			return true;
 		} catch (e) {
@@ -71,14 +79,15 @@
 		}
 	}
 
+	// Enabling also saves pending changes, like enabling LDAP does
 	async function onEnable() {
-		if (await trySaveProvider()) toast.success(m.provisioning_enabled());
+		if (await trySaveProvider(false)) toast.success(m.provisioning_enabled());
 	}
 
 	// Tracked by the unsaved-changes bar once the provider exists; until then Enable provisioning saves it
 	trackFormChanges(() => formStore, saveProvider, { enabled: () => !!existingProvider });
 
-	function onDisable() {
+	function confirmDisable() {
 		openConfirmDialog({
 			title: m.disable_provisioning_question(),
 			message: m.disable_provisioning_consequence({
@@ -91,17 +100,11 @@
 				icon: BanIcon,
 				action: async () => {
 					try {
-						await onSave(null);
+						await onDisable();
 						toast.success(m.provisioning_disabled());
 					} catch (e) {
 						axiosErrorToast(e);
-						return;
 					}
-					formStore.setValue('endpoint', '');
-					formStore.setValue('token', '');
-					formStore.setValue('skipCertVerify', false);
-					// The cleared fields are the saved state now, so they aren't unsaved changes
-					formStore.commit({ endpoint: '', token: '', skipCertVerify: false });
 				}
 			}
 		});
@@ -140,10 +143,14 @@
 		{m.scim_section_description({ appName: $appConfigStore.appName, name: client.name })}
 		<DocsLink href="https://pocket-id.org/docs/configuration/scim" />
 	{/snippet}
-	<form onsubmit={preventDefault(onEnable)} class="flex flex-col gap-6 py-4">
-		{#if existingProvider}
-			<div role="status">
-				{#if lastSyncedAt}
+	<form onsubmit={preventDefault(onEnable)}>
+		<div
+			class="flex min-h-13 flex-wrap items-center gap-x-4 gap-y-3 py-3 shadow-[inset_0_-1px_0_var(--border)]"
+		>
+			<div class="flex min-w-0 flex-1 basis-64 flex-col gap-0.5" role="status">
+				{#if !isEnabled}
+					<Badge variant="muted">{m.off()}</Badge>
+				{:else if lastSyncedAt}
 					<Badge variant="success">
 						{m.synced_date({
 							date: new Date(lastSyncedAt).toLocaleString(getLocale(), {
@@ -156,49 +163,46 @@
 					<Badge variant="muted">{m.never_synced()}</Badge>
 				{/if}
 			</div>
-		{/if}
-		<FormInput
-			label={m.scim_endpoint()}
-			placeholder="https://scim.example.com/v2"
-			inputClass="font-mono"
-			bind:input={$inputs.endpoint}
-		/>
-		<FormInput
-			label={m.scim_token()}
-			optional
-			type="password"
-			placeholder={$inputs.token?.value === undefined
-				? m.scim_token_saved_placeholder()
-				: undefined}
-			inputClass="font-mono"
-			bind:input={$inputs.token}
-		/>
-		<!-- Wrapped so the row is a last child and draws no hairline above the buttons -->
-		<div>
-			<SettingRow
-				title={m.skip_certificate_verification()}
-				description={m.config_self_signed_only()}
-			>
-				{#snippet control(props)}
-					<Switch {...props} bind:checked={$inputs.skipCertVerify.value} />
-				{/snippet}
-			</SettingRow>
+			<div class="flex flex-wrap items-center gap-2">
+				{#if isEnabled}
+					<Button variant="secondary" size="sm" isLoading={isSyncing} onclick={onSync}>
+						<RefreshCwIcon />
+						{m.sync_now()}
+					</Button>
+					<Button variant="ghost" size="sm" onclick={confirmDisable}>
+						{m.disable_provisioning_ellipsis()}
+					</Button>
+				{:else}
+					<Button type="submit" size="sm">{m.enable_provisioning()}</Button>
+				{/if}
+			</div>
 		</div>
-		<div class="flex flex-wrap gap-2">
-			{#if existingProvider}
-				<Button variant="secondary" size="sm" isLoading={isSyncing} onclick={onSync}>
-					<RefreshCwIcon />
-					{m.sync_now()}
-				</Button>
-				<Button variant="ghost" size="sm" onclick={onDisable}>
-					{m.disable_provisioning_ellipsis()}
-				</Button>
-			{:else}
-				<Button type="submit" variant="secondary" size="sm">
-					<PlugIcon />
-					{m.enable_provisioning()}
-				</Button>
-			{/if}
+		<div class="flex flex-col gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)]">
+			<FormInput
+				label={m.scim_endpoint()}
+				placeholder="https://scim.example.com/v2"
+				inputClass="font-mono"
+				bind:input={$inputs.endpoint}
+			/>
+			<FormInput
+				label={m.scim_token()}
+				optional
+				type="password"
+				placeholder={$inputs.token?.value === undefined
+					? m.scim_token_saved_placeholder()
+					: undefined}
+				inputClass="font-mono"
+				bind:input={$inputs.token}
+			/>
 		</div>
+		<SettingRow
+			title={m.skip_certificate_verification()}
+			description={m.config_self_signed_only()}
+			icon={ShieldOffIcon}
+		>
+			{#snippet control(props)}
+				<Switch {...props} bind:checked={$inputs.skipCertVerify.value} />
+			{/snippet}
+		</SettingRow>
 	</form>
 </SettingsCard>

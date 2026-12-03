@@ -3,6 +3,7 @@ export type ScimServiceProvider = {
 	endpoint: string;
 	hasToken: boolean;
 	skipCertVerify: boolean;
+	disabled: boolean;
 	lastSyncedAt?: string;
 	createdAt: string;
 };
@@ -11,5 +12,6 @@ export type ScimServiceProviderCreate = {
 	endpoint: string;
 	token?: string;
 	skipCertVerify: boolean;
+	disabled: boolean;
 	oidcClientId: string;
 };

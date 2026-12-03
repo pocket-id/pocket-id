@@ -134,15 +134,17 @@
 		await updateClient({ credentials: { federatedIdentities } });
 	}
 
-	async function saveScimServiceProvider(provider: ScimServiceProviderCreate | null) {
-		if (!provider) {
-			await scimService.deleteServiceProvider(scimServiceProvider!.id);
-			scimServiceProvider = undefined;
-			return;
-		}
+	async function saveScimServiceProvider(provider: ScimServiceProviderCreate) {
 		scimServiceProvider = scimServiceProvider
 			? await scimService.updateServiceProvider(scimServiceProvider.id, provider)
 			: await scimService.createServiceProvider(provider);
+	}
+
+	// Only the flag changes, so pending edits stay in the unsaved-changes bar
+	async function disableScimServiceProvider() {
+		scimServiceProvider = await scimService.updateServiceProvider(scimServiceProvider!.id, {
+			disabled: true
+		});
 	}
 
 	onDestroy(() => clientSecretStore.clear());
@@ -289,6 +291,7 @@
 				{client}
 				existingProvider={scimServiceProvider}
 				onSave={saveScimServiceProvider}
+				onDisable={disableScimServiceProvider}
 			/>
 		</Tabs.Content>
 	</HashTabs>

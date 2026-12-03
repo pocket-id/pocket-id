@@ -16,18 +16,14 @@ class ScimService extends APIService {
 
 	updateServiceProvider = async (
 		serviceProviderId: string,
-		serviceProvider: ScimServiceProviderCreate
+		serviceProvider: Partial<ScimServiceProviderCreate>
 	) => {
 		return (
-			await this.api.put(
+			await this.api.patch(
 				`/admin/scim/service-provider/${pathSegment(serviceProviderId)}`,
 				serviceProvider
 			)
 		).data as ScimServiceProvider;
-	};
-
-	deleteServiceProvider = async (serviceProviderId: string) => {
-		await this.api.delete(`/admin/scim/service-provider/${pathSegment(serviceProviderId)}`);
 	};
 }
 

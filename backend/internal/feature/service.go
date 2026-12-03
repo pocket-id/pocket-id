@@ -119,7 +119,8 @@ func (s *Service) usage(ctx context.Context, cfg *appconfig.AppConfigModel) (map
 	}
 	db := s.db.WithContext(ctx)
 	queries := []query{
-		{SCIM, db.Model(&scimsync.ServiceProvider{})},
+		// A disabled provider keeps its configuration but doesn't sync, so it doesn't hold the feature on
+		{SCIM, db.Model(&scimsync.ServiceProvider{}).Where("disabled = ?", false)},
 		{CustomClaims, db.Model(&model.CustomClaim{})},
 		// The built-in Pocket ID API always exists, so it only counts once a client may use it
 		{APIs, db.Model(&api.API{}).Where("id <> ?", api.BuiltInAPIID)},

@@ -57,6 +57,7 @@ const (
 	CodeLdapDisabled                      Code = "ldap_disabled"
 	CodeLdapUserUpdate                    Code = "ldap_user_update"
 	CodeLdapUserGroupUpdate               Code = "ldap_user_group_update"
+	CodeScimProviderDisabled              Code = "scim_provider_disabled"
 	CodeBuiltInClaimMappingPolicyReadOnly Code = "built_in_claim_mapping_policy_read_only"
 	CodeBuiltInAPIReadOnly                Code = "built_in_api_read_only"
 	CodeOidcAccessDenied                  Code = "oidc_access_denied"
