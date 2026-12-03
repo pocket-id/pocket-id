@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -25,12 +26,14 @@ import (
 type handler struct {
 	service   *Service
 	appConfig appconfig.AppConfigResolver
+	appURL    string
 }
 
-func newHandler(service *Service, appConfig appconfig.AppConfigResolver) *handler {
+func newHandler(service *Service, appConfig appconfig.AppConfigResolver, appURL string) *handler {
 	return &handler{
 		service:   service,
 		appConfig: appConfig,
+		appURL:    strings.TrimRight(appURL, "/"),
 	}
 }
 
@@ -248,4 +251,11 @@ func (h *handler) getAuthenticatorIcon(c *gin.Context) error {
 
 	c.Data(http.StatusOK, mediaType, data)
 	return nil
+}
+
+// passkeyEndpoints tells credential managers where a user adds and manages passkeys
+// Both links open the same page, because passkeys are added from the list there
+func (h *handler) passkeyEndpoints(*gin.Context) (passkeyEndpointsDto, error) {
+	passkeysURL := h.appURL + passkeysPagePath
+	return passkeyEndpointsDto{Enroll: passkeysURL, Manage: passkeysURL}, nil
 }
