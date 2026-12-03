@@ -50,7 +50,7 @@
 							{:else}
 								{crumb.label}
 							{/if}
-							<ChevronRightIcon class="size-3" />
+							<ChevronRightIcon class="size-3 rtl:-scale-x-100" />
 						</li>
 					{/each}
 					<li><span aria-current="page" class="text-fg">{title}</span></li>
@@ -60,7 +60,7 @@
 						href={backCrumb.href}
 						class="text-caption text-fg-muted hover:text-fg inline-flex items-center gap-1 sm:hidden"
 					>
-						<ChevronLeftIcon class="size-3" />
+						<ChevronLeftIcon class="size-3 rtl:-scale-x-100" />
 						{backCrumb.label}
 					</a>
 				{/if}

@@ -272,7 +272,7 @@
 					aria-hidden="true"
 				>
 					<Skeleton class="h-3.5 w-1/3" />
-					<Skeleton class="ml-auto h-3.5 w-12" />
+					<Skeleton class="ms-auto h-3.5 w-12" />
 				</div>
 			{/each}
 		{/if}
@@ -483,7 +483,7 @@
 									</summary>
 									<div class="bg-surface-sunken relative mt-2 rounded-md border p-4">
 										<pre
-											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pr-28">{JSON.stringify(
+											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pe-28">{JSON.stringify(
 												log,
 												null,
 												2
@@ -492,7 +492,7 @@
 											labeled
 											value={JSON.stringify(log, null, 2)}
 											label={m.copy_json()}
-											class="absolute top-3 right-3"
+											class="absolute end-3 top-3"
 										/>
 									</div>
 								</details>

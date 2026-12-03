@@ -25,7 +25,7 @@
 </script>
 
 <!-- The field-level form of the setting row's reset, for fields whose label lives in a shared input component -->
-<span bind:this={root} class="absolute top-0 right-0">
+<span bind:this={root} class="absolute end-0 top-0">
 	<Tooltip.Provider>
 		<Tooltip.Root>
 			<Tooltip.Trigger>

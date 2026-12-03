@@ -182,7 +182,7 @@
 						usePromiseLoading
 						onclick={cancelEmailChange}
 					>
-						<Undo2Icon />
+						<Undo2Icon class="rtl:-scale-x-100" />
 						{m.cancel_email_change()}
 					</Button>
 				{/if}

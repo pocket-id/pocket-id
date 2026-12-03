@@ -71,7 +71,7 @@
 						<span class="text-control text-fg-muted">{method.description}</span>
 					</span>
 					<ChevronRightIcon
-						class="text-fg-muted size-4 shrink-0 transition-transform duration-(--dur-fast) group-hover/method:translate-x-(--nudge)"
+						class="text-fg-muted size-4 shrink-0 transition-transform duration-(--dur-fast) group-hover/method:translate-x-(--nudge) rtl:-scale-x-100 rtl:group-hover/method:-translate-x-(--nudge)"
 					/>
 				</a>
 			</li>

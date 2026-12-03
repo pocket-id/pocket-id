@@ -230,7 +230,7 @@
 									<Button
 										variant="ghost"
 										size="sm"
-										class="-ml-3"
+										class="-ms-3"
 										aria-label={m.delete_signup_token_name({ token: short(token) })}
 										onclick={() => deleteToken(token)}
 									>

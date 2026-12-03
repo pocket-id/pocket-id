@@ -13,21 +13,23 @@ export const BaseTemplate = ({
 	appName,
 	appURL,
 	locale,
+	dir,
+	align,
 	preview,
 	children
 }: BaseTemplateProps) => (
-	<Html lang={locale}>
+	<Html lang={locale} dir={dir}>
 		<Head>
 			<meta name="color-scheme" content="light" />
 			<meta name="supported-color-schemes" content="light" />
 			<style dangerouslySetInnerHTML={{ __html: headCss(appURL) }} />
 		</Head>
 		{preview && <Preview>{preview}</Preview>}
-		<Body lang={locale} style={bodyStyle}>
+		<Body lang={locale} dir={dir} style={bodyStyle}>
 			<Container style={containerStyle}>
 				<Section>
 					<Row>
-						<Column className="card" style={cardStyle}>
+						<Column className="card" style={{ ...cardStyle, textAlign: align }}>
 							<Section style={tileStyle} data-skip-in-text="true">
 								<Row>
 									<Column style={tileCellStyle}>
@@ -75,8 +77,7 @@ const cardStyle = {
 	backgroundColor: colors.surface,
 	border: `1px solid ${colors.border}`,
 	borderRadius: radius.card,
-	padding: '48px',
-	textAlign: 'left' as const
+	padding: '48px'
 };
 
 const tileStyle = {

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/go-playground/locales"
+	"github.com/go-playground/locales/ar"
 	"github.com/go-playground/locales/ca"
 	"github.com/go-playground/locales/cs"
 	"github.com/go-playground/locales/da"
@@ -45,6 +46,7 @@ const baseLocale = "en"
 // dateLocales lists the languages emails can be sent in, keyed by the locale codes the frontend stores for users
 // A message catalog for a language that is missing here is not used
 var dateLocales = map[string]locales.Translator{
+	"ar":    ar.New(),
 	"ca":    ca.New(),
 	"cs":    cs.New(),
 	"da":    da.New(),
@@ -129,6 +131,20 @@ func loadLocalizers(fsys fs.FS, dir string) (map[string]*localizer, error) {
 	}
 
 	return localizers, nil
+}
+
+func (l *localizer) Dir() string {
+	if l.Locale == "ar" {
+		return "rtl"
+	}
+	return "ltr"
+}
+
+func (l *localizer) Align() string {
+	if l.Dir() == "rtl" {
+		return "right"
+	}
+	return "left"
 }
 
 // T returns the message for key with each {name} replaced by the value that follows that name in args

@@ -30,7 +30,7 @@
 	<ScrollAreaPrimitive.Scrollbar
 		data-slot="scroll-area-scrollbar"
 		orientation="vertical"
-		class="flex h-full w-2.5 touch-none border-l border-l-transparent p-px transition-colors select-none"
+		class="flex h-full w-2.5 touch-none border-s border-s-transparent p-px transition-colors select-none"
 	>
 		<ScrollAreaPrimitive.Thumb
 			data-slot="scroll-area-thumb"

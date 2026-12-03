@@ -180,7 +180,7 @@
 		>
 			<Button variant="link" class="text-body h-(--h-xl) max-w-full gap-1" href={redirectUrl}>
 				<span class="truncate">{m.auth_continue_to({ name: clientName })}</span>
-				<ChevronRightIcon />
+				<ChevronRightIcon class="rtl:-scale-x-100" />
 			</Button>
 		</div>
 	{:else}
@@ -221,7 +221,7 @@
 								<Spinner class="size-4" />
 							{:else}
 								<ChevronRightIcon
-									class="size-4 transition-transform duration-(--dur-fast) group-hover/account:translate-x-(--nudge)"
+									class="size-4 transition-transform duration-(--dur-fast) group-hover/account:translate-x-(--nudge) rtl:-scale-x-100 rtl:group-hover/account:-translate-x-(--nudge)"
 								/>
 							{/if}
 						</span>

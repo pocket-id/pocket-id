@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="field-description"
 	class={cn(
-		'text-caption text-fg-muted text-left [[data-variant=legend]+&]:-mt-1.5',
+		'text-caption text-fg-muted text-start [[data-variant=legend]+&]:-mt-1.5',
 		'[&>a]:inline-link',
 		className
 	)}

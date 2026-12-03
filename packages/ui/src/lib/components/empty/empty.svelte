@@ -14,7 +14,7 @@
 	bind:this={ref}
 	data-slot="empty"
 	class={cn(
-		'flex w-full max-w-[420px] min-w-0 flex-col items-start gap-4 pt-16 pb-12 text-left',
+		'flex w-full max-w-[420px] min-w-0 flex-col items-start gap-4 pt-16 pb-12 text-start',
 		className
 	)}
 	{...restProps}

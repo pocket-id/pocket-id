@@ -238,7 +238,7 @@
 		{/if}
 	</span>
 	<span aria-hidden="true" class="text-fg-subtle hidden @2xl:grid"
-		><ArrowLeftIcon class="size-3.5" /></span
+		><ArrowLeftIcon class="size-3.5 rtl:-scale-x-100" /></span
 	>
 	<!-- Stacked rows lose the column headers, so each value carries its own label there -->
 	<span class={stackedField}>
@@ -395,7 +395,7 @@
 												aria-hidden="true"
 												class="text-fg-subtle col-start-2 row-start-1 grid @2xl:col-start-auto @2xl:row-start-auto"
 											>
-												<ChevronRightIcon class="size-4" />
+												<ChevronRightIcon class="size-4 rtl:-scale-x-100" />
 											</span>
 										</button>
 									{/if}

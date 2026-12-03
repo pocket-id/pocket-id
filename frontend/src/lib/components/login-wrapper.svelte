@@ -273,9 +273,9 @@
 					<Button
 						variant="link"
 						href={back}
-						class="text-body text-fg-muted hover:text-fg -ml-1 gap-1"
+						class="text-body text-fg-muted hover:text-fg -ms-1 gap-1"
 					>
-						<ChevronLeftIcon />
+						<ChevronLeftIcon class="rtl:-scale-x-100" />
 						{m.back()}
 					</Button>
 				{/if}
@@ -309,7 +309,7 @@
 						</div>
 						{#if wide && isTwoColumn.current}
 							<!-- The padding gives focus rings room inside the scroll clip and puts the scrollbar beside the content instead of over it -->
-							<ScrollArea class="-m-1 -mr-4" viewportClass="p-1 pr-4">
+							<ScrollArea class="-m-1 -me-4" viewportClass="p-1 pe-4">
 								{@render side()}
 							</ScrollArea>
 						{:else}
