@@ -316,13 +316,13 @@ func (s *Service) describe(credential *WebauthnCredential) {
 }
 
 // requireSudoToEnroll makes the browser session of an admin prove an existing passkey before another one is added, since a passkey holds all of the admin's access and outlives the session
-// An admin without a passkey has none to prove, which is how the first one is enrolled after the setup
+// Having no passkey left is no exemption, because a session without sudo may remove them all
 func requireSudoToEnroll(principal authz.Principal, user *passkeyUser) error {
-	if !user.IsAdmin || len(user.credentials) == 0 {
+	if !user.IsAdmin {
 		return nil
 	}
 
-	// An admin who lost their passkeys signs in with a login code to enrol a new one, which that sign-in allows for a short while
+	// A sign-in without a passkey, such as the setup or a login code, lets an admin enrol one for a short while
 	if principal.AuthenticationMethod != authenticationMethodPhishingResistant && time.Since(principal.AuthenticationTime) < enrollmentWindow {
 		return nil
 	}
