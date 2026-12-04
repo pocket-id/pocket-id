@@ -64,7 +64,7 @@
 <Popover.Root bind:open>
 	<Popover.Trigger
 		aria-label={m.facet_filter_label({ name: m.date(), value: label })}
-		class="hover:bg-fill-hover aria-expanded:bg-fill-selected focus-visible:outline-ring text-control flex h-7 shrink-0 items-center gap-1 rounded-xs pr-1.5 pl-2 whitespace-nowrap transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
+		class="hover:bg-fill-hover aria-expanded:bg-fill-selected focus-visible:outline-ring text-control flex h-7 shrink-0 items-center gap-1 rounded-xs ps-2 pe-1.5 whitespace-nowrap transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
 	>
 		<span class="text-fg-muted">{m.filter_name_label({ name: m.date() })}</span>
 		<span class={selected === 'any' ? 'text-fg-muted' : 'text-fg font-medium'}>{label}</span>
@@ -76,7 +76,7 @@
 			<button
 				type="button"
 				aria-pressed={selected === preset.id}
-				class="hover:bg-fg/6 focus-visible:outline-ring text-control flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-left focus-visible:outline-2 focus-visible:-outline-offset-2"
+				class="hover:bg-fg/6 focus-visible:outline-ring text-control flex h-9 w-full items-center gap-2 rounded-sm px-2.5 text-start focus-visible:outline-2 focus-visible:-outline-offset-2"
 				onclick={() => choose(preset)}
 			>
 				<span class="flex size-4 items-center justify-center">

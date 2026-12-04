@@ -214,7 +214,7 @@
 
 			<span
 				bind:this={pendingMessage}
-				class={cn(LAYER, 'gap-2.5 pr-4', animate && `transition-[translate] ${MOTION}`)}
+				class={cn(LAYER, 'gap-2.5 pe-4', animate && `transition-[translate] ${MOTION}`)}
 				style:height="{ROW_HEIGHT}px"
 				style:left="{INSET}px"
 				style:translate={pendingSettled ? '0' : `0 -${ROW_HEIGHT}px`}
@@ -228,7 +228,7 @@
 
 			<span
 				bind:this={statusMessage}
-				class={cn(LAYER, 'gap-2.5 pr-4', animate && `transition-[translate] ${MOTION}`)}
+				class={cn(LAYER, 'gap-2.5 pe-4', animate && `transition-[translate] ${MOTION}`)}
 				style:height="{ROW_HEIGHT}px"
 				style:left="{INSET}px"
 				style:translate={statusSettled ? '0' : `0 ${ROW_HEIGHT}px`}

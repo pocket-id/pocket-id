@@ -46,7 +46,7 @@
 				class="focus-visible:outline-ring flex min-w-0 items-center rounded-sm transition-opacity hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2"
 			>
 				<Logo class="size-8 shrink-0" />
-				<span aria-hidden="true" class="bg-border mr-3 ml-2 h-5 w-px shrink-0"></span>
+				<span aria-hidden="true" class="bg-border ms-2 me-3 h-5 w-px shrink-0"></span>
 				<span class="font-display text-display-s truncate">{m.settings()}</span>
 			</a>
 			<div class="flex items-center gap-4">
@@ -115,7 +115,7 @@
 							/>
 						</button>
 						{#if open}
-							<ul class="ml-2 border-l pl-2" transition:slide={{ duration: 120 }}>
+							<ul class="ms-2 border-s ps-2" transition:slide={{ duration: 120 }}>
 								{#each group.items as item (item.href)}
 									{@const active = item.href === current}
 									<li class="my-1">

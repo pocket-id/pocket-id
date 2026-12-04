@@ -38,7 +38,7 @@
 		class={cn('text-control flex min-h-(--row) items-center gap-3 pt-2', className)}
 	>
 		<span class="text-fg-muted flex min-w-0 flex-wrap items-center gap-1">
-			<span role="status" class="[&_b]:text-fg pr-1 tabular-nums [&_b]:font-medium">
+			<span role="status" class="[&_b]:text-fg pe-1 tabular-nums [&_b]:font-medium">
 				<FormattedMessage message={m.pagination_range} inputs={{ from, to, total: totalItems }} />
 			</span>
 			<span class="flex items-center gap-1 max-sm:hidden">
@@ -60,7 +60,7 @@
 			</span>
 		</span>
 		{#if totalPages > 1}
-			<span class="ml-auto flex gap-2">
+			<span class="ms-auto flex gap-2">
 				<Button
 					variant="secondary"
 					size="sm"
@@ -68,7 +68,7 @@
 					disabled={currentPage <= 1}
 					onclick={() => onPageChange(currentPage - 1)}
 				>
-					<ChevronLeftIcon />
+					<ChevronLeftIcon class="rtl:-scale-x-100" />
 					<span class="max-sm:sr-only">{m.previous()}</span>
 				</Button>
 				<Button
@@ -79,7 +79,7 @@
 					onclick={() => onPageChange(currentPage + 1)}
 				>
 					<span class="max-sm:sr-only">{m.next()}</span>
-					<ChevronRightIcon />
+					<ChevronRightIcon class="rtl:-scale-x-100" />
 				</Button>
 			</span>
 		{/if}

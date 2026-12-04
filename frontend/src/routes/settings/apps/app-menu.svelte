@@ -67,7 +67,7 @@
 				<DropdownMenu.Item>
 					{#snippet child({ props })}
 						<a {...props} href={client.launchURL} target="_blank" rel="noopener noreferrer">
-							<ArrowUpRightIcon />
+							<ArrowUpRightIcon class="rtl:-scale-x-100" />
 							{m.open_in_new_tab()}
 						</a>
 					{/snippet}

@@ -109,7 +109,8 @@
 
 	const onResizeMove = (e: PointerEvent) => {
 		if (!drag) return;
-		const next = drag.startWidth + e.clientX - drag.startX;
+		const direction = document.documentElement.dir === 'rtl' ? -1 : 1;
+		const next = drag.startWidth + (e.clientX - drag.startX) * direction;
 		if (next < COLLAPSE_BELOW) {
 			width.current = drag.startWidth;
 			drag = null;
@@ -152,7 +153,7 @@
 			tabindex="0"
 			class={cn(
 				// A short grip instead of a full-height line, which the rounded corners of the card shells would clip
-				'after:bg-border-strong focus-visible:after:bg-ring absolute inset-y-0 right-0 z-10 hidden w-3 cursor-col-resize outline-none after:absolute after:top-1/2 after:right-1 after:h-8 after:w-1 after:-translate-y-1/2 after:rounded-full after:opacity-0 after:transition-[opacity,height,background-color] after:duration-(--dur-fast) after:ease-(--ease-out) hover:after:opacity-100 focus-visible:after:opacity-100 lg:block',
+				'after:bg-border-strong focus-visible:after:bg-ring absolute inset-y-0 end-0 z-10 hidden w-3 cursor-col-resize outline-none after:absolute after:end-1 after:top-1/2 after:h-8 after:w-1 after:-translate-y-1/2 after:rounded-full after:opacity-0 after:transition-[opacity,height,background-color] after:duration-(--dur-fast) after:ease-(--ease-out) hover:after:opacity-100 focus-visible:after:opacity-100 lg:block',
 				drag && 'after:bg-fg-muted after:h-12 after:opacity-100'
 			)}
 			onpointerdown={(e) => {
@@ -173,9 +174,9 @@
 	<!-- The search button sits under the logo in the rail and glides up beside the title in the sidebar -->
 	<div
 		class={cn(
-			'relative h-[90px] shrink-0 pl-1.5 transition-[height,padding]',
+			'relative h-[90px] shrink-0 ps-1.5 transition-[height,padding]',
 			MOTION,
-			!collapsed && 'lg:h-[42px] lg:pl-2'
+			!collapsed && 'lg:h-[42px] lg:ps-2'
 		)}
 	>
 		<div class="flex h-[42px] items-center">
@@ -205,7 +206,7 @@
 						aria-haspopup="dialog"
 						onclick={() => (commandPalette.open = true)}
 						class={cn(
-							'text-fg-muted hover:bg-fill-hover hover:text-fg focus-visible:outline-ring absolute top-[54px] right-0 flex size-9 items-center justify-center rounded-sm outline-offset-[-2px] transition-[top] focus-visible:outline-2',
+							'text-fg-muted hover:bg-fill-hover hover:text-fg focus-visible:outline-ring absolute end-0 top-[54px] flex size-9 items-center justify-center rounded-sm outline-offset-[-2px] transition-[top] focus-visible:outline-2',
 							MOTION,
 							!collapsed && 'lg:top-[3px]'
 						)}
@@ -247,7 +248,7 @@
 			>
 				<h2
 					class={cn(
-						'text-fg-muted absolute bottom-0 left-0 w-[calc(var(--sidebar-w)-1.5rem)] truncate px-4 pb-2 text-[13px] leading-[18px] font-semibold',
+						'text-fg-muted absolute start-0 bottom-0 w-[calc(var(--sidebar-w)-1.5rem)] truncate px-4 pb-2 text-[13px] leading-[18px] font-semibold',
 						sidebarFade
 					)}
 				>
@@ -284,9 +285,9 @@
 										<span
 											class={cn(
 												ROW_CONTENT,
-												'gap-3 pr-3 pl-[9.5px] transition-[padding]',
+												'gap-3 ps-[9.5px] pe-3 transition-[padding]',
 												MOTION,
-												!collapsed && 'lg:pl-4'
+												!collapsed && 'lg:ps-4'
 											)}
 										>
 											<item.icon class={iconClass} />
@@ -336,9 +337,9 @@
 							<span
 								class={cn(
 									ROW_CONTENT,
-									'gap-3 pr-2 pl-[9.5px] transition-[padding]',
+									'gap-3 ps-[9.5px] pe-2 transition-[padding]',
 									MOTION,
-									!collapsed && 'lg:pl-4'
+									!collapsed && 'lg:ps-4'
 								)}
 							>
 								<CircleChevronUp class="size-[17px] shrink-0" />
@@ -399,9 +400,9 @@
 							onclick={() => (collapsed = !collapsed)}
 						>
 							{#if collapsed}
-								<PanelLeftOpenIcon class="size-[17px]" />
+								<PanelLeftOpenIcon class="size-[17px] rtl:-scale-x-100" />
 							{:else}
-								<PanelLeftCloseIcon class="size-[17px]" />
+								<PanelLeftCloseIcon class="size-[17px] rtl:-scale-x-100" />
 							{/if}
 						</button>
 					{/snippet}

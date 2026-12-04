@@ -261,7 +261,7 @@
 				</Button>
 				<Button variant="link" class="gap-1" href={connectDocsUrl} target="_blank" rel="noreferrer">
 					{m.docs()}
-					<ArrowUpRightIcon />
+					<ArrowUpRightIcon class="rtl:-scale-x-100" />
 				</Button>
 			{/snippet}
 		</EmptyList>

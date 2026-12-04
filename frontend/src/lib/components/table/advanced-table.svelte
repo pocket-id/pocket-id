@@ -249,7 +249,7 @@
 			index === 0
 				? 'max-sm:w-full max-sm:max-w-0 sm:w-[calc(var(--table-id-max)+2rem)]'
 				: 'max-sm:hidden',
-			index === 0 && !hasStickyColumn && 'max-sm:rounded-r-sm',
+			index === 0 && !hasStickyColumn && 'max-sm:rounded-e-sm',
 			column.hideBelow === 900 && '@max-[900px]:hidden',
 			column.hideBelow === 760 && '@max-[760px]:hidden',
 			column.hideBelow === 520 && '@max-[520px]:hidden'
@@ -278,9 +278,9 @@
 	// The fade inherits the cell's fill and hover shadow so it blends into the row in every state
 	const stickyCellClass = $derived(
 		cn(
-			'sticky right-0 z-(--z-sticky) w-px pr-2 pl-2 text-right',
+			'sticky end-0 z-(--z-sticky) w-px pe-2 ps-2 text-end',
 			stickyOverlaps &&
-				'before:pointer-events-none before:absolute before:inset-y-0 before:right-full before:w-8 before:[mask-image:linear-gradient(to_right,transparent,black)] before:[background:inherit] before:[box-shadow:inherit] before:[transition:inherit]'
+				'before:pointer-events-none before:absolute before:inset-y-0 before:end-full before:w-8 before:[mask-image:linear-gradient(to_right,transparent,black)] rtl:before:[mask-image:linear-gradient(to_left,transparent,black)] before:[background:inherit] before:[box-shadow:inherit] before:[transition:inherit]'
 		)
 	);
 

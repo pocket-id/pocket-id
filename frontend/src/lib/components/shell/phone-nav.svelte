@@ -38,7 +38,7 @@
 	<header
 		data-slot="phone-top-bar"
 		class={cn(
-			'bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center gap-2 pr-4 pl-2 [view-transition-name:phone-top-bar] sm:hidden',
+			'bg-sidebar sticky top-0 z-(--z-nav) flex h-[52px] items-center gap-2 ps-2 pe-4 [view-transition-name:phone-top-bar] sm:hidden',
 			className
 		)}
 	>
@@ -58,10 +58,10 @@
 	<Dialog.Portal>
 		<UiDialog.Overlay />
 		<Dialog.Content
-			class="bg-sidebar text-fg shadow-overlay transition-motion fixed inset-y-0 left-0 z-(--z-overlay) flex w-[min(320px,calc(100%-56px))] flex-col border-r pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-(--dur-slow) outline-none data-closed:-translate-x-full data-closed:duration-(--dur-base) data-closed:ease-in starting:[translate:-100%_0]"
+			class="bg-sidebar text-fg shadow-overlay transition-motion fixed inset-y-0 start-0 z-(--z-overlay) flex w-[min(320px,calc(100%-56px))] flex-col border-e pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] duration-(--dur-slow) outline-none data-closed:-translate-x-full data-closed:duration-(--dur-base) data-closed:ease-in rtl:data-closed:translate-x-full starting:[translate:-100%_0] rtl:starting:[translate:100%_0]"
 		>
 			<Dialog.Title class="sr-only">{m.main()}</Dialog.Title>
-			<div class="flex h-[52px] shrink-0 items-center gap-2 pr-2 pl-4">
+			<div class="flex h-[52px] shrink-0 items-center gap-2 ps-4 pe-2">
 				<Logo class="size-6 shrink-0" />
 				<span class="text-heading min-w-0 flex-1 truncate">{$appConfigStore.appName}</span>
 				<Dialog.Close class={ICON_BUTTON} aria-label={m.close()}>

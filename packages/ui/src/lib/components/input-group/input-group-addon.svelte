@@ -4,8 +4,8 @@
 		base: "flex h-auto cursor-text items-center justify-center gap-2 text-control text-fg-muted select-none group-data-[disabled=true]/input-group:opacity-45 [&>svg:not([class*='size-'])]:size-4",
 		variants: {
 			align: {
-				'inline-start': 'order-first pl-3 has-[>button]:pl-1',
-				'inline-end': 'order-last pr-3.5 has-[>button]:pr-1',
+				'inline-start': 'order-first ps-3 has-[>button]:ps-1',
+				'inline-end': 'order-last pe-3.5 has-[>button]:pe-1',
 				'block-start': 'order-first w-full justify-start px-3.5 pt-2.5',
 				'block-end': 'order-last w-full justify-start px-3.5 pb-2.5'
 			}

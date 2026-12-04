@@ -6,7 +6,7 @@ import (
 )
 
 // locales are the languages of the UI, as the frontend stores them for users, and must match the locales in frontend/project.inlang/settings.json
-var locales = []string{"ca", "cs", "da", "de", "en", "es", "et", "fi", "fr", "hu", "it", "ja", "ko", "lv", "nb", "nl", "pl", "pt", "pt-BR", "ru", "sv", "tr", "uk", "vi", "zh-CN", "zh-TW"}
+var locales = []string{"ar", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fr", "hu", "it", "ja", "ko", "lv", "nb", "nl", "pl", "pt", "pt-BR", "ru", "sv", "tr", "uk", "vi", "zh-CN", "zh-TW"}
 
 var matcher = newMatcher()
 
