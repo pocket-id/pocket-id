@@ -209,7 +209,7 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 
 	svc.apiKeyModule.RegisterRoutes(apiRouter)
 	svc.sessionModule.RegisterRoutes(apiRouter, protectAdmins)
-	svc.webauthnModule.RegisterRoutes(apiRouter,
+	svc.webauthnModule.RegisterRoutes(baseRouter, apiRouter,
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnLogin),
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnReauthenticate),
 	)

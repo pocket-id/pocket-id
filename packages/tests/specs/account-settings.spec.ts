@@ -219,6 +219,19 @@ test('Add passkey to an account', async ({ page }) => {
 	await expect(page.getByText('Test Passkey', { exact: true })).toBeVisible();
 });
 
+test('Passkey endpoints document links to the passkeys of the account', async ({ page }) => {
+	const response = await page.request.get('/.well-known/passkey-endpoints');
+	expect(response.status()).toBe(200);
+	const { enroll, manage } = await response.json();
+
+	for (const link of [enroll, manage]) {
+		await page.goto(link);
+		await expect(
+			page.getByRole('tabpanel').getByRole('button', { name: 'Add Passkey' })
+		).toBeVisible();
+	}
+});
+
 test('Adding a device passkey fails when only security keys are allowed', async ({ page }) => {
 	await page.goto('/settings/admin/application-configuration/signin');
 	await page.getByLabel('Allowed authenticator type').click();
