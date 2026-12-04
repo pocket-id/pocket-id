@@ -309,6 +309,10 @@ func OpenSignupDisabled() *Error {
 	return New(CodeOpenSignupDisabled, http.StatusForbidden, "Open user signup is not enabled")
 }
 
+func SignupDisabled() *Error {
+	return New(CodeSignupDisabled, http.StatusForbidden, "User signup is disabled")
+}
+
 func ClientIDAlreadyExists() *Error {
 	return New(CodeClientIDAlreadyExists, http.StatusConflict, "Client ID is already in use")
 }

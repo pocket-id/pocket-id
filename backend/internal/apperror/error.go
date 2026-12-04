@@ -74,6 +74,7 @@ const (
 	CodeOidcDeviceCodeExpired             Code = "oidc_device_code_expired"
 	CodeOidcInvalidDeviceCode             Code = "oidc_invalid_device_code"
 	CodeOpenSignupDisabled                Code = "open_signup_disabled"
+	CodeSignupDisabled                    Code = "signup_disabled"
 	CodeClientIDAlreadyExists             Code = "client_id_already_exists"
 	CodeUserEmailNotSet                   Code = "user_email_not_set"
 	CodeEmailDisabled                     Code = "email_disabled"
