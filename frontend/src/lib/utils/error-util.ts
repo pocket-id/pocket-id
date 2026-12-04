@@ -28,6 +28,7 @@ const codeMessages: Record<string, () => string> = {
 	device_login_expired: () => m.device_login_expired(),
 	email_verification_required: () => m.email_verification_required_error(),
 	email_change_not_started: () => m.email_change_not_started(),
+	signup_disabled: () => m.auth_signups_closed(),
 	oidc_access_denied: () => m.not_allowed_to_access_service()
 };
 
