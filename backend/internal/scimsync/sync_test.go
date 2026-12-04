@@ -1083,3 +1083,59 @@ func TestSyncClearsEmptiedGroup(t *testing.T) {
 		})
 	}
 }
+
+type scimTransportFunc func(*http.Request) (*http.Response, error)
+
+func (f scimTransportFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return f(req)
+}
+
+// itemsPerPage is optional, so pages must be advanced by the resources they held
+func TestListScimResourcesWithoutItemsPerPage(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	fixture.transport.pageSize = 1
+	fixture.transport.seedUser(ScimUser{ScimResourceData: ScimResourceData{ID: "remote-alice"}, UserName: "alice"})
+	fixture.transport.seedUser(ScimUser{ScimResourceData: ScimResourceData{ID: "remote-bob"}, UserName: "bob"})
+	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
+		resp, err := fixture.transport.RoundTrip(req)
+		if err != nil {
+			return nil, err
+		}
+		defer resp.Body.Close()
+
+		var page map[string]any
+		err = json.NewDecoder(resp.Body).Decode(&page)
+		if err != nil {
+			return nil, err
+		}
+		delete(page, "itemsPerPage")
+		return mockSCIMJSONResponse(req, resp.StatusCode, page), nil
+	})}
+
+	users, err := listScimResources[ScimUser](fixture.service, t.Context(), fixture.provider, "/Users")
+	require.NoError(t, err)
+
+	userNames := make([]string, 0, len(users.Resources))
+	for _, user := range users.Resources {
+		userNames = append(userNames, user.UserName)
+	}
+	assert.ElementsMatch(t, []string{"alice", "bob"}, userNames)
+}
+
+// A provider that keeps reporting more results must not page forever or exhaust memory
+func TestListScimResourcesStopsAtBodyLimit(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	padding := strings.Repeat("x", 1<<20)
+	requests := 0
+	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
+		requests++
+		return mockSCIMJSONResponse(req, http.StatusOK, ScimListResponse[ScimUser]{
+			Resources:    []ScimUser{{ScimResourceData: ScimResourceData{ID: "remote-user"}, UserName: "user", Display: padding}},
+			TotalResults: 1_000_000_000,
+		}), nil
+	})}
+
+	_, err := listScimResources[ScimUser](fixture.service, t.Context(), fixture.provider, "/Users")
+	require.ErrorContains(t, err, "SCIM listing exceeds")
+	assert.LessOrEqual(t, requests, scimBodyLimit>>20+1)
+}
