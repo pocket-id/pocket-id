@@ -589,6 +589,18 @@ func TestMatchCallbackURL(t *testing.T) {
 			"https://example.com/callback%00.evil.com",
 			false,
 		},
+		{
+			"star never matches javascript",
+			"*",
+			"javascript:alert(1)",
+			false,
+		},
+		{
+			"any scheme never matches data",
+			"*://*",
+			"data://text/html,<script>alert(1)</script>",
+			false,
+		},
 	}
 
 	for _, tt := range tests {

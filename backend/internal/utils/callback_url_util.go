@@ -44,11 +44,19 @@ func validateCallbackURLPatternURL(pattern string) error {
 		return errors.New("callback URL pattern must include a scheme")
 	}
 
-	switch strings.ToLower(u.Scheme) {
-	case "javascript", "data":
+	if IsActiveContentScheme(u.Scheme) {
 		return errors.New("callback URL pattern scheme is not allowed")
+	}
+	return nil
+}
+
+// IsActiveContentScheme reports whether the URL scheme can carry executable content, so it must never be accepted where a URL might later be rendered as a link
+func IsActiveContentScheme(scheme string) bool {
+	switch strings.ToLower(scheme) {
+	case "javascript", "data":
+		return true
 	default:
-		return nil
+		return false
 	}
 }
 
@@ -179,6 +187,13 @@ func matchCallbackURL(pattern string, inputCallbackURL string) (matches bool, er
 		return false, nil
 	}
 
+	// Patterns can't name these schemes, but wildcards such as "*" or "*://*" would still match them
+	u, err := url.Parse(inputCallbackURL)
+	if err != nil || IsActiveContentScheme(u.Scheme) {
+		//nolint:nilerr
+		return false, nil
+	}
+
 	if pattern == "*" {
 		return true, nil
 	}
@@ -224,7 +239,7 @@ func matchCallbackURL(pattern string, inputCallbackURL string) (matches bool, er
 
 	// Callers redirect to net/url's reading of the input, so it must name the same host and path as the WHATWG reading urlpattern matched
 	// Otherwise spellings such as backslashes, dot segments, a missing "//" or a signed IPv4 number match one URL and send the browser to another
-	u, err := url.Parse(inputCallbackURL)
+	u, err = url.Parse(inputCallbackURL)
 	if err != nil {
 		//nolint:nilerr
 		return false, nil

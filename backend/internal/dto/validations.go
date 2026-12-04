@@ -233,16 +233,6 @@ func ValidateClientID(clientID string) bool {
 	return validateClientIDRegex.MatchString(clientID) && !strings.HasPrefix(clientID, "~") && !fosite.LooksLikeCIMDURL(clientID)
 }
 
-// isActiveContentScheme reports whether the URL scheme can carry executable content, so it must never be accepted where a URL might later be rendered as a link
-func isActiveContentScheme(scheme string) bool {
-	switch strings.ToLower(scheme) {
-	case "javascript", "data":
-		return true
-	default:
-		return false
-	}
-}
-
 // ValidateResourceURI validates RFC 8707 resource identifiers
 func ValidateResourceURI(str string) bool {
 	if !fosite.IsValidResourceIndicatorURI(str) {
@@ -251,7 +241,7 @@ func ValidateResourceURI(str string) bool {
 
 	// Reject active-content schemes so a resource identifier can never carry executable content if it is ever surfaced as a link
 	u, _ := url.Parse(str)
-	return !isActiveContentScheme(u.Scheme)
+	return !utils.IsActiveContentScheme(u.Scheme)
 }
 
 // ValidateCallbackURL validates the input callback URL
@@ -262,7 +252,7 @@ func ValidateCallbackURL(str string) bool {
 		return false
 	}
 
-	return !isActiveContentScheme(u.Scheme)
+	return !utils.IsActiveContentScheme(u.Scheme)
 }
 
 // ValidateCallbackURLPattern validates callback URL patterns, with support for wildcards.
