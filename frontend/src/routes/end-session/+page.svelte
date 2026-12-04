@@ -24,6 +24,7 @@
 		failed = false;
 		try {
 			const redirectUrl = await oidcService.confirmEndSession(data.params);
+			userStore.clearUser();
 			if (redirectUrl) {
 				window.location.href = redirectUrl;
 				return;

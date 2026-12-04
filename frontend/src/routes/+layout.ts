@@ -4,7 +4,11 @@ import { m } from '#lib/paraglide/messages.js';
 import { getLocale } from '#lib/paraglide/runtime.js';
 import appConfigStore from '#lib/stores/application-configuration-store.ts';
 import userStore from '#lib/stores/user-store.ts';
-import { getAxiosErrorMessage, getAxiosErrorRequestId } from '#lib/utils/error-util.ts';
+import {
+	getAxiosErrorCode,
+	getAxiosErrorMessage,
+	getAxiosErrorRequestId
+} from '#lib/utils/error-util.ts';
 import { setLocaleForLibraries } from '#lib/utils/locale.util.ts';
 import { getAuthRedirectPath } from '#lib/utils/redirection-util.ts';
 import { setTracingEnabled } from '#lib/utils/tracing-util.ts';
@@ -22,7 +26,11 @@ export const load: LayoutLoad = async ({ url }) => {
 	const userService = new UserService();
 	const appConfigService = new AppConfigService();
 
-	const userPromise = userService.getCurrent().catch(() => null);
+	const userPromise = userService.getCurrent().catch((e) => {
+		// A session can also end without signing out, such as after being idle or when the browser closes
+		if (getAxiosErrorCode(e) === 'not_signed_in') userStore.clearUser();
+		return null;
+	});
 
 	const appConfigPromise = appConfigService.list().catch((e) => {
 		const fallbackMessage = e instanceof Error ? e.message : m.an_unknown_error_occurred();
