@@ -35,7 +35,7 @@
 		sessionDuration: z
 			.number()
 			.min(1)
-			.max(43200, { message: m.config_session_duration_maximum() })
+			.max(525600, { message: m.config_session_duration_maximum_year() })
 			.refine((minutes) => Number.isInteger(minutes), {
 				message: m.config_session_duration_whole_minutes()
 			})
