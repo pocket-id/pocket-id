@@ -1,0 +1,22 @@
+# fly.toml app configuration file generated for pocketid-prlpsa on 2026-12-04T05:56:28Z
+#
+# See https://docs.fly.io/reference/configuration for information about how to use this file.
+#
+
+app = 'pocketid-prlpsa'
+primary_region = 'iad'
+
+[build]
+  dockerfile = "docker/Dockerfile"
+[http_service]
+  internal_port = 1411
+  force_https = true
+  auto_stop_machines = 'stop'
+  auto_start_machines = true
+  min_machines_running = 0
+  processes = ['app']
+
+[[vm]]
+  memory = '1gb'
+  cpu_kind = 'shared'
+  cpus = 1
