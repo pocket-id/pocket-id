@@ -16,7 +16,7 @@ type AppConfigVariableDto struct {
 
 type AppConfigUpdateDto struct {
 	AppName                                    string `json:"appName" binding:"required,min=1,max=30" unorm:"nfc"`
-	SessionDuration                            string `json:"sessionDuration" binding:"required,integer_string"`
+	SessionDuration                            string `json:"sessionDuration" binding:"required,integer_string,session_duration"`
 	HomePageURL                                string `json:"homePageUrl" binding:"required"`
 	EmailsVerified                             string `json:"emailsVerified" binding:"required,boolean_string"`
 	AllowOwnAccountEdit                        string `json:"allowOwnAccountEdit" binding:"required,boolean_string"`

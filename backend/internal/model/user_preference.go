@@ -1,5 +1,7 @@
 package model
 
+import datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+
 // When a user gets an email about a sign-in to their account
 const (
 	SignInNotificationsDisabled            = "disabled"
@@ -14,4 +16,5 @@ type UserPreference struct {
 	SignInNotifications string
 	APIKeyExpiryEmails  bool
 	EmailLoginCodes     bool
+	PinnedApps          datatype.StringList
 }

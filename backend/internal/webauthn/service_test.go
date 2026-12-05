@@ -505,8 +505,12 @@ func TestRequireSudoToEnroll(t *testing.T) {
 	err := requireSudoToEnroll(session, &passkeyUser{User: model.User{IsAdmin: true}, credentials: passkeys})
 	require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired), err)
 
-	// An admin who has no passkey yet has none to prove, and other users hold no admin access
-	require.NoError(t, requireSudoToEnroll(session, &passkeyUser{User: model.User{IsAdmin: true}}))
+	// Removing every passkey without sudo must not reopen enrolment, or a hijacked session could swap in its own passkey and start sudo with it
+	passkeySignIn := authz.Principal{Kind: authz.KindSession, AuthenticationMethod: authenticationMethodPhishingResistant, AuthenticationTime: time.Now()}
+	err = requireSudoToEnroll(passkeySignIn, &passkeyUser{User: model.User{IsAdmin: true}})
+	require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired), err)
+
+	// Other users hold no admin access
 	require.NoError(t, requireSudoToEnroll(session, &passkeyUser{credentials: passkeys}))
 
 	// A login code lets an admin replace lost passkeys, but only right after signing in with it

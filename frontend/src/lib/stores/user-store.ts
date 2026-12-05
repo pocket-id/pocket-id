@@ -11,8 +11,12 @@ const setUser = async (user: User) => {
 	userStore.set(user);
 };
 
+// These keys hold what one account did on this browser, so whoever uses it next can't read them once nobody is signed in
+const accountStorageKeys = ['palette-recent', 'skip-passkey-setup-until'];
+
 const clearUser = () => {
 	userStore.set(null);
+	for (const key of accountStorageKeys) localStorage.removeItem(key);
 };
 
 export default {

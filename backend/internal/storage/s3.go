@@ -122,10 +122,9 @@ func (s *s3Storage) Delete(ctx context.Context, path string) error {
 }
 
 func (s *s3Storage) DeleteAll(ctx context.Context, path string) error {
-
 	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
 		Bucket: aws.String(s.bucket),
-		Prefix: aws.String(s.buildObjectKey(path)),
+		Prefix: aws.String(s.folderPrefix(path)),
 	})
 	for paginator.HasMorePages() {
 		page, err := paginator.NextPage(ctx)
@@ -153,7 +152,7 @@ func (s *s3Storage) DeleteAll(ctx context.Context, path string) error {
 func (s *s3Storage) List(ctx context.Context, path string) ([]ObjectInfo, error) {
 	paginator := s3.NewListObjectsV2Paginator(s.client, &s3.ListObjectsV2Input{
 		Bucket: aws.String(s.bucket),
-		Prefix: aws.String(s.buildObjectKey(path)),
+		Prefix: aws.String(s.folderPrefix(path)),
 	})
 	var objects []ObjectInfo
 	for paginator.HasMorePages() {
@@ -195,6 +194,15 @@ func (s *s3Storage) Walk(ctx context.Context, root string, fn func(ObjectInfo) e
 	}
 
 	return nil
+}
+
+// folderPrefix is the key prefix of everything inside the folder at p, which ends in a slash so a prefix of "pocket-id" leaves "pocket-id-backups" alone
+func (s *s3Storage) folderPrefix(p string) string {
+	key := s.buildObjectKey(p)
+	if key == "" {
+		return ""
+	}
+	return key + "/"
 }
 
 func (s *s3Storage) buildObjectKey(p string) string {

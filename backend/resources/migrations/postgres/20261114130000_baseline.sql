@@ -240,7 +240,8 @@ CREATE TABLE user_preferences (
     user_id uuid NOT NULL,
     sign_in_notifications text DEFAULT 'unrecognizedBrowser'::text NOT NULL,
     api_key_expiry_emails boolean DEFAULT true NOT NULL,
-    email_login_codes boolean DEFAULT true NOT NULL
+    email_login_codes boolean DEFAULT true NOT NULL,
+    pinned_apps jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
 CREATE TABLE webauthn_credentials (

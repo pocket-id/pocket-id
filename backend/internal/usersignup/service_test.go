@@ -75,6 +75,12 @@ func newSignupServiceForTest(t *testing.T, db *gorm.DB, userCreator UserCreator)
 	}, actorService)
 }
 
+func tokenSignupConfig() *appconfig.AppConfigModel {
+	config := appconfig.NewTestConfig(nil)
+	config.AllowUserSignups = "withToken"
+	return config
+}
+
 func signupTokenUsageCount(t *testing.T, svc *Service, tokenID string) int {
 	t.Helper()
 	tokens, _, err := svc.ListSignupTokens(t.Context(), listAllOptions())
@@ -92,10 +98,10 @@ func TestSignUpConsumesTokenOnSuccess(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
 
-	token, err := svc.CreateSignupToken(t.Context(), time.Hour, 2, nil, "")
+	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
 	require.NoError(t, err)
 
-	config := appconfig.NewTestConfig(nil)
+	config := tokenSignupConfig()
 	user, accessToken, err := svc.SignUp(t.Context(), config, signUpDto{
 		Username: "newuser",
 		Token:    token.Token,
@@ -112,7 +118,7 @@ func TestSignupTokenIsStoredOnlyAsHash(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := newSignupServiceForTest(t, db, fakeUserCreator{})
 
-	created, err := svc.CreateSignupToken(t.Context(), time.Hour, 1, nil, "")
+	created, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 1, nil, "")
 	require.NoError(t, err)
 
 	// Neither the actor ID nor the listing may reveal the token, only its prefix
@@ -130,10 +136,10 @@ func TestSignUpAuditsTokenIDInsteadOfValue(t *testing.T) {
 	auditLog := &fakeAuditLogger{}
 	svc.auditLog = auditLog
 
-	token, err := svc.CreateSignupToken(t.Context(), time.Hour, 2, nil, "")
+	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
 	require.NoError(t, err)
 
-	_, _, err = svc.SignUp(t.Context(), appconfig.NewTestConfig(nil), signUpDto{
+	_, _, err = svc.SignUp(t.Context(), tokenSignupConfig(), signUpDto{
 		Username: "newuser",
 		Token:    token.Token,
 	}, "1.2.3.4", "test-agent")
@@ -147,10 +153,10 @@ func TestSignUpCompensatesTokenOnFailure(t *testing.T) {
 	boom := errors.New("could not create user")
 	svc := newSignupServiceForTest(t, db, fakeUserCreator{err: boom})
 
-	token, err := svc.CreateSignupToken(t.Context(), time.Hour, 2, nil, "")
+	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
 	require.NoError(t, err)
 
-	config := appconfig.NewTestConfig(nil)
+	config := tokenSignupConfig()
 	_, _, err = svc.SignUp(t.Context(), config, signUpDto{
 		Username: "newuser",
 		Token:    token.Token,
@@ -165,13 +171,34 @@ func TestSignUpRejectsInvalidToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
 
-	config := appconfig.NewTestConfig(nil)
+	config := tokenSignupConfig()
 	_, _, err := svc.SignUp(t.Context(), config, signUpDto{
 		Username: "newuser",
 		Token:    "not-a-real-token",
 	}, "1.2.3.4", "test-agent")
 
 	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
+}
+
+// Disabling sign-ups must also close links created before, and no new ones may be created
+func TestSignUpWithTokenWhileSignupsDisabled(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
+
+	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
+	require.NoError(t, err)
+
+	disabled := appconfig.NewTestConfig(nil)
+	disabled.AllowUserSignups = "disabled"
+	_, _, err = svc.SignUp(t.Context(), disabled, signUpDto{
+		Username: "newuser",
+		Token:    token.Token,
+	}, "1.2.3.4", "test-agent")
+	require.True(t, apperror.IsCode(err, apperror.CodeSignupDisabled), err)
+	require.Equal(t, 0, signupTokenUsageCount(t, svc, token.ID))
+
+	_, err = svc.CreateSignupToken(t.Context(), disabled, time.Hour, 2, nil, "")
+	require.True(t, apperror.IsCode(err, apperror.CodeSignupDisabled), err)
 }
 
 func TestSignUpInitialAdminCreatesAdmin(t *testing.T) {

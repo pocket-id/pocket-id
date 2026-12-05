@@ -39,6 +39,12 @@ const (
 	scimErrorBodyLimit      = 4 << 10 // 4KB
 	syncProviderConcurrency = 4
 
+	// scimBodyLimit caps what Pocket ID reads from a provider's response to a write, or from all pages of one listing together
+	scimBodyLimit = 64 << 20 // 64MB
+
+	// scimListTimeout caps how long one listing may take, because a provider decides how many pages there are
+	scimListTimeout = 10 * time.Minute
+
 	// maxRetryDelay is the longest wait a rate-limiting provider may ask for before a request is retried
 	maxRetryDelay = time.Minute
 )
@@ -744,51 +750,61 @@ func getResourceByExternalID[T ScimResource](externalID string, resource []T) *T
 }
 
 func listScimResources[T any](s *Service, ctx context.Context, provider ServiceProvider, path string) (result ScimListResponse[T], err error) {
+	// Bound the listing in time and size, so a provider that keeps reporting more results can neither hold the sync forever nor exhaust memory
+	ctx, cancel := context.WithTimeout(ctx, scimListTimeout)
+	defer cancel()
+	body := &io.LimitedReader{N: scimBodyLimit}
+
+	// Use SCIM pagination to avoid missing resources on large providers
 	startIndex := 1
-	count := 1000
-
 	for {
-		// Use SCIM pagination to avoid missing resources on large providers
-		queryParams := map[string]string{
-			"startIndex": strconv.Itoa(startIndex),
-			"count":      strconv.Itoa(count),
-		}
-
-		resp, err := s.scimRequest(ctx, provider, http.MethodGet, path, nil, queryParams)
+		page, err := fetchScimListPage[T](s, ctx, provider, path, startIndex, body)
 		if err != nil {
 			return ScimListResponse[T]{}, err
 		}
 
-		err = ensureScimStatus(ctx, resp, provider, http.StatusOK)
-		if err != nil {
-			return ScimListResponse[T]{}, err
-		}
-
-		var page ScimListResponse[T]
-		err = json.NewDecoder(resp.Body).Decode(&page)
-		if err != nil {
-			return ScimListResponse[T]{}, fmt.Errorf("failed to decode SCIM list response: %w", err)
-		}
-
-		resp.Body.Close()
-
-		// Initialize metadata only once
-		if result.TotalResults == 0 {
+		// The total of the first page is the one that counts, so a provider can't extend the listing by raising it on later pages
+		if startIndex == 1 {
 			result.TotalResults = page.TotalResults
 		}
-
 		result.Resources = append(result.Resources, page.Resources...)
-
-		// If we've fetched everything, stop
-		if len(result.Resources) >= page.TotalResults || len(page.Resources) == 0 {
+		if len(result.Resources) >= result.TotalResults || len(page.Resources) == 0 {
 			break
 		}
 
-		startIndex += page.ItemsPerPage
+		// Advance by what the page held, since itemsPerPage is optional
+		startIndex += len(page.Resources)
 	}
 
-	result.ItemsPerPage = len(result.Resources)
 	return result, nil
+}
+
+// fetchScimListPage requests the page of a listing that starts at startIndex and reads it from body, the budget the whole listing shares
+func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceProvider, path string, startIndex int, body *io.LimitedReader) (page ScimListResponse[T], err error) {
+	queryParams := map[string]string{
+		"startIndex": strconv.Itoa(startIndex),
+		"count":      "1000",
+	}
+	resp, err := s.scimRequest(ctx, provider, http.MethodGet, path, nil, queryParams)
+	if err != nil {
+		return page, err
+	}
+	defer resp.Body.Close()
+
+	err = ensureScimStatus(ctx, resp, provider, http.StatusOK)
+	if err != nil {
+		return page, err
+	}
+
+	body.R = resp.Body
+	err = json.NewDecoder(body).Decode(&page)
+	if err != nil && body.N == 0 {
+		return page, fmt.Errorf("SCIM listing exceeds %d bytes", scimBodyLimit)
+	}
+	if err != nil {
+		return page, fmt.Errorf("failed to decode SCIM list response: %w", err)
+	}
+	return page, nil
 }
 
 func createScimResource[T ScimResource](s *Service, ctx context.Context, provider ServiceProvider, path string, payload T) (*T, error) {
@@ -804,7 +820,7 @@ func createScimResource[T ScimResource](s *Service, ctx context.Context, provide
 	}
 
 	var resource T
-	err = json.NewDecoder(resp.Body).Decode(&resource)
+	err = json.NewDecoder(io.LimitReader(resp.Body, scimBodyLimit)).Decode(&resource)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode SCIM create response: %w", err)
 	}
@@ -825,7 +841,7 @@ func updateScimResource[T ScimResource](s *Service, ctx context.Context, provide
 	}
 
 	var resource T
-	err = json.NewDecoder(resp.Body).Decode(&resource)
+	err = json.NewDecoder(io.LimitReader(resp.Body, scimBodyLimit)).Decode(&resource)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode SCIM update response: %w", err)
 	}

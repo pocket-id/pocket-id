@@ -23,6 +23,7 @@ export type UserPreferences = {
 	signInNotifications: 'disabled' | 'always' | 'unrecognizedBrowser';
 	apiKeyExpiryEmails: boolean;
 	emailLoginCodes: boolean;
+	pinnedApps: string[];
 };
 
 export type EmailChange = {
