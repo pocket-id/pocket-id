@@ -130,6 +130,7 @@ dockers_v2:
     platforms:
       - linux/amd64
       - linux/arm64
+      - linux/arm/v7
     labels:
       "org.opencontainers.image.authors": "Pocket ID"
       "org.opencontainers.image.url": "https://github.com/pocket-id/pocket-id"
@@ -160,6 +161,7 @@ dockers_v2:
     platforms:
       - linux/amd64
       - linux/arm64
+      - linux/arm/v7
     labels:
       "org.opencontainers.image.authors": "Pocket ID"
       "org.opencontainers.image.url": "https://github.com/pocket-id/pocket-id"
