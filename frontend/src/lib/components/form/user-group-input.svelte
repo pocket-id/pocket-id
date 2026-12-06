@@ -57,5 +57,5 @@
 	oninput={(e) => onUserGroupSearch(e.currentTarget.value)}
 	bind:selectedItems={selectedGroupIds}
 	{isLoading}
-	placeholder={m.select_items()}
+	placeholder={m.select_groups()}
 />
