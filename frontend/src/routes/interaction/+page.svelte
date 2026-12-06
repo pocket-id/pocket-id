@@ -189,7 +189,9 @@
 				? m.auth_choose_an_account()
 				: view === 'reauthenticate'
 					? m.auth_confirm_its_you()
-					: client.name}
+					: view === 'consent'
+						? m.auth_allow_access()
+						: m.auth_sign_in_to_client({ name: clientName })}
 		>
 			{#if failure}
 				{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
@@ -197,8 +199,13 @@
 				{m.auth_continue_with_chosen_account({ name: clientName })}
 			{:else if view === 'reauthenticate'}
 				{m.auth_confirm_with_passkey({ name: clientName })}
+			{:else if view === 'consent'}
+				{m.auth_client_wants_your_account({ name: clientName })}
 			{:else}
-				{m.auth_sign_in_with_your_account({ appName: $appConfigStore.appName })}
+				{m.auth_sign_in_to_client_question({
+					name: clientName,
+					appName: $appConfigStore.appName
+				})}
 			{/if}
 		</AuthHeading>
 
@@ -245,18 +252,20 @@
 					api={interactionSession.api}
 				/>
 			</div>
-		{:else if view !== 'success'}
-			{#if showScopes}
-				<div class="mb-6">
-					<ScopeList
-						scopes={interactionSession.scopes || []}
-						scopeInfo={interactionSession.scopeInfo ?? []}
-						api={interactionSession.api}
-						bind:selectedScopes
-					/>
-				</div>
-			{/if}
+		{:else if showScopes}
+			<div class="mb-6">
+				<ScopeList
+					scopes={interactionSession.scopes || []}
+					scopeInfo={interactionSession.scopeInfo ?? []}
+					api={interactionSession.api}
+					bind:selectedScopes
+				/>
+			</div>
+		{/if}
+	{/snippet}
 
+	{#snippet actions()}
+		{#if view !== 'success'}
 			<ActionPanel>
 				<div class="flex flex-col items-center gap-3">
 					{#if view === 'verify'}

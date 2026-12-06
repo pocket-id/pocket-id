@@ -175,7 +175,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByRole('heading', { name: 'Sign-ups are closed' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Sign-ups closed' })).toBeVisible();
 		});
 
 		test('Signup with token - success flow', async ({ page }) => {
@@ -215,7 +215,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByRole('heading', { name: 'Sign-ups are invite-only' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Invite only' })).toBeVisible();
 		});
 
 		test('Open signup - success flow', async ({ page }) => {

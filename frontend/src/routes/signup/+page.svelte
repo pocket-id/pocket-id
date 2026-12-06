@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import { authPrimaryClass } from '#lib/components/auth/auth-util.ts';
+	import { authPrimaryClass, authQuietClass } from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import SignupForm from '#lib/components/signup/signup-form.svelte';
 	import { Button } from '@pocket-id/ui/button';
@@ -43,11 +43,11 @@
 	<title>{m.signup()}</title>
 </svelte:head>
 
-<SignInWrapper back={closed ? undefined : '/login'}>
+<SignInWrapper>
 	<AuthTile error={!!error} />
 	{#if closed}
 		<AuthHeading
-			title={mode === 'withToken' ? m.auth_signups_invite_only() : m.auth_signups_closed()}
+			title={mode === 'withToken' ? m.auth_signups_invite_only() : m.auth_signups_closed_title()}
 		>
 			{mode === 'withToken'
 				? m.auth_signups_invite_only_description()
@@ -55,13 +55,12 @@
 		</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_go_to_sign_in()}</Button>
 	{:else}
-		<AuthHeading
-			title={data.token
-				? m.auth_invited_to_app({ appName: $appConfigStore.appName })
-				: m.auth_create_your_account({ appName: $appConfigStore.appName })}
-		>
-			{error ?? m.auth_signup_description()}
+		<AuthHeading title={data.token ? m.auth_accept_invite() : m.signup()}>
+			{error ?? m.auth_create_your_account({ appName: $appConfigStore.appName })}
 		</AuthHeading>
 		<SignupForm callback={handleSignup} submitLabel={m.auth_create_account()} />
+		<div class="mt-3 flex flex-col items-center">
+			<Button variant="link" class={authQuietClass} href="/login">{m.back()}</Button>
+		</div>
 	{/if}
 </SignInWrapper>

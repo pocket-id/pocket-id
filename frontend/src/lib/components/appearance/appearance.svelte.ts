@@ -18,12 +18,15 @@ import { fromStore } from 'svelte/store';
 
 export type Mode = 'light' | 'dark';
 export type Layout = 'backdrop' | 'sidebar' | 'top-bar' | 'classic';
+export type SignInLayout = 'panel' | 'card';
 export type SurfaceRole = 'background' | 'sidebar' | 'surface';
 export type Surfaces = Record<SurfaceRole, string>;
 export type Font = { kind: 'serif' } | { kind: 'custom'; name: string };
 
 export type Appearance = {
 	layout: Layout;
+	// The sign-in pages on desktop: a panel beside the background image, or a card on top of it
+	signInLayout: SignInLayout;
 	surfaces: Record<Mode, Surfaces>;
 	// One color for both modes, which each mode adjusts until its text passes contrast, null keeps the theme's monochrome ink
 	primary: string | null;
@@ -54,6 +57,7 @@ export const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
 
 export const defaultAppearance: Appearance = {
 	layout: 'backdrop',
+	signInLayout: 'panel',
 	surfaces: layoutSurfaces.backdrop,
 	primary: null,
 	font: { kind: 'serif' },
@@ -81,6 +85,23 @@ export const layouts: { value: Layout; label: () => string; description: () => s
 		value: 'classic',
 		label: m.appearance_layout_classic,
 		description: m.appearance_layout_classic_description
+	}
+];
+
+export const signInLayouts: {
+	value: SignInLayout;
+	label: () => string;
+	description: () => string;
+}[] = [
+	{
+		value: 'panel',
+		label: m.appearance_sign_in_layout_panel,
+		description: m.appearance_sign_in_layout_panel_description
+	},
+	{
+		value: 'card',
+		label: m.appearance_sign_in_layout_card,
+		description: m.appearance_sign_in_layout_card_description
 	}
 ];
 
@@ -223,6 +244,9 @@ const withDefaults = (a: Partial<Appearance>): Appearance => {
 		...defaultAppearance,
 		...a,
 		layout,
+		signInLayout: signInLayouts.some((l) => l.value === a.signInLayout)
+			? a.signInLayout!
+			: defaultAppearance.signInLayout,
 		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
 		surfaces: {
 			light: { ...layoutSurfaces[layout].light, ...setColors(a.surfaces?.light) },

@@ -100,17 +100,13 @@
 </script>
 
 <svelte:head>
-	<title>{m.auth_enter_your_login_code()}</title>
+	<title>{m.auth_enter_code()}</title>
 </svelte:head>
 
-<SignInWrapper back={(sentTo ? '/login/alternative/email' : '/login/alternative') + redirectQuery}>
+<SignInWrapper>
 	<AuthTile {success} />
 	<AuthHeading
-		title={success
-			? m.auth_signed_in()
-			: sentTo
-				? m.auth_check_your_email()
-				: m.auth_enter_your_login_code()}
+		title={success ? m.auth_signed_in() : sentTo ? m.auth_check_your_email() : m.auth_enter_code()}
 	>
 		{#if success}
 			{takingYouMessage(data.redirect)}
@@ -184,6 +180,13 @@
 						</Button>
 					{/if}
 				{/if}
+				<Button
+					variant="link"
+					class={authQuietClass}
+					href={(sentTo ? '/login/alternative/email' : '/login/alternative') + redirectQuery}
+				>
+					{m.back()}
+				</Button>
 			</div>
 		</form>
 	{/if}

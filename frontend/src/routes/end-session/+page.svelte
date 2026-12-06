@@ -7,7 +7,6 @@
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import OidcService from '#lib/services/oidc-service.ts';
-	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { PageProps } from './$types';
 
@@ -44,21 +43,18 @@
 <SignInWrapper>
 	<AuthTile error={!!data.error || failed} />
 	{#if data.error}
-		<AuthHeading title={m.auth_could_not_sign_you_out()}>{data.error}</AuthHeading>
+		<AuthHeading title={m.auth_sign_out_failed_title()}>{data.error}</AuthHeading>
 		<Button class={authPrimaryClass} onclick={() => history.back()}>{m.go_back()}</Button>
 	{:else if signedOut}
-		<AuthHeading title={m.auth_you_are_signed_out()}>
+		<AuthHeading title={m.auth_signed_out()}>
 			{m.auth_signed_out_description()}
 		</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_sign_in_again()}</Button>
 	{:else}
-		<AuthHeading title={m.auth_app_sign_out_question({ appName: $appConfigStore.appName })}>
+		<AuthHeading title={m.auth_sign_out_confirm()}>
 			{failed
 				? m.auth_sign_out_failed()
-				: m.auth_app_sign_out_requested({
-						clientName: data.clientName!,
-						appName: $appConfigStore.appName
-					})}
+				: m.auth_client_asked_sign_out({ clientName: data.clientName! })}
 		</AuthHeading>
 		{#if $userStore}
 			<div class="mb-6">

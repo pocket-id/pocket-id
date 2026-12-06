@@ -262,7 +262,7 @@ test('Unknown authorize interaction shows the interaction error page', async ({
 	await page.goto(`/interaction?interaction=${crypto.randomUUID()}`, { referer: relyingPartyUrl });
 
 	await expect(page).toHaveURL(/\/interaction\/error\?error=/);
-	await expect(page.getByRole('heading', { name: 'We couldn’t sign you in' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Sign-in failed' })).toBeVisible();
 	await expect(page.getByText('OIDC interaction not found or expired')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Go back' })).toHaveAttribute(
 		'href',
@@ -295,7 +295,7 @@ test('End session without id token hint shows confirmation page', async ({ page 
 
 	await expect(page).toHaveURL('/logout');
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page.getByRole('heading', { name: 'You’re signed out' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
 	await page.getByRole('link', { name: 'Sign in again' }).click();
 
 	await expect(page).toHaveURL('/login');
@@ -738,7 +738,7 @@ test('Authorize new client with device authorization flow', async ({ page }) => 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 test('Authorize new client with device authorization flow and a deselected scope', async ({
@@ -761,7 +761,7 @@ test('Authorize new client with device authorization flow and a deselected scope
 	await expect(page.getByRole('checkbox', { name: 'Profile' })).toBeChecked();
 
 	await page.getByRole('button', { name: 'Approve' }).click();
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 
 	// The deselected scope must be missing from the token the device receives and therefore from the userinfo claims
 	await page.waitForTimeout(device.interval * 1000 + 100);
@@ -796,7 +796,7 @@ test('Authorize new client with device authorization flow while not signed in', 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 // Whoever started the device request gets the tokens, so the consent screen shows even for a client the user approved before or one that skips consent
@@ -862,7 +862,7 @@ for (const scenario of [
 				await expectScopes(page, ['Email', 'Profile']);
 				expect(approvals).toHaveLength(0);
 				await page.getByRole('button', { name: 'Approve', exact: true }).click();
-				await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+				await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 			}
 
 			// Respect the device polling interval before checking the result of the user's decision
@@ -900,7 +900,7 @@ test('Authorize existing client with device authorization flow while not signed 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 test('Device authorization submits manually entered codes with Enter', async ({ page }) => {
@@ -918,7 +918,7 @@ test('Device authorization submits manually entered codes with Enter', async ({ 
 	await expectScopes(page, ['Email', 'Profile']);
 	expect(approvals).toHaveLength(0);
 	await page.getByRole('button', { name: 'Approve' }).click();
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 	expect(approvals).toHaveLength(1);
 });
 
@@ -965,7 +965,7 @@ test('Device authorization flow forces reauthentication when client requires it'
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 	expect(reauthCalled).toBe(true);
 });
 

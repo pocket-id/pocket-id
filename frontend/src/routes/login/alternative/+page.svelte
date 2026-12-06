@@ -57,9 +57,9 @@
 	<title>{m.auth_other_ways_to_sign_in()}</title>
 </svelte:head>
 
-<SignInWrapper back={leaveAlternativeSignInHref()}>
+<SignInWrapper>
 	<AuthTile />
-	<AuthHeading title={m.auth_other_ways_to_sign_in()} />
+	<AuthHeading title={m.auth_other_options()}>{m.auth_other_options_description()}</AuthHeading>
 	<ul class="-mx-3 mb-6 flex flex-col gap-0.5">
 		{#each methods as method (method.href)}
 			<li>

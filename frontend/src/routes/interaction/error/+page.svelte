@@ -17,12 +17,12 @@
 </script>
 
 <svelte:head>
-	<title>{m.auth_could_not_sign_you_in()}</title>
+	<title>{m.auth_sign_in_failed()}</title>
 </svelte:head>
 
 <SignInWrapper>
 	<AuthorizeTiles error />
-	<AuthHeading title={m.auth_could_not_sign_you_in()}>{data.error}</AuthHeading>
+	<AuthHeading title={m.auth_sign_in_failed()}>{data.error}</AuthHeading>
 	{#if $userStore}
 		<div class="mb-6">
 			<IdentityRow user={$userStore} />

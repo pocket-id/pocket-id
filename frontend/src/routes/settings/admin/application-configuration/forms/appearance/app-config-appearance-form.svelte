@@ -9,8 +9,10 @@
 		fonts,
 		layouts,
 		radii,
+		signInLayouts,
 		type Font,
-		type Layout
+		type Layout,
+		type SignInLayout
 	} from '#lib/components/appearance/appearance.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
@@ -142,6 +144,39 @@
 
 		<SurfacesSection class="max-lg:shadow-none lg:col-start-1 lg:row-start-2" {disabled} />
 	</div>
+
+	<PreviewSection title={m.appearance_sign_in_layout()} preview={signInPreview} {disabled}>
+		<RadioGroup.Root
+			aria-label={m.appearance_sign_in_layout()}
+			class="flex flex-col gap-2"
+			bind:value={
+				() => appearance.value.signInLayout,
+				(v) => (appearance.value.signInLayout = v as SignInLayout)
+			}
+		>
+			{#each signInLayouts as layout (layout.value)}
+				<RadioGroup.Item
+					value={layout.value}
+					aria-labelledby="{uid}-signin-{layout.value}"
+					aria-describedby="{uid}-signin-{layout.value}-description"
+					class={cn(tileClass, 'flex items-center gap-4 p-2.5 pe-4')}
+				>
+					{#snippet children({ checked })}
+						<AppearancePreview screen="signin" signInLayout={layout.value} class="w-24 shrink-0" />
+						<span class="flex min-w-0 flex-1 flex-col">
+							<span id="{uid}-signin-{layout.value}" class="text-control font-medium">
+								{layout.label()}
+							</span>
+							<span id="{uid}-signin-{layout.value}-description" class="text-caption text-fg-muted">
+								{layout.description()}
+							</span>
+						</span>
+						{@render check(checked)}
+					{/snippet}
+				</RadioGroup.Item>
+			{/each}
+		</RadioGroup.Root>
+	</PreviewSection>
 
 	<PreviewSection title={m.appearance_typography()} preview={typePreview} {disabled}>
 		<div class="flex flex-col gap-3">
@@ -279,6 +314,10 @@
 			{/each}
 		</div>
 	</div>
+{/snippet}
+
+{#snippet signInPreview()}
+	<AppearancePreview screen="signin" />
 {/snippet}
 
 {#snippet radiusPreview()}
