@@ -19,7 +19,7 @@ the binary for production). This file lists what isn't obvious from reading the 
 go test -tags=exclude_frontend,unit ./...                          # unit/integration tests
 go test -tags=exclude_frontend,unit -run TestName ./internal/...   # a single test
 # Tests that need Postgres are skipped unless POCKET_ID_TEST_POSTGRES_URL points at a server (each test creates its own database)
-docker run -d --rm --name pocket-id-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17
+docker run -d --rm --name pocket-id-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:19
 POCKET_ID_TEST_POSTGRES_URL='postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable' go test -tags=exclude_frontend,unit ./...
 golangci-lint run  # lint (config: backend/.golangci.yml - includes build tags)
 

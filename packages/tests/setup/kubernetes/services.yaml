@@ -8,7 +8,7 @@ metadata:
 spec:
   containers:
     - name: postgres
-      image: postgres:17
+      image: postgres:19
       env:
         - { name: POSTGRES_USER, value: postgres }
         - { name: POSTGRES_PASSWORD, value: postgres }
