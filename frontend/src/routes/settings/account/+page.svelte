@@ -31,6 +31,8 @@
 
 	const user = $derived($userStore ?? data.account);
 	const emailRequired = $derived(isEmailVerificationPending(user, $appConfigStore));
+	// API keys stay out of reach until the email is verified, so the tab would only lead to failing requests
+	const showDevelopers = $derived(data.features?.apiKeys.enabled && !emailRequired);
 
 	const tasks = $derived.by(() => {
 		const list: BannerItem[] = [];
@@ -150,7 +152,7 @@
 						<span class="text-fg-muted tabular-nums">{passkeys.length}</span>
 					</Tabs.Trigger>
 					<Tabs.Trigger value="preferences">{m.preferences()}</Tabs.Trigger>
-					{#if data.features?.apiKeys.enabled}
+					{#if showDevelopers}
 						<Tabs.Trigger value="developers">{m.developers()}</Tabs.Trigger>
 					{/if}
 				</Tabs.List>
@@ -183,7 +185,7 @@
 			{/await}
 		</Tabs.Content>
 
-		{#if data.features?.apiKeys.enabled}
+		{#if showDevelopers}
 			<Tabs.Content value="developers" class="*:first:-mt-4">
 				<ApiKeysRow count={data.apiKeyCount} />
 			</Tabs.Content>
