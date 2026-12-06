@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	whatwgurl "github.com/nlnwa/whatwg-url/url"
+	whatwgurl "github.com/nationallibraryofnorway/whatwg-url/url"
 	"github.com/pocket-id/fosite"
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
