@@ -166,7 +166,7 @@
 	<title>{m.sign_in_to({ name: client.name })}</title>
 </svelte:head>
 
-<SignInWrapper wide={showScopes}>
+<SignInWrapper wide={showScopes} done={view === 'success'}>
 	<AuthorizeTiles {client} success={!!redirectUrl} error={!!failure} onsuccessshown={redirect} />
 
 	{#if view === 'success'}

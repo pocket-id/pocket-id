@@ -17,13 +17,15 @@
 	import { cssMs, cssVar } from '#lib/utils/style.ts';
 	import { tick, type Snippet } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	let {
 		children,
 		side,
 		actions,
-		wide = false
+		wide = false,
+		done = false
 	}: {
 		children: Snippet;
 		// Follows the children on narrow steps and fills the second column of a wide one, next to the children that stay in view while it scrolls
@@ -32,6 +34,8 @@
 		actions?: Snippet;
 		// Steps with scopes or technical details grow the desktop card
 		wide?: boolean;
+		// The step has finished, so side content that only keeps a wide card from shrinking is dropped where the card would not resize anyway
+		done?: boolean;
 	} = $props();
 
 	const isCard = new MediaQuery('(min-width: 640px)');
@@ -41,8 +45,9 @@
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
 	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
-	const sheet = $derived(split && wide && !!side && !keepSignedIn.asking);
-	const columnsWide = $derived(wide && !sheet);
+	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
+	const sheet = $derived(sideOnPhoto && !done);
+	const columnsWide = $derived(wide && !sideOnPhoto);
 
 	let card = $state<HTMLDivElement>();
 	let frame = $state<HTMLDivElement>();
@@ -284,6 +289,7 @@
 			<!-- The second column of a wide step rises onto the photo, so the content panel keeps its width -->
 			{#if sheet}
 				<div
+					out:fade={{ duration: cssMs('--dur-base') }}
 					class="bg-surface shadow-overlay inset-ring-border transition-motion absolute inset-0 m-auto grid h-fit max-h-[calc(100%-64px)] w-[min(560px,100%-64px)] grid-rows-[minmax(0,1fr)] rounded-2xl inset-ring duration-(--dur-slow) ease-(--ease-out) starting:[translate:0_32px] starting:opacity-0"
 				>
 					<!-- The decision stays in the panel, so the side content's spacing before it has nothing to separate here -->
@@ -354,7 +360,7 @@
 					<!-- Every sign-in page asks in its own card, so the question sits here instead of in each page -->
 					{#if keepSignedIn.asking}
 						<StaySignedInStep />
-					{:else if side && !sheet}
+					{:else if side && !sideOnPhoto}
 						<!-- The columns dissolve outside the wide layout, so the phone action panel still sticks to the whole sheet -->
 						<div class={cn('contents', columnsWide && 'lg:flex lg:flex-col')}>
 							{@render children()}

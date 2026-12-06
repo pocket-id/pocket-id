@@ -196,7 +196,7 @@
 	{/if}
 {/snippet}
 
-<SignInWrapper wide={showScopes}>
+<SignInWrapper wide={showScopes} done={view === 'authorized'}>
 	{#if client && (view === 'consent' || view === 'authorized')}
 		<AuthorizeTiles {client} success={view === 'authorized'} error={!!statusFailure} />
 	{:else}
