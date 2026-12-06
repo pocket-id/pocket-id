@@ -167,7 +167,7 @@
 								>
 								{@const name = option.label ?? customFont?.name}
 								<span class="text-caption text-fg-muted w-full truncate" title={name}>{name}</span>
-								{@render check(checked, 'absolute top-3 right-3')}
+								{@render check(checked, 'absolute top-3 end-3')}
 							{/snippet}
 						</RadioGroup.Item>
 					{/each}
@@ -211,7 +211,7 @@
 								style:font-size="{size.value + 6}px">Aa</span
 							>
 							<span class="text-control font-medium">{size.label()}</span>
-							{@render check(checked, 'absolute top-3 right-3')}
+							{@render check(checked, 'absolute top-3 end-3')}
 						{/snippet}
 					</RadioGroup.Item>
 				{/each}
@@ -237,11 +237,11 @@
 					{#snippet children({ checked })}
 						<span
 							aria-hidden="true"
-							class="border-fg size-6 border-t-2 border-l-2"
+							class="border-fg size-6 border-s-2 border-t-2"
 							style:border-top-left-radius="{option.value * 12}px"
 						></span>
 						<span class="text-control font-medium">{option.label()}</span>
-						{@render check(checked, 'absolute top-3 right-3')}
+						{@render check(checked, 'absolute top-3 end-3')}
 					{/snippet}
 				</RadioGroup.Item>
 			{/each}

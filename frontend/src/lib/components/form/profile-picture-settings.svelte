@@ -109,7 +109,7 @@
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
 					disabled={isLoading}
-					class="bg-surface-raised text-fg shadow-thumb inset-ring-border focus-visible:outline-ring ring-surface absolute -right-1 -bottom-1 grid size-8 place-items-center rounded-full ring-2 inset-ring transition-colors duration-(--dur-fast) hover:bg-[linear-gradient(var(--fill-hover),var(--fill-hover))] focus-visible:outline-2 focus-visible:outline-offset-4 disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-[linear-gradient(var(--fill-hover),var(--fill-hover))]"
+					class="bg-surface-raised text-fg shadow-thumb inset-ring-border focus-visible:outline-ring ring-surface absolute -end-1 -bottom-1 grid size-8 place-items-center rounded-full ring-2 inset-ring transition-colors duration-(--dur-fast) hover:bg-[linear-gradient(var(--fill-hover),var(--fill-hover))] focus-visible:outline-2 focus-visible:outline-offset-4 disabled:pointer-events-none disabled:opacity-50 aria-expanded:bg-[linear-gradient(var(--fill-hover),var(--fill-hover))]"
 				>
 					<CameraIcon class="size-4" />
 					<span id={labelId} class="sr-only">{m.profile_picture()}</span>

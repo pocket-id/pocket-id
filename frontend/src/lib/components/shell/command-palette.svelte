@@ -418,7 +418,7 @@
 										]}>{item.context}</span
 									>
 								{/if}
-								{#if item.external}<ArrowUpRight class="ml-auto size-3" />{/if}
+								{#if item.external}<ArrowUpRight class="ms-auto size-3 rtl:-scale-x-100" />{/if}
 							</Command.Item>
 						{/each}
 					</Command.Group>

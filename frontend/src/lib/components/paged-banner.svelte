@@ -73,13 +73,13 @@
 			{/if}
 			{#if items.length > 1}
 				<Button variant="ghost" size="icon-xs" aria-label={m.previous()} onclick={() => step(-1)}>
-					<ChevronLeftIcon />
+					<ChevronLeftIcon class="rtl:-scale-x-100" />
 				</Button>
 				<span class="text-caption text-fg-muted tabular-nums">
 					{m.step_of_total({ count: items.indexOf(current) + 1, total: items.length })}
 				</span>
 				<Button variant="ghost" size="icon-xs" aria-label={m.next()} onclick={() => step(1)}>
-					<ChevronRightIcon />
+					<ChevronRightIcon class="rtl:-scale-x-100" />
 				</Button>
 			{/if}
 		</div>

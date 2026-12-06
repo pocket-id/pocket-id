@@ -320,7 +320,7 @@
 		{/each}
 	</ul>
 	{#if authorizedClients.pagination.currentPage < authorizedClients.pagination.totalPages}
-		<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreOtherApps}>
+		<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreOtherApps}>
 			{m.show_more_apps()}
 		</Button>
 	{/if}
@@ -407,7 +407,7 @@
 						rel="noreferrer"
 					>
 						{m.docs()}
-						<ArrowUpRightIcon />
+						<ArrowUpRightIcon class="rtl:-scale-x-100" />
 					</Button>
 				</div>
 			{:else}
@@ -531,7 +531,7 @@
 				{/each}
 			</ul>
 			{#if hasMoreApps}
-				<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreApps}>
+				<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreApps}>
 					{m.show_more_apps()}
 				</Button>
 			{/if}

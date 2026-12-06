@@ -2,7 +2,7 @@
 	// An option tile of a radio group, shared by every section's pickers
 	// Its selected state matches the field choice cards, so every card select in the app marks the choice the same way
 	export const tileClass =
-		'bg-surface text-fg relative rounded-md text-left shadow-[inset_0_0_0_1px_var(--border)] transition-shadow duration-(--dur-fast) [&:hover:not([data-state=checked])]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-checked:bg-surface-raised data-checked:shadow-[inset_0_0_0_1px_var(--border-selected),var(--elevation-selected)] focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45';
+		'bg-surface text-fg relative rounded-md text-start shadow-[inset_0_0_0_1px_var(--border)] transition-shadow duration-(--dur-fast) [&:hover:not([data-state=checked])]:shadow-[inset_0_0_0_1px_var(--border-strong)] data-checked:bg-surface-raised data-checked:shadow-[inset_0_0_0_1px_var(--border-selected),var(--elevation-selected)] focus-visible:outline-ring focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed disabled:opacity-45';
 </script>
 
 <script lang="ts">

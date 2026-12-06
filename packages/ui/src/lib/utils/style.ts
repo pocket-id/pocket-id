@@ -40,3 +40,8 @@ export type WithoutChild<T> = T extends { child?: any } ? Omit<T, 'child'> : T;
 export type WithoutChildren<T> = T extends { children?: any } ? Omit<T, 'children'> : T;
 export type WithoutChildrenOrChild<T> = WithoutChildren<WithoutChild<T>>;
 export type WithElementRef<T, U extends HTMLElement = HTMLElement> = T & { ref?: U | null };
+
+// bits-ui gives its menus, popovers, tooltips and scroll areas dir="ltr" unless told otherwise, which would lay them out left to right on a right-to-left page
+export function documentDir(): 'ltr' | 'rtl' {
+	return typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? 'rtl' : 'ltr';
+}

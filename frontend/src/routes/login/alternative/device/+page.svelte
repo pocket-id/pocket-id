@@ -245,7 +245,7 @@
 				<p class="text-caption text-fg-muted">{m.device_login_open_this_address()}</p>
 				<button
 					type="button"
-					class="hover:text-fg-muted text-title flex max-w-full items-center gap-2 text-left font-medium transition-colors"
+					class="hover:text-fg-muted text-title flex max-w-full items-center gap-2 text-start font-medium transition-colors"
 					aria-label={m.copy_link()}
 					onclick={() => copy('url')}
 				>

@@ -59,7 +59,7 @@
 			<Popover.Trigger
 				aria-label={m.facet_filter_label({ name: title, value: valueLabel })}
 				data-testid={`${testId}-trigger`}
-				class="hover:bg-fill-hover aria-expanded:bg-fill-selected focus-visible:outline-ring text-control flex h-7 items-center gap-1 rounded-xs pr-1.5 pl-2 whitespace-nowrap transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
+				class="hover:bg-fill-hover aria-expanded:bg-fill-selected focus-visible:outline-ring text-control flex h-7 items-center gap-1 rounded-xs ps-2 pe-1.5 whitespace-nowrap transition-colors duration-(--dur-fast) focus-visible:outline-2 focus-visible:outline-offset-2"
 			>
 				{@render triggerLabel()}
 				<ChevronDownIcon class="text-fg-muted size-3" />

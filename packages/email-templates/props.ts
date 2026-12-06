@@ -10,6 +10,8 @@ export interface SharedProps {
 	appName: string;
 	appURL: string;
 	locale: string;
+	dir: string;
+	align: string;
 	t: Translate;
 }
 
@@ -35,6 +37,8 @@ export const sharedPreviewProps: SharedProps = {
 	appName: 'Pocket ID',
 	appURL: 'https://id.example.com',
 	locale: 'en',
+	dir: 'ltr',
+	align: 'left',
 	t: previewT
 };
 
@@ -43,5 +47,7 @@ export const sharedTemplateProps: SharedProps = {
 	appName: '{{.AppName}}',
 	appURL: '{{.AppURL}}',
 	locale: '{{.Locale}}',
+	dir: '{{.Dir}}',
+	align: '{{.Align}}',
 	t: templateT
 };

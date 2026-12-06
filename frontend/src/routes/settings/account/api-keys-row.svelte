@@ -18,7 +18,7 @@
 		<!-- The chevron glyph carries empty space beside it, so a tighter end padding looks even with the start -->
 		<Button variant="secondary" size="sm" class="pe-2" href="/settings/account/api-keys">
 			{m.manage()}
-			<ChevronRightIcon />
+			<ChevronRightIcon class="rtl:-scale-x-100" />
 		</Button>
 	{/snippet}
 </SettingRow>

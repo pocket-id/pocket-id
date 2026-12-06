@@ -520,7 +520,7 @@
 							class="text-control text-fg focus-visible:outline-ring inline-flex w-fit items-center gap-1 rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
 						>
 							{m.see_the_claims_in_name({ name: appliedPolicy.name })}
-							<ArrowRightIcon class="size-3.5" />
+							<ArrowRightIcon class="size-3.5 rtl:-scale-x-100" />
 						</a>
 					{/if}
 				</div>

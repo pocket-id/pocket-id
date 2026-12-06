@@ -117,7 +117,7 @@
 				{@const dragged = drag?.key === key}
 				<li
 					class={cn(
-						'bg-surface-raised flex h-10 items-center gap-1 rounded-sm pr-1.5',
+						'bg-surface-raised flex h-10 items-center gap-1 rounded-sm pe-1.5',
 						drag &&
 							(!dragged || drag.dropping) &&
 							'transition-transform duration-(--dur-base) ease-(--ease-out)',

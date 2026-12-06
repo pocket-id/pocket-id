@@ -123,7 +123,7 @@
 			<p
 				class="text-control text-fg-muted flex flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere"
 			>
-				<span>@{user.username}</span>
+				<span dir="ltr">@{user.username}</span>
 				{#if user.email}
 					<span class="min-w-0 max-sm:basis-full"
 						><span aria-hidden="true" class="me-2 max-sm:hidden">·</span>{user.email}</span

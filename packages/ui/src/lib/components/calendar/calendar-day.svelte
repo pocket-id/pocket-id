@@ -13,7 +13,7 @@
 	bind:ref
 	class={cn(
 		'flex size-(--cell-size) flex-col items-center justify-center gap-1 rounded-(--cell-radius) p-0 leading-none font-normal whitespace-nowrap select-none',
-		'[&:last-child[data-selected=true]_button]:rounded-r-(--cell-radius)',
+		'[&:last-child[data-selected=true]_button]:rounded-e-(--cell-radius)',
 		'not-data-selected:hover:bg-fill-hover transition-colors duration-(--dur-fast)',
 		'[&[data-today]:not([data-selected])]:bg-fill-muted [&[data-today][data-disabled]]:text-fg-muted [&[data-today]:not([data-selected])]:font-medium',
 		'data-[selected]:bg-primary data-[selected]:text-primary-fg',

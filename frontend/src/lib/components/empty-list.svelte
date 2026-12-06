@@ -30,7 +30,7 @@
 			<Table.Header>
 				<Table.Row>
 					{#each columns as column, i (column)}
-						<Table.Head class={i > 0 ? 'w-[30%] max-sm:hidden' : 'max-sm:rounded-r-sm'}
+						<Table.Head class={i > 0 ? 'w-[30%] max-sm:hidden' : 'max-sm:rounded-e-sm'}
 							>{column}</Table.Head
 						>
 					{/each}

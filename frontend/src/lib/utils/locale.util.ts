@@ -3,6 +3,8 @@ import { setDefaultOptions } from 'date-fns';
 import { z } from 'zod/v4';
 import { validationErrorMap } from './validation-error-util';
 
+const rtlLocales: Locale[] = ['ar'];
+
 export async function setLocale(locale: Locale, reload = true) {
 	await setLocaleForLibraries(locale);
 	setParaglideLocale(locale, { reload });
@@ -10,6 +12,7 @@ export async function setLocale(locale: Locale, reload = true) {
 
 export async function setLocaleForLibraries(locale: Locale = getLocale()) {
 	document.documentElement.lang = locale;
+	document.documentElement.dir = rtlLocales.includes(locale) ? 'rtl' : 'ltr';
 
 	let dateFnsLocale: string = locale;
 	if (dateFnsLocale === 'en') {
