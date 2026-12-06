@@ -216,7 +216,7 @@
 				bind:this={pendingMessage}
 				class={cn(LAYER, 'gap-2.5 pe-4', animate && `transition-[translate] ${MOTION}`)}
 				style:height="{ROW_HEIGHT}px"
-				style:left="{INSET}px"
+				style:inset-inline-start="{INSET}px"
 				style:translate={pendingSettled ? '0' : `0 -${ROW_HEIGHT}px`}
 				inert={!pendingSettled}
 			>
@@ -230,7 +230,7 @@
 				bind:this={statusMessage}
 				class={cn(LAYER, 'gap-2.5 pe-4', animate && `transition-[translate] ${MOTION}`)}
 				style:height="{ROW_HEIGHT}px"
-				style:left="{INSET}px"
+				style:inset-inline-start="{INSET}px"
 				style:translate={statusSettled ? '0' : `0 ${ROW_HEIGHT}px`}
 				inert={!statusSettled}
 			>
@@ -262,7 +262,7 @@
 					!showingActions && 'scale-[0.96] opacity-0'
 				)}
 				style:height="{ROW_HEIGHT}px"
-				style:right="{INSET_BUTTONS}px"
+				style:inset-inline-end="{INSET_BUTTONS}px"
 				inert={!showingActions}
 			>
 				<Button
