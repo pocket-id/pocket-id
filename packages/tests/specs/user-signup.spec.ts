@@ -223,7 +223,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByText('You’ll add a passkey next.')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible();
 
 			await page.getByLabel('First name').fill('Jane');
 			await page.getByLabel('Last name').fill('Smith');
