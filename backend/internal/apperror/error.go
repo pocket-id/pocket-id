@@ -65,6 +65,7 @@ const (
 	CodeUIConfigDisabled                  Code = "ui_config_disabled"
 	CodeOneTimeAccessDisabled             Code = "one_time_access_disabled"
 	CodeDeviceLoginDenied                 Code = "device_login_denied"
+	CodeDeviceLoginDisabled               Code = "device_login_disabled"
 	CodeNoAPIKeyProvided                  Code = "no_api_key_provided"
 	CodeInvalidAPIKeyExpiration           Code = "invalid_api_key_expiration"
 	CodeInvalidAPIKeyScope                Code = "invalid_api_key_scope"

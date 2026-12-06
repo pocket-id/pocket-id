@@ -237,6 +237,10 @@ func DeviceLoginDenied() *Error {
 	return New(CodeDeviceLoginDenied, http.StatusForbidden, "Device login request was denied")
 }
 
+func DeviceLoginDisabled() *Error {
+	return New(CodeDeviceLoginDisabled, http.StatusForbidden, "Sign-in with another device is disabled")
+}
+
 func InvalidAPIKey() *Error {
 	return New(CodeInvalidAPIKey, http.StatusUnauthorized, "API key is invalid")
 }

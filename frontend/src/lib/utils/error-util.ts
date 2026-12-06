@@ -26,6 +26,7 @@ const codeMessages: Record<string, () => string> = {
 	authenticator_not_certified: () => m.authenticator_not_certified(),
 	attestation_unavailable: () => m.passkey_verification_unavailable(),
 	device_login_expired: () => m.device_login_expired(),
+	device_login_disabled: () => m.device_login_disabled(),
 	email_verification_required: () => m.email_verification_required_error(),
 	email_change_not_started: () => m.email_change_not_started(),
 	signup_disabled: () => m.auth_signups_closed(),

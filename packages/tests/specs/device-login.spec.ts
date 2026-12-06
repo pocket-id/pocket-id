@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
+import { setAppConfigValues } from '../utils/app-config.util';
 import { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import passkeyUtil from '../utils/passkey.util';
@@ -90,6 +91,27 @@ test('denies a pending request without passkey reauthentication', async ({ brows
 		expect(reauthenticationCalled).toBe(false);
 	} finally {
 		await waiting.context.close();
+	}
+});
+
+test('hides and refuses device login when an admin turns it off', async ({ browser, page }) => {
+	await setAppConfigValues(page.request, { deviceLoginEnabled: 'false' });
+	const context = await browser.newContext({
+		baseURL: test.info().project.use.baseURL,
+		storageState: signedOutState
+	});
+
+	try {
+		const signedOutPage = await context.newPage();
+		await signedOutPage.goto('/login/alternative');
+		await expect(signedOutPage.getByText('Enter a login code', { exact: true })).toBeVisible();
+		await expect(signedOutPage.getByText('Use another device', { exact: true })).toHaveCount(0);
+
+		const createResponse = await signedOutPage.request.post('/api/device-login/requests');
+		expect(createResponse.status()).toBe(403);
+		expect((await createResponse.json()).code).toBe('device_login_disabled');
+	} finally {
+		await context.close();
 	}
 });
 

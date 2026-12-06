@@ -227,6 +227,7 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 		WebauthnAllowSyncedPasskeys:     "true",
 		WebauthnAuthenticatorAttachment: "any",
 		WebauthnAttestation:             "none",
+		DeviceLoginEnabled:              "true",
 
 		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
 		EmailVerification:                          "disabled",
