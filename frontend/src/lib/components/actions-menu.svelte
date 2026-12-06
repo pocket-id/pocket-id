@@ -1,6 +1,7 @@
 <script lang="ts" generics="T">
 	import { buttonVariants, type ButtonSize, type ButtonVariant } from '@pocket-id/ui/button';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
+	import { cn } from '@pocket-id/ui/utils';
 	import type { AdvancedTableAction } from '#lib/types/advanced-table.type.ts';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
 
@@ -23,7 +24,7 @@
 
 {#if visibleActions.length > 0}
 	<DropdownMenu.Root>
-		<DropdownMenu.Trigger class={buttonVariants({ variant, size })}>
+		<DropdownMenu.Trigger class={cn(buttonVariants({ variant, size }))}>
 			<EllipsisIcon class="size-4" />
 			<span class="sr-only">{label}</span>
 		</DropdownMenu.Trigger>

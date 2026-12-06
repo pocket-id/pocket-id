@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { type VariantProps, tv } from 'tailwind-variants';
+	import { type VariantProps, tv } from 'tailwind-variants/lite';
 
 	const tag =
 		'h-[22px] rounded-xs border border-border px-2 text-micro [&>svg]:size-3! [a]:hover:bg-fill-hover';

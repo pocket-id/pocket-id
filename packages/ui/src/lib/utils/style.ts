@@ -1,9 +1,8 @@
 import { clsx, type ClassValue } from 'clsx';
 import { extendTailwindMerge } from 'tailwind-merge';
-import { defaultConfig } from 'tailwind-variants';
 
 // The type scale defines text-* sizes that tailwind-merge would otherwise read as text colors and drop
-const twMergeConfig = {
+const twMerge = extendTailwindMerge({
 	extend: {
 		classGroups: {
 			'font-size': [
@@ -27,10 +26,7 @@ const twMergeConfig = {
 			]
 		}
 	}
-};
-
-const twMerge = extendTailwindMerge(twMergeConfig);
-defaultConfig.twMergeConfig = twMergeConfig;
+});
 
 export function cn(...inputs: ClassValue[]) {
 	return twMerge(clsx(inputs));

@@ -103,7 +103,7 @@
 <Popover.Root>
 	<Popover.Trigger
 		aria-label={m.columns()}
-		class={buttonVariants({ variant: 'ghost', size: 'sm', class: 'px-2.5 max-sm:hidden' })}
+		class={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'px-2.5 max-sm:hidden')}
 	>
 		<SlidersHorizontalIcon />
 	</Popover.Trigger>

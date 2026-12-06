@@ -12,8 +12,8 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
 	import LanguagesIcon from '~icons/solar/translation-2-bold-duotone';
-	import { formatDistanceToNow } from 'date-fns';
 	import { toast } from 'svelte-sonner';
 	import AccountForm from './account-form.svelte';
 	import ApiKeysRow from './api-keys-row.svelte';
@@ -50,7 +50,7 @@
 							m.email_verification_only_page(),
 							deadline &&
 								m.email_verification_deadline_description({
-									time: formatDistanceToNow(deadline, { addSuffix: true })
+									time: formatRelativeTime(deadline)
 								})
 						]
 							.filter(Boolean)

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatePicker from '#lib/components/form/date-picker.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Sheet from '@pocket-id/ui/sheet';
@@ -113,7 +114,18 @@
 					bind:input={$inputs.description}
 				/>
 				{#if !apiKey}
-					<FormInput label={m.expires_on()} type="date" bind:input={$inputs.expiresAt} />
+					<FormInput label={m.expires_on()} labelFor="api-key-expires-on" input={$inputs.expiresAt}>
+						<DatePicker
+							id="api-key-expires-on"
+							bind:value={
+								() => $inputs.expiresAt.value,
+								(value) => {
+									$inputs.expiresAt.value = value;
+									$inputs.expiresAt.error = null;
+								}
+							}
+						/>
+					</FormInput>
 				{/if}
 				<ApiKeyScopesInput bind:input={$inputs.scopes} {isAdmin} />
 			</form>

@@ -1,5 +1,5 @@
 <script lang="ts" module>
-	import { tv, type VariantProps } from 'tailwind-variants';
+	import { tv, type VariantProps } from 'tailwind-variants/lite';
 
 	export const fieldVariants = tv({
 		base: 'group/field flex w-full',

@@ -3,6 +3,7 @@
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
 	import { Button, buttonVariants } from '@pocket-id/ui/button';
+	import { cn } from '@pocket-id/ui/utils';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { m } from '#lib/paraglide/messages.js';
@@ -15,6 +16,7 @@
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
@@ -23,7 +25,6 @@
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import SearchIcon from '~icons/solar/magnifier-linear';
 	import SortIcon from '~icons/solar/sort-vertical-linear';
-	import { formatDistanceToNow } from 'date-fns';
 	import { flip } from 'svelte/animate';
 	import { quintOut } from 'svelte/easing';
 	import { toast } from 'svelte-sonner';
@@ -355,7 +356,7 @@
 			</InputGroup.Root>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
-					class={buttonVariants({ variant: 'secondary', size: 'icon', class: 'shrink-0' })}
+					class={cn(buttonVariants({ variant: 'secondary', size: 'icon' }), 'shrink-0')}
 					aria-label={m.sort_by()}
 				>
 					<SortIcon />
@@ -488,7 +489,7 @@
 							<span class="text-caption text-fg-muted truncate">
 								{client.lastUsedAt
 									? m.app_used_ago({
-											time: formatDistanceToNow(client.lastUsedAt, { addSuffix: true })
+											time: formatRelativeTime(client.lastUsedAt)
 										})
 									: m.not_signed_in_yet()}
 							</span>

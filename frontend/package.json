@@ -26,7 +26,6 @@
 		"@simplewebauthn/browser": "^13.3.0",
 		"@tailwindcss/vite": "^4.3.0",
 		"axios": "^1.16.1",
-		"date-fns": "^4.2.1",
 		"qrcode": "^1.5.4",
 		"runed": "^0.38.0",
 		"zod": "^4.4.3"
