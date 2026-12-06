@@ -80,7 +80,7 @@ CREATE TABLE user_preferences (
     sign_in_notifications TEXT NOT NULL DEFAULT 'unrecognizedBrowser',
     api_key_expiry_emails BOOLEAN NOT NULL DEFAULT TRUE,
     email_login_codes BOOLEAN NOT NULL DEFAULT TRUE
-);
+, pinned_apps BLOB NOT NULL DEFAULT X'5B5D');
 
 CREATE TABLE "user_authorized_oidc_clients" (
     scope BLOB NOT NULL DEFAULT X'5B5D',

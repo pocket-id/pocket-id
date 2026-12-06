@@ -20,7 +20,7 @@ import (
 const (
 	// baselineMigrationVersion is the version of the migration that creates the whole schema Pocket ID v3 started with
 	// The migrations of earlier versions are not part of this version, so a schema older than the baseline cannot be migrated
-	baselineMigrationVersion = 20261114130000
+	baselineMigrationVersion int64 = 20261114130000
 
 	// migrationFilesTable keeps a copy of the migration files of every Pocket ID version that ran against the database
 	// An older version needs them to roll back the migrations it doesn't know

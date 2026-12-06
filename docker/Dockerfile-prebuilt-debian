@@ -4,7 +4,7 @@
 
 FROM debian:stable-slim@sha256:fbfb4059d2127120aa05b6e6064523d2102552f0cf0026ddf0701c12f1f8f3e0
 
-# TARGETARCH can be "amd64" or "arm64"
+# TARGETARCH can be "amd64", "arm64" or "arm", where TARGETVARIANT is "v7"
 ARG TARGETARCH
 ARG TARGETVARIANT
 

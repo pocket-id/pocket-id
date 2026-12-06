@@ -13,6 +13,7 @@
 	import KeyRoundIcon from '~icons/solar/key-minimalistic-bold-duotone';
 	import RefreshCwIcon from '~icons/solar/refresh-bold-duotone';
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
+	import SmartphoneIcon from '~icons/solar/smartphone-bold-duotone';
 	import { z } from 'zod/v4';
 	import OptionSelect from '#lib/components/form/option-select.svelte';
 
@@ -32,10 +33,11 @@
 		webauthnAuthenticatorAttachment: z.enum(['any', 'platform', 'cross-platform']),
 		webauthnAttestation: z.enum(['none', 'verified', 'l1', 'l2', 'l3']),
 		emailOneTimeAccessAsUnauthenticatedEnabled: z.boolean(),
+		deviceLoginEnabled: z.boolean(),
 		sessionDuration: z
 			.number()
 			.min(1)
-			.max(43200, { message: m.config_session_duration_maximum() })
+			.max(525600, { message: m.config_session_duration_maximum_year() })
 			.refine((minutes) => Number.isInteger(minutes), {
 				message: m.config_session_duration_whole_minutes()
 			})
@@ -182,6 +184,16 @@
 	</SettingsCard>
 
 	<SettingsCard title={m.auth_other_ways_to_sign_in()}>
+		<SettingRow
+			title={m.config_device_login()}
+			description={m.config_device_login_description()}
+			icon={SmartphoneIcon}
+			envOverride={envOverrides.has('deviceLoginEnabled')}
+		>
+			{#snippet control(props)}
+				<Switch {...props} bind:checked={$inputs.deviceLoginEnabled.value} />
+			{/snippet}
+		</SettingRow>
 		<SettingRow
 			title={m.config_user_login_codes()}
 			description={m.config_user_login_codes_description()}

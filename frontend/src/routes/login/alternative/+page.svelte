@@ -22,12 +22,16 @@
 	emailedLoginCode.sentTo = '';
 
 	const methods = [
-		{
-			icon: SmartphoneIcon,
-			title: m.auth_use_another_device(),
-			description: m.auth_use_another_device_description(),
-			href: '/login/alternative/device'
-		},
+		...($appConfigStore.deviceLoginEnabled
+			? [
+					{
+						icon: SmartphoneIcon,
+						title: m.auth_use_another_device(),
+						description: m.auth_use_another_device_description(),
+						href: '/login/alternative/device'
+					}
+				]
+			: []),
 		{
 			icon: KeyboardIcon,
 			title: m.auth_enter_a_login_code(),

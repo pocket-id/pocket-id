@@ -147,6 +147,12 @@ func TestService_NewService(t *testing.T) {
 				value:      "hello",
 				wantDetail: "must be an integer",
 			},
+			{
+				name:       "session duration out of range",
+				envName:    "SESSION_DURATION",
+				value:      "-1",
+				wantDetail: "must be between 1 and 525600 minutes",
+			},
 		}
 
 		for _, test := range tests {

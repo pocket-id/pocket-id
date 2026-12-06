@@ -593,12 +593,12 @@ func TestUpdatePreferencesMergesOntoTheDefaults(t *testing.T) {
 	user, err := userService.CreateUser(t.Context(), appconfig.NewTestConfig(nil), dto.UserCreateDto{Username: "user", FirstName: "User", Email: new("user@example.com")}, auditlogs.Origin{})
 	require.NoError(t, err)
 
-	_, err = userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"emailLoginCodes": false}))
+	_, err = userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"emailLoginCodes": false, "pinnedApps": []string{"app-2", "app-1"}}))
 	require.NoError(t, err)
 	updated, err := userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": model.SignInNotificationsAlways}))
 	require.NoError(t, err)
 
-	want := model.UserPreference{UserID: user.ID, SignInNotifications: model.SignInNotificationsAlways, APIKeyExpiryEmails: true}
+	want := model.UserPreference{UserID: user.ID, SignInNotifications: model.SignInNotificationsAlways, APIKeyExpiryEmails: true, PinnedApps: datatype.StringList{"app-2", "app-1"}}
 	require.Equal(t, want, updated)
 	stored, err := userService.GetPreferences(t.Context(), user.ID)
 	require.NoError(t, err)

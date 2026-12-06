@@ -237,6 +237,10 @@ func DeviceLoginDenied() *Error {
 	return New(CodeDeviceLoginDenied, http.StatusForbidden, "Device login request was denied")
 }
 
+func DeviceLoginDisabled() *Error {
+	return New(CodeDeviceLoginDisabled, http.StatusForbidden, "Sign-in with another device is disabled")
+}
+
 func InvalidAPIKey() *Error {
 	return New(CodeInvalidAPIKey, http.StatusUnauthorized, "API key is invalid")
 }
@@ -307,6 +311,10 @@ func SudoRequired() *Error {
 
 func OpenSignupDisabled() *Error {
 	return New(CodeOpenSignupDisabled, http.StatusForbidden, "Open user signup is not enabled")
+}
+
+func SignupDisabled() *Error {
+	return New(CodeSignupDisabled, http.StatusForbidden, "User signup is disabled")
 }
 
 func ClientIDAlreadyExists() *Error {

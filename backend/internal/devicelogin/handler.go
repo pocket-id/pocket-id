@@ -30,7 +30,12 @@ func newHandler(service *Service, baseURL string, appConfig appconfig.AppConfigR
 }
 
 func (h *handler) createRequest(c *gin.Context) (requestCreateDto, error) {
-	request, deviceToken, err := h.service.Create(c.Request.Context(), c.ClientIP(), c.Request.UserAgent())
+	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return requestCreateDto{}, fmt.Errorf("error loading app configuration: %w", err)
+	}
+
+	request, deviceToken, err := h.service.Create(c.Request.Context(), dbConfig, c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
 		return requestCreateDto{}, err
 	}
@@ -56,10 +61,9 @@ func (h *handler) exchangeRequest(c *gin.Context) error {
 
 	requestID := c.Param("id")
 	deviceToken, _ := c.Cookie(cookie.DeviceLoginTokenCookieName)
-	sessionDuration := dbConfig.SessionDuration.AsDurationMinutes()
 	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
 	remember := cookie.RememberSignIn(c)
-	user, tokens, status, err := h.service.Exchange(c.Request.Context(), requestID, deviceToken, c.ClientIP(), c.Request.UserAgent(), browserToken, sessionDuration, remember)
+	user, tokens, status, err := h.service.Exchange(c.Request.Context(), dbConfig, requestID, deviceToken, c.ClientIP(), c.Request.UserAgent(), browserToken, remember)
 	if err != nil {
 		if c.Request.Context().Err() != nil {
 			// Context canceled = the client stopped the request
@@ -74,7 +78,7 @@ func (h *handler) exchangeRequest(c *gin.Context) error {
 		return nil
 	}
 
-	cookie.AddSignInSessionTokenCookie(c, sessionDuration, remember, tokens.SessionToken)
+	cookie.AddSignInSessionTokenCookie(c, dbConfig.SessionDuration.AsDurationMinutes(), remember, tokens.SessionToken)
 	session.AnnounceBinding(c, tokens.SessionToken)
 	if tokens.KnownBrowserToken != "" {
 		cookie.AddKnownBrowserCookie(c, tokens.KnownBrowserToken, int(auditlogs.KnownBrowserLifetime.Seconds()))
@@ -84,7 +88,12 @@ func (h *handler) exchangeRequest(c *gin.Context) error {
 }
 
 func (h *handler) inspectRequest(c *gin.Context, input verificationDto) (verificationInfoDto, error) {
-	info, err := h.service.Inspect(c.Request.Context(), input.Code)
+	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return verificationInfoDto{}, fmt.Errorf("error loading app configuration: %w", err)
+	}
+
+	info, err := h.service.Inspect(c.Request.Context(), dbConfig, input.Code)
 	if err != nil {
 		return verificationInfoDto{}, err
 	}
@@ -93,6 +102,11 @@ func (h *handler) inspectRequest(c *gin.Context, input verificationDto) (verific
 }
 
 func (h *handler) decideRequest(c *gin.Context, input decisionDto) error {
+	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return fmt.Errorf("error loading app configuration: %w", err)
+	}
+
 	reauthenticationToken, _ := c.Cookie(cookie.ReauthenticationTokenCookieName)
-	return h.service.Decide(c.Request.Context(), input.Code, input.Decision, authz.PrincipalFrom(c).UserID, reauthenticationToken)
+	return h.service.Decide(c.Request.Context(), dbConfig, input.Code, input.Decision, authz.PrincipalFrom(c).UserID, reauthenticationToken)
 }

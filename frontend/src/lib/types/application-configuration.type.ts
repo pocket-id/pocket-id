@@ -8,6 +8,7 @@ export type AppConfig = {
 	allowOwnAccountEdit: boolean;
 	allowUserSignups: 'disabled' | 'withToken' | 'open';
 	emailOneTimeAccessAsUnauthenticatedEnabled: boolean;
+	deviceLoginEnabled: boolean;
 	emailVerification: 'disabled' | 'optional' | 'required';
 	ldapEnabled: boolean;
 	ldapAllowProfilePictureOverride: boolean;

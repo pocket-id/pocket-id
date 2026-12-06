@@ -7,6 +7,7 @@
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { m } from '#lib/paraglide/messages.js';
 	import OIDCService from '#lib/services/oidc-service.ts';
+	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { Paginated } from '#lib/types/list-request.type.ts';
@@ -23,7 +24,6 @@
 	import SearchIcon from '~icons/solar/magnifier-linear';
 	import SortIcon from '~icons/solar/sort-vertical-linear';
 	import { formatDistanceToNow } from 'date-fns';
-	import { PersistedState } from 'runed';
 	import { flip } from 'svelte/animate';
 	import { quintOut } from 'svelte/easing';
 	import { toast } from 'svelte-sonner';
@@ -38,6 +38,7 @@
 	let { data } = $props();
 
 	const oidcService = new OIDCService();
+	const userService = new UserService();
 	const requestOptions = data.appRequestOptions;
 	const otherRequestOptions = data.authorizedClientRequestOptions;
 
@@ -49,8 +50,17 @@
 	let showOtherApps = $state(false);
 	let searchInput = $state<HTMLInputElement | null>(null);
 
-	// Pins live in this browser only, as the IDs of apps with a launch link in the order the user arranged them
-	const pinnedIds = new PersistedState<string[]>('my-apps-pinned', []);
+	// Pins are saved with the account, as the IDs of apps with a launch link in the order the user arranged them
+	let pinnedIds = $state(data.pinnedApps);
+
+	// The pins change right away, and go back to the previous ones when saving fails
+	function savePins(ids: string[], previous = pinnedIds) {
+		pinnedIds = ids;
+		userService.updateCurrentPreferences({ pinnedApps: ids }).catch((e) => {
+			pinnedIds = previous;
+			axiosErrorToast(e);
+		});
+	}
 
 	// Apps the user signed in to that have no launch link, in the shape of the launchable ones
 	const otherApps = $derived(
@@ -58,15 +68,13 @@
 	);
 	// A pin whose app is no longer listed, because access was removed or it lost its launch link, stays stored but hidden
 	const pinnedApps = $derived(
-		pinnedIds.current
+		pinnedIds
 			.map((id) => clients.data.find((client) => client.id === id))
 			.filter((client) => !!client)
 	);
 	// A search hides the pinned row, so only then does the list repeat the pinned apps
 	const listedApps = $derived(
-		searchValue
-			? clients.data
-			: clients.data.filter((client) => !pinnedIds.current.includes(client.id))
+		searchValue ? clients.data : clients.data.filter((client) => !pinnedIds.includes(client.id))
 	);
 	const hasMoreApps = $derived(clients.pagination.currentPage < clients.pagination.totalPages);
 	const noMatches = $derived(
@@ -192,9 +200,11 @@
 	const slide = () => ({ duration: cssMs('--dur-unfold'), easing: quintOut });
 
 	function togglePin(client: AccessibleOidcClient) {
-		pinnedIds.current = pinnedIds.current.includes(client.id)
-			? pinnedIds.current.filter((id) => id !== client.id)
-			: [...pinnedIds.current, client.id];
+		savePins(
+			pinnedIds.includes(client.id)
+				? pinnedIds.filter((id) => id !== client.id)
+				: [...pinnedIds, client.id]
+		);
 	}
 
 	// Dragging a pinned tile reorders the pins live, and a drag that ends outside the tiles or is cancelled restores the order it started with
@@ -204,7 +214,7 @@
 
 	function onPinDragStart(e: DragEvent, client: AccessibleOidcClient) {
 		draggedId = client.id;
-		idsBeforeDrag = pinnedIds.current;
+		idsBeforeDrag = pinnedIds;
 		e.dataTransfer!.effectAllowed = 'move';
 		e.dataTransfer!.setData('text/uri-list', client.launchURL!);
 		// The browser snapshots the tile for the drag image after this handler, so it only turns into a placeholder from the next frame
@@ -229,13 +239,15 @@
 		if (!target || target === draggedId) return;
 
 		// Moving within the full list keeps the hidden pins of unlisted apps in place
-		const ids = pinnedIds.current.filter((id) => id !== draggedId);
-		ids.splice(pinnedIds.current.indexOf(target), 0, draggedId);
-		pinnedIds.current = ids;
+		const ids = pinnedIds.filter((id) => id !== draggedId);
+		ids.splice(pinnedIds.indexOf(target), 0, draggedId);
+		pinnedIds = ids;
 	}
 
 	function onPinDragEnd(e: DragEvent) {
-		if (e.dataTransfer?.dropEffect === 'none') pinnedIds.current = idsBeforeDrag;
+		// Only a drop saves, since the pins already moved while dragging
+		if (e.dataTransfer?.dropEffect === 'none') pinnedIds = idsBeforeDrag;
+		else if (pinnedIds.join() !== idsBeforeDrag.join()) savePins(pinnedIds, idsBeforeDrag);
 		draggedId = null;
 		placeholderId = null;
 	}
@@ -278,7 +290,7 @@
 	{/if}
 	<AppMenu
 		{client}
-		pinned={pinnedIds.current.includes(client.id)}
+		pinned={pinnedIds.includes(client.id)}
 		onTogglePin={client.launchURL ? () => togglePin(client) : undefined}
 		onRevoke={revoke}
 		class="opacity-0 group-focus-within/app:opacity-100 group-hover/app:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
