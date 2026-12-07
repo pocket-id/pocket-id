@@ -5,14 +5,14 @@ import (
 	"golang.org/x/text/language"
 )
 
-// locales are the languages of the UI, as the frontend stores them for users, and must match the locales in frontend/project.inlang/settings.json
-var locales = []string{"ar", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fr", "hu", "it", "ja", "ko", "lv", "nb", "nl", "pl", "pt", "pt-BR", "ru", "sv", "tr", "uk", "vi", "zh-CN", "zh-TW"}
+// Locales are the languages of the UI, as the frontend stores them for users, and must match the locales in frontend/project.inlang/settings.json
+var Locales = []string{"ar", "ca", "cs", "da", "de", "en", "es", "et", "fi", "fr", "hu", "it", "ja", "ko", "lv", "nb", "nl", "pl", "pt", "pt-BR", "ru", "sv", "tr", "uk", "vi", "zh-CN", "zh-TW"}
 
 var matcher = newMatcher()
 
 func newMatcher() language.Matcher {
-	tags := make([]language.Tag, len(locales))
-	for i, locale := range locales {
+	tags := make([]language.Tag, len(Locales))
+	for i, locale := range Locales {
 		tags[i] = language.MustParse(locale)
 	}
 	return language.NewMatcher(tags)
@@ -29,5 +29,5 @@ func Match(preference string) *string {
 	if confidence == language.No {
 		return nil
 	}
-	return &locales[index]
+	return &Locales[index]
 }

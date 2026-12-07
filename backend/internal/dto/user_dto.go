@@ -28,12 +28,14 @@ type UserDto struct {
 
 // UserSummaryDto is a user in a list, without the claims and groups that only loading the user itself returns
 type UserSummaryDto struct {
-	ID          string  `json:"id"`
-	Username    string  `json:"username"`
-	Email       *string `json:"email"`
-	DisplayName string  `json:"displayName"`
-	IsAdmin     bool    `json:"isAdmin"`
-	Disabled    bool    `json:"disabled"`
+	ID            string  `json:"id"`
+	Username      string  `json:"username"`
+	Email         *string `json:"email"`
+	EmailVerified bool    `json:"emailVerified"`
+	DisplayName   string  `json:"displayName"`
+	IsAdmin       bool    `json:"isAdmin"`
+	Disabled      bool    `json:"disabled"`
+	LdapID        *string `json:"ldapId"`
 }
 
 type UserCreateDto struct {
