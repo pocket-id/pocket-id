@@ -7,7 +7,7 @@
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import type {
 		AdvancedTableColumn,
 		CreateAdvancedTableActions
@@ -15,8 +15,8 @@
 	import {
 		builtInClaimMappingPolicyId,
 		type CustomScope,
-		type OidcClaimMappingPolicyMetadataDto
-	} from '#lib/types/oidc-claim-mapping-policy.type.ts';
+		type ClaimMappingPolicyMetadataDto
+	} from '#lib/types/claim-mapping-policy.type.ts';
 	import { openOnCreateParam } from '#lib/utils/create-param-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowRightIcon from '~icons/solar/arrow-right-linear';
@@ -33,8 +33,8 @@
 	import PolicyTags from './policy-tags.svelte';
 	import PolicyTile from './policy-tile.svelte';
 
-	const policyService = new OidcClaimMappingPolicyService();
-	let tableRef = $state<AdvancedTable<OidcClaimMappingPolicyMetadataDto>>();
+	const policyService = new ClaimMappingPolicyService();
+	let tableRef = $state<AdvancedTable<ClaimMappingPolicyMetadataDto>>();
 	let createOpen = $state(false);
 	openOnCreateParam(() => (createOpen = true));
 
@@ -48,7 +48,7 @@
 		scopeSheetOpen = true;
 	}
 
-	const columns: AdvancedTableColumn<OidcClaimMappingPolicyMetadataDto>[] = [
+	const columns: AdvancedTableColumn<ClaimMappingPolicyMetadataDto>[] = [
 		{ label: m.policy(), column: 'name', sortable: true, cell: NameCell },
 		{ label: m.clients(), key: 'clients', cell: ClientsCell },
 		{
@@ -61,7 +61,7 @@
 		}
 	];
 
-	const actions: CreateAdvancedTableActions<OidcClaimMappingPolicyMetadataDto> = (policy) => {
+	const actions: CreateAdvancedTableActions<ClaimMappingPolicyMetadataDto> = (policy) => {
 		const builtIn = policy.id === builtInClaimMappingPolicyId;
 		return [
 			{
@@ -107,7 +107,7 @@
 	<title>{m.claim_mappings()}</title>
 </svelte:head>
 
-{#snippet NameCell({ item }: { item: OidcClaimMappingPolicyMetadataDto })}
+{#snippet NameCell({ item }: { item: ClaimMappingPolicyMetadataDto })}
 	<div class="flex max-w-(--table-id-max) min-w-0 items-center gap-3">
 		<PolicyTile size={24} />
 		<div class="flex min-w-0 flex-col">
@@ -124,7 +124,7 @@
 	</div>
 {/snippet}
 
-{#snippet ClientsCell({ item }: { item: OidcClaimMappingPolicyMetadataDto })}
+{#snippet ClientsCell({ item }: { item: ClaimMappingPolicyMetadataDto })}
 	<span class="flex flex-col">
 		<span class={['tabular-nums', item.clientCount === 0 && 'text-fg-muted']}
 			>{item.clientCount}</span

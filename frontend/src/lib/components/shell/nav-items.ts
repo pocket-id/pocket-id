@@ -81,8 +81,8 @@ export function navGroups({
 					icon: UsersRound
 				},
 				{
-					href: '/settings/admin/oidc-clients',
-					label: m.oidc_clients(),
+					href: '/settings/admin/clients',
+					label: m.clients(),
 					icon: Blocks
 				},
 				...(features?.claimMappings.enabled

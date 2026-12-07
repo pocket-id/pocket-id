@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import DocsLink from '#lib/components/docs-link.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import EmptyList from '#lib/components/empty-list.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
@@ -16,26 +16,26 @@
 		CreateAdvancedTableActions
 	} from '#lib/types/advanced-table.type.ts';
 	import type { ListRequestOptions } from '#lib/types/list-request.type.ts';
-	import type { OidcClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
+	import type { ClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 	import { openOnCreateParam } from '#lib/utils/create-param-util.ts';
 	import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import PlusIcon from '~icons/solar/add-circle-bold';
-	import OidcClientCreateSheet from './oidc-client-create-sheet.svelte';
+	import ClientCreateSheet from './client-create-sheet.svelte';
 	import {
 		copyClientIdAction,
 		deleteClientAction,
 		refreshClientAction,
 		toggleClientDisabledAction,
 		typeLabel
-	} from './oidc-client-actions';
+	} from './client-actions';
 
 	let { data } = $props();
 
 	const oidcService = new OIDCService();
 	const connectDocsUrl = 'https://pocket-id.org/docs/client-examples';
-	let tableRef = $state<AdvancedTable<OidcClientWithAllowedGroups>>();
+	let tableRef = $state<AdvancedTable<ClientWithAllowedGroups>>();
 	let createOpen = $state(false);
 	openOnCreateParam(() => (createOpen = true));
 	let empty = $state(data.empty);
@@ -49,8 +49,8 @@
 
 	const refresh = () => tableRef?.refresh();
 	const registrationVisible = $derived(tableRef?.isColumnVisible('clientType'));
-	const detailHref = (client: OidcClientWithAllowedGroups) =>
-		`/settings/admin/oidc-clients/${encodeClientIdParam(client.id)}`;
+	const detailHref = (client: ClientWithAllowedGroups) =>
+		`/settings/admin/clients/${encodeClientIdParam(client.id)}`;
 
 	const onOffValues = [
 		{ label: m.on(), value: true },
@@ -58,14 +58,14 @@
 	];
 	const onOff = (value: boolean) => (value ? m.on() : m.off());
 
-	function accessLabel(client: OidcClientWithAllowedGroups) {
+	function accessLabel(client: ClientWithAllowedGroups) {
 		const groups = client.allowedUserGroups.length;
 		if (!client.isGroupRestricted) return m.all_users();
 		if (groups === 0) return m.no_groups();
 		return groups === 1 ? m.one_group() : m.group_count({ count: groups });
 	}
 
-	const columns: AdvancedTableColumn<OidcClientWithAllowedGroups>[] = $derived([
+	const columns: AdvancedTableColumn<ClientWithAllowedGroups>[] = $derived([
 		{ label: m.name(), column: 'name', sortable: true, cell: ClientCell },
 		{
 			label: m.who_can_sign_in(),
@@ -101,7 +101,7 @@
 							{ label: m.metadata_document(), value: 'cimd' }
 						]
 					}
-				] satisfies AdvancedTableColumn<OidcClientWithAllowedGroups>[])
+				] satisfies AdvancedTableColumn<ClientWithAllowedGroups>[])
 			: []),
 		{
 			label: m.pkce(),
@@ -134,7 +134,7 @@
 		}
 	]);
 
-	const rowActions: CreateAdvancedTableActions<OidcClientWithAllowedGroups> = (client) => [
+	const rowActions: CreateAdvancedTableActions<ClientWithAllowedGroups> = (client) => [
 		{
 			label: m.open(),
 			primary: true,
@@ -149,12 +149,12 @@
 </script>
 
 <svelte:head>
-	<title>{m.oidc_clients()}</title>
+	<title>{m.clients()}</title>
 </svelte:head>
 
-{#snippet ClientCell({ item }: { item: OidcClientWithAllowedGroups })}
+{#snippet ClientCell({ item }: { item: ClientWithAllowedGroups })}
 	<div class="flex max-w-(--table-id-max) min-w-0 items-center gap-3">
-		<OidcClientAvatar id={item.id} name={item.name} hasLogo={item.hasLogo || item.hasDarkLogo} />
+		<ClientAvatar id={item.id} name={item.name} hasLogo={item.hasLogo || item.hasDarkLogo} />
 		<div class="flex min-w-0 flex-col">
 			<span class="flex min-w-0 items-center gap-2">
 				<a
@@ -184,7 +184,7 @@
 	</div>
 {/snippet}
 
-{#snippet StatusCell({ item }: { item: OidcClientWithAllowedGroups })}
+{#snippet StatusCell({ item }: { item: ClientWithAllowedGroups })}
 	{#if item.disabled}
 		<Badge variant="destructive">{m.disabled()}</Badge>
 	{:else}
@@ -192,7 +192,7 @@
 	{/if}
 {/snippet}
 
-{#snippet AccessCell({ item }: { item: OidcClientWithAllowedGroups })}
+{#snippet AccessCell({ item }: { item: ClientWithAllowedGroups })}
 	{#if !item.isGroupRestricted}
 		{accessLabel(item)}
 	{:else if item.allowedUserGroups.length === 0}
@@ -218,11 +218,11 @@
 	{/if}
 {/snippet}
 
-{#snippet IdCell({ item }: { item: OidcClientWithAllowedGroups })}
+{#snippet IdCell({ item }: { item: ClientWithAllowedGroups })}
 	<span class="text-caption block max-w-60 truncate font-mono" title={item.id}>{item.id}</span>
 {/snippet}
 
-{#snippet LaunchUrlCell({ item }: { item: OidcClientWithAllowedGroups })}
+{#snippet LaunchUrlCell({ item }: { item: ClientWithAllowedGroups })}
 	{#if item.launchURL}
 		<span class="text-caption block max-w-60 truncate font-mono" title={item.launchURL}>
 			{item.launchURL.replace(/^https?:\/\//, '')}
@@ -233,31 +233,31 @@
 {/snippet}
 
 {#snippet headerDescription()}
-	{m.oidc_clients_page_description({ appName: $appConfigStore.appName })}
+	{m.clients_page_description({ appName: $appConfigStore.appName })}
 	<DocsLink href={connectDocsUrl} />
 {/snippet}
 
 <div class="flex flex-col">
-	<PageHeader title={m.oidc_clients()} description={empty ? undefined : headerDescription}>
+	<PageHeader title={m.clients()} description={empty ? undefined : headerDescription}>
 		{#snippet actions()}
 			{#if !empty}
 				<Button onclick={() => (createOpen = true)}>
 					<PlusIcon />
-					{m.add_oidc_client()}
+					{m.add_client()}
 				</Button>
 			{/if}
 		{/snippet}
 	</PageHeader>
 
 	{#if empty}
-		<EmptyList columns={[m.name(), m.who_can_sign_in()]} title={m.add_your_first_oidc_client()}>
+		<EmptyList columns={[m.name(), m.who_can_sign_in()]} title={m.add_your_first_client()}>
 			{#snippet description()}
-				{m.oidc_clients_page_description({ appName: $appConfigStore.appName })}
+				{m.clients_page_description({ appName: $appConfigStore.appName })}
 			{/snippet}
 			{#snippet action()}
 				<Button onclick={() => (createOpen = true)}>
 					<PlusIcon />
-					{m.add_oidc_client()}
+					{m.add_client()}
 				</Button>
 				<Button variant="link" class="gap-1" href={connectDocsUrl} target="_blank" rel="noreferrer">
 					{m.docs()}
@@ -268,7 +268,7 @@
 	{:else}
 		<div class="mt-10">
 			<AdvancedTable
-				id="oidc-client-list"
+				id="client-list"
 				bind:this={tableRef}
 				fetchCallback={fetchClients}
 				defaultSort={{ column: 'name', direction: 'asc' }}
@@ -279,4 +279,4 @@
 	{/if}
 </div>
 
-<OidcClientCreateSheet bind:open={createOpen} />
+<ClientCreateSheet bind:open={createOpen} />

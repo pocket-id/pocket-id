@@ -1,6 +1,6 @@
 <script lang="ts">
 	import Logo from '#lib/components/logo.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import ConnectArrow from '#lib/icons/connect-arrow.svelte';
 	import type { InteractionClient } from '#lib/types/oidc.type.ts';
 	import { untrack } from 'svelte';
@@ -117,7 +117,7 @@
 		<div bind:this={resultTile} class="relative isolate size-14 rounded-md" class:animated>
 			<div class="client" class:faded={result}>
 				{#if client}
-					<OidcClientAvatar
+					<ClientAvatar
 						id={client.id}
 						name={client.name}
 						hasLogo={client.hasLogo || client.hasDarkLogo}

@@ -93,10 +93,10 @@ export const scopeResources: ScopeResource[] = [
 		write: 'groups:write'
 	},
 	{
-		id: 'oidc-clients',
+		id: 'clients',
 		icon: 'blocks',
-		label: m.oidc_clients,
-		description: m.scope_oidc_clients_description,
+		label: m.clients,
+		description: m.scope_clients_description,
 		admin: true,
 		read: 'clients:read',
 		write: 'clients:write'

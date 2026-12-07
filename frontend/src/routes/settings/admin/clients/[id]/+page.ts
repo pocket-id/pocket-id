@@ -1,5 +1,5 @@
 import ApisService from '#lib/services/apis-service.ts';
-import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 import OidcService from '#lib/services/oidc-service.ts';
 import type { OidcDiscoveryConfiguration } from '#lib/types/oidc.type.ts';
 import { decodeClientIdParam } from '#lib/utils/client-id-util.ts';
@@ -7,7 +7,7 @@ import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ fetch, params }) => {
 	const oidcService = new OidcService();
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const id = decodeClientIdParam(params.id);
 
 	// The API grants load with the page, because they decide whether the Access tab's Advanced section starts open

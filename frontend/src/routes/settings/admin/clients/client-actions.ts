@@ -2,7 +2,7 @@ import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 import { m } from '#lib/paraglide/messages.js';
 import OIDCService from '#lib/services/oidc-service.ts';
 import type { AdvancedTableAction } from '#lib/types/advanced-table.type.ts';
-import type { OidcClient } from '#lib/types/oidc.type.ts';
+import type { Client } from '#lib/types/oidc.type.ts';
 import { axiosErrorToast } from '#lib/utils/error-util.ts';
 import EnableIcon from '~icons/solar/check-circle-bold';
 import CopyIcon from '~icons/solar/copy-bold';
@@ -13,9 +13,9 @@ import { toast } from 'svelte-sonner';
 
 const oidcService = new OIDCService();
 
-export const typeLabel = (client: OidcClient) => (client.isPublic ? m.public() : m.confidential());
+export const typeLabel = (client: Client) => (client.isPublic ? m.public() : m.confidential());
 
-export function copyClientIdAction<T extends OidcClient>(): AdvancedTableAction<T> {
+export function copyClientIdAction<T extends Client>(): AdvancedTableAction<T> {
 	return {
 		label: m.copy_client_id(),
 		icon: CopyIcon,
@@ -30,7 +30,7 @@ export function copyClientIdAction<T extends OidcClient>(): AdvancedTableAction<
 	};
 }
 
-export function refreshClientAction<T extends OidcClient>(
+export function refreshClientAction<T extends Client>(
 	client: T,
 	onRefreshed: () => unknown
 ): AdvancedTableAction<T> {
@@ -51,7 +51,7 @@ export function refreshClientAction<T extends OidcClient>(
 	};
 }
 
-export async function setClientDisabled<T extends OidcClient>(
+export async function setClientDisabled<T extends Client>(
 	client: T,
 	disabled: boolean,
 	onDone: (disabled: boolean) => unknown
@@ -67,7 +67,7 @@ export async function setClientDisabled<T extends OidcClient>(
 	}
 }
 
-export function toggleClientDisabledAction<T extends OidcClient>(
+export function toggleClientDisabledAction<T extends Client>(
 	client: T,
 	onDone: (disabled: boolean) => unknown,
 	disableLabel = m.disable_ellipsis()
@@ -85,7 +85,7 @@ export function toggleClientDisabledAction<T extends OidcClient>(
 		onClick: (client) =>
 			openConfirmDialog({
 				title: m.disable_name_question({ name: client.name }),
-				message: m.disable_oidc_client_consequence({ name: client.name }),
+				message: m.disable_client_consequence({ name: client.name }),
 				confirm: {
 					label: m.disable_client(),
 					destructive: true,
@@ -96,7 +96,7 @@ export function toggleClientDisabledAction<T extends OidcClient>(
 	};
 }
 
-export function deleteClientAction<T extends OidcClient>(
+export function deleteClientAction<T extends Client>(
 	onDeleted: () => unknown,
 	label = m.delete_ellipsis()
 ): AdvancedTableAction<T> {
@@ -107,7 +107,7 @@ export function deleteClientAction<T extends OidcClient>(
 		onClick: (client) =>
 			openConfirmDialog({
 				title: m.delete_name_question({ name: client.name }),
-				message: m.delete_oidc_client_consequence({ name: client.name }),
+				message: m.delete_client_consequence({ name: client.name }),
 				confirm: {
 					label: m.delete_client(),
 					destructive: true,

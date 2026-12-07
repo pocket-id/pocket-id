@@ -14,10 +14,10 @@
 		MAPPING_SCOPES,
 		RESERVED_CLAIM_NAMES,
 		USER_FIELDS,
-		type OidcClaimMappingDto,
-		type OidcClaimMappingPolicySourceType,
-		type OidcUserField
-	} from '#lib/types/oidc-claim-mapping-policy.type.ts';
+		type ClaimMappingDto,
+		type ClaimMappingPolicySourceType,
+		type UserField
+	} from '#lib/types/claim-mapping-policy.type.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
 	import { untrack } from 'svelte';
@@ -33,12 +33,12 @@
 	}: {
 		open: boolean;
 		// The claim being edited, or null to add one
-		mapping: OidcClaimMappingDto | null;
+		mapping: ClaimMappingDto | null;
 		// The policy's other claims, which a new or renamed claim must not collide with
-		others: OidcClaimMappingDto[];
+		others: ClaimMappingDto[];
 		// The keys of the custom scopes, which a claim can be released with next to the built-in ones
 		customScopes: string[];
-		onSave: (mapping: OidcClaimMappingDto) => void;
+		onSave: (mapping: ClaimMappingDto) => void;
 		onRemove: () => void;
 	} = $props();
 
@@ -52,8 +52,8 @@
 	const customClaimService = new CustomClaimService();
 
 	let claim = $state({ value: '', error: null as string | null });
-	let sourceType = $state<OidcClaimMappingPolicySourceType>('user_field');
-	let userField = $state<OidcUserField>('email');
+	let sourceType = $state<ClaimMappingPolicySourceType>('user_field');
+	let userField = $state<UserField>('email');
 	let customKey = $state({ value: '', error: null as string | null });
 	let allCustom = $state(false);
 	let staticValue = $state({ value: '', error: null as string | null });
@@ -79,7 +79,7 @@
 			const wildcard = base.sourceType === 'custom_claim' && base.sourceValue === '*';
 			claim = { value: wildcard ? '' : base.claimName, error: null };
 			sourceType = base.sourceType;
-			userField = base.sourceType === 'user_field' ? (base.sourceValue as OidcUserField) : 'email';
+			userField = base.sourceType === 'user_field' ? (base.sourceValue as UserField) : 'email';
 			customKey = {
 				value: base.sourceType === 'custom_claim' && !wildcard ? base.sourceValue : '',
 				error: null

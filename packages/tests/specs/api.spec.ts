@@ -128,7 +128,7 @@ test('Delete an API from the details page', async ({ page }) => {
 
 test('Grant a client user-delegated and client access to API permissions', async ({ page }) => {
 	// Nextcloud has no API access granted by default
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 
 	// Open the Access tab, whose Advanced section lists no API yet, and add the Orders API
 	await page.getByRole('tab', { name: 'Access', exact: true }).click();
@@ -207,7 +207,7 @@ test('Grant a client access from the API details page', async ({ page }) => {
 
 	// The same grant shows up on the client's side of the relation
 	// A granted API keeps the Access tab's Advanced section open
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('tab', { name: 'Access', exact: true }).click();
 	await expect(page.getByRole('listitem').filter({ hasText: apis.orders.name })).toContainText(
 		'On behalf of people: 1 of 2'

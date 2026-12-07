@@ -2,7 +2,7 @@
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
@@ -19,7 +19,7 @@
 	import UserGroupService from '#lib/services/user-group-service.ts';
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
+	import type { ClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
 	import type { User } from '#lib/types/user.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
@@ -94,7 +94,7 @@
 
 	async function setClients(clientIds: string[]) {
 		group.allowedClients = (
-			await userGroupService.updateAllowedOidcClients(group.id, clientIds)
+			await userGroupService.updateAllowedClients(group.id, clientIds)
 		).allowedClients;
 	}
 
@@ -179,8 +179,8 @@
 	<UserStatus {user} />
 {/snippet}
 
-{#snippet ClientRow(client: OidcClientWithAllowedGroups)}
-	<OidcClientAvatar
+{#snippet ClientRow(client: ClientWithAllowedGroups)}
+	<ClientAvatar
 		id={client.id}
 		name={client.name}
 		hasLogo={client.hasLogo || client.hasDarkLogo}
@@ -203,7 +203,7 @@
 		]}
 	>
 		{#snippet identity()}
-			<OidcClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={40} />
+			<ClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={40} />
 		{/snippet}
 		{#snippet tags()}
 			<span>{memberCountLabel}</span>
@@ -399,7 +399,7 @@
 				<ul class="border-t">
 					{#each group.allowedClients as client (client.id)}
 						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
-							<OidcClientAvatar
+							<ClientAvatar
 								id={client.id}
 								name={client.name}
 								hasLogo={client.hasLogo || client.hasDarkLogo}
@@ -407,7 +407,7 @@
 							/>
 							<span class="flex min-w-0 flex-1 flex-col">
 								<a
-									href="/settings/admin/oidc-clients/{encodeClientIdParam(client.id)}"
+									href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
 									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
 									>{client.name}</a
 								>

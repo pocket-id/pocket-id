@@ -7,9 +7,9 @@
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import OidcService from '#lib/services/oidc-service.ts';
-	import type { OidcClient } from '#lib/types/oidc.type.ts';
+	import type { Client } from '#lib/types/oidc.type.ts';
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import BracesIcon from '~icons/solar/code-bold-duotone';
@@ -22,11 +22,11 @@
 		client
 	}: {
 		open: boolean;
-		client: OidcClient;
+		client: Client;
 	} = $props();
 
 	const oidcService = new OidcService();
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 
 	// Claims holding a Unix timestamp, which are shown with a readable date next to them
 	const TIMESTAMP_CLAIMS = new Set(['exp', 'iat', 'nbf', 'auth_time', 'updated_at']);

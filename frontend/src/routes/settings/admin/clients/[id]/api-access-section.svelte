@@ -7,7 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import ApisService from '#lib/services/apis-service.ts';
 	import type { Api, ApiClientGrant, ClientApiGrant } from '#lib/types/api.type.ts';
-	import type { OidcClient } from '#lib/types/oidc.type.ts';
+	import type { Client } from '#lib/types/oidc.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
 	import PencilIcon from '~icons/solar/pen-bold';
@@ -19,7 +19,7 @@
 		client,
 		grants = $bindable()
 	}: {
-		client: OidcClient;
+		client: Client;
 		grants: ClientApiGrant[];
 	} = $props();
 

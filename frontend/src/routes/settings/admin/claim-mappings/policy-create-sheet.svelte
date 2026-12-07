@@ -6,11 +6,11 @@
 	import * as Select from '@pocket-id/ui/select';
 	import * as Sheet from '@pocket-id/ui/sheet';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import {
 		builtInClaimMappingPolicyId,
-		type OidcClaimMappingPolicyMetadataDto
-	} from '#lib/types/oidc-claim-mapping-policy.type.ts';
+		type ClaimMappingPolicyMetadataDto
+	} from '#lib/types/claim-mapping-policy.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
@@ -21,11 +21,11 @@
 
 	let { open = $bindable() }: { open: boolean } = $props();
 
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const formId = $props.id();
 
 	let isLoading = $state(false);
-	let policies = $state<OidcClaimMappingPolicyMetadataDto[]>([]);
+	let policies = $state<ClaimMappingPolicyMetadataDto[]>([]);
 	// A copy of the built-in policy by default, so a new policy starts from what Pocket ID has always sent
 	let from = $state(builtInClaimMappingPolicyId);
 

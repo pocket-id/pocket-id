@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import ListPagination from '#lib/components/list-pagination.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import AdvancedTableColumnSelection from '#lib/components/table/advanced-table-column-selection.svelte';
 	import * as Avatar from '@pocket-id/ui/avatar';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -355,7 +355,7 @@
 										{#if log.actorType === 'user'}
 											{@render userAvatar(log.actorID, log.actorName)}
 										{:else if log.actorType === 'client'}
-											<OidcClientAvatar id={log.actorID} name={log.actorName} hasLogo size={20} />
+											<ClientAvatar id={log.actorID} name={log.actorName} hasLogo size={20} />
 										{:else if ActorIcon}
 											<span
 												class="bg-fill-muted text-fg-muted inset-ring-border inline-grid size-5 shrink-0 place-items-center rounded-[5px] inset-ring"
@@ -374,7 +374,7 @@
 										{#if subject}
 											{@render userAvatar(log.userID, log.username ?? subject)}
 										{:else if client}
-											<OidcClientAvatar
+											<ClientAvatar
 												id={log.data.clientID ?? ''}
 												name={client}
 												hasLogo={Boolean(log.data.clientID)}

@@ -1,5 +1,5 @@
 import type { CustomClaim } from './custom-claim.type';
-import type { OidcClientMetaData } from './oidc.type';
+import type { ClientMetaData } from './oidc.type';
 import type { User } from './user.type';
 
 export type UserGroup = {
@@ -11,7 +11,7 @@ export type UserGroup = {
 	customClaims: CustomClaim[];
 	ldapId?: string;
 	users: User[];
-	allowedClients: OidcClientMetaData[];
+	allowedClients: ClientMetaData[];
 };
 
 export type UserGroupMinimal = Omit<UserGroup, 'notes' | 'users' | 'allowedClients'> & {

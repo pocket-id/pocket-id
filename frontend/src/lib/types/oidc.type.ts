@@ -1,19 +1,19 @@
 import type { Jwk } from '#lib/utils/jwk-util.ts';
 import type { UserGroup, UserGroupMinimal } from './user-group.type';
 
-export type OidcClientType = 'standard' | 'cimd';
+export type ClientType = 'standard' | 'cimd';
 
-export type OidcClientMetaData = {
+export type ClientMetaData = {
 	id: string;
 	name: string;
 	hasLogo: boolean;
 	hasDarkLogo: boolean;
 	requiresReauthentication: boolean;
 	launchURL?: string;
-	clientType: OidcClientType;
+	clientType: ClientType;
 };
 
-export type OidcClientFederatedIdentity = {
+export type ClientFederatedIdentity = {
 	issuer: string;
 	subject?: string;
 	audience?: string;
@@ -22,7 +22,7 @@ export type OidcClientFederatedIdentity = {
 	replayProtection: boolean;
 };
 
-export type OidcClientSecret = {
+export type ClientSecret = {
 	id: string;
 	// The first characters of the secret, empty for secrets created before Pocket ID supported multiple secrets
 	prefix: string;
@@ -32,13 +32,13 @@ export type OidcClientSecret = {
 };
 
 // The clear-text value of a secret is only returned when it is created and cannot be retrieved afterwards
-export type OidcClientSecretCreated = OidcClientSecret & {
+export type ClientSecretCreated = ClientSecret & {
 	secret: string;
 };
 
-export type OidcClientCredentials = {
-	federatedIdentities: OidcClientFederatedIdentity[];
-	secrets: OidcClientSecret[];
+export type ClientCredentials = {
+	federatedIdentities: ClientFederatedIdentity[];
+	secrets: ClientSecret[];
 };
 
 export type OidcDiscoveryConfiguration = {
@@ -50,7 +50,7 @@ export type OidcDiscoveryConfiguration = {
 	jwks_uri: string;
 };
 
-export type OidcClient = OidcClientMetaData & {
+export type Client = ClientMetaData & {
 	notes: string;
 	callbackURLs: string[];
 	logoutCallbackURLs: string[];
@@ -61,7 +61,7 @@ export type OidcClient = OidcClientMetaData & {
 	requiresPushedAuthorizationRequests: boolean;
 	skipConsent: boolean;
 	deviceCodeEnabled: boolean;
-	credentials?: OidcClientCredentials;
+	credentials?: ClientCredentials;
 	launchURL?: string;
 	isGroupRestricted: boolean;
 	pkceSupported: boolean;
@@ -71,46 +71,46 @@ export type OidcClient = OidcClientMetaData & {
 	disabled: boolean;
 };
 
-export type OidcClientCreated = OidcClient & {
-	createdSecret?: OidcClientSecretCreated;
+export type ClientCreated = Client & {
+	createdSecret?: ClientSecretCreated;
 };
 
-export type OidcClientTokenLifetimes = Pick<
-	OidcClient,
+export type ClientTokenLifetimes = Pick<
+	Client,
 	'accessTokenDurationMinutes' | 'refreshTokenDurationMinutes'
 >;
 
-export type OidcClientWithAllowedUserGroups = OidcClient & {
+export type ClientWithAllowedUserGroups = Client & {
 	allowedUserGroups: UserGroup[];
 };
 
-export type OidcClientWithAllowedGroups = OidcClient & {
+export type ClientWithAllowedGroups = Client & {
 	allowedUserGroups: UserGroupMinimal[];
 };
 
-export type OidcClientUpdate = Omit<
-	OidcClient,
+export type ClientUpdate = Omit<
+	Client,
 	'id' | 'logoURL' | 'hasLogo' | 'hasDarkLogo' | 'pkceSupported' | 'clientType' | 'credentials'
 > & {
 	// Secrets are managed through their own endpoints, so requests only carry the federated identities
-	credentials?: Pick<OidcClientCredentials, 'federatedIdentities'>;
+	credentials?: Pick<ClientCredentials, 'federatedIdentities'>;
 };
-export type OidcClientCreate = OidcClientUpdate & {
+export type ClientCreate = ClientUpdate & {
 	id?: string;
 };
-export type OidcClientUpdateWithLogo = OidcClientUpdate & {
+export type ClientUpdateWithLogo = ClientUpdate & {
 	logo: File | null | undefined;
 	darkLogo: File | null | undefined;
 };
 
-export type OidcClientCreateWithLogo = OidcClientCreate & {
+export type ClientCreateWithLogo = ClientCreate & {
 	logo?: File | null;
 	logoUrl?: string;
 	darkLogo?: File | null;
 	darkLogoUrl?: string;
 };
 
-export type OidcClientLogoPreset = {
+export type ClientLogoPreset = {
 	name: string;
 	reference: string;
 	logoUrl: string;
@@ -129,16 +129,16 @@ export type OidcDeviceCodeInfo = {
 	scopeInfo: InteractionScopeInfo[];
 	api?: RequestedApi;
 	reauthenticationRequired: boolean;
-	client: OidcClientMetaData;
+	client: ClientMetaData;
 };
 
-export type AccessibleOidcClient = OidcClientMetaData & {
+export type AccessibleClient = ClientMetaData & {
 	lastUsedAt: Date | null;
 };
 
-export type AuthorizedOidcClient = {
+export type AuthorizedClient = {
 	scope: string;
-	client: OidcClientMetaData;
+	client: ClientMetaData;
 	lastUsedAt: Date;
 };
 
@@ -159,7 +159,7 @@ export type RequestedApi = {
 };
 
 export type InteractionClient = Pick<
-	OidcClientMetaData,
+	ClientMetaData,
 	'id' | 'name' | 'hasLogo' | 'hasDarkLogo' | 'clientType'
 >;
 

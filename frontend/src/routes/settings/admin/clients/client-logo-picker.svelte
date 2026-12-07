@@ -1,13 +1,13 @@
 <script lang="ts">
 	import FormattedMessage from '#lib/components/formatted-message.svelte';
-	import { monogram } from '#lib/components/oidc-client-avatar.svelte';
+	import { monogram } from '#lib/components/client-avatar.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Command from '@pocket-id/ui/command';
 	import * as Popover from '@pocket-id/ui/popover';
 	import { m } from '#lib/paraglide/messages.js';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import type { AppConfig } from '#lib/types/application-configuration.type.ts';
-	import type { OidcClientLogoPreset } from '#lib/types/oidc.type.ts';
+	import type { ClientLogoPreset } from '#lib/types/oidc.type.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
@@ -34,7 +34,7 @@
 		darkLogoDataURL: string | null;
 		iconLibrary: AppConfig['iconLibrary'];
 		onLogoChange: (input: File | string, light: boolean) => void;
-		onPresetSelect: (preset: OidcClientLogoPreset) => void;
+		onPresetSelect: (preset: ClientLogoPreset) => void;
 		onReset: () => void;
 	} = $props();
 
@@ -52,7 +52,7 @@
 	let lightFileInput = $state<HTMLInputElement | null>(null);
 	let darkFileInput = $state<HTMLInputElement | null>(null);
 	let search = $state('');
-	let presets = $state<OidcClientLogoPreset[]>([]);
+	let presets = $state<ClientLogoPreset[]>([]);
 	// The search the shown presets answer, so an empty result keeps its message while the next search loads instead of collapsing the popover
 	let presetsQuery = $state<string | null>(null);
 	let errorMessage = $state<string | null>(null);
@@ -166,7 +166,7 @@
 		resetSearch();
 	}
 
-	function selectPreset(preset: OidcClientLogoPreset) {
+	function selectPreset(preset: ClientLogoPreset) {
 		open = false;
 		onPresetSelect(preset);
 	}
@@ -198,7 +198,7 @@
 
 <!-- The file inputs live outside the popover so a picked file is still handled after it closes -->
 <input
-	id="oidc-client-logo-light"
+	id="client-logo-light"
 	bind:this={lightFileInput}
 	type="file"
 	accept="image/*"
@@ -206,7 +206,7 @@
 	onchange={(e) => onFileChange(e, true)}
 />
 <input
-	id="oidc-client-logo-dark"
+	id="client-logo-dark"
 	bind:this={darkFileInput}
 	type="file"
 	accept="image/*"
@@ -292,9 +292,9 @@
 	</div>
 {/snippet}
 
-<div role="group" aria-labelledby="oidc-client-logo-label" class="flex flex-col gap-1.5">
-	<span id="oidc-client-logo-label" class="text-control font-semibold">{m.logo()}</span>
-	<p class="text-caption text-fg-muted">{m.oidc_client_logo_spec()}</p>
+<div role="group" aria-labelledby="client-logo-label" class="flex flex-col gap-1.5">
+	<span id="client-logo-label" class="text-control font-semibold">{m.logo()}</span>
+	<p class="text-caption text-fg-muted">{m.client_logo_spec()}</p>
 	<div class="mt-1 flex flex-wrap items-start gap-x-4 gap-y-3">
 		<div class="flex gap-2">
 			{@render well(effectiveLightLogoURL, true)}

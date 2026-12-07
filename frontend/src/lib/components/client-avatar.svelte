@@ -21,7 +21,7 @@
 
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
-	import { cachedOidcClientLogo } from '#lib/utils/cached-asset-util.ts';
+	import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import { mode } from 'mode-watcher';
 
@@ -37,7 +37,7 @@
 		size?: keyof typeof sizeClasses;
 	} = $props();
 
-	const src = $derived(cachedOidcClientLogo.getUrl(id, mode.current === 'light'));
+	const src = $derived(cachedClientLogo.getUrl(id, mode.current === 'light'));
 	const letters = $derived(monogram(name));
 
 	// A broken logo falls back to the monogram until the logo URL changes

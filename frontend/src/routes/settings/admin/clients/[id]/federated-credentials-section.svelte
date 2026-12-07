@@ -3,7 +3,7 @@
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
-	import type { OidcClient, OidcClientFederatedIdentity } from '#lib/types/oidc.type.ts';
+	import type { Client, ClientFederatedIdentity } from '#lib/types/oidc.type.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import LockIcon from '~icons/solar/lock-bold-duotone';
@@ -15,8 +15,8 @@
 		client,
 		callback
 	}: {
-		client: OidcClient;
-		callback: (federatedIdentities: OidcClientFederatedIdentity[]) => Promise<void>;
+		client: Client;
+		callback: (federatedIdentities: ClientFederatedIdentity[]) => Promise<void>;
 	} = $props();
 
 	const isCIMDClient = client.clientType === 'cimd';
@@ -71,7 +71,7 @@
 <SettingsCard title={m.federated_client_credentials()}>
 	{#snippet description()}
 		{m.federated_credentials_section_description({ name: client.name })}
-		<DocsLink href="https://pocket-id.org/docs/guides/oidc-client-authentication" />
+		<DocsLink href="https://pocket-id.org/docs/guides/client-authentication" />
 	{/snippet}
 	{#snippet action()}
 		{#if !isCIMDClient && $inputs.federatedIdentities.value.length > 0}

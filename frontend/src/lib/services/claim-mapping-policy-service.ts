@@ -1,40 +1,40 @@
 import type { ListRequestOptions, Paginated } from '#lib/types/list-request.type.ts';
-import type { OidcClientMetaData } from '#lib/types/oidc.type.ts';
+import type { ClientMetaData } from '#lib/types/oidc.type.ts';
 import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 import type {
 	CustomScope,
 	CustomScopeInput,
-	OidcClaimMappingDto,
-	OidcClaimMappingPolicy,
-	OidcClaimMappingPolicyInput,
-	OidcClaimMappingPolicyMetadataDto,
-	OidcClaimMappingsPreview
-} from '#lib/types/oidc-claim-mapping-policy.type.ts';
+	ClaimMappingDto,
+	ClaimMappingPolicy,
+	ClaimMappingPolicyInput,
+	ClaimMappingPolicyMetadataDto,
+	ClaimMappingsPreview
+} from '#lib/types/claim-mapping-policy.type.ts';
 import APIService from './api-service';
 import { pathSegment } from '#lib/utils/path-segment-util.ts';
 
-class OidcClaimMappingPolicyService extends APIService {
+class ClaimMappingPolicyService extends APIService {
 	listClaimMappingPolicies = async (options?: ListRequestOptions, signal?: AbortSignal) => {
 		const res = await this.api.get('/admin/claim-mapping-policies', {
 			params: options,
 			signal
 		});
-		return res.data as Paginated<OidcClaimMappingPolicyMetadataDto>;
+		return res.data as Paginated<ClaimMappingPolicyMetadataDto>;
 	};
 
 	getClaimMappingPolicy = async (id: string) => {
 		const res = await this.api.get(`/admin/claim-mapping-policies/${pathSegment(id)}`);
-		return res.data as OidcClaimMappingPolicy;
+		return res.data as ClaimMappingPolicy;
 	};
 
-	createClaimMappingPolicy = async (policy: OidcClaimMappingPolicyInput) => {
+	createClaimMappingPolicy = async (policy: ClaimMappingPolicyInput) => {
 		const res = await this.api.post('/admin/claim-mapping-policies', policy);
-		return res.data as OidcClaimMappingPolicyInput & { id: string };
+		return res.data as ClaimMappingPolicyInput & { id: string };
 	};
 
-	updateClaimMappingPolicy = async (id: string, policy: Partial<OidcClaimMappingPolicyInput>) => {
+	updateClaimMappingPolicy = async (id: string, policy: Partial<ClaimMappingPolicyInput>) => {
 		const res = await this.api.patch(`/admin/claim-mapping-policies/${pathSegment(id)}`, policy);
-		return res.data as OidcClaimMappingPolicyInput & { id: string };
+		return res.data as ClaimMappingPolicyInput & { id: string };
 	};
 
 	deleteClaimMappingPolicy = async (id: string) => {
@@ -44,7 +44,7 @@ class OidcClaimMappingPolicyService extends APIService {
 	previewClaimMappings = async (
 		userId: string,
 		scopes: string[],
-		claimMappings: OidcClaimMappingDto[],
+		claimMappings: ClaimMappingDto[],
 		signal?: AbortSignal
 	) => {
 		const res = await this.api.post(
@@ -52,14 +52,14 @@ class OidcClaimMappingPolicyService extends APIService {
 			{ userId, scopes, claimMappings },
 			{ signal }
 		);
-		return res.data as OidcClaimMappingsPreview;
+		return res.data as ClaimMappingsPreview;
 	};
 
 	listClients = async (id: string, options?: ListRequestOptions) => {
 		const res = await this.api.get(`/admin/claim-mapping-policies/${pathSegment(id)}/clients`, {
 			params: options
 		});
-		return res.data as Paginated<OidcClientMetaData>;
+		return res.data as Paginated<ClientMetaData>;
 	};
 
 	listAssignableClients = async (
@@ -71,7 +71,7 @@ class OidcClaimMappingPolicyService extends APIService {
 			`/admin/claim-mapping-policies/${pathSegment(id)}/assignable-clients`,
 			{ params: options, signal }
 		);
-		return res.data as Paginated<OidcClientMetaData>;
+		return res.data as Paginated<ClientMetaData>;
 	};
 
 	assignClient = async (id: string, clientId: string) => {
@@ -111,4 +111,4 @@ class OidcClaimMappingPolicyService extends APIService {
 	};
 }
 
-export default OidcClaimMappingPolicyService;
+export default ClaimMappingPolicyService;

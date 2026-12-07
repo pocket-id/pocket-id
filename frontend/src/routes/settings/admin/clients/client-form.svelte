@@ -9,15 +9,11 @@
 	import { Switch } from '@pocket-id/ui/switch';
 	import { Textarea } from '@pocket-id/ui/textarea';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClaimMappingPolicyMetadataDto } from '#lib/types/oidc-claim-mapping-policy.type.ts';
-	import type {
-		OidcClient,
-		OidcClientCreateWithLogo,
-		OidcClientLogoPreset
-	} from '#lib/types/oidc.type.ts';
-	import { cachedOidcClientLogo } from '#lib/utils/cached-asset-util.ts';
+	import type { ClaimMappingPolicyMetadataDto } from '#lib/types/claim-mapping-policy.type.ts';
+	import type { Client, ClientCreateWithLogo, ClientLogoPreset } from '#lib/types/oidc.type.ts';
+	import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
@@ -30,18 +26,18 @@
 	import { claimsCount, policyHref } from '../claim-mappings/claim-mapping-util';
 	import ChangedMarker from './changed-marker.svelte';
 	import ClientTypeTiles from './client-type-tiles.svelte';
-	import OidcCallbackUrlInput from './oidc-callback-url-input.svelte';
-	import OidcClientLogoPicker from './oidc-client-logo-picker.svelte';
+	import CallbackUrlInput from './callback-url-input.svelte';
+	import ClientLogoPicker from './client-logo-picker.svelte';
 
 	let {
 		callback,
 		existingClient,
 		claimMappingPolicies
 	}: {
-		existingClient: OidcClient;
+		existingClient: Client;
 		// Left out while the claim mappings feature is off, which hides the Claims section
-		claimMappingPolicies?: OidcClaimMappingPolicyMetadataDto[];
-		callback: (client: Partial<OidcClientCreateWithLogo>) => Promise<void>;
+		claimMappingPolicies?: ClaimMappingPolicyMetadataDto[];
+		callback: (client: Partial<ClientCreateWithLogo>) => Promise<void>;
 	} = $props();
 
 	// What a new client starts with; anything else counts as changed and keeps Advanced open
@@ -51,11 +47,9 @@
 	let logo = $state<File | null | undefined>();
 	let darkLogo = $state<File | null | undefined>();
 	// What discarding restores the previews to; moves forward whenever a logo is saved
-	let savedLogoDataURL = existingClient.hasLogo
-		? cachedOidcClientLogo.getUrl(existingClient.id)
-		: null;
+	let savedLogoDataURL = existingClient.hasLogo ? cachedClientLogo.getUrl(existingClient.id) : null;
 	let savedDarkLogoDataURL = existingClient.hasDarkLogo
-		? cachedOidcClientLogo.getUrl(existingClient.id, false)
+		? cachedClientLogo.getUrl(existingClient.id, false)
 		: null;
 	let logoDataURL: string | null = $state(savedLogoDataURL);
 	let darkLogoDataURL: string | null = $state(savedDarkLogoDataURL);
@@ -123,7 +117,7 @@
 		claims: !!$inputs.claimMappingPolicyId.value
 	});
 	const changedCount = $derived(Object.values(changed).filter(Boolean).length);
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const defaultPolicy = claimMappingPolicies?.find((p) => p.isDefault);
 	let policyResults = $state(claimMappingPolicies ?? []);
 	// Every policy loaded so far, so the selected one keeps its label when a search no longer returns it
@@ -180,10 +174,10 @@
 		const hasLogo = logo != null || !!$inputs.logoUrl?.value;
 		const hasDarkLogo = darkLogo != null || !!$inputs.darkLogoUrl?.value;
 		if (hasLogo) {
-			logoDataURL = cachedOidcClientLogo.getUrl(existingClient.id);
+			logoDataURL = cachedClientLogo.getUrl(existingClient.id);
 		}
 		if (hasDarkLogo) {
-			darkLogoDataURL = cachedOidcClientLogo.getUrl(existingClient.id, false);
+			darkLogoDataURL = cachedClientLogo.getUrl(existingClient.id, false);
 		}
 		savedLogoDataURL = logoDataURL;
 		savedDarkLogoDataURL = darkLogoDataURL;
@@ -238,7 +232,7 @@
 	}
 
 	// A preset fills both variants, and clears the dark logo when the icon has no dark variant so a stale one isn't kept
-	function selectPreset(preset: OidcClientLogoPreset) {
+	function selectPreset(preset: ClientLogoPreset) {
 		onLogoChange(preset.logoUrl, true);
 		if (preset.darkLogoUrl) {
 			onLogoChange(preset.darkLogoUrl, false);
@@ -295,7 +289,7 @@
 <form onsubmit={preventDefault(onSubmit)} class="flex flex-col gap-4">
 	<SettingsCard title={m.application()}>
 		<div class="@container flex flex-col gap-6 py-4">
-			<OidcClientLogoPicker
+			<ClientLogoPicker
 				clientName={$inputs.name.value}
 				{logoDataURL}
 				{darkLogoDataURL}
@@ -333,7 +327,7 @@
 
 	<SettingsCard title={m.redirects()}>
 		<div class="py-4">
-			<OidcCallbackUrlInput
+			<CallbackUrlInput
 				label={m.callback_urls()}
 				description={callbackUrlDescription}
 				placeholder="https://app.example.com/auth/callback"
@@ -390,10 +384,10 @@
 		</div>
 	</SettingsCard>
 
-	<AdvancedDisclosure summary={m.oidc_client_advanced_summary()} {changedCount}>
+	<AdvancedDisclosure summary={m.client_advanced_summary()} {changedCount}>
 		<SettingsCard title={m.sign_out_section()}>
 			<div class="flex flex-col gap-6 py-4">
-				<OidcCallbackUrlInput
+				<CallbackUrlInput
 					label={m.logout_callback_urls()}
 					description={callbackUrlDescription}
 					placeholder="https://app.example.com/logout"

@@ -1,6 +1,6 @@
 <script lang="ts">
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -99,7 +99,7 @@
 </svelte:head>
 
 {#snippet GroupRow(group: UserGroupMinimal)}
-	<OidcClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={24} />
+	<ClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={24} />
 	<span class="text-control text-fg min-w-0 flex-1 truncate font-medium">{group.friendlyName}</span>
 	<span class="text-caption text-fg-muted">
 		{m.members_count({ count: group.userCount })}

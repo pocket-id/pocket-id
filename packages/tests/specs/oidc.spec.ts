@@ -971,7 +971,7 @@ test('Device authorization flow forces reauthentication when client requires it'
 
 test('Device authorization is rejected after the client turns it off', async ({ page }) => {
 	const client = oidcClients.immich;
-	await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+	await page.goto(`/settings/admin/clients/${client.id}`);
 	await page.getByRole('button', { name: /^Advanced/ }).click();
 	const deviceCode = page.getByRole('switch', { name: 'Allow device code sign-in' });
 	await expect(deviceCode).toBeChecked();
@@ -1693,7 +1693,7 @@ test.describe('Pushed Authorization Requests (PAR)', () => {
 	});
 
 	test('Admin UI: PAR toggle persists after save', async ({ page }) => {
-		await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+		await page.goto(`/settings/admin/clients/${client.id}`);
 		const advanced = page.getByRole('button', { name: /^Advanced/ });
 		if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
 
@@ -1742,7 +1742,7 @@ test.describe('OIDC skip consent', () => {
 	});
 
 	test('Admin UI: skip consent toggle reflects the seeded value and persists', async ({ page }) => {
-		await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+		await page.goto(`/settings/admin/clients/${client.id}`);
 
 		// The seeded client has skip-consent enabled, so the toggle loads checked
 		const toggle = page.getByRole('switch', { name: 'Skip consent screen' });

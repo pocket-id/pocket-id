@@ -82,7 +82,7 @@
 				clientSecretStore.setAutoCreated(client.createdSecret.id, client.createdSecret.secret);
 			}
 			open = false;
-			goto(`/settings/admin/oidc-clients/${encodeClientIdParam(client.id)}`);
+			goto(`/settings/admin/clients/${encodeClientIdParam(client.id)}`);
 			toast.success(m.name_created({ name: client.name }));
 		} catch (e) {
 			axiosErrorToast(e);
@@ -93,7 +93,7 @@
 </script>
 
 <Sheet.Root bind:open>
-	<Sheet.Content title={m.add_oidc_client()}>
+	<Sheet.Content title={m.add_client()}>
 		<form id={formId} onsubmit={preventDefault(onSubmit)} class="flex flex-col gap-6">
 			<FormInput label={m.name()} placeholder="Planka" bind:input={$inputs.name} />
 			<ClientTypeTiles bind:isPublic={$inputs.isPublic.value} />

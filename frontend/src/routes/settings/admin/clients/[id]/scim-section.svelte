@@ -11,7 +11,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import ScimService from '#lib/services/scim-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClient } from '#lib/types/oidc.type.ts';
+	import type { Client } from '#lib/types/oidc.type.ts';
 	import type { ScimServiceProvider, ScimServiceProviderCreate } from '#lib/types/scim.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
@@ -29,7 +29,7 @@
 		onSave,
 		onDisable
 	}: {
-		client: OidcClient;
+		client: Client;
 		existingProvider?: ScimServiceProvider;
 		onSave: (provider: ScimServiceProviderCreate) => Promise<void>;
 		onDisable: () => Promise<void>;

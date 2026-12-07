@@ -3,7 +3,7 @@
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import { m } from '#lib/paraglide/messages.js';
 	import userStore from '#lib/stores/user-store.ts';
-	import type { AccessibleOidcClient } from '#lib/types/oidc.type.ts';
+	import type { AccessibleClient } from '#lib/types/oidc.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
@@ -21,11 +21,11 @@
 		onRevoke,
 		class: className
 	}: {
-		client: AccessibleOidcClient;
+		client: AccessibleClient;
 		pinned?: boolean;
 		// Only apps with a launch link can be pinned, so the others leave it out
 		onTogglePin?: () => void;
-		onRevoke: (client: AccessibleOidcClient) => void;
+		onRevoke: (client: AccessibleClient) => void;
 		class?: string;
 	} = $props();
 
@@ -80,7 +80,7 @@
 			{#if $userStore?.isAdmin}
 				<DropdownMenu.Item>
 					{#snippet child({ props })}
-						<a {...props} href="/settings/admin/oidc-clients/{encodeClientIdParam(client.id)}">
+						<a {...props} href="/settings/admin/clients/{encodeClientIdParam(client.id)}">
 							<PencilIcon />
 							{m.edit_client()}
 						</a>

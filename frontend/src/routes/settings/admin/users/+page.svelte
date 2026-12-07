@@ -31,7 +31,7 @@
 	import UserXIcon from '~icons/solar/user-block-rounded-bold';
 	import UsersRoundIcon from '~icons/solar/users-group-rounded-bold';
 	import { SvelteMap } from 'svelte/reactivity';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import { openOnCreateParam } from '#lib/utils/create-param-util.ts';
 	import PickerDialog, { groupsConfirmLabel } from '../user-groups/picker-dialog.svelte';
 	import type { PageProps } from './$types';
@@ -232,7 +232,7 @@
 {/snippet}
 
 {#snippet GroupRow(group: UserGroupMinimal)}
-	<OidcClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={24} />
+	<ClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={24} />
 	<span class="text-control text-fg min-w-0 flex-1 truncate font-medium">{group.friendlyName}</span>
 	<span class="text-caption text-fg-muted">
 		{m.members_count({ count: group.userCount })}

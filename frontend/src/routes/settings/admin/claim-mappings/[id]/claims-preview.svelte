@@ -3,35 +3,35 @@
 	import TokenPreviewInputs from '#lib/components/token-preview-inputs.svelte';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import type {
-		OidcClaimMappingDto,
-		OidcClaimMappingsPreview
-	} from '#lib/types/oidc-claim-mapping-policy.type.ts';
+		ClaimMappingDto,
+		ClaimMappingsPreview
+	} from '#lib/types/claim-mapping-policy.type.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 
-	type Token = keyof OidcClaimMappingsPreview;
+	type Token = keyof ClaimMappingsPreview;
 
 	let {
 		mappings,
 		highlighted,
 		customScopes
 	}: {
-		mappings: OidcClaimMappingDto[];
+		mappings: ClaimMappingDto[];
 		// The claim whose row is hovered or focused, whose lines light up
 		highlighted: string | null;
 		customScopes: string[];
 	} = $props();
 
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 
 	let userId = $state('');
 	let scopes = $state(['openid', 'email', 'profile', 'groups']);
 	let token = $state<Token>('idToken');
-	let preview = $state<OidcClaimMappingsPreview | null>(null);
+	let preview = $state<ClaimMappingsPreview | null>(null);
 	let errorMessage = $state<string | null>(null);
 
 	// Pocket ID sets these itself, so they lead the token and are dimmed to set them apart from what the policy releases
@@ -59,7 +59,7 @@
 
 	const latestPreview = latestRequest();
 	const refresh = debounced(
-		(userId: string, scopes: string[], mappings: OidcClaimMappingDto[]) =>
+		(userId: string, scopes: string[], mappings: ClaimMappingDto[]) =>
 			latestPreview(async (signal) => {
 				try {
 					preview = await policyService.previewClaimMappings(userId, scopes, mappings, signal);

@@ -299,7 +299,7 @@ test('Saving a logout URL and revoking an app sends a verifiable logout token', 
 }) => {
 	const client = oidcClients.nextcloud;
 	const logoutURL = `${receiver.url}/logout?tenant=test`;
-	await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+	await page.goto(`/settings/admin/clients/${client.id}`);
 	// The seeded client already has changed advanced settings, so Advanced starts open
 	await expect(page.getByRole('button', { name: /^Advanced/ })).toHaveAttribute(
 		'aria-expanded',

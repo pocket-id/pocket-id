@@ -1,6 +1,6 @@
 <script lang="ts">
 	import FormInput from '#lib/components/form/form-input.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
@@ -14,13 +14,13 @@
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { formatList } from '#lib/utils/locale.util.ts';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import {
 		builtInClaimMappingPolicyId,
-		type OidcClaimMappingDto,
-		type OidcUserField
-	} from '#lib/types/oidc-claim-mapping-policy.type.ts';
-	import type { OidcClientMetaData } from '#lib/types/oidc.type.ts';
+		type ClaimMappingDto,
+		type UserField
+	} from '#lib/types/claim-mapping-policy.type.ts';
+	import type { ClientMetaData } from '#lib/types/oidc.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { createForm, deepCopy, deepEqual } from '#lib/utils/form-util.ts';
@@ -46,7 +46,7 @@
 	import ClaimsPreview from './claims-preview.svelte';
 
 	// Draft claims carry a key, so the unsaved-changes bar can count one change per claim added, edited or removed
-	type DraftMapping = OidcClaimMappingDto & { key: number };
+	type DraftMapping = ClaimMappingDto & { key: number };
 
 	let { data } = $props();
 	let policy = $state(data.policy);
@@ -58,12 +58,12 @@
 	let clientPickerOpen = $state(false);
 	let highlighted = $state<string | null>(null);
 
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const backNavigation = backNavigate('/settings/admin/claim-mappings');
 	const builtIn = policy.id === builtInClaimMappingPolicyId;
 
 	let nextKey = 0;
-	const withKeys = (mappings: OidcClaimMappingDto[]) =>
+	const withKeys = (mappings: ClaimMappingDto[]) =>
 		mappings.map((mapping) => ({ ...mapping, key: nextKey++ }));
 	let draft = $state<DraftMapping[]>(withKeys(policy.claimMappings));
 	let saved = $state.raw(deepCopy($state.snapshot(draft)));
@@ -132,7 +132,7 @@
 		sheetOpen = true;
 	}
 
-	function saveMapping(mapping: OidcClaimMappingDto) {
+	function saveMapping(mapping: ClaimMappingDto) {
 		if (editing) {
 			const key = editing.key;
 			draft = draft.map((d) => (d.key === key ? { ...mapping, key } : d));
@@ -159,7 +159,7 @@
 		toast.success(m.clients_assigned());
 	}
 
-	async function unassignClient(client: OidcClientMetaData) {
+	async function unassignClient(client: ClientMetaData) {
 		try {
 			await policyService.removeClient(policy.id, client.id);
 			await reloadPolicy();
@@ -181,9 +181,9 @@
 
 	const unassignedCount = $derived(policy.isDefault ? policy.clientCount - assignedCount : 0);
 
-	function sourceOf(mapping: OidcClaimMappingDto) {
+	function sourceOf(mapping: ClaimMappingDto) {
 		if (mapping.sourceType === 'user_field') {
-			const field = mapping.sourceValue as OidcUserField;
+			const field = mapping.sourceValue as UserField;
 			return {
 				label: userFieldLabel(field),
 				kind: m.user_field(),
@@ -208,7 +208,7 @@
 	const stackedField =
 		'min-w-0 @max-2xl:grid @max-2xl:grid-cols-[7.5rem_minmax(0,1fr)] @max-2xl:items-baseline @max-2xl:gap-x-3';
 
-	const tokenMarks = (mapping: OidcClaimMappingDto) => [
+	const tokenMarks = (mapping: ClaimMappingDto) => [
 		{ on: mapping.idToken, short: m.id_token_short(), label: m.id_token() },
 		{ on: mapping.accessToken, short: m.access_token_short(), label: m.access_token() },
 		{ on: mapping.userInfo, short: m.userinfo(), label: m.userinfo() }
@@ -227,7 +227,7 @@
 	<span class="text-caption text-fg-muted @2xl:hidden">{label}</span>
 {/snippet}
 
-{#snippet mappingCells(mapping: OidcClaimMappingDto)}
+{#snippet mappingCells(mapping: ClaimMappingDto)}
 	{@const source = sourceOf(mapping)}
 	{@const marks = tokenMarks(mapping)}
 	<span class="min-w-0">
@@ -441,14 +441,14 @@
 				<ul class="border-t">
 					{#each clients as client (client.id)}
 						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
-							<OidcClientAvatar
+							<ClientAvatar
 								id={client.id}
 								name={client.name}
 								hasLogo={client.hasLogo || client.hasDarkLogo}
 								size={24}
 							/>
 							<a
-								href="/settings/admin/oidc-clients/{encodeClientIdParam(client.id)}"
+								href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
 								class="text-control text-fg focus-visible:outline-ring min-w-0 flex-1 truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
 								>{client.name}</a
 							>
@@ -536,8 +536,8 @@
 	onConfirm={assignClients}
 />
 
-{#snippet ClientRow(client: OidcClientMetaData)}
-	<OidcClientAvatar
+{#snippet ClientRow(client: ClientMetaData)}
+	<ClientAvatar
 		id={client.id}
 		name={client.name}
 		hasLogo={client.hasLogo || client.hasDarkLogo}

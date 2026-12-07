@@ -4,8 +4,8 @@
 	import { Button } from '@pocket-id/ui/button';
 	import * as Sheet from '@pocket-id/ui/sheet';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
-	import type { CustomScope } from '#lib/types/oidc-claim-mapping-policy.type.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
+	import type { CustomScope } from '#lib/types/claim-mapping-policy.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
@@ -24,7 +24,7 @@
 		onSaved: () => unknown;
 	} = $props();
 
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const formId = $props.id();
 	const iconId = `${formId}-icon`;
 

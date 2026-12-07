@@ -10,7 +10,7 @@
 	import { getLocale } from '#lib/paraglide/runtime.js';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import clientSecretStore, { autoCreatedSecretId } from '#lib/stores/client-secret-store.ts';
-	import type { OidcClient, OidcClientSecret } from '#lib/types/oidc.type.ts';
+	import type { Client, ClientSecret } from '#lib/types/oidc.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
@@ -21,13 +21,13 @@
 		client,
 		secrets = $bindable()
 	}: {
-		client: OidcClient;
-		secrets: OidcClientSecret[];
+		client: Client;
+		secrets: ClientSecret[];
 	} = $props();
 
 	const oidcService = new OidcService();
 
-	// Mirrors model.MaxOidcClientSecrets on the backend, which rejects any secret above this count
+	// Mirrors model.MaxClientSecrets on the backend, which rejects any secret above this count
 	const maxSecrets = 20;
 
 	// A secret can only be given an expiration when it is created, so this is not bound to any existing secret
@@ -86,7 +86,7 @@
 		}
 	}
 
-	function deleteSecret(secret: OidcClientSecret) {
+	function deleteSecret(secret: ClientSecret) {
 		openConfirmDialog({
 			title: m.delete_client_secret_question(),
 			message: m.delete_client_secret_consequence(),

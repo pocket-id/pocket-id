@@ -86,7 +86,7 @@ test('Reserved claim names are rejected', async ({ page }) => {
 
 test('Claim mappings stay hidden while the feature is off', async ({ page }) => {
 	await setAppConfigValues(page.request, { enabledFeatures: '[]' });
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 
 	await expect(page.getByRole('link', { name: 'Claim mappings' })).toHaveCount(0);
 	await expect(page.getByRole('heading', { name: 'Claims', exact: true })).toHaveCount(0);

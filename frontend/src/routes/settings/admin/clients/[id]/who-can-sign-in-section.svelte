@@ -7,7 +7,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClient } from '#lib/types/oidc.type.ts';
+	import type { Client } from '#lib/types/oidc.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import LockOpenIcon from '~icons/solar/lock-unlocked-bold';
@@ -18,7 +18,7 @@
 	let {
 		client = $bindable()
 	}: {
-		client: OidcClient & { allowedUserGroupIds: string[] };
+		client: Client & { allowedUserGroupIds: string[] };
 	} = $props();
 
 	const oidcService = new OidcService();

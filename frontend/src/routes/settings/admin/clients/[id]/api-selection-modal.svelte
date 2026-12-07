@@ -1,5 +1,5 @@
 <script lang="ts">
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import * as Dialog from '@pocket-id/ui/dialog';
 	import { m } from '#lib/paraglide/messages.js';
@@ -32,7 +32,7 @@
 
 {#snippet ApiCell({ item }: { item: Api })}
 	<div class="flex max-w-[min(20rem,55vw)] min-w-0 items-center gap-3">
-		<OidcClientAvatar id={item.id} name={item.name} hasLogo={false} size={24} />
+		<ClientAvatar id={item.id} name={item.name} hasLogo={false} size={24} />
 		<div class="flex min-w-0 flex-col">
 			<span class="text-control text-fg truncate font-medium">{item.name}</span>
 			<span class="text-mono-s text-fg-muted truncate font-mono" title={item.resource}

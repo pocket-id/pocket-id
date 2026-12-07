@@ -8,7 +8,7 @@
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClientFederatedIdentity } from '#lib/types/oidc.type.ts';
+	import type { ClientFederatedIdentity } from '#lib/types/oidc.type.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import XIcon from '~icons/solar/close-linear';
 	import { z } from 'zod/v4';
@@ -24,14 +24,14 @@
 		disabled = false,
 		onAdd
 	}: {
-		federatedIdentities: OidcClientFederatedIdentity[];
+		federatedIdentities: ClientFederatedIdentity[];
 		errors?: z.core.$ZodIssue[];
 		disabled?: boolean;
 		onAdd: () => void;
 	} = $props();
 
 	// An empty publicKeys array records that Public keys is selected before the first key is added
-	function keySourceFor(identity: OidcClientFederatedIdentity): KeySource {
+	function keySourceFor(identity: ClientFederatedIdentity): KeySource {
 		return identity.publicKeys === undefined ? 'jwks' : 'publicKeys';
 	}
 
@@ -39,10 +39,10 @@
 		federatedIdentities = federatedIdentities.filter((_, i) => i !== index);
 	}
 
-	function updateFederatedIdentity<K extends keyof OidcClientFederatedIdentity>(
+	function updateFederatedIdentity<K extends keyof ClientFederatedIdentity>(
 		index: number,
 		field: K,
-		value: OidcClientFederatedIdentity[K]
+		value: ClientFederatedIdentity[K]
 	) {
 		federatedIdentities[index] = {
 			...federatedIdentities[index],
@@ -60,14 +60,14 @@
 		};
 	}
 
-	function getFieldError(index: number, field: keyof OidcClientFederatedIdentity) {
+	function getFieldError(index: number, field: keyof ClientFederatedIdentity) {
 		return errors?.find((e) => e.path[0] === index && e.path[1] === field)?.message;
 	}
 </script>
 
 {#snippet textField(
 	i: number,
-	identity: OidcClientFederatedIdentity,
+	identity: ClientFederatedIdentity,
 	field: TextField,
 	label: string | undefined,
 	placeholder: string

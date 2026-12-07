@@ -1,4 +1,4 @@
-export type OidcClaimMappingPolicySourceType = 'user_field' | 'custom_claim' | 'static';
+export type ClaimMappingPolicySourceType = 'user_field' | 'custom_claim' | 'static';
 
 // Kept in sync with IsProtocolClaim in backend/internal/common/claims.go
 export const RESERVED_CLAIM_NAMES = [
@@ -38,14 +38,14 @@ export const USER_FIELDS = [
 	'groups'
 ] as const;
 
-export type OidcUserField = (typeof USER_FIELDS)[number];
+export type UserField = (typeof USER_FIELDS)[number];
 
 // The built-in scopes a claim can be released with, which custom scopes extend
 export const MAPPING_SCOPES = ['openid', 'profile', 'email', 'groups', 'offline_access'];
 
-export type OidcClaimMappingDto = {
+export type ClaimMappingDto = {
 	claimName: string;
-	sourceType: OidcClaimMappingPolicySourceType;
+	sourceType: ClaimMappingPolicySourceType;
 	sourceValue: string;
 	scope: string[];
 	accessToken: boolean;
@@ -56,7 +56,7 @@ export type OidcClaimMappingDto = {
 // ID of the policy the backend inserts on startup, which is read-only except for its default flag
 export const builtInClaimMappingPolicyId = '00000000-0000-0000-0000-000000000000';
 
-export type OidcClaimMappingPolicyMetadataDto = {
+export type ClaimMappingPolicyMetadataDto = {
 	id: string;
 	name: string;
 	isDefault: boolean;
@@ -66,17 +66,17 @@ export type OidcClaimMappingPolicyMetadataDto = {
 	clientCount: number;
 };
 
-export type OidcClaimMappingPolicy = OidcClaimMappingPolicyMetadataDto & {
-	claimMappings: OidcClaimMappingDto[];
+export type ClaimMappingPolicy = ClaimMappingPolicyMetadataDto & {
+	claimMappings: ClaimMappingDto[];
 };
 
-export type OidcClaimMappingPolicyInput = {
+export type ClaimMappingPolicyInput = {
 	name: string;
 	isDefault: boolean;
-	claimMappings: OidcClaimMappingDto[];
+	claimMappings: ClaimMappingDto[];
 };
 
-export type OidcClaimMappingsPreview = {
+export type ClaimMappingsPreview = {
 	idToken: Record<string, unknown> | null;
 	accessToken: Record<string, unknown>;
 	userInfo: Record<string, unknown> | null;

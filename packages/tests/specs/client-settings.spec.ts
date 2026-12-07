@@ -27,13 +27,13 @@ async function stubIconLibrary(page: Page, iconLibrary: 'custom' | 'disabled') {
 	});
 }
 
-test.describe('Create OIDC client', () => {
+test.describe('Create client', () => {
 	async function createClientTest(page: Page, clientId?: string) {
 		const oidcClient = oidcClients.pingvinShare;
-		await page.goto('/settings/admin/oidc-clients');
-		await page.getByRole('button', { name: 'Add OIDC client' }).click();
+		await page.goto('/settings/admin/clients');
+		await page.getByRole('button', { name: 'Add client' }).click();
 
-		const sheet = page.getByRole('dialog', { name: 'Add OIDC client' });
+		const sheet = page.getByRole('dialog', { name: 'Add client' });
 		await sheet.getByLabel('Name').fill(oidcClient.name);
 		await sheet.getByLabel('Callback URL').fill(oidcClient.callbackUrl);
 
@@ -85,17 +85,17 @@ test.describe('Create OIDC client', () => {
 	});
 });
 
-test('Edit OIDC client', async ({ page }) => {
+test('Edit client', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByLabel('Name').fill('Nextcloud updated');
 	await page.getByRole('textbox', { name: 'Notes' }).fill('Updated notes');
 	await page.getByTestId('callback-url-1').getByRole('button').click();
 	await page.getByTestId('callback-url-input').fill('http://nextcloud-updated/auth/callback');
 	await page.getByTestId('callback-url-input').press('Enter');
-	await page.setInputFiles('#oidc-client-logo-light', 'resources/images/cloud-logo.png');
-	await page.setInputFiles('#oidc-client-logo-dark', 'resources/images/cloud-logo.png');
+	await page.setInputFiles('#client-logo-light', 'resources/images/cloud-logo.png');
+	await page.setInputFiles('#client-logo-dark', 'resources/images/cloud-logo.png');
 	await page.getByLabel('Launch URL').fill(oidcClient.launchURL);
 	await saveUnsavedChanges(page);
 	await expect(page.getByRole('img', { name: 'Nextcloud updated logo' }).first()).toBeVisible();
@@ -105,12 +105,12 @@ test('Edit OIDC client', async ({ page }) => {
 });
 
 // A cleared optional field must reach the server as null, because a merge patch keeps every field it leaves out
-test('Clear the launch URL of an OIDC client', async ({ page }) => {
+test('Clear the launch URL of a client', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	await page.request.patch(`/api/admin/clients/${oidcClient.id}`, {
 		data: { launchURL: oidcClient.launchURL }
 	});
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByLabel('Launch URL').fill('');
 	await saveUnsavedChanges(page);
@@ -121,10 +121,10 @@ test('Clear the launch URL of an OIDC client', async ({ page }) => {
 
 const logoField = (page: Page) => page.getByRole('group', { name: 'Logo', exact: true });
 
-test('Upload OIDC client logo from the logo picker', async ({ page }) => {
+test('Upload client logo from the logo picker', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	await page.route('**/api/admin/logo-presets*', (route) => route.fulfill({ json: [] }));
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	const uploadLogo = async (variant: 'light' | 'dark') => {
 		const fileChooser = page.waitForEvent('filechooser');
@@ -158,10 +158,10 @@ test('Upload OIDC client logo from the logo picker', async ({ page }) => {
 	}
 });
 
-test('A single OIDC client logo shows in both themes', async ({ page }) => {
+test('A single client logo shows in both themes', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	await page.route('**/api/admin/logo-presets*', (route) => route.fulfill({ json: [] }));
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	// Upload only a dark logo while the page is in light mode
 	await page.getByRole('button', { name: 'Choose logo' }).click();
@@ -183,11 +183,11 @@ test('A single OIDC client logo shows in both themes', async ({ page }) => {
 	const response = await page.request.get(`/api/clients/${oidcClient.id}/logo?light=true`);
 	expect(response.status()).toBe(200);
 
-	await page.goto('/settings/admin/oidc-clients');
+	await page.goto('/settings/admin/clients');
 	await expect(page.getByRole('img', { name: `${oidcClient.name} logo` })).toBeVisible();
 });
 
-test('Pick OIDC client logo from the icon library', async ({ page }) => {
+test('Pick client logo from the icon library', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const cdnBaseUrl = 'https://cdn.jsdelivr.net/gh/selfhst/icons@main';
 	const nextcloud = {
@@ -224,7 +224,7 @@ test('Pick OIDC client logo from the icon library', async ({ page }) => {
 		await route.fulfill({ response: await route.fetch({ method: 'GET' }) });
 	});
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 	await page.getByRole('button', { name: 'Choose logo' }).click();
 
 	// The search starts empty and lists the icon library
@@ -285,7 +285,7 @@ test('Icon library keeps the color icon for dark mode unless it blends into the 
 		})
 	);
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('button', { name: 'Choose logo' }).click();
 
 	// The dark half of a tile shows the logo that picking the icon sets for dark mode
@@ -294,7 +294,7 @@ test('Icon library keeps the color icon for dark mode unless it blends into the 
 	await expect(darkHalf(blackApp.name)).toHaveAttribute('src', blackApp.darkLogoUrl);
 });
 
-test('Paste an image URL into the OIDC client logo picker', async ({ page }) => {
+test('Paste an image URL into the client logo picker', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const darkLogoUrl = 'https://example.com/nextcloud-dark.svg';
 
@@ -317,7 +317,7 @@ test('Paste an image URL into the OIDC client logo picker', async ({ page }) => 
 		await route.fulfill({ response: await route.fetch({ method: 'GET' }) });
 	});
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	// Each half of the URL tile replaces only its own variant
 	await page.getByRole('button', { name: 'Choose logo' }).click();
@@ -346,7 +346,7 @@ test('Paste an image URL into the OIDC client logo picker', async ({ page }) => 
 	expect(searchTerms).not.toContain(darkLogoUrl);
 });
 
-test('OIDC client logo picker stays fully visible when reopened', async ({ page }) => {
+test('Client logo picker stays fully visible when reopened', async ({ page }) => {
 	const presets = Array.from({ length: 30 }, (_, i) => ({
 		name: `App ${i}`,
 		reference: `app-${i}`,
@@ -358,7 +358,7 @@ test('OIDC client logo picker stays fully visible when reopened', async ({ page 
 	// A short viewport leaves too little room below the button for the picker
 	const viewportHeight = 760;
 	await page.setViewportSize({ width: 1100, height: viewportHeight });
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 
 	const button = page.getByRole('button', { name: 'Choose logo' });
 	const picker = page.locator('[data-slot="popover-content"]');
@@ -394,7 +394,7 @@ test('Custom icon library hides the selfh.st credit', async ({ page }) => {
 	};
 	await page.route('**/api/admin/logo-presets*', (route) => route.fulfill({ json: [preset] }));
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('button', { name: 'Choose logo' }).click();
 
 	await expect(page.getByRole('option', { name: preset.name })).toBeVisible();
@@ -411,7 +411,7 @@ test('Disabled icon library only accepts image URLs', async ({ page }) => {
 		await route.fulfill({ json: [] });
 	});
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('button', { name: 'Choose logo' }).click();
 	await page
 		.getByRole('combobox', { name: 'Paste an image URL' })
@@ -421,7 +421,7 @@ test('Disabled icon library only accepts image URLs', async ({ page }) => {
 	expect(searched).toBe(false);
 });
 
-test('Displays OIDC client endpoints from discovery configuration', async ({ page }) => {
+test('Displays client endpoints from discovery configuration', async ({ page }) => {
 	const oidcConfiguration = {
 		issuer: 'https://id.example.com',
 		authorization_endpoint: 'https://id.example.com/authorize',
@@ -434,7 +434,7 @@ test('Displays OIDC client endpoints from discovery configuration', async ({ pag
 	await page.route('**/.well-known/openid-configuration', async (route) => {
 		await route.fulfill({ json: oidcConfiguration });
 	});
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('button', { name: 'Show all endpoints' }).click();
 
 	await expect(page.getByText(oidcConfiguration.token_endpoint, { exact: true })).toBeVisible();
@@ -442,8 +442,8 @@ test('Displays OIDC client endpoints from discovery configuration', async ({ pag
 	await expect(page.getByText(oidcConfiguration.jwks_uri, { exact: true })).toBeVisible();
 });
 
-test('Update OIDC client token lifetimes', async ({ page }) => {
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+test('Update client token lifetimes', async ({ page }) => {
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await openAdvanced(page);
 
 	const accessLifetime = page.getByLabel('Access token lifetime', { exact: true });
@@ -497,9 +497,9 @@ test('Update OIDC client token lifetimes', async ({ page }) => {
 	await saveUnsavedChanges(page);
 });
 
-test('Save OIDC client details and token lifetimes together', async ({ page }) => {
+test('Save client details and token lifetimes together', async ({ page }) => {
 	const client = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+	await page.goto(`/settings/admin/clients/${client.id}`);
 
 	await openAdvanced(page);
 	const name = page.getByLabel('Name');
@@ -520,9 +520,9 @@ test('Save OIDC client details and token lifetimes together', async ({ page }) =
 	await expect(accessLifetime).toHaveValue('2');
 });
 
-test('Update OIDC client federated credentials', async ({ page }) => {
+test('Update client federated credentials', async ({ page }) => {
 	const client = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${client.id}#credentials`);
+	await page.goto(`/settings/admin/clients/${client.id}#credentials`);
 	await openAdvanced(page);
 
 	const card = page.getByTestId('federated-credentials');
@@ -564,11 +564,11 @@ test('Update OIDC client federated credentials', async ({ page }) => {
 	await saveUnsavedChanges(page);
 	expect((await formUpdate).ok()).toBeTruthy();
 
-	await page.goto(`/settings/admin/oidc-clients/${client.id}#credentials`);
+	await page.goto(`/settings/admin/clients/${client.id}#credentials`);
 	await expect(card.getByLabel('Issuer')).toHaveValue('https://issuer.example.com');
 });
 
-test('Update OIDC client federated credentials with public keys', async ({ page }) => {
+test('Update client federated credentials with public keys', async ({ page }) => {
 	const client = oidcClients.nextcloud;
 	const issuer = 'https://agent.example.com';
 	const audience = 'api://agent-test';
@@ -582,7 +582,7 @@ test('Update OIDC client federated credentials with public keys', async ({ page 
 	const second = await generatePublicJwk('agent-key-2');
 	const third = await generatePublicJwk('agent-key-3');
 
-	await page.goto(`/settings/admin/oidc-clients/${client.id}#credentials`);
+	await page.goto(`/settings/admin/clients/${client.id}#credentials`);
 	await openAdvanced(page);
 
 	const card = page.getByTestId('federated-credentials');
@@ -682,9 +682,9 @@ test('Update OIDC client federated credentials with public keys', async ({ page 
 	expect(res.access_token).toBeFalsy();
 });
 
-test('Create and delete OIDC client secrets', async ({ page }) => {
+test('Create and delete client secrets', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}#credentials`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}#credentials`);
 
 	// The seeded client already has the secret the other tests authenticate with
 	await expect(page.getByTestId('client-secret-row')).toHaveCount(1);
@@ -732,7 +732,7 @@ test('Create and delete OIDC client secrets', async ({ page }) => {
 
 test('Client secrets can be created with an expiration', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}#credentials`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}#credentials`);
 
 	await page.getByRole('button', { name: 'Generate secret…' }).click();
 	const dialog = page.getByRole('dialog');
@@ -753,9 +753,9 @@ test('Client secrets can be created with an expiration', async ({ page }) => {
 	expect(secrets[1].isActive).toBe(true);
 });
 
-test('Delete OIDC client', async ({ page }) => {
+test('Delete client', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
-	await page.goto('/settings/admin/oidc-clients');
+	await page.goto('/settings/admin/clients');
 
 	await page
 		.getByRole('row', { name: oidcClient.name })
@@ -770,20 +770,20 @@ test('Delete OIDC client', async ({ page }) => {
 	await expect(page.getByRole('row', { name: oidcClient.name })).not.toBeVisible();
 });
 
-test('Delete OIDC client from the details page', async ({ page }) => {
+test('Delete client from the details page', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: 'Delete client…' }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete client' }).click();
 
 	await expect(page.locator('[data-type="success"]')).toHaveText(`${oidcClient.name} deleted`);
-	await page.waitForURL((url) => url.pathname === '/settings/admin/oidc-clients');
+	await page.waitForURL((url) => url.pathname === '/settings/admin/clients');
 	await expect(page.getByRole('row', { name: oidcClient.name })).not.toBeVisible();
 });
 
-test('Disable and enable OIDC client', async ({ page }) => {
+test('Disable and enable client', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const authorizeURL = `/authorize?${new URLSearchParams({
 		client_id: oidcClient.id,
@@ -792,7 +792,7 @@ test('Disable and enable OIDC client', async ({ page }) => {
 		redirect_uri: oidcClient.callbackUrl,
 		state: 'disabled-client'
 	})}`;
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByRole('button', { name: 'More actions' }).click();
 	await page.getByRole('menuitem', { name: 'Disable client…' }).click();
@@ -807,7 +807,7 @@ test('Disable and enable OIDC client', async ({ page }) => {
 			.filter({ hasText: 'This app has been disabled by an administrator' })
 	).toBeVisible();
 
-	await page.goto(`/settings/admin/oidc-clients/${oidcClient.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 	await page.getByRole('button', { name: 'Enable client' }).click();
 	await expect(page.locator('[data-type="success"]')).toHaveText(`${oidcClient.name} enabled`);
 
@@ -819,7 +819,7 @@ test('Disable and enable OIDC client', async ({ page }) => {
 	expect(callbackURL.searchParams.get('code')).toBeTruthy();
 });
 
-test('Sort and filter OIDC clients by status', async ({ page, request }) => {
+test('Sort and filter clients by status', async ({ page, request }) => {
 	const disabledClient = oidcClients.immich;
 	const client = await (await request.get(`/api/admin/clients/${disabledClient.id}`)).json();
 	expect(
@@ -830,7 +830,7 @@ test('Sort and filter OIDC clients by status', async ({ page, request }) => {
 		).ok()
 	).toBeTruthy();
 
-	await page.goto('/settings/admin/oidc-clients');
+	await page.goto('/settings/admin/clients');
 	await expect(
 		page.getByRole('row', { name: disabledClient.name }).getByText('Disabled', { exact: true })
 	).toBeVisible();
@@ -856,7 +856,7 @@ test('Sort and filter OIDC clients by status', async ({ page, request }) => {
 	await expect(page.getByRole('row', { name: disabledClient.name })).not.toBeVisible();
 });
 
-test('Filter OIDC clients by PAR requirement', async ({ page, request }) => {
+test('Filter clients by PAR requirement', async ({ page, request }) => {
 	const parClient = oidcClients.parClient;
 
 	// Enable PAR on the PAR test client
@@ -875,7 +875,7 @@ test('Filter OIDC clients by PAR requirement', async ({ page, request }) => {
 		}
 	});
 
-	await page.goto('/settings/admin/oidc-clients');
+	await page.goto('/settings/admin/clients');
 	await expect(page.getByTestId('facet-par-trigger')).not.toBeVisible();
 
 	await page.getByRole('button', { name: 'Columns' }).click();
@@ -909,8 +909,8 @@ test('Filter OIDC clients by PAR requirement', async ({ page, request }) => {
 	await expect(page.getByRole('row', { name: parClient.name })).toBeVisible();
 });
 
-test('Update OIDC client allowed user groups', async ({ page }) => {
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+test('Update client allowed user groups', async ({ page }) => {
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('tab', { name: 'Access', exact: true }).click();
 
 	await page.getByRole('radio', { name: 'Selected groups' }).click();

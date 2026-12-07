@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import ActionsMenu from '#lib/components/actions-menu.svelte';
 	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import * as Alert from '@pocket-id/ui/alert';
@@ -16,12 +16,12 @@
 	import clientSecretStore, { autoCreatedSecretId } from '#lib/stores/client-secret-store.ts';
 	import unsavedChanges from '#lib/stores/unsaved-changes-store.svelte.ts';
 	import type {
-		OidcClientCreateWithLogo,
-		OidcClientFederatedIdentity,
-		OidcClientSecret
+		ClientCreateWithLogo,
+		ClientFederatedIdentity,
+		ClientSecret
 	} from '#lib/types/oidc.type.ts';
 	import type { ScimServiceProviderCreate } from '#lib/types/scim.type.ts';
-	import { cachedOidcClientLogo } from '#lib/utils/cached-asset-util.ts';
+	import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
 	import EnableIcon from '~icons/solar/check-circle-bold';
 	import EyeIcon from '~icons/solar/eye-bold';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
@@ -33,9 +33,9 @@
 		setClientDisabled,
 		toggleClientDisabledAction,
 		typeLabel
-	} from '../oidc-client-actions';
-	import OidcForm from '../oidc-client-form.svelte';
-	import OidcClientPreviewSheet from '../oidc-client-preview-sheet.svelte';
+	} from '../client-actions';
+	import OidcForm from '../client-form.svelte';
+	import ClientPreviewSheet from '../client-preview-sheet.svelte';
 	import ApiAccessSection from './api-access-section.svelte';
 	import ConnectionDetails from './connection-details.svelte';
 	import FederatedCredentialsSection from './federated-credentials-section.svelte';
@@ -50,7 +50,7 @@
 		allowedUserGroupIds: data.client.allowedUserGroups.map((g) => g.id)
 	});
 	// Secrets are managed by their own endpoints, so they are kept out of the client object that the forms below submit
-	let clientSecrets = $state<OidcClientSecret[]>(data.client.credentials?.secrets ?? []);
+	let clientSecrets = $state<ClientSecret[]>(data.client.credentials?.secrets ?? []);
 	let apiGrants = $state(data.apiGrants);
 
 	let scimServiceProvider = $state(data.scimServiceProvider);
@@ -61,7 +61,7 @@
 
 	const oidcService = new OidcService();
 	const scimService = new ScimService();
-	const backNavigation = backNavigate('/settings/admin/oidc-clients');
+	const backNavigation = backNavigate('/settings/admin/clients');
 
 	const federatedCount = $derived(client.credentials?.federatedIdentities?.length ?? 0);
 	const credentialCount = $derived(clientSecrets.length + federatedCount);
@@ -105,7 +105,7 @@
 		reloadCount++;
 	}
 
-	async function updateClient(updatedClient: Partial<OidcClientCreateWithLogo>) {
+	async function updateClient(updatedClient: Partial<ClientCreateWithLogo>) {
 		const [savedClient] = await Promise.all([
 			oidcService.updateClient(client.id, updatedClient),
 			updatedClient.logo !== undefined
@@ -118,7 +118,7 @@
 		Object.assign(client, savedClient);
 
 		if (updatedClient.logoUrl || updatedClient.darkLogoUrl) {
-			cachedOidcClientLogo.bustCache(client.id);
+			cachedClientLogo.bustCache(client.id);
 		}
 
 		// Update the hasLogo and hasDarkLogo flags after successful upload
@@ -130,7 +130,7 @@
 		}
 	}
 
-	async function updateFederatedCredentials(federatedIdentities: OidcClientFederatedIdentity[]) {
+	async function updateFederatedCredentials(federatedIdentities: ClientFederatedIdentity[]) {
 		await updateClient({ credentials: { federatedIdentities } });
 	}
 
@@ -151,18 +151,18 @@
 </script>
 
 <svelte:head>
-	<title>{m.oidc_client_name({ name: client.name })}</title>
+	<title>{m.client_name({ name: client.name })}</title>
 </svelte:head>
 
 <PageHeader
 	title={client.name}
 	breadcrumbs={[
 		{ label: m.administration() },
-		{ label: m.oidc_clients(), href: '/settings/admin/oidc-clients' }
+		{ label: m.clients(), href: '/settings/admin/clients' }
 	]}
 >
 	{#snippet identity()}
-		<OidcClientAvatar
+		<ClientAvatar
 			id={client.id}
 			name={client.name}
 			hasLogo={client.hasLogo || client.hasDarkLogo}
@@ -297,4 +297,4 @@
 	</HashTabs>
 {/key}
 
-<OidcClientPreviewSheet bind:open={showPreview} {client} />
+<ClientPreviewSheet bind:open={showPreview} {client} />
