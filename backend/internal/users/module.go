@@ -224,6 +224,11 @@ func (m *Module) ProtectAdmins(param string) gin.HandlerFunc {
 	}
 }
 
+// RequireAdminAccessFor rejects a principal without admin access that acts on the user when that user is an admin
+func (m *Module) RequireAdminAccessFor(ctx context.Context, principal authz.Principal, userID string) error {
+	return m.service.requireAdminAccessFor(ctx, principal, userID)
+}
+
 // GetUser returns a user with their groups and custom claims
 func (m *Module) GetUser(ctx context.Context, userID string) (model.User, error) {
 	return m.service.GetUser(ctx, userID)

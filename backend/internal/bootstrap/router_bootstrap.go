@@ -173,6 +173,7 @@ func registerGlobalMiddleware(r *gin.Engine) {
 // registerTools collects the MCP tools of every package, the way registerRoutes collects their routes
 func registerTools(t *mcp.Tools, svc *services) {
 	svc.usersModule.RegisterTools(t)
+	svc.sessionModule.RegisterTools(t, svc.usersModule.RequireAdminAccessFor)
 	svc.userGroupsModule.RegisterTools(t)
 	svc.oidcModule.RegisterTools(t)
 	svc.claimMappingPolicyModule.RegisterTools(t)
