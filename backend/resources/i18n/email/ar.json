@@ -9,37 +9,31 @@
 	"duration_day": "يوم واحد",
 	"duration_days": "{count} يوم",
 	"duration_pair": "{first} و{second}",
-
 	"test_title": "رسالة اختبار",
 	"test_description": "إعدادات بريدك الإلكتروني تعمل بشكل صحيح!",
-
 	"email_verification_subject": "تحقق من بريدك الإلكتروني في {appName}",
 	"email_verification_preview": "أكّد البريد الإلكتروني لحسابك في {appName}",
 	"email_verification_title": "تحقق من بريدك الإلكتروني",
 	"email_verification_description": "مرحبًا {name}، أكّد أن هذا هو البريد الإلكتروني لحسابك في {appName}. تنتهي صلاحية الرابط خلال {expiration}.",
 	"email_verification_button": "التحقق من البريد الإلكتروني",
-
 	"one_time_access_subject": "رمز تسجيل الدخول إلى {appName}",
 	"one_time_access_preview": "رمز تسجيل الدخول إلى {appName} هو {code}",
 	"one_time_access_title": "رمز تسجيل الدخول الخاص بك",
 	"one_time_access_description": "أدخل هذا الرمز لتسجيل الدخول إلى {appName}. تنتهي صلاحيته خلال {expiration}.",
 	"one_time_access_button": "تسجيل الدخول",
 	"one_time_access_manual": "أو افتح {#link}{loginLink}{/link} وأدخل الرمز يدويًا. إذا لم تطلب هذا الرمز، فيمكنك تجاهل هذه الرسالة.",
-
 	"login_codes_off_subject": "طُلب رمز تسجيل دخول لحسابك في {appName}",
 	"login_codes_off_preview": "لم يُرسل أي رمز لأنك عطّلت رموز تسجيل الدخول بالبريد الإلكتروني",
 	"login_codes_off_title": "رموز تسجيل الدخول معطّلة",
 	"login_codes_off_description": "طلب شخص ما رمز تسجيل دخول لحسابك في {appName}. لقد عطّلت رموز تسجيل الدخول بالبريد الإلكتروني، لذا لم يُرسل أي رمز. سجّل الدخول بمفتاح المرور بدلًا من ذلك، أو اطلب رمزًا من مسؤول إن لم يكن معك.",
 	"login_codes_off_button": "تفعيل رموز تسجيل الدخول",
 	"login_codes_off_ignore": "إذا لم تطلب رمز تسجيل دخول، فيمكنك تجاهل هذه الرسالة.",
-
 	"signup_invitation_subject": "أنت مدعو إلى {appName}",
 	"signup_invitation_preview": "أنت مدعو لإنشاء حساب في {appName}",
 	"signup_invitation_title": "أنت مدعو",
 	"signup_invitation_description": "أنشئ حسابك في {appName} عبر الرابط أدناه. تنتهي صلاحيته خلال {expiration}.",
 	"signup_invitation_button": "إنشاء حساب",
 	"signup_invitation_ignore": "إذا لم تكن تتوقع هذه الدعوة، فيمكنك تجاهل هذه الرسالة.",
-
 	"new_sign_in_subject": "تسجيل دخول جديد إلى حسابك في {appName}",
 	"new_sign_in_preview": "رُصد تسجيل دخول جديد إلى حسابك في {appName}",
 	"new_sign_in_title": "رُصد تسجيل دخول جديد",
@@ -53,7 +47,6 @@
 	"sign_in_method_passkey": "مفتاح مرور",
 	"sign_in_method_one_time_code": "رمز لمرة واحدة",
 	"sign_in_method_another_device": "جهاز آخر (رمز QR)",
-
 	"api_key_expiring_subject": "تنتهي صلاحية مفتاح API ‏{apiKeyName} قريبًا",
 	"api_key_expiring_preview": "تنتهي صلاحية مفتاح API ‏{apiKeyName} في {expiresAt}",
 	"api_key_expiring_title": "تنتهي صلاحية مفتاح API قريبًا",
