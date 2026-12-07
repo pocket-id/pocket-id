@@ -40,12 +40,13 @@
 			id: 'general',
 			label: m.general(),
 			intro: () => m.config_general_intro({ appName }),
-			docs: 'https://pocket-id.org/docs/configuration/environment-variables#general'
+			docs: 'https://pocket-id.org/docs/configuration/appearance#name-and-home-page'
 		},
 		{
 			id: 'features',
 			label: m.config_tab_features(),
-			intro: () => m.config_features_intro({ appName })
+			intro: () => m.config_features_intro({ appName }),
+			docs: 'https://pocket-id.org/docs/configuration/features'
 		},
 		{
 			id: 'signup',
@@ -63,7 +64,7 @@
 			id: 'email',
 			label: m.email(),
 			intro: () => m.config_email_intro({ appName }),
-			docs: 'https://pocket-id.org/docs/configuration/environment-variables#email'
+			docs: 'https://pocket-id.org/docs/configuration/email'
 		},
 		{
 			id: 'ldap',
@@ -83,7 +84,8 @@
 		{
 			id: 'appearance',
 			label: m.appearance(),
-			intro: () => m.config_appearance_intro({ appName })
+			intro: () => m.config_appearance_intro({ appName }),
+			docs: 'https://pocket-id.org/docs/configuration/appearance'
 		}
 	]);
 
