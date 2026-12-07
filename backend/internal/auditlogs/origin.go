@@ -94,7 +94,7 @@ func setActor(ctx context.Context, tx *gorm.DB, origin Origin, entry *AuditLog) 
 		entry.ActorType = origin.Actor
 	case principal.Kind == authz.KindOAuthClient:
 		entry.ActorType, entry.ActorID = ActorClient, principal.ClientID
-		entry.ActorName = lookupName(ctx, tx, "oidc_clients", "name", principal.ClientID)
+		entry.ActorName = lookupName(ctx, tx, "clients", "name", principal.ClientID)
 	case principal.Kind == authz.KindStaticAPIKey:
 		entry.ActorType = ActorStaticAPIKey
 	case principal.UserID != "":
@@ -119,7 +119,7 @@ func addCredential(ctx context.Context, tx *gorm.DB, origin Origin, data Data) {
 	case authz.KindAPIKey:
 		data["viaName"] = lookupName(ctx, tx, "api_keys", "name", principal.APIKeyID)
 	case authz.KindOAuthUser:
-		data["viaName"] = lookupName(ctx, tx, "oidc_clients", "name", principal.ClientID)
+		data["viaName"] = lookupName(ctx, tx, "clients", "name", principal.ClientID)
 	case authz.KindSession, authz.KindOAuthClient, authz.KindStaticAPIKey:
 	}
 }

@@ -40,7 +40,7 @@ func TestNewCleanupJobsCreatesOneCronActorPerTable(t *testing.T) {
 
 func TestOIDCCleanupJobsDeleteExpiredRows(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	err := db.Create(&model.OidcClient{Base: model.Base{ID: "cleanup-job-client"}, Name: "Cleanup Job Client"}).Error
+	err := db.Create(&model.Client{Base: model.Base{ID: "cleanup-job-client"}, Name: "Cleanup Job Client"}).Error
 	require.NoError(t, err)
 
 	var (

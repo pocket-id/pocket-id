@@ -12,7 +12,7 @@ import (
 func newScopeTestRequester(clientID string, granted fosite.Arguments, audience fosite.Arguments) *fosite.Request {
 	request := fosite.NewRequest()
 	request.Client = Client{
-		OidcClient: model.OidcClient{
+		Client: model.Client{
 			Base: model.Base{ID: clientID},
 		},
 	}

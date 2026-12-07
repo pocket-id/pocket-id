@@ -62,7 +62,7 @@ func TestTokenHandlerDeviceCodeExchangeBuildsClaimsFromCurrentUserData(t *testin
 		clientID = "test-client"
 	)
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
-	require.NoError(t, store.db.Model(&claimmappingpolicy.OidcClaimMappingPolicy{}).Where("is_default = ?", true).Update("claim_mappings", claimmappingpolicy.OidcClaimMappings{
+	require.NoError(t, store.db.Model(&claimmappingpolicy.ClaimMappingPolicy{}).Where("is_default = ?", true).Update("claim_mappings", claimmappingpolicy.ClaimMappings{
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"openid"}, AccessToken: true, IDToken: true},
 	}).Error)
 	require.NoError(t, store.db.Model(&model.User{}).Where("id = ?", userID).Update("email", "approved@example.com").Error)

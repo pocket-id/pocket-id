@@ -78,10 +78,7 @@ export const cachedOidcClientLogo: CachedAsset = {
 };
 
 function oidcClientLogoUrl(clientId: string, light: boolean) {
-	const url = new URL(
-		`/api/oidc/clients/${encodeClientIdParam(clientId)}/logo`,
-		window.location.origin
-	);
+	const url = new URL(`/api/clients/${encodeClientIdParam(clientId)}/logo`, window.location.origin);
 	if (!light) url.searchParams.set('light', 'false');
 	return url;
 }

@@ -34,22 +34,22 @@ type Permission struct {
 
 func (Permission) TableName() string { return "api_permissions" }
 
-type OidcClientAllowedAPI struct {
-	OidcClientID string
-	APIID        string `gorm:"column:api_id"`
-	SubjectType  oidc.SubjectType
+type ClientAllowedAPI struct {
+	ClientID    string
+	APIID       string `gorm:"column:api_id"`
+	SubjectType oidc.SubjectType
 }
 
-func (OidcClientAllowedAPI) TableName() string {
-	return "oidc_clients_allowed_apis"
+func (ClientAllowedAPI) TableName() string {
+	return "clients_allowed_apis"
 }
 
-type OidcClientAllowedAPIPermission struct {
-	OidcClientID    string
+type ClientAllowedAPIPermission struct {
+	ClientID        string
 	APIPermissionID string
 	SubjectType     oidc.SubjectType
 }
 
-func (OidcClientAllowedAPIPermission) TableName() string {
-	return "oidc_clients_allowed_api_permissions"
+func (ClientAllowedAPIPermission) TableName() string {
+	return "clients_allowed_api_permissions"
 }

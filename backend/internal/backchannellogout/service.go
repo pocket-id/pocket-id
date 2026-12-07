@@ -98,10 +98,10 @@ type authorization struct {
 func (s *Service) authorizationsQuery(ctx context.Context, tx *gorm.DB) *gorm.DB {
 	return tx.
 		WithContext(ctx).
-		Model(&model.UserAuthorizedOidcClient{}).
-		Select("user_authorized_oidc_clients.user_id", "user_authorized_oidc_clients.client_id", "oidc_clients.backchannel_logout_url AS logout_url").
-		Joins("JOIN oidc_clients ON oidc_clients.id = user_authorized_oidc_clients.client_id").
-		Where("oidc_clients.backchannel_logout_url <> ''")
+		Model(&model.UserAuthorizedClient{}).
+		Select("user_authorized_clients.user_id", "user_authorized_clients.client_id", "clients.backchannel_logout_url AS logout_url").
+		Joins("JOIN clients ON clients.id = user_authorized_clients.client_id").
+		Where("clients.backchannel_logout_url <> ''")
 }
 
 // authorizationsForUsers returns every client the given users have authorized that is registered for back-channel logout
@@ -111,20 +111,20 @@ func (s *Service) authorizationsForUsers(ctx context.Context, tx *gorm.DB, userI
 	}
 
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.user_id IN (?)", userIDs))
+		Where("user_authorized_clients.user_id IN (?)", userIDs))
 }
 
 // authorizationsForAuthorization returns the client to notify when a single authorization is revoked, and nothing when that client is not registered for back-channel logout
 func (s *Service) authorizationsForAuthorization(ctx context.Context, tx *gorm.DB, userID string, clientID string) ([]authorization, error) {
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.user_id = ?", userID).
-		Where("user_authorized_oidc_clients.client_id = ?", clientID))
+		Where("user_authorized_clients.user_id = ?", userID).
+		Where("user_authorized_clients.client_id = ?", clientID))
 }
 
 // authorizationsForClient returns every user who has authorized the given client, when that client is registered for back-channel logout
 func (s *Service) authorizationsForClient(ctx context.Context, tx *gorm.DB, clientID string) ([]authorization, error) {
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.client_id = ?", clientID))
+		Where("user_authorized_clients.client_id = ?", clientID))
 }
 
 // authorizationsForLostGroupAccess returns clients registered for back-channel logout that the matched users have authorized but can no longer access because of the client's group restriction
@@ -136,13 +136,13 @@ func (s *Service) authorizationsForLostGroupAccess(ctx context.Context, tx *gorm
 	}
 
 	query := s.authorizationsQuery(ctx, tx).
-		Where("oidc_clients.is_group_restricted = ?", true).
-		Where("NOT EXISTS (SELECT 1 FROM oidc_clients_allowed_user_groups ag JOIN user_groups_users ugu ON ugu.user_group_id = ag.user_group_id WHERE ag.oidc_client_id = oidc_clients.id AND ugu.user_id = user_authorized_oidc_clients.user_id)")
+		Where("clients.is_group_restricted = ?", true).
+		Where("NOT EXISTS (SELECT 1 FROM clients_allowed_user_groups ag JOIN user_groups_users ugu ON ugu.user_group_id = ag.user_group_id WHERE ag.client_id = clients.id AND ugu.user_id = user_authorized_clients.user_id)")
 	if len(userIDs) > 0 {
-		query = query.Where("user_authorized_oidc_clients.user_id IN (?)", userIDs)
+		query = query.Where("user_authorized_clients.user_id IN (?)", userIDs)
 	}
 	if clientID != "" {
-		query = query.Where("user_authorized_oidc_clients.client_id = ?", clientID)
+		query = query.Where("user_authorized_clients.client_id = ?", clientID)
 	}
 
 	return s.scanAuthorizations(ctx, tx, query)
@@ -275,7 +275,7 @@ func (s *Service) SessionsEnded(ctx context.Context, userID string, sessionIDs [
 		var targets []target
 		err = s.db.
 			WithContext(ctx).
-			Model(&model.OidcClient{}).
+			Model(&model.Client{}).
 			Select("id AS client_id", "backchannel_logout_url AS logout_url").
 			Where("id IN ? AND backchannel_logout_url <> ''", clientIDs).
 			Scan(&targets).

@@ -76,7 +76,7 @@ type updateConfigInput struct {
 	DeviceLoginEnabled                         *bool                 `json:"deviceLoginEnabled,omitempty" jsonschema:"Whether users may sign in by scanning a QR code with a signed-in device"`
 	EmailOneTimeAccessAsUnauthenticatedEnabled *bool                 `json:"emailOneTimeAccessAsUnauthenticatedEnabled,omitempty" jsonschema:"Whether anyone may request a login code by email for any user, which needs SMTP"`
 	CIMDURLAllowlist                           *[]string             `json:"cimdUrlAllowlist,omitempty" jsonschema:"URL patterns of the client metadata documents apps may sign in with, where * matches any characters, replacing the current ones"`
-	AutoCreateOIDCClientSecret                 *bool                 `json:"autoCreateOidcClientSecret,omitempty" jsonschema:"Whether a new OIDC client gets a secret right away"`
+	AutoCreateClientSecret                     *bool                 `json:"autoCreateClientSecret,omitempty" jsonschema:"Whether a new client gets a secret right away"`
 	EnabledFeatures                            *[]string             `json:"enabledFeatures,omitempty" jsonschema:"Optional features whose pages the admin UI shows, out of ldap, scim, customClaims, apis, apiKeys, cimd, federatedCredentials and claimMappings, replacing the current ones"`
 }
 

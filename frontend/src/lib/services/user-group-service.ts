@@ -35,9 +35,9 @@ export default class UserGroupService extends APIService {
 		return res.data as UserGroup;
 	};
 
-	updateAllowedOidcClients = async (id: string, oidcClientIds: string[]) => {
-		const res = await this.api.put(`/admin/user-groups/${pathSegment(id)}/allowed-oidc-clients`, {
-			oidcClientIds
+	updateAllowedOidcClients = async (id: string, clientIds: string[]) => {
+		const res = await this.api.put(`/admin/user-groups/${pathSegment(id)}/allowed-clients`, {
+			clientIds
 		});
 		return res.data as UserGroup;
 	};

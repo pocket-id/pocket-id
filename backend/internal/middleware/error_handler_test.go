@@ -225,7 +225,7 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 
 		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
 		EmailVerification:                          "disabled",
-		AutoCreateOIDCClientSecret:                 "true",
+		AutoCreateClientSecret:                     "true",
 	}
 	payload, err := json.Marshal(input)
 	require.NoError(t, err)

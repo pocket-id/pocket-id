@@ -87,7 +87,7 @@ type clientApiGrantDto struct {
 	CIMDGrantedPermissionIDs []string `json:"cimdGrantedPermissionIds"`
 }
 
-// apiClientDto identifies an OIDC client with the few fields the API detail page needs to render a row
+// apiClientDto identifies a client with the few fields the API detail page needs to render a row
 type apiClientDto struct {
 	ID          string `json:"id"`
 	Name        string `json:"name"`

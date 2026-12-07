@@ -50,7 +50,7 @@ type InteractionSession struct {
 	Scopes datatype.StringList
 
 	ClientID string
-	Client   model.OidcClient
+	Client   model.Client
 
 	// SessionID is the sign-in session the interaction belongs to, whose completed steps count for no other session
 	SessionID *string

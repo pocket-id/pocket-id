@@ -14,11 +14,11 @@ import (
 
 const builtInAPIAccessNote = "Access to the built-in Pocket ID API grants admin scopes, so changing it needs admin-access:write."
 
-// RegisterTools registers the MCP tools for managing APIs, their permissions and which OIDC clients may access them
+// RegisterTools registers the MCP tools for managing APIs, their permissions and which clients may access them
 func (m *Module) RegisterTools(t *mcp.Tools) {
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "search_apis",
-		Description: "Search APIs, the resource servers OIDC clients request access tokens for, by name or resource. Without a query, lists all APIs, the built-in Pocket ID API first. Returns the permission keys of each API, get_api returns the permissions in full.",
+		Description: "Search APIs, the resource servers clients request access tokens for, by name or resource. Without a query, lists all APIs, the built-in Pocket ID API first. Returns the permission keys of each API, get_api returns the permissions in full.",
 		Effect:      mcp.ReadOnly,
 	}, authz.APIsRead, m.handler.searchAPIsTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -28,7 +28,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.APIsRead, m.handler.getAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "create_api",
-		Description: "Create an API, a resource server OIDC clients can request access tokens for. The resource can never be changed later. Add its permissions with add_api_permissions and grant clients access with update_api_client_access.",
+		Description: "Create an API, a resource server clients can request access tokens for. The resource can never be changed later. Add its permissions with add_api_permissions and grant clients access with update_api_client_access.",
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.createAPITool)
 	mcp.AddTool(t, mcp.Tool{
@@ -52,18 +52,18 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 		Effect:      mcp.Destructive,
 	}, authz.APIsWrite, m.handler.removeAPIPermissionsTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "get_oidc_client_api_access",
-		Description: "Get the APIs an OIDC client may request access tokens for, with the permission keys it may request per subject: user-delegated tokens act for a signed-in user, client tokens are client-credentials tokens that act for the client itself. cimdGranted fields show what a metadata document client gets from an API's opt-in, which is managed with update_api.",
+		Name:        "get_client_api_access",
+		Description: "Get the APIs a client may request access tokens for, with the permission keys it may request per subject: user-delegated tokens act for a signed-in user, client tokens are client-credentials tokens that act for the client itself. cimdGranted fields show what a metadata document client gets from an API's opt-in, which is managed with update_api.",
 		Effect:      mcp.ReadOnly,
 	}, authz.APIsRead, m.handler.getClientAPIAccessTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "update_api_client_access",
-		Description: "Set what an OIDC client may request from one API, creating its access if it has none. Only the given fields change. A permission implies access for its subject, and access without permissions yields tokens without scopes, so to revoke one subject set its access to false and its permission keys to []. Returns the applied access: a public client gets no client access, and on the built-in Pocket ID API client access keeps only scopes a client-credentials token can hold. " + builtInAPIAccessNote,
+		Description: "Set what a client may request from one API, creating its access if it has none. Only the given fields change. A permission implies access for its subject, and access without permissions yields tokens without scopes, so to revoke one subject set its access to false and its permission keys to []. Returns the applied access: a public client gets no client access, and on the built-in Pocket ID API client access keeps only scopes a client-credentials token can hold. " + builtInAPIAccessNote,
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.updateAPIClientAccessTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "remove_api_client_access",
-		Description: "Revoke all of an OIDC client's access to one API. What a metadata document client gets from the API's opt-in stays. " + builtInAPIAccessNote,
+		Description: "Revoke all of a client's access to one API. What a metadata document client gets from the API's opt-in stays. " + builtInAPIAccessNote,
 		Effect:      mcp.Destructive,
 	}, authz.APIsWrite, m.handler.removeAPIClientAccessTool)
 }
@@ -106,12 +106,12 @@ type removeAPIPermissionsInput struct {
 }
 
 type clientAPIAccessInput struct {
-	ClientID string `json:"clientId" jsonschema:"ID of the OIDC client"`
+	ClientID string `json:"clientId" jsonschema:"ID of the client"`
 }
 
 type apiClientInput struct {
 	APIID    string `json:"apiId" jsonschema:"ID of the API"`
-	ClientID string `json:"clientId" jsonschema:"ID of the OIDC client"`
+	ClientID string `json:"clientId" jsonschema:"ID of the client"`
 }
 
 type updateAPIClientAccessInput struct {

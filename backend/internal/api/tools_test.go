@@ -28,7 +28,7 @@ func TestPermissionToolsChangeOnlyTheGivenPermissions(t *testing.T) {
 		{Key: "write:orders", Name: "Write"},
 	}})
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
 	_, err = h.service.SetAPIClientAccess(t.Context(), orders.ID, "shop", APIClientGrant{UserDelegatedPermissionIDs: []string{findPermission(orders, "read:orders").ID}})
 	require.NoError(t, err)
 
@@ -70,8 +70,8 @@ func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 		{Key: "write:orders", Name: "Write"},
 	}})
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "spa"}, Name: "SPA", IsPublic: true}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "spa"}, Name: "SPA", IsPublic: true}).Error)
 
 	update := func(input updateAPIClientAccessInput) (grantResult, error) {
 		output, err := h.updateAPIClientAccessTool(t.Context(), mcp.Call{}, input)
@@ -107,7 +107,7 @@ func TestToolsChangingAccessToTheBuiltInAPIRequireAdminAccess(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := newHandler(New(Dependencies{DB: db, Issuer: bootstrapTestAppURL}).service)
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "automation"}, Name: "Automation"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "automation"}, Name: "Automation"}).Error)
 	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
 	require.NoError(t, err)
 

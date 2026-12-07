@@ -39,8 +39,8 @@ func TestClaimsServiceLoadGrantClaimsSource(t *testing.T) {
 	outsiderUser := model.User{Base: model.Base{ID: "user-outsider"}, Username: "outsider"}
 	require.NoError(t, db.Create(&outsiderUser).Error)
 
-	openClient := Client{OidcClient: model.OidcClient{Base: model.Base{ID: "client-open"}, Name: "Open"}}
-	restrictedClient := Client{OidcClient: model.OidcClient{
+	openClient := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
+	restrictedClient := Client{Client: model.Client{
 		Base:              model.Base{ID: "client-restricted"},
 		Name:              "Restricted",
 		IsGroupRestricted: true,
@@ -101,7 +101,7 @@ func TestClaimsServiceLoadGrantClaimsSourceEmailVerification(t *testing.T) {
 	unverifiedAdmin := model.User{Base: model.Base{ID: "admin-unverified"}, Username: "admin", IsAdmin: true}
 	require.NoError(t, db.Create(&unverifiedAdmin).Error)
 
-	client := Client{OidcClient: model.OidcClient{Base: model.Base{ID: "client-open"}, Name: "Open"}}
+	client := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
 
 	t.Run("unverified user is rejected with invalid_grant", func(t *testing.T) {
 		_, err := claimsService.loadGrantClaimsSource(t.Context(), unverifiedUser.ID, client)
@@ -313,7 +313,7 @@ func TestClaimsServicePreviewClaimMappingsIgnoresTheDefaultPolicy(t *testing.T) 
 	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{{Key: "department", Value: "engineering"}}}
 	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, AccessToken: true},
 		{ClaimName: "dept", SourceType: claimmappingpolicy.MappingSourceCustomClaim, SourceValue: "department", Scope: []string{"email"}, IDToken: true},
 	})
@@ -332,7 +332,7 @@ func TestClaimsServiceOmitsEmailClaimsForEmptyEmail(t *testing.T) {
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer(""), EmailVerified: true}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "email", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, IDToken: true},
 		{ClaimName: "email_verified", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email_verified", Scope: []string{"email"}, IDToken: true},
 	})
@@ -346,7 +346,7 @@ func TestClaimsServicePreviewClaimMappingsWithoutOpenIDScope(t *testing.T) {
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer("tim@example.com")}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, AccessToken: true, IDToken: true, UserInfo: true},
 	})
 	require.NoError(t, err)

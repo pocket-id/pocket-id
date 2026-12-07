@@ -57,7 +57,7 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                       model.Base{ID: clientID},
 		Name:                       "Client Credentials Client",
 		Credentials:                testClientCredentials(clientPlain),
@@ -117,7 +117,7 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -170,7 +170,7 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -241,7 +241,7 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -397,7 +397,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}
 		request.RequestedAudience = fosite.Arguments{clientID}
@@ -442,7 +442,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		return body
 	}
 
-	createClient := func(t *testing.T, db *gorm.DB, client model.OidcClient) {
+	createClient := func(t *testing.T, db *gorm.DB, client model.Client) {
 		t.Helper()
 		require.NoError(t, db.Create(&client).Error)
 	}
@@ -451,7 +451,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-ok", "user-ok"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -468,7 +468,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		const clientID, userID = "client-custom-lifetimes", "user-custom-lifetimes"
 		const accessDuration = 2 * time.Hour
 		const refreshDuration = 7 * 24 * time.Hour
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -480,7 +480,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		require.NoError(t, db.First(&existingBeforeUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, existingSignature).Error)
 		require.NotNil(t, existingBeforeUpdate.ExpiresAt)
 
-		require.NoError(t, db.Model(&model.OidcClient{}).Where("id = ?", clientID).Updates(map[string]any{
+		require.NoError(t, db.Model(&model.Client{}).Where("id = ?", clientID).Updates(map[string]any{
 			"access_token_duration_minutes":  int64(accessDuration / time.Minute),
 			"refresh_token_duration_minutes": int64(refreshDuration / time.Minute),
 		}).Error)
@@ -507,7 +507,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-disabled", "user-disabled"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim", Disabled: true}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -523,7 +523,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		const clientID, userID = "client-restricted", "user-outsider"
 		group := model.UserGroup{Base: model.Base{ID: "allowed-group"}, Name: "allowed", FriendlyName: "Allowed"}
 		require.NoError(t, db.Create(&group).Error)
-		createClient(t, db, model.OidcClient{
+		createClient(t, db, model.Client{
 			Base:              model.Base{ID: clientID},
 			Name:              "Restricted",
 			IsPublic:          true,
@@ -544,7 +544,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID = "client-session"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		sessions := fakeSessions{"live-session": true}
 
 		for name, test := range map[string]struct {
@@ -620,7 +620,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
 		request.RequestedScope = grantedScope
 		request.GrantedScope = grantedScope
 		request.RequestedAudience = grantedAudience
@@ -669,7 +669,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 
 	seedUserAndClient := func(t *testing.T, db *gorm.DB, clientID, userID string) {
 		t.Helper()
-		rErr := db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true}).Error
+		rErr := db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true}).Error
 		require.NoError(t, rErr)
 		rErr = db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error
 		require.NoError(t, rErr)
@@ -837,7 +837,7 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 	expiredAt := datatype.DateTime(time.Now().Add(-time.Hour))
 	credentials.Secrets[2].ExpiresAt = &expiredAt
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Secret Rotation Client",
 		Credentials: credentials,
@@ -906,7 +906,7 @@ func TestTokenHandlerClientWithoutSecrets(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:     model.Base{ID: clientID},
 		Name:     "Client Without Secrets",
 		IsPublic: false,
@@ -958,10 +958,10 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 
 		db := testutils.NewDatabaseForTest(t)
 		expiresAt := datatype.DateTime(metadataExpiresAt)
-		require.NoError(t, db.Create(&model.OidcClient{
+		require.NoError(t, db.Create(&model.Client{
 			Base:              model.Base{ID: clientID},
 			Name:              "Metadata Client",
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			IsPublic:          true,
 			PkceEnabled:       true,
 			MetadataExpiresAt: &expiresAt,

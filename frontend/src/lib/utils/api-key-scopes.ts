@@ -98,8 +98,8 @@ export const scopeResources: ScopeResource[] = [
 		label: m.oidc_clients,
 		description: m.scope_oidc_clients_description,
 		admin: true,
-		read: 'oidc-clients:read',
-		write: 'oidc-clients:write'
+		read: 'clients:read',
+		write: 'clients:write'
 	},
 	{
 		id: 'claim-mappings',
@@ -107,8 +107,8 @@ export const scopeResources: ScopeResource[] = [
 		label: m.claim_mappings,
 		description: m.scope_claim_mappings_description,
 		admin: true,
-		read: 'oidc-claim-mapping-policies:read',
-		write: 'oidc-claim-mapping-policies:write'
+		read: 'claim-mapping-policies:read',
+		write: 'claim-mapping-policies:write'
 	},
 	{
 		id: 'apis',

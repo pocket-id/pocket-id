@@ -20,21 +20,21 @@ const (
 
 // Admin scopes cover other users' data and the instance configuration
 const (
-	UsersRead                     Scope = "users:read"
-	UsersWrite                    Scope = "users:write"
-	UsersLoginCodes               Scope = "users:login-codes"
-	UsersInvite                   Scope = "users:invite"
-	GroupsRead                    Scope = "groups:read"
-	GroupsWrite                   Scope = "groups:write"
-	OidcClientsRead               Scope = "oidc-clients:read"
-	OidcClientsWrite              Scope = "oidc-clients:write"
-	OidcClaimMappingPoliciesRead  Scope = "oidc-claim-mapping-policies:read"
-	OidcClaimMappingPoliciesWrite Scope = "oidc-claim-mapping-policies:write"
-	APIsRead                      Scope = "apis:read"
-	APIsWrite                     Scope = "apis:write"
-	ConfigRead                    Scope = "config:read"
-	ConfigWrite                   Scope = "config:write"
-	AuditLogsRead                 Scope = "audit-logs:read"
+	UsersRead                 Scope = "users:read"
+	UsersWrite                Scope = "users:write"
+	UsersLoginCodes           Scope = "users:login-codes"
+	UsersInvite               Scope = "users:invite"
+	GroupsRead                Scope = "groups:read"
+	GroupsWrite               Scope = "groups:write"
+	ClientsRead               Scope = "clients:read"
+	ClientsWrite              Scope = "clients:write"
+	ClaimMappingPoliciesRead  Scope = "claim-mapping-policies:read"
+	ClaimMappingPoliciesWrite Scope = "claim-mapping-policies:write"
+	APIsRead                  Scope = "apis:read"
+	APIsWrite                 Scope = "apis:write"
+	ConfigRead                Scope = "config:read"
+	ConfigWrite               Scope = "config:write"
+	AuditLogsRead             Scope = "audit-logs:read"
 
 	// AdminAccessWrite guards every change that decides who holds admin access, such as acting on an admin or granting a client access to Pocket ID's own API
 	AdminAccessWrite Scope = "admin-access:write"
@@ -100,10 +100,10 @@ var catalog = []definition{
 	{UsersInvite, CategoryAdmin, delegatedOrUserless},
 	{GroupsRead, CategoryAdmin, delegatedOrUserless},
 	{GroupsWrite, CategoryAdmin, delegatedOrUserless},
-	{OidcClientsRead, CategoryAdmin, delegatedOrUserless},
-	{OidcClientsWrite, CategoryAdmin, delegatedOrUserless},
-	{OidcClaimMappingPoliciesRead, CategoryAdmin, delegatedOrUserless},
-	{OidcClaimMappingPoliciesWrite, CategoryAdmin, delegatedOrUserless},
+	{ClientsRead, CategoryAdmin, delegatedOrUserless},
+	{ClientsWrite, CategoryAdmin, delegatedOrUserless},
+	{ClaimMappingPoliciesRead, CategoryAdmin, delegatedOrUserless},
+	{ClaimMappingPoliciesWrite, CategoryAdmin, delegatedOrUserless},
 	{APIsRead, CategoryAdmin, delegatedOrUserless},
 	{APIsWrite, CategoryAdmin, delegatedOrUserless},
 	{ConfigRead, CategoryAdmin, delegatedOrUserless},

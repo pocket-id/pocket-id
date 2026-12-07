@@ -9,7 +9,7 @@ import (
 )
 
 type Client struct {
-	model.OidcClient
+	model.Client
 
 	apiScopes    []string
 	apiAudiences []string
@@ -95,7 +95,7 @@ func (c Client) GetScopes() fosite.Arguments {
 }
 
 func (c Client) IsPublic() bool {
-	return c.OidcClient.IsPublic
+	return c.Client.IsPublic
 }
 
 func (c Client) GetAudience() fosite.Arguments {

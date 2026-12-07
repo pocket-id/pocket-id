@@ -113,7 +113,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Query("from", "Only entries created at or after this RFC 3339 time"),
 		option.Query("to", "Only entries created before this RFC 3339 time"),
 		option.Query("filters[userID]", "Only entries of this user, including the actions they took"),
-		option.QueryArray("filters[clientName]", "Only entries of the OIDC clients with these names", reflect.String),
+		option.QueryArray("filters[clientName]", "Only entries of the clients with these names", reflect.String),
 		option.QueryArray("filters[location]", "Only entries from the internal or external network", reflect.String),
 	)
 	r.GET("/audit-logs", authz.AccountAuditLogs, httpserver.JSON(http.StatusOK, m.handler.listAuditLogsForUserHandler),

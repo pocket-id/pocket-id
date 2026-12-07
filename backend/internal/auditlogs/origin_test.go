@@ -16,7 +16,7 @@ func TestRecordDescribesTheOrigin(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "owner"}, Username: "owner"}).Error)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "admin"}, Username: "administrator"}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "provisioner"}, Name: "Provisioner"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "provisioner"}, Name: "Provisioner"}).Error)
 	require.NoError(t, db.Exec(`INSERT INTO api_keys (id, created_at, name, key, expires_at, user_id) VALUES ('terraform', ?, 'Terraform', 'hash', ?, 'admin')`, "2026-01-01 00:00:00", "2099-01-01 00:00:00").Error)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 

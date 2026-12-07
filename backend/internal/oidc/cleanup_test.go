@@ -17,7 +17,7 @@ import (
 // past their expiry are removed.
 func TestCleanupExpiredOAuth2SessionsKeepsInvalidatedButUnexpiredSessions(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	err := db.Create(&model.OidcClient{Base: model.Base{ID: "cleanup-client"}, Name: "Cleanup Client"}).Error
+	err := db.Create(&model.Client{Base: model.Base{ID: "cleanup-client"}, Name: "Cleanup Client"}).Error
 	require.NoError(t, err)
 
 	future := datatype.DateTime(time.Now().Add(time.Hour))

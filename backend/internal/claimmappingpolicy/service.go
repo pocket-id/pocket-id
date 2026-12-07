@@ -17,7 +17,7 @@ import (
 
 // isValidUserFieldSource checks if a user field name can be used as a mapping source
 func isValidUserFieldSource(field string) bool {
-	switch OidcUserField(field) {
+	switch UserField(field) {
 	case UserFieldID,
 		UserFieldEmail,
 		UserFieldEmailVerified,
@@ -46,9 +46,9 @@ func newService(db *gorm.DB) *Service {
 }
 
 // ListClaimMappingPolicy returns a paginated list of claim mapping policies with their metadata
-func (s *Service) ListClaimMappingPolicy(ctx context.Context, name string, listRequestOptions utils.ListRequestOptions) ([]OidcClaimMappingPolicy, utils.PaginationResponse, error) {
-	var claimMappingPolicies []OidcClaimMappingPolicy
-	query := s.db.WithContext(ctx).Model(&OidcClaimMappingPolicy{})
+func (s *Service) ListClaimMappingPolicy(ctx context.Context, name string, listRequestOptions utils.ListRequestOptions) ([]ClaimMappingPolicy, utils.PaginationResponse, error) {
+	var claimMappingPolicies []ClaimMappingPolicy
+	query := s.db.WithContext(ctx).Model(&ClaimMappingPolicy{})
 
 	if name != "" {
 		query = query.Where(`name LIKE ? ESCAPE '\'`, utils.LikeContainsPattern(name))
@@ -63,13 +63,13 @@ func (s *Service) ListClaimMappingPolicy(ctx context.Context, name string, listR
 }
 
 // ClientCounts returns how many clients get their claims from each of the policies, where the default one also counts every client without a policy of its own
-func (s *Service) ClientCounts(ctx context.Context, policies []OidcClaimMappingPolicy) (map[string]int64, error) {
+func (s *Service) ClientCounts(ctx context.Context, policies []ClaimMappingPolicy) (map[string]int64, error) {
 	var rows []struct {
 		ClaimMappingPolicyID *string
 		Count                int64
 	}
 	err := s.db.WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Select("claim_mapping_policy_id, COUNT(*) AS count").
 		Group("claim_mapping_policy_id").
 		Scan(&rows).
@@ -98,41 +98,41 @@ func (s *Service) ClientCounts(ctx context.Context, policies []OidcClaimMappingP
 	return counts, nil
 }
 
-func (s *Service) GetClaimMappingPolicy(ctx context.Context, policyID string) (OidcClaimMappingPolicy, error) {
+func (s *Service) GetClaimMappingPolicy(ctx context.Context, policyID string) (ClaimMappingPolicy, error) {
 	return s.getClaimMappingPolicyInternal(ctx, s.db, policyID, false)
 }
 
 // getClaimMappingPolicyInternal loads a policy through the given handle, which lets callers read it inside their own transaction
 // With forUpdate the row stays locked until the transaction ends, so concurrent writers on the same policy are serialized
-func (s *Service) getClaimMappingPolicyInternal(ctx context.Context, tx *gorm.DB, policyID string, forUpdate bool) (OidcClaimMappingPolicy, error) {
-	var claimMappingPolicy OidcClaimMappingPolicy
+func (s *Service) getClaimMappingPolicyInternal(ctx context.Context, tx *gorm.DB, policyID string, forUpdate bool) (ClaimMappingPolicy, error) {
+	var claimMappingPolicy ClaimMappingPolicy
 	q := tx.WithContext(ctx)
 	if forUpdate {
 		q = q.Clauses(clause.Locking{Strength: "UPDATE"})
 	}
 	err := q.First(&claimMappingPolicy, "id = ?", policyID).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return OidcClaimMappingPolicy{}, apperror.NotFound("Claim mapping policy")
+		return ClaimMappingPolicy{}, apperror.NotFound("Claim mapping policy")
 	}
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	return claimMappingPolicy, nil
 }
 
-// ListClientsByClaimMappingPolicy returns a paginated list of the OIDC clients assigned to a claim
+// ListClientsByClaimMappingPolicy returns a paginated list of the clients assigned to a claim
 // mapping policy, optionally filtered by client name
-func (s *Service) ListClientsByClaimMappingPolicy(ctx context.Context, policyID string, name string, listRequestOptions utils.ListRequestOptions) ([]model.OidcClient, utils.PaginationResponse, error) {
+func (s *Service) ListClientsByClaimMappingPolicy(ctx context.Context, policyID string, name string, listRequestOptions utils.ListRequestOptions) ([]model.Client, utils.PaginationResponse, error) {
 	// Resolve the policy first, so an unknown ID reports a 404 instead of an empty page
 	_, err := s.GetClaimMappingPolicy(ctx, policyID)
 	if err != nil {
 		return nil, utils.PaginationResponse{}, err
 	}
 
-	var clients []model.OidcClient
+	var clients []model.Client
 	query := s.db.WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("claim_mapping_policy_id = ?", policyID)
 
 	if name != "" {
@@ -147,18 +147,18 @@ func (s *Service) ListClientsByClaimMappingPolicy(ctx context.Context, policyID 
 	return clients, response, nil
 }
 
-// ListAssignableClients returns a paginated list of the OIDC clients that are not on this claim
+// ListAssignableClients returns a paginated list of the clients that are not on this claim
 // mapping policy yet, so they can be offered for assignment
-func (s *Service) ListAssignableClients(ctx context.Context, policyID string, name string, listRequestOptions utils.ListRequestOptions) ([]model.OidcClient, utils.PaginationResponse, error) {
+func (s *Service) ListAssignableClients(ctx context.Context, policyID string, name string, listRequestOptions utils.ListRequestOptions) ([]model.Client, utils.PaginationResponse, error) {
 	// Resolve the policy first, so an unknown ID reports a 404 instead of listing every client
 	_, err := s.GetClaimMappingPolicy(ctx, policyID)
 	if err != nil {
 		return nil, utils.PaginationResponse{}, err
 	}
 
-	var clients []model.OidcClient
+	var clients []model.Client
 	query := s.db.WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("claim_mapping_policy_id IS NULL OR claim_mapping_policy_id <> ?", policyID)
 
 	if name != "" {
@@ -189,14 +189,14 @@ func (s *Service) AssignClientToClaimMappingPolicy(ctx context.Context, policyID
 
 	// Point the client at the policy
 	result := tx.WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("id = ?", clientID).
 		Update("claim_mapping_policy_id", policyID)
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return apperror.NotFound("OIDC client")
+		return apperror.NotFound("Client")
 	}
 
 	return tx.Commit().Error
@@ -219,24 +219,24 @@ func (s *Service) RemoveClientFromClaimMappingPolicy(ctx context.Context, policy
 
 	// Detach the client only if it is still on this policy
 	result := tx.WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("id = ? AND claim_mapping_policy_id = ?", clientID, policyID).
 		Update("claim_mapping_policy_id", nil)
 	if result.Error != nil {
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return apperror.NotFound("OIDC client")
+		return apperror.NotFound("Client")
 	}
 
 	return tx.Commit().Error
 }
 
-func (s *Service) CreateClaimMappingPolicy(ctx context.Context, dto OidcClaimMappingPolicyDto) (OidcClaimMappingPolicy, error) {
+func (s *Service) CreateClaimMappingPolicy(ctx context.Context, dto ClaimMappingPolicyDto) (ClaimMappingPolicy, error) {
 	// Validate claim mappings
 	err := ValidateClaimMappings(dto.ClaimMappings)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	tx := s.db.Begin()
@@ -246,39 +246,39 @@ func (s *Service) CreateClaimMappingPolicy(ctx context.Context, dto OidcClaimMap
 
 	err = validateMappingScopes(tx.WithContext(ctx), dto.ClaimMappings)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Unset the current default first, because the unique index allows only one default at a time
 	if dto.IsDefault {
 		err = lockDefaultChanges(ctx, tx)
 		if err != nil {
-			return OidcClaimMappingPolicy{}, err
+			return ClaimMappingPolicy{}, err
 		}
-		err = tx.WithContext(ctx).Model(&OidcClaimMappingPolicy{}).Where("is_default = ?", true).Update("is_default", false).Error
+		err = tx.WithContext(ctx).Model(&ClaimMappingPolicy{}).Where("is_default = ?", true).Update("is_default", false).Error
 		if err != nil {
-			return OidcClaimMappingPolicy{}, err
+			return ClaimMappingPolicy{}, err
 		}
 	}
 
 	// Create the claim mapping policy
-	claimMappingPolicy := OidcClaimMappingPolicy{}
+	claimMappingPolicy := ClaimMappingPolicy{}
 	updateClaimMappingPolicyFromDto(&claimMappingPolicy, dto)
 
 	err = tx.WithContext(ctx).Create(&claimMappingPolicy).Error
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	err = tx.Commit().Error
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	return claimMappingPolicy, nil
 }
 
-func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string, update dto.Update[OidcClaimMappingPolicyDto]) (OidcClaimMappingPolicy, error) {
+func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string, update dto.Update[ClaimMappingPolicyDto]) (ClaimMappingPolicy, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -287,27 +287,27 @@ func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string,
 	// The update can move the default flag, so take that lock before the policy's own one
 	err := lockDefaultChanges(ctx, tx)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Lock the policy so concurrent updates and deletes on it are serialized
 	claimMappingPolicy, err := s.getClaimMappingPolicyInternal(ctx, tx, policyID, true)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Compute the update from the locked policy, so a PATCH merges onto the state it saves over, and validate its claim mappings
 	input, err := update(claimMappingPolicy)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 	err = ValidateClaimMappings(input.ClaimMappings)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 	err = validateMappingScopes(tx.WithContext(ctx), input.ClaimMappings)
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Apply the changes
@@ -317,39 +317,39 @@ func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string,
 	// The built-in policy is rewritten from the code on every startup, so only its default flag may change
 	if original.ID == BuiltInClaimMappingPolicyID &&
 		(claimMappingPolicy.Name != original.Name || !reflect.DeepEqual(claimMappingPolicy.ClaimMappings, original.ClaimMappings)) {
-		return OidcClaimMappingPolicy{}, apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can only be set as default")
+		return ClaimMappingPolicy{}, apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can only be set as default")
 	}
 
 	// There must always be a default policy, and the built-in one is the fallback when the current default is unset
 	unsetDefault := original.IsDefault && !claimMappingPolicy.IsDefault
 	if unsetDefault && original.ID == BuiltInClaimMappingPolicyID {
-		return OidcClaimMappingPolicy{}, apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can't be unset as default, set another policy as default instead")
+		return ClaimMappingPolicy{}, apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can't be unset as default, set another policy as default instead")
 	}
 
 	// Unset the current default first, because the unique index allows only one default at a time
 	if claimMappingPolicy.IsDefault {
-		err = tx.WithContext(ctx).Model(&OidcClaimMappingPolicy{}).Where("is_default = ? AND id != ?", true, claimMappingPolicy.ID).Update("is_default", false).Error
+		err = tx.WithContext(ctx).Model(&ClaimMappingPolicy{}).Where("is_default = ? AND id != ?", true, claimMappingPolicy.ID).Update("is_default", false).Error
 		if err != nil {
-			return OidcClaimMappingPolicy{}, err
+			return ClaimMappingPolicy{}, err
 		}
 	}
 
 	err = tx.WithContext(ctx).Save(&claimMappingPolicy).Error
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Promote the built-in policy when the default one is unset, so clients without a policy keep getting claims
 	if unsetDefault {
-		err = tx.WithContext(ctx).Model(&OidcClaimMappingPolicy{}).Where("id = ?", BuiltInClaimMappingPolicyID).Update("is_default", true).Error
+		err = tx.WithContext(ctx).Model(&ClaimMappingPolicy{}).Where("id = ?", BuiltInClaimMappingPolicyID).Update("is_default", true).Error
 		if err != nil {
-			return OidcClaimMappingPolicy{}, err
+			return ClaimMappingPolicy{}, err
 		}
 	}
 
 	err = tx.Commit().Error
 	if err != nil {
-		return OidcClaimMappingPolicy{}, err
+		return ClaimMappingPolicy{}, err
 	}
 
 	return claimMappingPolicy, nil
@@ -358,7 +358,7 @@ func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string,
 // lockDefaultChanges locks the built-in policy's row, which always exists, so concurrent changes of the default flag run one after another instead of failing on the unique index
 // Callers take it before any other policy lock, so two transactions never wait on each other's locks
 func lockDefaultChanges(ctx context.Context, tx *gorm.DB) error {
-	var policies []OidcClaimMappingPolicy
+	var policies []ClaimMappingPolicy
 	return tx.WithContext(ctx).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Select("id").
@@ -367,18 +367,18 @@ func lockDefaultChanges(ctx context.Context, tx *gorm.DB) error {
 		Error
 }
 
-func updateClaimMappingPolicyFromDto(claimMappingPolicy *OidcClaimMappingPolicy, dto OidcClaimMappingPolicyDto) {
+func updateClaimMappingPolicyFromDto(claimMappingPolicy *ClaimMappingPolicy, dto ClaimMappingPolicyDto) {
 	claimMappingPolicy.Name = dto.Name
 	claimMappingPolicy.IsDefault = dto.IsDefault
 	claimMappingPolicy.ClaimMappings = ClaimMappingsFromDto(dto.ClaimMappings)
 }
 
-func ClaimMappingsFromDto(dtos []OidcClaimMappingDto) OidcClaimMappings {
-	mappings := make(OidcClaimMappings, len(dtos))
+func ClaimMappingsFromDto(dtos []ClaimMappingDto) ClaimMappings {
+	mappings := make(ClaimMappings, len(dtos))
 	for i, mapping := range dtos {
-		mappings[i] = OidcClaimMapping{
+		mappings[i] = ClaimMapping{
 			ClaimName:   mapping.ClaimName,
-			SourceType:  OidcClaimMappingSourceType(mapping.SourceType),
+			SourceType:  ClaimMappingSourceType(mapping.SourceType),
 			SourceValue: mapping.SourceValue,
 			Scope:       mapping.Scope,
 			AccessToken: mapping.AccessToken,
@@ -420,7 +420,7 @@ func (s *Service) DeleteClaimMappingPolicy(ctx context.Context, policyID string)
 
 	// Promote the built-in policy when the default one is deleted, so clients without a policy keep getting claims
 	if claimMappingPolicy.IsDefault {
-		err = tx.WithContext(ctx).Model(&OidcClaimMappingPolicy{}).Where("id = ?", BuiltInClaimMappingPolicyID).Update("is_default", true).Error
+		err = tx.WithContext(ctx).Model(&ClaimMappingPolicy{}).Where("id = ?", BuiltInClaimMappingPolicyID).Update("is_default", true).Error
 		if err != nil {
 			return err
 		}
@@ -430,7 +430,7 @@ func (s *Service) DeleteClaimMappingPolicy(ctx context.Context, policyID string)
 }
 
 // ValidateClaimMappings checks the rules the request binding cannot express, such as duplicate and reserved claim names
-func ValidateClaimMappings(mappings []OidcClaimMappingDto) error {
+func ValidateClaimMappings(mappings []ClaimMappingDto) error {
 	seenClaims := make(map[string]bool)
 
 	for _, mapping := range mappings {

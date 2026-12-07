@@ -62,7 +62,7 @@ func (m *Module) RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, 
 	}
 
 	var count int64
-	err := tx.WithContext(ctx).Model(&OidcClientAllowedAPI{}).Where("api_id = ? AND oidc_client_id IN ?", BuiltInAPIID, clientIDs).Count(&count).Error
+	err := tx.WithContext(ctx).Model(&ClientAllowedAPI{}).Where("api_id = ? AND client_id IN ?", BuiltInAPIID, clientIDs).Count(&count).Error
 	if err != nil {
 		return fmt.Errorf("failed to check the clients' access to Pocket ID's API: %w", err)
 	}
@@ -164,47 +164,47 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 	// The same client grants are editable from either side of the relation, so the API can list and manage its clients too
 	apis.GET("/:id/clients", authz.APIsRead, httpserver.JSON(http.StatusOK, m.handler.listClients),
 		option.Summary("List clients with access to an API"),
-		option.Description("Get a paginated list of OIDC clients that may reach the API, with their permissions split into user-delegated and client (machine-to-machine) access"),
+		option.Description("Get a paginated list of clients that may reach the API, with their permissions split into user-delegated and client (machine-to-machine) access"),
 		option.Tags("APIs"),
 		option.Path("id", "API ID"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.OidcClient](),
+		openapi.List[model.Client](),
 	)
 	apis.GET("/:id/assignable-clients", authz.APIsRead, httpserver.JSON(http.StatusOK, m.handler.listAssignableClients),
 		option.Summary("List clients that can still be granted access to an API"),
-		option.Description("Get a paginated list of OIDC clients that have no grant on the API yet"),
+		option.Description("Get a paginated list of clients that have no grant on the API yet"),
 		option.Tags("APIs"),
 		option.Path("id", "API ID"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.OidcClient](),
+		openapi.List[model.Client](),
 	)
 	protected.PUT("/:id/clients/:clientId", authz.APIsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateClientAccessForApi),
 		option.Summary("Update a client's access to an API"),
-		option.Description("Replace the permissions of this API a single OIDC client may request, leaving its grants on other APIs untouched"),
+		option.Description("Replace the permissions of this API a single client may request, leaving its grants on other APIs untouched"),
 		option.Tags("APIs"),
 		option.Path("id", "API ID"),
-		option.Path("clientId", "OIDC Client ID"),
+		option.Path("clientId", "Client ID"),
 	)
 	protected.DELETE("/:id/clients/:clientId", authz.APIsWrite, httpserver.NoContent(m.handler.removeClientAccessForApi),
 		option.Summary("Revoke a client's access to an API"),
-		option.Description("Remove every permission of this API a single OIDC client was allowed to request"),
+		option.Description("Remove every permission of this API a single client was allowed to request"),
 		option.Tags("APIs"),
 		option.Path("id", "API ID"),
-		option.Path("clientId", "OIDC Client ID"),
+		option.Path("clientId", "Client ID"),
 	)
 
 	access := r.Group("/admin/api-access")
 	access.GET("/:clientId/apis", authz.APIsRead, httpserver.JSON(http.StatusOK, m.handler.listClientApis),
 		option.Summary("List APIs a client may access"),
-		option.Description("Get every API the OIDC client may request tokens for, with its access and permissions split into user-delegated and client (machine-to-machine) access"),
+		option.Description("Get every API the client may request tokens for, with its access and permissions split into user-delegated and client (machine-to-machine) access"),
 		option.Tags("APIs"),
-		option.Path("clientId", "OIDC Client ID"),
+		option.Path("clientId", "Client ID"),
 	)
 	access.GET("/:clientId/assignable-apis", authz.APIsRead, httpserver.JSON(http.StatusOK, m.handler.listAssignableApis),
 		option.Summary("List APIs a client can still be granted access to"),
-		option.Description("Get a paginated list of APIs the OIDC client cannot already reach"),
+		option.Description("Get a paginated list of APIs the client cannot already reach"),
 		option.Tags("APIs"),
-		option.Path("clientId", "OIDC Client ID"),
+		option.Path("clientId", "Client ID"),
 		option.Query("search", "Search term to filter APIs by name or resource"),
 		openapi.List[API]("resource"),
 	)

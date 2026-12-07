@@ -13,5 +13,5 @@ export type ScimServiceProviderCreate = {
 	token?: string;
 	skipCertVerify: boolean;
 	disabled: boolean;
-	oidcClientId: string;
+	clientId: string;
 };

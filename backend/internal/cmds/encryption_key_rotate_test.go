@@ -63,7 +63,7 @@ func TestEncryptionKeyRotate(t *testing.T) {
 	require.NoError(t, err)
 
 	err = db.Exec(
-		`INSERT INTO scim_service_providers (id, created_at, endpoint, token, oidc_client_id) VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO scim_service_providers (id, created_at, endpoint, token, client_id) VALUES (?, ?, ?, ?, ?)`,
 		"scim-1",
 		time.Now(),
 		"https://example.com/scim",

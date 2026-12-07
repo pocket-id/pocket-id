@@ -266,7 +266,7 @@ func TestValidateGrantAPIAccessFollowsCurrentClientGrant(t *testing.T) {
 		session := NewEmptySession()
 		session.Subject = subject
 		request := fosite.NewAccessRequest(session)
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: "client-1"}}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}}}
 		request.GrantedAudience = audience
 		request.GrantedScope = scopes
 		return request

@@ -91,8 +91,8 @@ func (s *Service) GetServiceProvider(ctx context.Context, serviceProviderID stri
 func getServiceProvider(ctx context.Context, db *gorm.DB, serviceProviderID string) (ServiceProvider, error) {
 	var provider ServiceProvider
 	err := db.WithContext(ctx).
-		Preload("OidcClient").
-		Preload("OidcClient.AllowedUserGroups").
+		Preload("Client").
+		Preload("Client.AllowedUserGroups").
 		First(&provider, "id = ?", serviceProviderID).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -121,7 +121,7 @@ func (s *Service) ListEnabledServiceProviders(ctx context.Context) ([]ServicePro
 func (s *Service) GetServiceProviderByClient(ctx context.Context, clientID string) (ServiceProvider, error) {
 	var provider ServiceProvider
 	err := s.db.WithContext(ctx).
-		First(&provider, "oidc_client_id = ?", clientID).
+		First(&provider, "client_id = ?", clientID).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return ServiceProvider{}, apperror.NotFound("SCIM service provider")
@@ -138,14 +138,14 @@ func (s *Service) CreateServiceProvider(ctx context.Context, input *ScimServiceP
 		tx.Rollback()
 	}()
 
-	err := ensureScimOIDCClientExists(ctx, tx, input.OidcClientID)
+	err := ensureScimClientExists(ctx, tx, input.ClientID)
 	if err != nil {
 		return ServiceProvider{}, err
 	}
 
 	provider := ServiceProvider{
 		Endpoint:       input.Endpoint,
-		OidcClientID:   input.OidcClientID,
+		ClientID:       input.ClientID,
 		SkipCertVerify: input.SkipCertVerify,
 		Disabled:       input.Disabled,
 	}
@@ -184,12 +184,12 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 
 	// Compute the update from the locked provider without its stored token, so a PATCH that changes the endpoint has to send the token again like a PUT
-	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, OidcClientID: provider.OidcClientID, SkipCertVerify: provider.SkipCertVerify, Disabled: provider.Disabled})
+	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, ClientID: provider.ClientID, SkipCertVerify: provider.SkipCertVerify, Disabled: provider.Disabled})
 	if err != nil {
 		return ServiceProvider{}, err
 	}
 
-	err = ensureScimOIDCClientExists(ctx, tx, input.OidcClientID)
+	err = ensureScimClientExists(ctx, tx, input.ClientID)
 	if err != nil {
 		return ServiceProvider{}, err
 	}
@@ -203,7 +203,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	if input.Token != nil {
 		provider.Token = datatype.EncryptedString(*input.Token)
 	}
-	provider.OidcClientID = input.OidcClientID
+	provider.ClientID = input.ClientID
 	provider.SkipCertVerify = input.SkipCertVerify
 	provider.Disabled = input.Disabled
 
@@ -220,14 +220,14 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	return provider, nil
 }
 
-func ensureScimOIDCClientExists(ctx context.Context, db *gorm.DB, clientID string) error {
-	var client model.OidcClient
+func ensureScimClientExists(ctx context.Context, db *gorm.DB, clientID string) error {
+	var client model.Client
 	err := db.WithContext(ctx).
 		Select("id").
 		First(&client, "id = ?", clientID).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return apperror.NotFound("OIDC client")
+		return apperror.NotFound("Client")
 	}
 
 	return err
@@ -273,17 +273,17 @@ func (s *Service) SyncServiceProvider(ctx context.Context, serviceProviderID str
 	provider := snapshot.provider
 
 	// Provisioning pauses while the client is disabled, so archiving an app neither deprovisions its users nor keeps calling an endpoint that may be gone
-	if provider.OidcClient.Disabled {
-		slog.InfoContext(ctx, "Skipping SCIM sync because the OIDC client is disabled",
+	if provider.Client.Disabled {
+		slog.InfoContext(ctx, "Skipping SCIM sync because the client is disabled",
 			slog.String("provider_id", provider.ID),
-			slog.String("oidc_client_id", provider.OidcClientID),
+			slog.String("client_id", provider.ClientID),
 		)
 		return nil
 	}
 
 	slog.InfoContext(ctx, "Syncing SCIM service provider",
 		slog.String("provider_id", provider.ID),
-		slog.String("oidc_client_id", provider.OidcClientID),
+		slog.String("client_id", provider.ClientID),
 	)
 
 	// Load users and groups that already exist in the SCIM provider
@@ -371,18 +371,18 @@ func (s *Service) loadSyncSnapshot(ctx context.Context, serviceProviderID string
 					return err
 				}
 
-				allowedGroupIDs := groupIDs(snapshot.provider.OidcClient.AllowedUserGroups)
-				snapshot.groups, err = groupsForClient(ctx, tx, snapshot.provider.OidcClient, allowedGroupIDs)
+				allowedGroupIDs := groupIDs(snapshot.provider.Client.AllowedUserGroups)
+				snapshot.groups, err = groupsForClient(ctx, tx, snapshot.provider.Client, allowedGroupIDs)
 				if err != nil {
 					return err
 				}
 
-				snapshot.groupMembers, err = groupMembersForClient(ctx, tx, snapshot.provider.OidcClient, allowedGroupIDs)
+				snapshot.groupMembers, err = groupMembersForClient(ctx, tx, snapshot.provider.Client, allowedGroupIDs)
 				if err != nil {
 					return err
 				}
 
-				snapshot.users, err = usersForClient(ctx, tx, snapshot.provider.OidcClient, allowedGroupIDs)
+				snapshot.users, err = usersForClient(ctx, tx, snapshot.provider.Client, allowedGroupIDs)
 				return err
 			},
 			syncSnapshotTxOptions(s.db.Name()),
@@ -676,7 +676,7 @@ func groupIDs(groups []model.UserGroup) []string {
 	return ids
 }
 
-func groupsForClient(ctx context.Context, db *gorm.DB, client model.OidcClient, allowedGroupIDs []string) ([]model.UserGroup, error) {
+func groupsForClient(ctx context.Context, db *gorm.DB, client model.Client, allowedGroupIDs []string) ([]model.UserGroup, error) {
 	var groups []model.UserGroup
 
 	query := db.WithContext(ctx).Model(&model.UserGroup{})
@@ -694,7 +694,7 @@ func groupsForClient(ctx context.Context, db *gorm.DB, client model.OidcClient, 
 	return groups, nil
 }
 
-func usersForClient(ctx context.Context, db *gorm.DB, client model.OidcClient, allowedGroupIDs []string) ([]model.User, error) {
+func usersForClient(ctx context.Context, db *gorm.DB, client model.Client, allowedGroupIDs []string) ([]model.User, error) {
 	var users []model.User
 
 	query := db.WithContext(ctx).Model(&model.User{})
@@ -718,7 +718,7 @@ func usersForClient(ctx context.Context, db *gorm.DB, client model.OidcClient, a
 
 // groupMembersForClient returns the IDs of each group's users by group ID
 // It reads the membership table itself, because a preload binds one SQL variable per loaded row and fails once a client has more users than the database allows variables
-func groupMembersForClient(ctx context.Context, db *gorm.DB, client model.OidcClient, allowedGroupIDs []string) (map[string][]string, error) {
+func groupMembersForClient(ctx context.Context, db *gorm.DB, client model.Client, allowedGroupIDs []string) (map[string][]string, error) {
 	query := db.WithContext(ctx).Table("user_groups_users")
 	if client.IsGroupRestricted {
 		query = query.Where("user_group_id IN ?", allowedGroupIDs)

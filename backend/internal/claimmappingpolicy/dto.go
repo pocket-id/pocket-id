@@ -2,7 +2,7 @@ package claimmappingpolicy
 
 import datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 
-type OidcClaimMappingPolicyMetadataDto struct {
+type ClaimMappingPolicyMetadataDto struct {
 	ID        string            `json:"id"`
 	Name      string            `json:"name" binding:"required,max=255"`
 	IsDefault bool              `json:"isDefault"`
@@ -13,13 +13,13 @@ type OidcClaimMappingPolicyMetadataDto struct {
 	ClientCount int64 `json:"clientCount"`
 }
 
-type OidcClaimMappingPolicyDto struct {
-	OidcClaimMappingPolicyMetadataDto
+type ClaimMappingPolicyDto struct {
+	ClaimMappingPolicyMetadataDto
 
-	ClaimMappings []OidcClaimMappingDto `json:"claimMappings" binding:"dive"`
+	ClaimMappings []ClaimMappingDto `json:"claimMappings" binding:"dive"`
 }
 
-type OidcClaimMappingDto struct {
+type ClaimMappingDto struct {
 	ClaimName   string   `json:"claimName" binding:"required,max=255"`
 	SourceType  string   `json:"sourceType" binding:"required,oneof=user_field custom_claim static"`
 	SourceValue string   `json:"sourceValue" binding:"required,max=255"`

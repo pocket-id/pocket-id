@@ -90,8 +90,8 @@ func TestClientSecretHasherHash(t *testing.T) {
 func TestClientSecretHasherAcceptsModelEncoding(t *testing.T) {
 	const value = "client-secret-value"
 
-	secret := model.OidcClientSecret{
-		Algorithm: model.OidcClientSecretHashSHA256,
+	secret := model.ClientSecret{
+		Algorithm: model.ClientSecretHashSHA256,
 		Hash:      utils.CreateSha256Hash(value),
 	}
 	err := clientSecretHasher{}.Compare(t.Context(), secret.EncodedHash(), []byte(value))

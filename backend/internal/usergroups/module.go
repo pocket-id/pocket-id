@@ -93,10 +93,10 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
 	)
-	group.PUT("/:id/allowed-oidc-clients", authz.GroupsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedOidcClients),
-		option.Summary("Update allowed OIDC clients"),
-		option.Description("Update the OIDC clients allowed for a specific user group"),
-		option.Tags("OIDC"),
+	group.PUT("/:id/allowed-clients", authz.GroupsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedClients),
+		option.Summary("Update allowed clients"),
+		option.Description("Update the clients allowed for a specific user group"),
+		option.Tags("Clients"),
 		option.Path("id", "User Group ID"),
 	)
 }

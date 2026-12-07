@@ -105,7 +105,7 @@ func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error)
 		return nil, err
 	}
 	if clientModel.Disabled {
-		return nil, apperror.OidcClientDisabled()
+		return nil, apperror.ClientDisabled()
 	}
 
 	client, err := s.clientFromModel(ctx, s.dbFor(ctx), clientModel)
@@ -124,8 +124,8 @@ func (s *Store) resolvePersistedClient(ctx context.Context, id string) (fosite.C
 }
 
 // clientFromModel populates the provider-specific runtime fields on a stored client
-func (s *Store) clientFromModel(ctx context.Context, tx *gorm.DB, clientModel model.OidcClient) (Client, error) {
-	client := Client{OidcClient: clientModel}
+func (s *Store) clientFromModel(ctx context.Context, tx *gorm.DB, clientModel model.Client) (Client, error) {
+	client := Client{Client: clientModel}
 
 	// Populate the custom-API scopes and audiences the client may request only when the API feature is wired
 	if s.apiAccess != nil {
@@ -197,13 +197,13 @@ func (s *Store) StoreCIMDClient(ctx context.Context, resolved fosite.Client, _ *
 			return errors.New("client is already registered without a metadata document")
 		}
 		if found {
-			changes = metadataClientChanges(existing, client.OidcClient)
+			changes = metadataClientChanges(existing, client.Client)
 			// Every detected change except the display name invalidates what the user agreed to
 			revokeConsent = slices.ContainsFunc(changes, func(field string) bool { return field != "client_name" })
 		}
 
 		// Persist the refreshed metadata and consent invalidation together so a failed deletion cannot suppress the next revocation attempt
-		if err := s.upsertMetadataClient(ctx, s.dbFor(ctx), &client.OidcClient, found); err != nil {
+		if err := s.upsertMetadataClient(ctx, s.dbFor(ctx), &client.Client, found); err != nil {
 			return err
 		}
 
@@ -249,7 +249,7 @@ func (s *Store) StoreCIMDClient(ctx context.Context, resolved fosite.Client, _ *
 func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64, error) {
 	consents := s.dbFor(ctx).
 		Where("client_id = ?", clientID).
-		Delete(&model.UserAuthorizedOidcClient{})
+		Delete(&model.UserAuthorizedClient{})
 	if consents.Error != nil {
 		return 0, fmt.Errorf("failed to revoke the consent of the client: %w", consents.Error)
 	}
@@ -265,7 +265,7 @@ func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64,
 }
 
 // metadataClientChanges returns the names of security-relevant metadata fields that differ between the stored client and a freshly fetched one
-func metadataClientChanges(old, next model.OidcClient) []string {
+func metadataClientChanges(old, next model.Client) []string {
 	var changed []string
 	if !slices.Equal([]string(old.CallbackURLs), next.CallbackURLs) {
 		changed = append(changed, "redirect_uris")
@@ -293,14 +293,14 @@ func effectiveMetadataGrantTypes(grantTypes datatype.StringList) []string {
 }
 
 // upsertMetadataClient inserts a new managed client or updates the metadata-derived columns of an existing one, leaving consent, grants, and group links untouched
-func (s *Store) upsertMetadataClient(ctx context.Context, tx *gorm.DB, client *model.OidcClient, update bool) error {
+func (s *Store) upsertMetadataClient(ctx context.Context, tx *gorm.DB, client *model.Client, update bool) error {
 	if !update {
 		return tx.WithContext(ctx).
 			Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}).
 			Create(client).Error
 	}
 	return tx.WithContext(ctx).
-		Model(&model.OidcClient{Base: model.Base{ID: client.ID}}).
+		Model(&model.Client{Base: model.Base{ID: client.ID}}).
 		Select("Name", "CallbackURLs", "LogoutCallbackURLs", "Credentials",
 			"IsPublic", "PkceEnabled", "ClientType", "MetadataExpiresAt",
 			"MetadataGrantTypes").
@@ -334,14 +334,14 @@ func (s *Store) SetClientAssertionJWT(ctx context.Context, jti string, exp time.
 	return err
 }
 
-func (s *Store) firstClientByID(ctx context.Context, id string) (model.OidcClient, error) {
-	var client model.OidcClient
+func (s *Store) firstClientByID(ctx context.Context, id string) (model.Client, error) {
+	var client model.Client
 	err := s.dbFor(ctx).
 		Preload("AllowedUserGroups").
 		First(&client, "id = ?", id).
 		Error
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	return client, nil
 }

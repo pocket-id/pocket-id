@@ -72,7 +72,7 @@ func TestProviderIssuesJWTAccessTokens(t *testing.T) {
 
 	request := fosite.NewAccessRequest(session)
 	request.ID = "test-request"
-	request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: "test-client"}}}
+	request.Client = Client{Client: model.Client{Base: model.Base{ID: "test-client"}}}
 	request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 	request.RequestedScope = fosite.Arguments{"read:orders"}
 	request.GrantedScope = fosite.Arguments{"read:orders"}
@@ -134,7 +134,7 @@ func TestProviderInsecureCallbackURLCompatibility(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			require.NoError(t, err)
-			require.NoError(t, db.Create(&model.OidcClient{
+			require.NoError(t, db.Create(&model.Client{
 				Base:         model.Base{ID: "test-client"},
 				Name:         "Test Client",
 				CallbackURLs: datatype.StringList{"http://client.example.com/callback"},
@@ -172,7 +172,7 @@ func TestProviderAcceptsWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -205,7 +205,7 @@ func TestProviderAcceptsPushedAuthorizationWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -239,7 +239,7 @@ func TestProviderRejectsUnmatchedWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -280,7 +280,7 @@ func TestProviderAcceptsUnsignedRequestObject(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://client.example.com/callback"},
@@ -322,7 +322,7 @@ func TestProviderRejectsSignedRequestObject(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://client.example.com/callback"},
@@ -403,7 +403,7 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
-			require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "test-client"}, Name: "Test Client"}).Error)
+			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client"}).Error)
 
 			// #nosec G101
 			provider, err := newProvider(NewStore(db, nil), nil, algTestSigner{key: tc.gen(t), alg: tc.alg}, Config{
@@ -419,7 +419,7 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 
 			request := fosite.NewAccessRequest(session)
 			request.ID = "test-request-" + tc.name
-			request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: "test-client"}}}
+			request.Client = Client{Client: model.Client{Base: model.Base{ID: "test-client"}}}
 			request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 			request.RequestedScope = fosite.Arguments{"openid"}
 			request.GrantedScope = fosite.Arguments{"openid"}
@@ -470,7 +470,7 @@ func TestProviderIgnoresUnknownScopes(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://app.example.com/callback"},

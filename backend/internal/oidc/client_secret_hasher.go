@@ -17,7 +17,7 @@ import (
 var errUnsupportedHashAlgorithm = errors.New("unsupported client secret hash algorithm")
 
 // clientSecretHasher verifies client secrets against the hashes stored in the client's credentials document
-// Fosite hands it the encoded hashes produced by model.OidcClientSecret.EncodedHash, which carry the algorithm they were computed with
+// Fosite hands it the encoded hashes produced by model.ClientSecret.EncodedHash, which carry the algorithm they were computed with
 type clientSecretHasher struct{}
 
 // Compare checks a presented client secret against a stored, algorithm-prefixed hash
@@ -27,14 +27,14 @@ func (clientSecretHasher) Compare(_ context.Context, hash []byte, data []byte) e
 		return errUnsupportedHashAlgorithm
 	}
 
-	switch model.OidcClientSecretHashAlgorithm(algorithm) {
-	case model.OidcClientSecretHashSHA256:
+	switch model.ClientSecretHashAlgorithm(algorithm) {
+	case model.ClientSecretHashSHA256:
 		sum := sha256.Sum256(data)
 		if subtle.ConstantTimeCompare([]byte(hex.EncodeToString(sum[:])), []byte(encoded)) != 1 {
 			return errors.New("client secret does not match")
 		}
 		return nil
-	case model.OidcClientSecretHashBcrypt:
+	case model.ClientSecretHashBcrypt:
 		// Legacy hashes migrated from the single-secret column, which cannot be re-hashed because the secret's value is not recoverable
 		return bcrypt.CompareHashAndPassword([]byte(encoded), data)
 	default:
@@ -45,5 +45,5 @@ func (clientSecretHasher) Compare(_ context.Context, hash []byte, data []byte) e
 // Hash is required by the fosite.Hasher interface but is never called, because Pocket ID hashes secrets when it stores them
 func (clientSecretHasher) Hash(_ context.Context, data []byte) ([]byte, error) {
 	sum := sha256.Sum256(data)
-	return []byte(string(model.OidcClientSecretHashSHA256) + ":" + hex.EncodeToString(sum[:])), nil
+	return []byte(string(model.ClientSecretHashSHA256) + ":" + hex.EncodeToString(sum[:])), nil
 }

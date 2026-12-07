@@ -68,7 +68,7 @@ const test = base.extend<{ receiver: LogoutReceiver }>({
 test.beforeEach(async () => cleanupBackend({ skipLdapSetup: true }));
 
 async function revoke(request: APIRequestContext, clientId: string) {
-	const response = await request.delete(`/api/oidc/users/me/authorized-clients/${clientId}`);
+	const response = await request.delete(`/api/users/me/authorized-clients/${clientId}`);
 	expect(response.ok()).toBeTruthy();
 }
 
@@ -398,17 +398,17 @@ test('Deleting a client still notifies its users after authorizations are delete
 	receiver
 }) => {
 	const client = oidcClients.nextcloud;
-	expect((await request.delete(`/api/admin/oidc/clients/${client.id}`)).ok()).toBeTruthy();
-	expect((await request.get(`/api/admin/oidc/clients/${client.id}`)).status()).toBe(404);
+	expect((await request.delete(`/api/admin/clients/${client.id}`)).ok()).toBeTruthy();
+	expect((await request.get(`/api/admin/clients/${client.id}`)).status()).toBe(404);
 	await expect.poll(() => receiver.deliveries.length).toBe(1);
 	await verifyLogoutToken(request, receiver.deliveries[0], client.id, users.tim.id);
 });
 
 test('Disabling a client delivers logout to its users', async ({ request, receiver }) => {
 	const client = oidcClients.nextcloud;
-	const clientResponse = await request.get(`/api/admin/oidc/clients/${client.id}`);
+	const clientResponse = await request.get(`/api/admin/clients/${client.id}`);
 	expect(clientResponse.ok()).toBeTruthy();
-	const disabled = await request.put(`/api/admin/oidc/clients/${client.id}`, {
+	const disabled = await request.put(`/api/admin/clients/${client.id}`, {
 		data: { ...(await clientResponse.json()), disabled: true }
 	});
 	expect(disabled.ok()).toBeTruthy();
@@ -423,7 +423,7 @@ test('Group access is retained through another allowed group and revoked after t
 	const client = oidcClients.tailscale;
 	expect(
 		(
-			await request.put(`/api/admin/oidc/clients/${client.id}/allowed-user-groups`, {
+			await request.put(`/api/admin/clients/${client.id}/allowed-user-groups`, {
 				data: { userGroupIds: [userGroups.developers.id, userGroups.designers.id] }
 			})
 		).ok()
@@ -471,7 +471,7 @@ test('Changing a client’s allowed groups logs out users only after their last 
 	receiver
 }) => {
 	const client = oidcClients.tailscale;
-	const endpoint = `/api/admin/oidc/clients/${client.id}/allowed-user-groups`;
+	const endpoint = `/api/admin/clients/${client.id}/allowed-user-groups`;
 	expect(
 		(
 			await request.put(endpoint, {

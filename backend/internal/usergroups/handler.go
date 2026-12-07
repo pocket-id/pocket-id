@@ -118,8 +118,8 @@ func (h *handler) updateUsers(c *gin.Context, input dto.UserGroupUpdateUsersDto)
 	return groupDto, nil
 }
 
-func (h *handler) updateAllowedOidcClients(c *gin.Context, input dto.UserGroupUpdateAllowedOidcClientsDto) (dto.UserGroupDto, error) {
-	userGroup, err := h.service.UpdateAllowedOidcClient(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
+func (h *handler) updateAllowedClients(c *gin.Context, input dto.UserGroupUpdateAllowedClientsDto) (dto.UserGroupDto, error) {
+	userGroup, err := h.service.UpdateAllowedClient(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
 	if err != nil {
 		return dto.UserGroupDto{}, err
 	}

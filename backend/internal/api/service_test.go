@@ -42,9 +42,9 @@ func TestAPICrudAndPermissionDiff(t *testing.T) {
 	// and confirm the grants are cleaned up while write:orders (and its key) survives.
 	readPerm := findPermission(updated, "read:orders")
 	require.NotNil(t, readPerm)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
-	require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: readPerm.ID, SubjectType: oidc.SubjectTypeUser}).Error)
-	require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: readPerm.ID, SubjectType: oidc.SubjectTypeClient}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: readPerm.ID, SubjectType: oidc.SubjectTypeUser}).Error)
+	require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: readPerm.ID, SubjectType: oidc.SubjectTypeClient}).Error)
 
 	updated, err = svc.UpdatePermissions(t.Context(), created.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{
 		{Key: "write:orders", Name: "Write orders (renamed)", Icon: "mail"},
@@ -56,7 +56,7 @@ func TestAPICrudAndPermissionDiff(t *testing.T) {
 	assert.Equal(t, "mail", updated.Permissions[0].Icon)
 
 	var grantCount int64
-	require.NoError(t, db.Model(&OidcClientAllowedAPIPermission{}).Where("api_permission_id = ?", readPerm.ID).Count(&grantCount).Error)
+	require.NoError(t, db.Model(&ClientAllowedAPIPermission{}).Where("api_permission_id = ?", readPerm.ID).Count(&grantCount).Error)
 	assert.Equal(t, int64(0), grantCount)
 
 	renamed, err := svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders"}))
@@ -87,7 +87,7 @@ func TestClientApiAccessAllowList(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
 
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://api.orders.example.com"})
 	require.NoError(t, err)
@@ -164,7 +164,7 @@ func TestSetAPIClientAccessDropsClientGrantsForPublicClients(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
 
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "public-1"}, Name: "Public", IsPublic: true}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "public-1"}, Name: "Public", IsPublic: true}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://api.orders.example.com"})
 	require.NoError(t, err)
@@ -195,7 +195,7 @@ func TestAllowedScopesForAudienceFiltersBySubjectType(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
 
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://api.orders.example.com"})
 	require.NoError(t, err)
@@ -239,7 +239,7 @@ func TestAccessWithoutPermissions(t *testing.T) {
 	svc := New(Dependencies{DB: db}).service
 
 	const resource = "https://api.orders.example.com"
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: resource})
 	require.NoError(t, err)
@@ -437,8 +437,8 @@ func TestCimdClientAccess(t *testing.T) {
 
 	const cimdClientID = "https://app.example.com/oauth-client.json"
 	const resource = "https://api.orders.example.com"
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: cimdClientID}, Name: "MCP client", ClientType: model.OidcClientTypeCIMD, IsPublic: true}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: cimdClientID}, Name: "MCP client", ClientType: model.ClientTypeCIMD, IsPublic: true}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: resource})
 	require.NoError(t, err)
@@ -554,8 +554,8 @@ func TestApiSideClientGrants(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
 
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Zulu"}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-2"}, Name: "Alpha"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Zulu"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-2"}, Name: "Alpha"}).Error)
 
 	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://api.orders.example.com"})
 	require.NoError(t, err)

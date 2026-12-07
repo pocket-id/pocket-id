@@ -12,18 +12,18 @@ import (
 // BuiltInClaimMappingPolicyID is the ID of the policy that Bootstrap writes on every startup, which is read-only except for its default flag
 const BuiltInClaimMappingPolicyID = "00000000-0000-0000-0000-000000000000"
 
-// OidcClaimMappingPolicy defines a set of claim mappings that can be applied to a client.
+// ClaimMappingPolicy defines a set of claim mappings that can be applied to a client.
 // There's only one default claim mapping set, but additional sets can be created for specific clients if needed.
-type OidcClaimMappingPolicy struct {
+type ClaimMappingPolicy struct {
 	model.Base
 
 	Name      string `sortable:"case-insensitive"`
 	IsDefault bool   `sortable:"true"`
 
-	ClaimMappings OidcClaimMappings
+	ClaimMappings ClaimMappings
 }
 
-func (OidcClaimMappingPolicy) TableName() string { return "oidc_claim_mapping_policies" }
+func (ClaimMappingPolicy) TableName() string { return "claim_mapping_policies" }
 
 // CustomScope is an admin-defined OIDC scope that claim mappings can be released with, like the built-in ones
 // A client may request it when its claim mapping policy releases at least one claim with it
@@ -39,52 +39,52 @@ type CustomScope struct {
 	Policies []string `gorm:"-"`
 }
 
-func (CustomScope) TableName() string { return "oidc_custom_scopes" }
+func (CustomScope) TableName() string { return "custom_scopes" }
 
-// OidcClaimMappings used to store the claim mappings as json in the database.
-type OidcClaimMappings []OidcClaimMapping //nolint:recvcheck
+// ClaimMappings used to store the claim mappings as json in the database.
+type ClaimMappings []ClaimMapping //nolint:recvcheck
 
-func (ocm *OidcClaimMappings) Scan(value any) error {
+func (ocm *ClaimMappings) Scan(value any) error {
 	return utils.UnmarshalJSONFromDatabase(ocm, value)
 }
 
-func (ocm OidcClaimMappings) Value() (driver.Value, error) {
+func (ocm ClaimMappings) Value() (driver.Value, error) {
 	return json.Marshal(ocm)
 }
 
-// OidcClaimMapping defines how a claim is mapped from a source to a target claim name
+// ClaimMapping defines how a claim is mapped from a source to a target claim name
 // It can be used to map claims from user fields, custom claims, or static values to a specific claim name in the token
 // The claim can be included in the access token and/or ID token, following the scope of the request.
-type OidcClaimMapping struct {
-	ClaimName   string                     `json:"claimName"`
-	SourceType  OidcClaimMappingSourceType `json:"sourceType"`
-	SourceValue string                     `json:"sourceValue"`
-	Scope       datatype.StringList        `json:"scope"`
-	AccessToken bool                       `json:"accessToken"`
-	IDToken     bool                       `json:"idToken"`
-	UserInfo    bool                       `json:"userInfo"`
+type ClaimMapping struct {
+	ClaimName   string                 `json:"claimName"`
+	SourceType  ClaimMappingSourceType `json:"sourceType"`
+	SourceValue string                 `json:"sourceValue"`
+	Scope       datatype.StringList    `json:"scope"`
+	AccessToken bool                   `json:"accessToken"`
+	IDToken     bool                   `json:"idToken"`
+	UserInfo    bool                   `json:"userInfo"`
 }
 
-type OidcClaimMappingSourceType string
+type ClaimMappingSourceType string
 
 const (
-	MappingSourceUserField   OidcClaimMappingSourceType = "user_field"
-	MappingSourceCustomClaim OidcClaimMappingSourceType = "custom_claim"
-	MappingSourceStatic      OidcClaimMappingSourceType = "static"
+	MappingSourceUserField   ClaimMappingSourceType = "user_field"
+	MappingSourceCustomClaim ClaimMappingSourceType = "custom_claim"
+	MappingSourceStatic      ClaimMappingSourceType = "static"
 )
 
-type OidcUserField string
+type UserField string
 
 const (
-	UserFieldID            OidcUserField = "id"
-	UserFieldEmail         OidcUserField = "email"
-	UserFieldEmailVerified OidcUserField = "email_verified"
-	UserFieldFirstName     OidcUserField = "first_name"
-	UserFieldLastName      OidcUserField = "last_name"
-	UserFieldDisplayName   OidcUserField = "display_name"
-	UserFieldFullName      OidcUserField = "full_name"
-	UserFieldUsername      OidcUserField = "username"
-	UserFieldLocale        OidcUserField = "locale"
-	UserFieldPicture       OidcUserField = "picture"
-	UserFieldGroups        OidcUserField = "groups"
+	UserFieldID            UserField = "id"
+	UserFieldEmail         UserField = "email"
+	UserFieldEmailVerified UserField = "email_verified"
+	UserFieldFirstName     UserField = "first_name"
+	UserFieldLastName      UserField = "last_name"
+	UserFieldDisplayName   UserField = "display_name"
+	UserFieldFullName      UserField = "full_name"
+	UserFieldUsername      UserField = "username"
+	UserFieldLocale        UserField = "locale"
+	UserFieldPicture       UserField = "picture"
+	UserFieldGroups        UserField = "groups"
 )

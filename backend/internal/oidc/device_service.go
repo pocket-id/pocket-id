@@ -106,7 +106,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 	} else if err != nil {
 		return err
 	}
-	if !IsUserGroupAllowedToAuthorize(claimsSource.user, client.OidcClient) {
+	if !IsUserGroupAllowedToAuthorize(claimsSource.user, client.Client) {
 		return apperror.OidcAccessDenied()
 	}
 
@@ -264,7 +264,7 @@ func (s *deviceService) getDeviceCodeInfo(ctx context.Context, userCode, userID 
 
 	return &dto.DeviceCodeInfoDto{
 		API: api,
-		Client: dto.OidcClientMetaDataDto{
+		Client: dto.ClientMetaDataDto{
 			ID:                       client.ID,
 			Name:                     client.Name,
 			HasLogo:                  client.HasLogo(),

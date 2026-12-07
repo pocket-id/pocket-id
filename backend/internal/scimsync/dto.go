@@ -21,7 +21,7 @@ type ScimServiceProviderCreateDTO struct {
 	Endpoint string `json:"endpoint" binding:"required,url"`
 	// Token is a pointer so an update can keep the stored token when it's omitted and remove it when it's empty
 	Token          *string `json:"token"`
-	OidcClientID   string  `json:"oidcClientId" binding:"required"`
+	ClientID       string  `json:"clientId" binding:"required"`
 	SkipCertVerify bool    `json:"skipCertVerify"`
 	Disabled       bool    `json:"disabled"`
 }

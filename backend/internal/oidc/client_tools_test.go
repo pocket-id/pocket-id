@@ -24,14 +24,14 @@ func TestUpdateClientToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	h := clientHandler{service: s, apiAccess: fakeAPIAccess{}}
 
 	launchURL := "https://photos.example.com"
-	client, _, err := s.CreateClient(t.Context(), dto.OidcClientCreateDto{OidcClientUpdateDto: dto.OidcClientUpdateDto{
+	client, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
 		Name:                       "Photos",
 		CallbackURLs:               []string{"https://photos.example.com/callback"},
 		LogoutCallbackURLs:         []string{"https://photos.example.com/logout"},
 		PkceEnabled:                true,
 		LaunchURL:                  &launchURL,
 		AccessTokenDurationMinutes: 30,
-		Credentials: dto.OidcClientCredentialsDto{FederatedIdentities: []dto.OidcClientFederatedIdentityDto{
+		Credentials: dto.ClientCredentialsDto{FederatedIdentities: []dto.ClientFederatedIdentityDto{
 			{Issuer: "https://issuer.example.com", Subject: "photos", JWKS: "https://issuer.example.com/jwks"},
 		}},
 	}}, auditlogs.Origin{}, false)
@@ -93,7 +93,7 @@ type groupRecordingBackchannelLogout struct {
 
 func (b *groupRecordingBackchannelLogout) NotifyLostGroupAccess(ctx context.Context, _ []string, clientID string) {
 	var groupIDs []string
-	b.db.WithContext(ctx).Table("oidc_clients_allowed_user_groups").Where("oidc_client_id = ?", clientID).Pluck("user_group_id", &groupIDs)
+	b.db.WithContext(ctx).Table("clients_allowed_user_groups").Where("client_id = ?", clientID).Pluck("user_group_id", &groupIDs)
 	b.allowedGroups = append(b.allowedGroups, groupIDs)
 }
 
@@ -102,7 +102,7 @@ func TestUpdateClientToolKeepsMembersOfNewlyAllowedGroupsSignedIn(t *testing.T) 
 	backchannelLogout := &groupRecordingBackchannelLogout{db: db}
 	h := clientHandler{service: &clientService{db: db, backchannelLogout: backchannelLogout, auditLog: &fakeAuditLogger{}}, apiAccess: fakeAPIAccess{}}
 
-	client := model.OidcClient{Name: "Photos"}
+	client := model.Client{Name: "Photos"}
 	require.NoError(t, db.Create(&client).Error)
 	group := model.UserGroup{FriendlyName: "Family", Name: "family"}
 	require.NoError(t, db.Create(&group).Error)
@@ -134,7 +134,7 @@ func TestClientGroupsTools(t *testing.T) {
 	require.NoError(t, db.Create(&family).Error)
 	friends := model.UserGroup{FriendlyName: "Friends", Name: "friends"}
 	require.NoError(t, db.Create(&friends).Error)
-	client := model.OidcClient{Name: "Photos"}
+	client := model.Client{Name: "Photos"}
 	require.NoError(t, db.Create(&client).Error)
 
 	allowedGroupIDs := func(output any) []string {
@@ -168,7 +168,7 @@ func TestClientGroupsTools(t *testing.T) {
 
 	// The last group stays, and so does a group given with an unknown one
 	_, err = h.removeClientGroupsTool(t.Context(), mcp.Call{}, clientGroupsInput{ID: client.ID, GroupIDs: []string{family.ID}})
-	require.ErrorContains(t, err, "update_oidc_client")
+	require.ErrorContains(t, err, "update_client")
 	_, err = h.removeClientGroupsTool(t.Context(), mcp.Call{}, clientGroupsInput{ID: client.ID, GroupIDs: []string{family.ID, "missing"}})
 	require.ErrorContains(t, err, "missing")
 	current, err := h.service.GetClient(t.Context(), client.ID)
@@ -192,7 +192,7 @@ func TestCreateClientToolRejectsUnknownGroups(t *testing.T) {
 	require.ErrorContains(t, err, "missing")
 
 	var count int64
-	require.NoError(t, db.Model(&model.OidcClient{}).Count(&count).Error)
+	require.NoError(t, db.Model(&model.Client{}).Count(&count).Error)
 	require.Zero(t, count)
 }
 
@@ -200,10 +200,10 @@ func TestSearchClientsToolFilters(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := clientHandler{service: &clientService{db: db}}
 
-	require.NoError(t, db.Create(&[]model.OidcClient{
+	require.NoError(t, db.Create(&[]model.Client{
 		{Name: "photos"},
 		{Name: "Notes", Disabled: true},
-		{Name: "Agent", ClientType: model.OidcClientTypeCIMD},
+		{Name: "Agent", ClientType: model.ClientTypeCIMD},
 	}).Error)
 
 	search := func(input searchClientsInput) []string {
@@ -218,7 +218,7 @@ func TestSearchClientsToolFilters(t *testing.T) {
 
 	require.Equal(t, []string{"Agent", "Notes", "photos"}, search(searchClientsInput{}))
 	require.Equal(t, []string{"Notes"}, search(searchClientsInput{Disabled: new(true)}))
-	require.Equal(t, []string{"Agent"}, search(searchClientsInput{ClientType: model.OidcClientTypeCIMD}))
+	require.Equal(t, []string{"Agent"}, search(searchClientsInput{ClientType: model.ClientTypeCIMD}))
 
 	_, err := h.searchClientsTool(t.Context(), mcp.Call{}, searchClientsInput{ClientType: "custom"})
 	require.Error(t, err)

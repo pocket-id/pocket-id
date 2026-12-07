@@ -102,11 +102,11 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 	newAuthenticator := func(t *testing.T, replayProtection bool) (*federatedClientAuthenticator, *fakeFederatedStore) {
 		t.Helper()
 		store := &fakeFederatedStore{
-			client: Client{OidcClient: model.OidcClient{
+			client: Client{Client: model.Client{
 				Base: model.Base{ID: clientID},
 				Name: "Federated Client",
-				Credentials: model.OidcClientCredentials{
-					FederatedIdentities: []model.OidcClientFederatedIdentity{{
+				Credentials: model.ClientCredentials{
+					FederatedIdentities: []model.ClientFederatedIdentity{{
 						Issuer:           issuer,
 						JWKS:             jwksURL,
 						ReplayProtection: replayProtection,
@@ -260,11 +260,11 @@ func TestFederatedClientAuthenticatorAllowsConfiguredSubjectDifferentFromClientI
 	)
 
 	store := &fakeFederatedStore{
-		client: Client{OidcClient: model.OidcClient{
+		client: Client{Client: model.Client{
 			Base: model.Base{ID: clientID},
 			Name: "Federated Client",
-			Credentials: model.OidcClientCredentials{
-				FederatedIdentities: []model.OidcClientFederatedIdentity{{
+			Credentials: model.ClientCredentials{
+				FederatedIdentities: []model.ClientFederatedIdentity{{
 					Issuer:   issuer,
 					Subject:  subject,
 					Audience: audience,
@@ -314,11 +314,11 @@ func TestFederatedClientAuthenticatorCachesJWKS(t *testing.T) {
 
 	httpClient, requests := newCountingJWKSetHTTPClient(t, jwks, true)
 	store := &fakeFederatedStore{
-		client: Client{OidcClient: model.OidcClient{
+		client: Client{Client: model.Client{
 			Base: model.Base{ID: clientID},
 			Name: "Federated Client",
-			Credentials: model.OidcClientCredentials{
-				FederatedIdentities: []model.OidcClientFederatedIdentity{{
+			Credentials: model.ClientCredentials{
+				FederatedIdentities: []model.ClientFederatedIdentity{{
 					Issuer: issuer,
 					JWKS:   jwksURL,
 				}},
@@ -380,14 +380,14 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 		return nil, errors.New("no JWKS request is expected")
 	})}
 
-	newAuthenticator := func(t *testing.T, identity model.OidcClientFederatedIdentity) *federatedClientAuthenticator {
+	newAuthenticator := func(t *testing.T, identity model.ClientFederatedIdentity) *federatedClientAuthenticator {
 		t.Helper()
 
 		store := &fakeFederatedStore{
-			client: Client{OidcClient: model.OidcClient{
+			client: Client{Client: model.Client{
 				Base:        model.Base{ID: clientID},
 				Name:        "Federated Client",
-				Credentials: model.OidcClientCredentials{FederatedIdentities: []model.OidcClientFederatedIdentity{identity}},
+				Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{identity}},
 			}},
 			jtis: map[string]time.Time{},
 		}
@@ -417,7 +417,7 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 
 	t.Run("authenticates with a configured public key", func(t *testing.T) {
 		signingKey, publicKey := generateKeyPair(t)
-		authenticator := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		authenticator := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			PublicKeys: []json.RawMessage{publicKey},
 		})
@@ -430,7 +430,7 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 	t.Run("selects the key matching the assertion", func(t *testing.T) {
 		_, firstPublicKey := generateKeyPair(t)
 		secondSigningKey, secondPublicKey := generateKeyPair(t)
-		authenticator := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		authenticator := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			PublicKeys: []json.RawMessage{firstPublicKey, secondPublicKey},
 		})
@@ -443,7 +443,7 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 	t.Run("rejects an assertion signed by an unknown key", func(t *testing.T) {
 		_, publicKey := generateKeyPair(t)
 		otherSigningKey, _ := generateKeyPair(t)
-		authenticator := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		authenticator := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			PublicKeys: []json.RawMessage{publicKey},
 		})
@@ -456,13 +456,13 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 		signingKey, publicKey := generateKeyPair(t)
 		otherSigningKey, _ := generateKeyPair(t)
 
-		_, unknownKeyErr := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		_, unknownKeyErr := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			PublicKeys: []json.RawMessage{publicKey},
 		}).authenticateAssertion(t.Context(), signAssertion(t, otherSigningKey), clientID)
 		require.ErrorIs(t, unknownKeyErr, fosite.ErrInvalidClient)
 
-		_, unloadableKeysErr := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		_, unloadableKeysErr := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			PublicKeys: []json.RawMessage{json.RawMessage(`{"kty":"invalid"}`)},
 		}).authenticateAssertion(t.Context(), signAssertion(t, signingKey), clientID)
@@ -473,7 +473,7 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 
 	t.Run("configured public keys take precedence over a JWKS URL", func(t *testing.T) {
 		signingKey, publicKey := generateKeyPair(t)
-		authenticator := newAuthenticator(t, model.OidcClientFederatedIdentity{
+		authenticator := newAuthenticator(t, model.ClientFederatedIdentity{
 			Issuer:     issuer,
 			JWKS:       "https://agent.example.com/jwks.json",
 			PublicKeys: []json.RawMessage{publicKey},

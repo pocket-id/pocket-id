@@ -39,7 +39,7 @@ type scimSyncFixture struct {
 	service   *Service
 	transport *mockSCIMTransport
 	config    *appconfig.AppConfigModel
-	client    model.OidcClient
+	client    model.Client
 	provider  ServiceProvider
 }
 
@@ -48,8 +48,8 @@ func newSCIMSyncFixture(t *testing.T, restricted bool) *scimSyncFixture {
 
 	db := testutils.NewDatabaseForTest(t)
 	providerToken := t.Name()
-	client := model.OidcClient{
-		Base:              model.Base{ID: "oidc-client"},
+	client := model.Client{
+		Base:              model.Base{ID: "client"},
 		Name:              "SCIM client",
 		IsGroupRestricted: restricted,
 	}
@@ -57,10 +57,10 @@ func newSCIMSyncFixture(t *testing.T, restricted bool) *scimSyncFixture {
 	require.NoError(t, err)
 
 	provider := ServiceProvider{
-		Base:         model.Base{ID: "scim-provider"},
-		Endpoint:     mockSCIMEndpoint,
-		Token:        datatype.EncryptedString(providerToken),
-		OidcClientID: client.ID,
+		Base:     model.Base{ID: "scim-provider"},
+		Endpoint: mockSCIMEndpoint,
+		Token:    datatype.EncryptedString(providerToken),
+		ClientID: client.ID,
 	}
 	err = db.Create(&provider).Error
 	require.NoError(t, err)

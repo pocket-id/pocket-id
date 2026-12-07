@@ -154,7 +154,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                                model.Base{ID: clientID},
 		Name:                                "PAR client",
 		CallbackURLs:                        datatype.StringList{callbackURL},
@@ -305,7 +305,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
-			require.NoError(t, db.Create(&model.OidcClient{
+			require.NoError(t, db.Create(&model.Client{
 				Base:         model.Base{ID: clientID},
 				Name:         "Cancel client",
 				CallbackURLs: datatype.StringList{callbackURL},
@@ -381,7 +381,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: clientID},
 		Name:         "Resume client",
 		CallbackURLs: datatype.StringList{callbackURL, otherCallbackURL},

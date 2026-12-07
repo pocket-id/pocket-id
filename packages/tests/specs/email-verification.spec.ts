@@ -49,7 +49,7 @@ test.describe('Required email verification', () => {
 		await expect(page.getByText('Verify your email address to use your account')).toBeVisible();
 		await expect(page.getByRole('link', { name: 'My Apps' })).toHaveCount(0);
 
-		const response = await page.request.get('/api/oidc/users/me/clients');
+		const response = await page.request.get('/api/users/me/clients');
 		expect(response.status()).toBe(403);
 	});
 

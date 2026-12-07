@@ -27,8 +27,8 @@ import (
 // only be honored when it exactly matches one the client registered, otherwise logout
 // would be an open redirect.
 func TestLogoutCallbackURL(t *testing.T) {
-	noURLs := &model.OidcClient{Base: model.Base{ID: "c"}}
-	withURLs := &model.OidcClient{Base: model.Base{ID: "c"}, LogoutCallbackURLs: datatype.StringList{
+	noURLs := &model.Client{Base: model.Base{ID: "c"}}
+	withURLs := &model.Client{Base: model.Base{ID: "c"}, LogoutCallbackURLs: datatype.StringList{
 		"https://app.example/logout",
 		"https://app.example/logout2",
 		"https://*.example/logout",
@@ -129,13 +129,13 @@ func TestEndSessionService(t *testing.T) {
 	newService := func(t *testing.T) (*endSessionService, *Store) {
 		t.Helper()
 		db := testutils.NewDatabaseForTest(t)
-		require.NoError(t, db.Create(&model.OidcClient{
+		require.NoError(t, db.Create(&model.Client{
 			Base:               model.Base{ID: clientID},
 			Name:               "Test Client",
 			LogoutCallbackURLs: datatype.StringList{"https://app.example/logout"},
 		}).Error)
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: userID, ClientID: clientID}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		store := NewStore(db, nil)
 		return newEndSessionService(db, store, signer, baseURL), store
 	}
@@ -188,7 +188,7 @@ func TestEndSessionService(t *testing.T) {
 		service, _ := newService(t)
 		token := signToken(t, validToken)
 		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token, ClientId: "different-client"}, userID)
-		require.True(t, apperror.IsCode(err, apperror.CodeOidcClientIDNotMatching))
+		require.True(t, apperror.IsCode(err, apperror.CodeClientIDNotMatching))
 	})
 
 	t.Run("user that never authorized the client is rejected", func(t *testing.T) {
@@ -201,10 +201,10 @@ func TestEndSessionService(t *testing.T) {
 
 	t.Run("a disabled client is rejected", func(t *testing.T) {
 		service, _ := newService(t)
-		require.NoError(t, service.db.Model(&model.OidcClient{}).Where("id = ?", clientID).Update("disabled", true).Error)
+		require.NoError(t, service.db.Model(&model.Client{}).Where("id = ?", clientID).Update("disabled", true).Error)
 		token := signToken(t, validToken)
 		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
-		require.True(t, apperror.IsCode(err, apperror.CodeOidcClientDisabled))
+		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled))
 	})
 
 	t.Run("unregistered post_logout_redirect_uri is rejected", func(t *testing.T) {

@@ -14,8 +14,8 @@ type claimMappingsPreviewHandler struct {
 
 func (h *claimMappingsPreviewHandler) previewClaimMappings(c *gin.Context, input claimMappingsPreviewInput) (ClaimMappingsPreview, error) {
 	// The route already requires users:read, and a route can only declare one scope, so the policy scope is checked here
-	if !authz.PrincipalFrom(c).Scopes.Has(authz.OidcClaimMappingPoliciesRead) {
-		return ClaimMappingsPreview{}, apperror.MissingScope(string(authz.OidcClaimMappingPoliciesRead))
+	if !authz.PrincipalFrom(c).Scopes.Has(authz.ClaimMappingPoliciesRead) {
+		return ClaimMappingsPreview{}, apperror.MissingScope(string(authz.ClaimMappingPoliciesRead))
 	}
 
 	err := claimmappingpolicy.ValidateClaimMappings(input.ClaimMappings)

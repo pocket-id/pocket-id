@@ -21,7 +21,7 @@ import (
 var builtInScopes = []string{"openid", "profile", "email", "groups", "offline_access"}
 
 // validateMappingScopes rejects mappings released with a scope that is neither built in nor an existing custom scope
-func validateMappingScopes(tx *gorm.DB, mappings []OidcClaimMappingDto) error {
+func validateMappingScopes(tx *gorm.DB, mappings []ClaimMappingDto) error {
 	var customKeys []string
 	for _, mapping := range mappings {
 		for _, scope := range mapping.Scope {
@@ -171,7 +171,7 @@ func (s *Service) DeleteCustomScope(ctx context.Context, id string) error {
 
 // policiesByScope returns the names of the policies that release at least one claim with each scope
 func policiesByScope(db *gorm.DB) (map[string][]string, error) {
-	var policies []OidcClaimMappingPolicy
+	var policies []ClaimMappingPolicy
 	err := db.Select("name", "claim_mappings").Order("name").Find(&policies).Error
 	if err != nil {
 		return nil, err
@@ -194,12 +194,12 @@ func policiesByScope(db *gorm.DB) (map[string][]string, error) {
 
 // ClientPolicy returns the claim mapping policy assigned to the client, or the default policy when the client has none or doesn't exist
 // Both candidates are fetched in a single query, and the assigned policy is ordered first so it wins over the default
-func ClientPolicy(ctx context.Context, db *gorm.DB, clientID string) (*OidcClaimMappingPolicy, error) {
-	var policy OidcClaimMappingPolicy
+func ClientPolicy(ctx context.Context, db *gorm.DB, clientID string) (*ClaimMappingPolicy, error) {
+	var policy ClaimMappingPolicy
 	err := db.WithContext(ctx).
-		Where("oidc_claim_mapping_policies.id = (SELECT claim_mapping_policy_id FROM oidc_clients WHERE oidc_clients.id = ?)", clientID).
-		Or("oidc_claim_mapping_policies.is_default = ?", true).
-		Order("oidc_claim_mapping_policies.is_default ASC").
+		Where("claim_mapping_policies.id = (SELECT claim_mapping_policy_id FROM clients WHERE clients.id = ?)", clientID).
+		Or("claim_mapping_policies.is_default = ?", true).
+		Order("claim_mapping_policies.is_default ASC").
 		First(&policy).Error
 	if err != nil {
 		return nil, err
@@ -209,7 +209,7 @@ func ClientPolicy(ctx context.Context, db *gorm.DB, clientID string) (*OidcClaim
 
 // ClientCustomScopeKeys returns the keys of the custom scopes the client may request, which are those its policy releases claims with
 // A metadata document client never gets one, because anyone can register it and it falls back to the default policy
-func ClientCustomScopeKeys(ctx context.Context, db *gorm.DB, client model.OidcClient) ([]string, error) {
+func ClientCustomScopeKeys(ctx context.Context, db *gorm.DB, client model.Client) ([]string, error) {
 	if client.IsMetadataDocument() {
 		return nil, nil
 	}

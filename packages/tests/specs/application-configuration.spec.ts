@@ -40,7 +40,7 @@ test('Disable automatic client secret creation', async ({ page }) => {
 	await page.reload();
 	await expect(autoCreateSecret).not.toBeChecked();
 
-	const response = await page.request.post('/api/admin/oidc/clients', {
+	const response = await page.request.post('/api/admin/clients', {
 		data: { name: 'No Automatic Secret' }
 	});
 	expect(response.status()).toBe(201);

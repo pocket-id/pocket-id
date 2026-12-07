@@ -49,7 +49,7 @@ func (s *interactionSessionService) get(ctx context.Context, id string) (Interac
 
 	// The client is loaded here without going through Store.GetClient, so a client disabled mid-interaction must be refused before the consent step records an authorization
 	if interactionSession.Client.Disabled {
-		return InteractionSession{}, apperror.OidcClientDisabled()
+		return InteractionSession{}, apperror.ClientDisabled()
 	}
 
 	return interactionSession, nil

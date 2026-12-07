@@ -70,19 +70,19 @@ var errClaimsUserNotFound = errors.New("user not found")
 // It is loaded once per request so every token built from it sees the same data and no query is repeated
 type userClaimsSource struct {
 	user         model.User
-	policy       claimmappingpolicy.OidcClaimMappingPolicy
+	policy       claimmappingpolicy.ClaimMappingPolicy
 	customClaims []model.CustomClaim
 }
 
 // loadUserClaimsSource reads the user with its groups, the claim mapping policy of the client and, when the policy needs them, the custom claims of the user
 func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string, clientID string) (*userClaimsSource, error) {
-	return s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error) {
+	return s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
 		return claimmappingpolicy.ClientPolicy(ctx, dbFromContext(ctx, s.db), clientID)
 	})
 }
 
 // loadClaimsSource is loadUserClaimsSource with the policy coming from loadPolicy, which runs inside the same transaction
-func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error)) (*userClaimsSource, error) {
+func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error)) (*userClaimsSource, error) {
 	var src userClaimsSource
 	err := withTx(ctx, s.db, func(ctx context.Context) error {
 		db := dbFromContext(ctx, s.db)
@@ -120,8 +120,8 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 	return &src, nil
 }
 
-func policyHasCustomClaimMapping(policy claimmappingpolicy.OidcClaimMappingPolicy) bool {
-	return slices.ContainsFunc(policy.ClaimMappings, func(mapping claimmappingpolicy.OidcClaimMapping) bool {
+func policyHasCustomClaimMapping(policy claimmappingpolicy.ClaimMappingPolicy) bool {
+	return slices.ContainsFunc(policy.ClaimMappings, func(mapping claimmappingpolicy.ClaimMapping) bool {
 		return mapping.SourceType == claimmappingpolicy.MappingSourceCustomClaim
 	})
 }
@@ -154,7 +154,7 @@ func (s *ClaimsService) loadGrantClaimsSource(ctx context.Context, userID string
 		return nil, fosite.ErrInvalidGrant.WithHint(emailVerificationRequiredHint)
 	}
 
-	if !IsUserGroupAllowedToAuthorize(src.user, client.OidcClient) {
+	if !IsUserGroupAllowedToAuthorize(src.user, client.Client) {
 		return nil, fosite.ErrAccessDenied.WithHint("You are not allowed to access this service.")
 	}
 
@@ -170,9 +170,9 @@ type ClaimMappingsPreview struct {
 
 // PreviewClaimMappings builds the claims that mappings release for a user and set of scopes, so a policy can be checked before it is saved
 // Only the mapped claims are returned: the ones Pocket ID sets itself depend on the client and the session
-func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string, scopes []string, mappings claimmappingpolicy.OidcClaimMappings) (*ClaimMappingsPreview, error) {
-	src, err := s.loadClaimsSource(ctx, userID, func(context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error) {
-		return &claimmappingpolicy.OidcClaimMappingPolicy{ClaimMappings: mappings}, nil
+func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string, scopes []string, mappings claimmappingpolicy.ClaimMappings) (*ClaimMappingsPreview, error) {
+	src, err := s.loadClaimsSource(ctx, userID, func(context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
+		return &claimmappingpolicy.ClaimMappingPolicy{ClaimMappings: mappings}, nil
 	})
 	if errors.Is(err, errClaimsUserNotFound) {
 		return nil, apperror.NotFound("User")
@@ -317,12 +317,12 @@ func isScopeMatching(requestedScopes []string, claimScopes []string) bool {
 	return false
 }
 
-func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSource, mapping claimmappingpolicy.OidcClaimMapping) {
+func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSource, mapping claimmappingpolicy.ClaimMapping) {
 	user := src.user
 	switch mapping.SourceType {
 	case claimmappingpolicy.MappingSourceUserField:
 		// Map from user field
-		switch claimmappingpolicy.OidcUserField(mapping.SourceValue) {
+		switch claimmappingpolicy.UserField(mapping.SourceValue) {
 		case claimmappingpolicy.UserFieldID:
 			claims[mapping.ClaimName] = user.ID
 		case claimmappingpolicy.UserFieldEmail:
@@ -366,7 +366,7 @@ func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSo
 				if mapping.ClaimName == "*" {
 					// A custom claim that passes through under its own name must not stand in for a claim the policy sets itself, whatever the order of the mappings
 					// Names are compared without case, because a relying party that reads claims that way would take either one
-					mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.OidcClaimMapping) bool {
+					mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.ClaimMapping) bool {
 						return strings.EqualFold(m.ClaimName, customClaim.Key)
 					})
 					if mapped {

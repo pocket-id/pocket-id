@@ -11,11 +11,11 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
 )
 
-func newToolTestPolicy(t *testing.T, h *handler) OidcClaimMappingPolicy {
+func newToolTestPolicy(t *testing.T, h *handler) ClaimMappingPolicy {
 	t.Helper()
-	policy, err := h.service.CreateClaimMappingPolicy(t.Context(), OidcClaimMappingPolicyDto{
-		OidcClaimMappingPolicyMetadataDto: OidcClaimMappingPolicyMetadataDto{Name: "Wiki"},
-		ClaimMappings: []OidcClaimMappingDto{
+	policy, err := h.service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
+		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Wiki"},
+		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "email", SourceType: "user_field", SourceValue: "email", Scope: []string{"email"}, IDToken: true},
 			{ClaimName: "nickname", SourceType: "user_field", SourceValue: "username", Scope: []string{"profile"}, IDToken: true},
 		},

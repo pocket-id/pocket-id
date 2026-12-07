@@ -369,11 +369,11 @@ test('User ID from the page URL stays in one API path segment', async ({ page })
 	page.on('request', (request) => requestedPaths.push(new URL(request.url()).pathname));
 
 	// A crafted ID must not turn the user lookup into a request for another endpoint
-	const id = `../../oidc/clients/${oidcClients.nextcloud.id}/logo?light=1`;
+	const id = `../../clients/${oidcClients.nextcloud.id}/logo?light=1`;
 	await page.goto(`/settings/admin/users/${encodeURIComponent(id)}`);
 
 	await expect(page.getByRole('heading', { name: 'Page not found' })).toBeVisible();
-	expect(requestedPaths.filter((path) => path.startsWith('/api/oidc/clients/'))).toEqual([]);
+	expect(requestedPaths.filter((path) => path.startsWith('/api/clients/'))).toEqual([]);
 });
 
 test('Reorder table columns in the column picker', async ({ page }) => {

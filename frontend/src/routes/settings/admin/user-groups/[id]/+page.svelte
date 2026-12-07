@@ -93,9 +93,9 @@
 	}
 
 	async function setClients(clientIds: string[]) {
-		group.allowedOidcClients = (
+		group.allowedClients = (
 			await userGroupService.updateAllowedOidcClients(group.id, clientIds)
-		).allowedOidcClients;
+		).allowedClients;
 	}
 
 	function undoable(message: string, undo: () => Promise<void>) {
@@ -123,12 +123,12 @@
 	}
 
 	async function allowClients(clientIds: string[]) {
-		await setClients([...group.allowedOidcClients.map((c) => c.id), ...clientIds]);
+		await setClients([...group.allowedClients.map((c) => c.id), ...clientIds]);
 		toast.success(m.allowed_clients_updated());
 	}
 
 	async function removeClient(client: { id: string; name: string }) {
-		const before = group.allowedOidcClients.map((c) => c.id);
+		const before = group.allowedClients.map((c) => c.id);
 		const remove = async () => {
 			await setClients(before.filter((id) => id !== client.id));
 			undoable(
@@ -255,7 +255,7 @@
 					>
 					<Tabs.Trigger value="clients">
 						{m.allowed_clients()}
-						{@render count(group.allowedOidcClients.length)}
+						{@render count(group.allowedClients.length)}
 					</Tabs.Trigger>
 					{#if data.features?.customClaims.enabled}
 						<Tabs.Trigger value="custom-claims">
@@ -397,7 +397,7 @@
 					</Button>
 				{/snippet}
 				<ul class="border-t">
-					{#each group.allowedOidcClients as client (client.id)}
+					{#each group.allowedClients as client (client.id)}
 						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
 							<OidcClientAvatar
 								id={client.id}
@@ -483,7 +483,7 @@
 		const query = search.toLowerCase();
 		return data.clients.filter((c) => c.isGroupRestricted && c.name.toLowerCase().includes(query));
 	}}
-	exclude={group.allowedOidcClients.map((c) => c.id)}
+	exclude={group.allowedClients.map((c) => c.id)}
 	row={ClientRow}
 	confirmLabel={(n) => (n === 0 ? m.allow_clients() : m.allow_count_clients({ count: n }))}
 	onConfirm={allowClients}

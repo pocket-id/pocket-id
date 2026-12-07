@@ -18,7 +18,7 @@ import (
 )
 
 const instructions = "Pocket ID is a user-friendly, passwordless-only OpenID Connect provider and OAuth 2.0 authorization server. " +
-	"Use these tools to manage its users and their sessions, groups, custom claims, sign-up links, OIDC clients, APIs, claim mapping policies and the application configuration, and use search_docs to answer questions about setting up Pocket ID or connecting apps to it. " +
+	"Use these tools to manage its users and their sessions, groups, custom claims, sign-up links, clients, APIs, claim mapping policies and the application configuration, and use search_docs to answer questions about setting up Pocket ID or connecting apps to it. " +
 	"You only see the tools the signed-in user has granted you."
 
 type Dependencies struct {

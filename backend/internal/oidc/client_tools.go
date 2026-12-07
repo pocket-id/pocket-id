@@ -15,55 +15,55 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
-// RegisterTools registers the MCP tools for managing OIDC clients
+// RegisterTools registers the MCP tools for managing clients
 func (m *Module) RegisterTools(t *mcp.Tools) {
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "search_oidc_clients",
-		Description: "Search OIDC clients, the apps that sign in with Pocket ID, by name, sorted by name. Without a query or filters, lists all clients. Returns a summary of each client, get_oidc_client returns its full configuration.",
+		Name:        "search_clients",
+		Description: "Search clients, the apps that sign in with Pocket ID, by name, sorted by name. Without a query or filters, lists all clients. Returns a summary of each client, get_client returns its full configuration.",
 		Effect:      mcp.ReadOnly,
-	}, authz.OidcClientsRead, m.clientHandler.searchClientsTool)
+	}, authz.ClientsRead, m.clientHandler.searchClientsTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "get_oidc_client",
-		Description: "Get an OIDC client by ID, including its callback URLs, the groups allowed to sign in to it, and the issuer and discovery URL the app needs to be configured.",
+		Name:        "get_client",
+		Description: "Get a client by ID, including its callback URLs, the groups allowed to sign in to it, and the issuer and discovery URL the app needs to be configured.",
 		Effect:      mcp.ReadOnly,
-	}, authz.OidcClientsRead, m.clientHandler.getClientTool)
+	}, authz.ClientsRead, m.clientHandler.getClientTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "create_oidc_client",
-		Description: "Create an OIDC client for an app that should sign in with Pocket ID. The result contains what the app needs: the client ID (id), the issuer and, for a confidential client, the client secret, which can't be retrieved again, so pass them on to the user right away. Use search_docs to find the callback URLs an app needs.",
+		Name:        "create_client",
+		Description: "Create a client for an app that should sign in with Pocket ID. The result contains what the app needs: the client ID (id), the issuer and, for a confidential client, the client secret, which can't be retrieved again, so pass them on to the user right away. Use search_docs to find the callback URLs an app needs.",
 		Effect:      mcp.Write,
-	}, authz.OidcClientsWrite, m.clientHandler.createClientTool)
+	}, authz.ClientsWrite, m.clientHandler.createClientTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "update_oidc_client",
-		Description: "Update an OIDC client. Only the given fields change. For a client registered through a metadata document (clientType cimd), the document owns the name, callback URLs, logout and back-channel logout URLs, isPublic and pkceEnabled, so changes to them are ignored. Setting isPublic to false creates no client secret. To allow or remove single groups, use add_oidc_client_groups and remove_oidc_client_groups instead of allowedUserGroupIds. Clients that may use Pocket ID's own API need admin-access:write. If a logo can't be downloaded, the tool fails, but the other given fields are already saved.",
+		Name:        "update_client",
+		Description: "Update a client. Only the given fields change. For a client registered through a metadata document (clientType cimd), the document owns the name, callback URLs, logout and back-channel logout URLs, isPublic and pkceEnabled, so changes to them are ignored. Setting isPublic to false creates no client secret. To allow or remove single groups, use add_client_groups and remove_client_groups instead of allowedUserGroupIds. Clients that may use Pocket ID's own API need admin-access:write. If a logo can't be downloaded, the tool fails, but the other given fields are already saved.",
 		Effect:      mcp.Write,
-	}, authz.OidcClientsWrite, m.clientHandler.updateClientTool)
+	}, authz.ClientsWrite, m.clientHandler.updateClientTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "delete_oidc_client",
-		Description: "Delete an OIDC client permanently. The app can no longer sign users in until it is set up again with a new client ID and secret.",
+		Name:        "delete_client",
+		Description: "Delete a client permanently. The app can no longer sign users in until it is set up again with a new client ID and secret.",
 		Effect:      mcp.Destructive,
-	}, authz.OidcClientsWrite, m.clientHandler.deleteClientTool)
+	}, authz.ClientsWrite, m.clientHandler.deleteClientTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "add_oidc_client_groups",
-		Description: "Allow the members of user groups to sign in to an OIDC client. If the client isn't group restricted yet, this turns the restriction on, so only members of its allowed groups can sign in and everyone else is signed out of the app. Clients that may use Pocket ID's own API need admin-access:write.",
+		Name:        "add_client_groups",
+		Description: "Allow the members of user groups to sign in to a client. If the client isn't group restricted yet, this turns the restriction on, so only members of its allowed groups can sign in and everyone else is signed out of the app. Clients that may use Pocket ID's own API need admin-access:write.",
 		Effect:      mcp.Write,
-	}, authz.OidcClientsWrite, m.clientHandler.addClientGroupsTool)
+	}, authz.ClientsWrite, m.clientHandler.addClientGroupsTool)
 	mcp.AddTool(t, mcp.Tool{
-		Name:        "remove_oidc_client_groups",
-		Description: "Remove user groups from the groups allowed to sign in to an OIDC client. Members who are in no other allowed group are signed out of the app, and if the client provisions users through SCIM, their accounts there are deleted. The last group can't be removed, use update_oidc_client with an empty allowedUserGroupIds to let every user sign in instead. Clients that may use Pocket ID's own API need admin-access:write.",
+		Name:        "remove_client_groups",
+		Description: "Remove user groups from the groups allowed to sign in to a client. Members who are in no other allowed group are signed out of the app, and if the client provisions users through SCIM, their accounts there are deleted. The last group can't be removed, use update_client with an empty allowedUserGroupIds to let every user sign in instead. Clients that may use Pocket ID's own API need admin-access:write.",
 		Effect:      mcp.Write,
-	}, authz.OidcClientsWrite, m.clientHandler.removeClientGroupsTool)
+	}, authz.ClientsWrite, m.clientHandler.removeClientGroupsTool)
 }
 
 type searchClientsInput struct {
-	Query             string               `json:"query,omitempty" jsonschema:"Text to match against the client name"`
-	Disabled          *bool                `json:"disabled,omitempty" jsonschema:"Only clients that are disabled, or only those that aren't"`
-	IsGroupRestricted *bool                `json:"isGroupRestricted,omitempty" jsonschema:"Only clients restricted to allowed groups, or only those every user may sign in to"`
-	ClientType        model.OidcClientType `json:"clientType,omitempty" jsonschema:"Only clients of this type: standard for clients set up by an admin, cimd for clients registered through a client ID metadata document"`
+	Query             string           `json:"query,omitempty" jsonschema:"Text to match against the client name"`
+	Disabled          *bool            `json:"disabled,omitempty" jsonschema:"Only clients that are disabled, or only those that aren't"`
+	IsGroupRestricted *bool            `json:"isGroupRestricted,omitempty" jsonschema:"Only clients restricted to allowed groups, or only those every user may sign in to"`
+	ClientType        model.ClientType `json:"clientType,omitempty" jsonschema:"Only clients of this type: standard for clients set up by an admin, cimd for clients registered through a client ID metadata document"`
 	mcp.ListInput
 }
 
 type clientIDInput struct {
-	ID string `json:"id" jsonschema:"ID of the OIDC client"`
+	ID string `json:"id" jsonschema:"ID of the client"`
 }
 
 type createClientInput struct {
@@ -87,7 +87,7 @@ type createClientInput struct {
 }
 
 type updateClientInput struct {
-	ID                                  string    `json:"id" jsonschema:"ID of the OIDC client"`
+	ID                                  string    `json:"id" jsonschema:"ID of the client"`
 	Name                                *string   `json:"name,omitempty"`
 	Notes                               *string   `json:"notes,omitempty" jsonschema:"Notes for admins about the app, such as how its sign-in is set up, which users never see"`
 	CallbackURLs                        *[]string `json:"callbackURLs,omitempty" jsonschema:"URLs the app may redirect to after sign-in, replacing the current ones"`
@@ -108,24 +108,24 @@ type updateClientInput struct {
 }
 
 type clientGroupsInput struct {
-	ID       string   `json:"id" jsonschema:"ID of the OIDC client"`
+	ID       string   `json:"id" jsonschema:"ID of the client"`
 	GroupIDs []string `json:"groupIds" jsonschema:"IDs of the user groups"`
 }
 
-// clientSummary is a client in a list, without the configuration that get_oidc_client returns
+// clientSummary is a client in a list, without the configuration that get_client returns
 type clientSummary struct {
-	ID                string               `json:"id"`
-	Name              string               `json:"name"`
-	LaunchURL         *string              `json:"launchURL"`
-	IsPublic          bool                 `json:"isPublic"`
-	IsGroupRestricted bool                 `json:"isGroupRestricted"`
-	Disabled          bool                 `json:"disabled"`
-	ClientType        model.OidcClientType `json:"clientType"`
+	ID                string           `json:"id"`
+	Name              string           `json:"name"`
+	LaunchURL         *string          `json:"launchURL"`
+	IsPublic          bool             `json:"isPublic"`
+	IsGroupRestricted bool             `json:"isGroupRestricted"`
+	Disabled          bool             `json:"disabled"`
+	ClientType        model.ClientType `json:"clientType"`
 }
 
 // clientResult refers to the allowed groups without their claims and member counts, which aren't loaded with the client
 type clientResult struct {
-	dto.OidcClientDto
+	dto.ClientDto
 	AllowedUserGroups []dto.UserGroupRefDto `json:"allowedUserGroups"`
 	Issuer            string                `json:"issuer"`
 	DiscoveryURL      string                `json:"discoveryUrl"`
@@ -149,7 +149,7 @@ func (h *clientHandler) searchClientsTool(ctx context.Context, _ mcp.Call, input
 		options.Filters["isGroupRestricted"] = []any{*input.IsGroupRestricted}
 	}
 	if input.ClientType != "" {
-		if input.ClientType != model.OidcClientTypeStandard && input.ClientType != model.OidcClientTypeCIMD {
+		if input.ClientType != model.ClientTypeStandard && input.ClientType != model.ClientTypeCIMD {
 			return nil, apperror.ValidationMessage("clientType must be standard or cimd")
 		}
 		options.Filters["clientType"] = []any{input.ClientType}
@@ -176,9 +176,9 @@ func (h *clientHandler) getClientTool(ctx context.Context, _ mcp.Call, input cli
 }
 
 func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, input createClientInput) (any, error) {
-	createDto := dto.OidcClientCreateDto{
+	createDto := dto.ClientCreateDto{
 		ID: input.ID,
-		OidcClientUpdateDto: dto.OidcClientUpdateDto{
+		ClientUpdateDto: dto.ClientUpdateDto{
 			Name:                                input.Name,
 			Notes:                               input.Notes,
 			CallbackURLs:                        input.CallbackURLs,
@@ -211,7 +211,7 @@ func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, inp
 	}
 
 	if createDto.IsGroupRestricted {
-		_, err = h.service.UpdateAllowedUserGroups(ctx, client.ID, dto.OidcUpdateAllowedUserGroupsDto{UserGroupIDs: input.AllowedUserGroupIDs}, auditlogs.OriginFromMCP(call))
+		_, err = h.service.UpdateAllowedUserGroups(ctx, client.ID, dto.ClientUpdateAllowedUserGroupsDto{UserGroupIDs: input.AllowedUserGroupIDs}, auditlogs.OriginFromMCP(call))
 		if err != nil {
 			return nil, err
 		}
@@ -258,8 +258,8 @@ func (h *clientHandler) updateClientTool(ctx context.Context, call mcp.Call, inp
 	}
 
 	// The service replaces every field, so start from the locked client and apply only the given fields
-	_, err := h.service.UpdateClient(ctx, input.ID, func(current any) (dto.OidcClientUpdateDto, error) {
-		var updateDto dto.OidcClientUpdateDto
+	_, err := h.service.UpdateClient(ctx, input.ID, func(current any) (dto.ClientUpdateDto, error) {
+		var updateDto dto.ClientUpdateDto
 		if err := dto.MapStruct(current, &updateDto); err != nil {
 			return updateDto, err
 		}
@@ -362,7 +362,7 @@ func (h *clientHandler) removeClientGroupsTool(ctx context.Context, call mcp.Cal
 		})
 		// A restricted client without groups lets nobody sign in, which is never what removing groups asks for
 		if len(groupIDs) > 0 && len(remaining) == 0 {
-			return nil, apperror.ValidationMessage("Removing these groups would leave the client without allowed groups, so nobody could sign in. To let every user sign in, call update_oidc_client with an empty allowedUserGroupIds")
+			return nil, apperror.ValidationMessage("Removing these groups would leave the client without allowed groups, so nobody could sign in. To let every user sign in, call update_client with an empty allowedUserGroupIds")
 		}
 		return remaining, nil
 	}, auditlogs.OriginFromMCP(call))
@@ -382,7 +382,7 @@ func (h *clientHandler) deleteClientTool(ctx context.Context, call mcp.Call, inp
 	return mcp.Deleted, nil
 }
 
-func toClientResult(client model.OidcClient) (clientResult, error) {
+func toClientResult(client model.Client) (clientResult, error) {
 	result := clientResult{
 		Issuer:       common.EnvConfig.AppURL,
 		DiscoveryURL: common.EnvConfig.AppURL + "/.well-known/openid-configuration",

@@ -10,7 +10,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
-type UserAuthorizedOidcClient struct {
+type UserAuthorizedClient struct {
 	Scope      datatype.StringList
 	LastUsedAt datatype.DateTime `sortable:"true"`
 
@@ -18,15 +18,15 @@ type UserAuthorizedOidcClient struct {
 	User   User
 
 	ClientID string `gorm:"primary_key;"`
-	Client   OidcClient
+	Client   Client
 }
 
-// OidcClientType identifies how an OIDC client was registered.
-type OidcClientType string
+// ClientType identifies how a client was registered.
+type ClientType string
 
 const (
-	OidcClientTypeStandard OidcClientType = "standard"
-	OidcClientTypeCIMD     OidcClientType = "cimd"
+	ClientTypeStandard ClientType = "standard"
+	ClientTypeCIMD     ClientType = "cimd"
 
 	// DefaultAccessTokenDurationMinutes is the access-token lifetime used for new clients
 	DefaultAccessTokenDurationMinutes int64 = 60
@@ -37,13 +37,13 @@ const (
 	// MaxTokenDurationMinutes is the longest configurable token lifetime
 	MaxTokenDurationMinutes int64 = 365 * 24 * 60
 
-	// MaxOidcClientSecrets is the number of secrets a single client can have at the same time, including expired ones
-	MaxOidcClientSecrets = 20
-	// OidcClientSecretPrefixLength is how many leading characters of a client secret are kept in clear text so admins can tell secrets apart
-	OidcClientSecretPrefixLength = 4
+	// MaxClientSecrets is the number of secrets a single client can have at the same time, including expired ones
+	MaxClientSecrets = 20
+	// ClientSecretPrefixLength is how many leading characters of a client secret are kept in clear text so admins can tell secrets apart
+	ClientSecretPrefixLength = 4
 )
 
-type OidcClient struct {
+type Client struct {
 	Base
 
 	Name                                string `sortable:"case-insensitive"`
@@ -60,21 +60,21 @@ type OidcClient struct {
 	SkipConsent                         bool `sortable:"true" filterable:"true"`
 	DeviceCodeDisabled                  bool
 	Disabled                            bool `sortable:"true" filterable:"true"`
-	Credentials                         OidcClientCredentials
+	Credentials                         ClientCredentials
 	LaunchURL                           *string
-	IsGroupRestricted                   bool           `sortable:"true" filterable:"true"`
-	PkceSupported                       bool           `sortable:"true" filterable:"true"`
-	ClientType                          OidcClientType `gorm:"default:standard" sortable:"true" filterable:"true"`
+	IsGroupRestricted                   bool       `sortable:"true" filterable:"true"`
+	PkceSupported                       bool       `sortable:"true" filterable:"true"`
+	ClientType                          ClientType `gorm:"default:standard" sortable:"true" filterable:"true"`
 	MetadataExpiresAt                   *datatype.DateTime
 	MetadataGrantTypes                  datatype.StringList
 	AccessTokenDurationMinutes          int64 `gorm:"default:60"`
 	RefreshTokenDurationMinutes         int64 `gorm:"default:43200"`
 
-	AllowedUserGroups         []UserGroup `gorm:"many2many:oidc_clients_allowed_user_groups;"`
-	CreatedByID               *string
-	CreatedBy                 *User
-	UserAuthorizedOidcClients []UserAuthorizedOidcClient `gorm:"foreignKey:ClientID;references:ID"`
-	ClaimMappingPolicyId      *string
+	AllowedUserGroups     []UserGroup `gorm:"many2many:clients_allowed_user_groups;"`
+	CreatedByID           *string
+	CreatedBy             *User
+	UserAuthorizedClients []UserAuthorizedClient `gorm:"foreignKey:ClientID;references:ID"`
+	ClaimMappingPolicyId  *string
 }
 
 // IsValidTokenDurationMinutes reports whether a duration is within the configurable range
@@ -82,49 +82,49 @@ func IsValidTokenDurationMinutes(minutes int64) bool {
 	return minutes >= MinTokenDurationMinutes && minutes <= MaxTokenDurationMinutes
 }
 
-func (c OidcClient) HasLogo() bool {
+func (c Client) HasLogo() bool {
 	return c.ImageType != nil && *c.ImageType != ""
 }
 
-func (c OidcClient) HasDarkLogo() bool {
+func (c Client) HasDarkLogo() bool {
 	return c.DarkImageType != nil && *c.DarkImageType != ""
 }
 
 // DeviceCodeEnabled reports whether the client may use the device authorization grant
 // The column stores the inverse so every client, however it is created, has the grant unless an admin turns it off
-func (c OidcClient) DeviceCodeEnabled() bool {
+func (c Client) DeviceCodeEnabled() bool {
 	return !c.DeviceCodeDisabled
 }
 
 // IsMetadataDocument reports whether the client was synthesized from an OAuth
 // Client ID Metadata Document. Its ID is then the https URL of the document.
-func (c OidcClient) IsMetadataDocument() bool {
-	return c.ClientType == OidcClientTypeCIMD
+func (c Client) IsMetadataDocument() bool {
+	return c.ClientType == ClientTypeCIMD
 }
 
-type OidcClientCredentials struct { //nolint:recvcheck
-	FederatedIdentities []OidcClientFederatedIdentity `json:"federatedIdentities,omitempty"`
-	Secrets             []OidcClientSecret            `json:"secrets,omitempty"`
+type ClientCredentials struct { //nolint:recvcheck
+	FederatedIdentities []ClientFederatedIdentity `json:"federatedIdentities,omitempty"`
+	Secrets             []ClientSecret            `json:"secrets,omitempty"`
 }
 
-// OidcClientSecretHashAlgorithm identifies how the hash of a client secret was computed
-type OidcClientSecretHashAlgorithm string
+// ClientSecretHashAlgorithm identifies how the hash of a client secret was computed
+type ClientSecretHashAlgorithm string
 
 const (
-	// OidcClientSecretHashSHA256 is used by every client secret generated by Pocket ID
+	// ClientSecretHashSHA256 is used by every client secret generated by Pocket ID
 	// A plain hash is enough because client secrets are generated with enough entropy that they cannot be brute-forced
-	OidcClientSecretHashSHA256 OidcClientSecretHashAlgorithm = "sha256"
+	ClientSecretHashSHA256 ClientSecretHashAlgorithm = "sha256"
 
-	// OidcClientSecretHashBcrypt is only found on secrets migrated from the single-secret column that Pocket ID used before it supported multiple secrets
+	// ClientSecretHashBcrypt is only found on secrets migrated from the single-secret column that Pocket ID used before it supported multiple secrets
 	// Those hashes cannot be converted to SHA-256, so they are kept as-is and verified with bcrypt until the admin rotates the secret
-	OidcClientSecretHashBcrypt OidcClientSecretHashAlgorithm = "bcrypt"
+	ClientSecretHashBcrypt ClientSecretHashAlgorithm = "bcrypt"
 )
 
-// OidcClientSecret is a single client secret of an OIDC client, stored hashed in the credentials JSON document
-type OidcClientSecret struct {
-	ID        string                        `json:"id"`
-	Algorithm OidcClientSecretHashAlgorithm `json:"alg"`
-	Hash      string                        `json:"hash"`
+// ClientSecret is a single client secret of a client, stored hashed in the credentials JSON document
+type ClientSecret struct {
+	ID        string                    `json:"id"`
+	Algorithm ClientSecretHashAlgorithm `json:"alg"`
+	Hash      string                    `json:"hash"`
 	// Prefix is empty for secrets migrated from the single-secret column, whose value was never stored
 	Prefix    string             `json:"prefix,omitempty"`
 	CreatedAt datatype.DateTime  `json:"createdAt"`
@@ -132,41 +132,41 @@ type OidcClientSecret struct {
 }
 
 // IsActive reports whether the secret can still be used to authenticate the client
-func (s OidcClientSecret) IsActive() bool {
+func (s ClientSecret) IsActive() bool {
 	return !s.IsExpiredAt(time.Now())
 }
 
 // IsExpiredAt reports whether the secret is expired at the given time
 // Secrets without an expiration date are always valid
-func (s OidcClientSecret) IsExpiredAt(now time.Time) bool {
+func (s ClientSecret) IsExpiredAt(now time.Time) bool {
 	return s.ExpiresAt != nil && !now.Before(s.ExpiresAt.ToTime())
 }
 
 // EncodedHash returns the secret's hash with its algorithm prepended, in the format "<alg>:<hash>"
 // Fosite compares hashes without any other context, so the algorithm has to travel alongside the hash
-func (s OidcClientSecret) EncodedHash() []byte {
+func (s ClientSecret) EncodedHash() []byte {
 	return []byte(string(s.Algorithm) + ":" + s.Hash)
 }
 
 // ActiveSecrets returns the secrets that have not expired yet, ordered from the most recently created to the oldest
-func (occ OidcClientCredentials) ActiveSecrets() []OidcClientSecret {
+func (cc ClientCredentials) ActiveSecrets() []ClientSecret {
 	now := time.Now()
-	active := make([]OidcClientSecret, 0, len(occ.Secrets))
-	for _, secret := range occ.Secrets {
+	active := make([]ClientSecret, 0, len(cc.Secrets))
+	for _, secret := range cc.Secrets {
 		if !secret.IsExpiredAt(now) {
 			active = append(active, secret)
 		}
 	}
 
 	// Sort the copy so the primary hash is always the most recently created active secret
-	slices.SortStableFunc(active, func(a, b OidcClientSecret) int {
+	slices.SortStableFunc(active, func(a, b ClientSecret) int {
 		return b.CreatedAt.ToTime().Compare(a.CreatedAt.ToTime())
 	})
 
 	return active
 }
 
-type OidcClientFederatedIdentity struct {
+type ClientFederatedIdentity struct {
 	Issuer           string            `json:"issuer"`
 	Subject          string            `json:"subject,omitempty"`
 	Audience         string            `json:"audience,omitempty"`
@@ -175,24 +175,24 @@ type OidcClientFederatedIdentity struct {
 	ReplayProtection bool              `json:"replayProtection,omitempty"`
 }
 
-func (occ OidcClientCredentials) FederatedIdentityForIssuer(issuer string) (OidcClientFederatedIdentity, bool) {
+func (cc ClientCredentials) FederatedIdentityForIssuer(issuer string) (ClientFederatedIdentity, bool) {
 	if issuer == "" {
-		return OidcClientFederatedIdentity{}, false
+		return ClientFederatedIdentity{}, false
 	}
 
-	for _, fi := range occ.FederatedIdentities {
+	for _, fi := range cc.FederatedIdentities {
 		if fi.Issuer == issuer {
 			return fi, true
 		}
 	}
 
-	return OidcClientFederatedIdentity{}, false
+	return ClientFederatedIdentity{}, false
 }
 
-func (occ *OidcClientCredentials) Scan(value any) error {
-	return utils.UnmarshalJSONFromDatabase(occ, value)
+func (cc *ClientCredentials) Scan(value any) error {
+	return utils.UnmarshalJSONFromDatabase(cc, value)
 }
 
-func (occ OidcClientCredentials) Value() (driver.Value, error) {
-	return json.Marshal(occ)
+func (cc ClientCredentials) Value() (driver.Value, error) {
+	return json.Marshal(cc)
 }

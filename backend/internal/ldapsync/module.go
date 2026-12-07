@@ -43,7 +43,7 @@ type ScimSyncScheduler interface {
 	ScheduleSync(ctx context.Context)
 }
 
-// BackchannelLogoutNotifier tells OIDC clients to end their sessions for users the sync deprovisions
+// BackchannelLogoutNotifier tells clients to end their sessions for users the sync deprovisions
 type BackchannelLogoutNotifier interface {
 	// PrepareUserNotifications resolves the notifications within the sync transaction and returns a function that delivers them, which must only be called after the transaction has committed
 	PrepareUserNotifications(ctx context.Context, tx *gorm.DB, userIDs []string) (func(), error)

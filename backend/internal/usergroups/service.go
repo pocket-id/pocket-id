@@ -67,7 +67,7 @@ func (s *Service) getInternal(ctx context.Context, id string, tx *gorm.DB) (grou
 		Where("id = ?", id).
 		Preload("CustomClaims").
 		Preload("Users").
-		Preload("AllowedOidcClients").
+		Preload("AllowedClients").
 		First(&group).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -443,7 +443,7 @@ func (s *Service) GetUserCountOfGroup(ctx context.Context, id string) (int64, er
 	return count, nil
 }
 
-func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input dto.UserGroupUpdateAllowedOidcClientsDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
+func (s *Service) UpdateAllowedClient(ctx context.Context, id string, input dto.UserGroupUpdateAllowedClientsDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -458,19 +458,19 @@ func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input 
 	// Clients that are not group restricted are reachable either way, so they are left out
 	var removedClientIDs []string
 	if s.backchannelLogout != nil {
-		for _, client := range group.AllowedOidcClients {
-			if client.IsGroupRestricted && !slices.Contains(input.OidcClientIDs, client.ID) {
+		for _, client := range group.AllowedClients {
+			if client.IsGroupRestricted && !slices.Contains(input.ClientIDs, client.ID) {
 				removedClientIDs = append(removedClientIDs, client.ID)
 			}
 		}
 	}
 
 	// Fetch the clients based on the client IDs
-	var clients []model.OidcClient
-	if len(input.OidcClientIDs) > 0 {
+	var clients []model.Client
+	if len(input.ClientIDs) > 0 {
 		err = tx.
 			WithContext(ctx).
-			Where("id IN (?)", input.OidcClientIDs).
+			Where("id IN (?)", input.ClientIDs).
 			Find(&clients).
 			Error
 		if err != nil {
@@ -479,18 +479,18 @@ func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input 
 	}
 
 	// Replace the current clients with the new set of clients
-	previousClients := group.AllowedOidcClients
+	previousClients := group.AllowedClients
 	err = tx.
 		WithContext(ctx).
 		Model(&group).
-		Omit("AllowedOidcClients.*").
-		Association("AllowedOidcClients").
+		Omit("AllowedClients.*").
+		Association("AllowedClients").
 		Replace(clients)
 	if err != nil {
 		return model.UserGroup{}, err
 	}
 
-	added, removed := utils.Changes(previousClients, clients, func(client model.OidcClient) string { return client.ID })
+	added, removed := utils.Changes(previousClients, clients, func(client model.Client) string { return client.ID })
 
 	// Changing which groups may use a client is a change to that client, which needs admin access when it may use Pocket ID's own API
 	changedClientIDs := make([]string, 0, len(added)+len(removed))

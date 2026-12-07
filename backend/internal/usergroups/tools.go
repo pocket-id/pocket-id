@@ -25,7 +25,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.GroupsRead, m.handler.searchGroupsTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "get_group",
-		Description: "Get a user group by ID, including its members and the OIDC clients it may sign in to.",
+		Description: "Get a user group by ID, including its members and the clients it may sign in to.",
 		Effect:      mcp.ReadOnly,
 	}, authz.GroupsRead, m.handler.getGroupTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -40,7 +40,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.GroupsWrite, m.handler.updateGroupTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "delete_group",
-		Description: "Delete a user group permanently. Its members lose access to OIDC clients that are restricted to the group.",
+		Description: "Delete a user group permanently. Its members lose access to clients that are restricted to the group.",
 		Effect:      mcp.Destructive,
 	}, authz.GroupsWrite, m.handler.deleteGroupTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -50,7 +50,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.GroupsWrite, m.handler.addGroupMembersTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "remove_group_members",
-		Description: "Remove users from a user group. Fails if one of the users is not a member. Removed members lose access to OIDC clients they could only use through this group. On a group synced from LDAP (ldapId set) the next LDAP sync replaces the members with those in the directory.",
+		Description: "Remove users from a user group. Fails if one of the users is not a member. Removed members lose access to clients they could only use through this group. On a group synced from LDAP (ldapId set) the next LDAP sync replaces the members with those in the directory.",
 		Effect:      mcp.Write,
 	}, authz.GroupsWrite, m.handler.removeGroupMembersTool)
 }
@@ -196,15 +196,15 @@ func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, inp
 
 // groupResult lists the members without their claims and groups, which aren't loaded with the group
 type groupResult struct {
-	ID                 string                      `json:"id"`
-	FriendlyName       string                      `json:"friendlyName"`
-	Name               string                      `json:"name"`
-	Notes              string                      `json:"notes"`
-	CustomClaims       []dto.CustomClaimDto        `json:"customClaims"`
-	LdapID             *string                     `json:"ldapId"`
-	CreatedAt          datatype.DateTime           `json:"createdAt"`
-	Users              []dto.UserSummaryDto        `json:"users"`
-	AllowedOidcClients []dto.OidcClientMetaDataDto `json:"allowedOidcClients"`
+	ID             string                  `json:"id"`
+	FriendlyName   string                  `json:"friendlyName"`
+	Name           string                  `json:"name"`
+	Notes          string                  `json:"notes"`
+	CustomClaims   []dto.CustomClaimDto    `json:"customClaims"`
+	LdapID         *string                 `json:"ldapId"`
+	CreatedAt      datatype.DateTime       `json:"createdAt"`
+	Users          []dto.UserSummaryDto    `json:"users"`
+	AllowedClients []dto.ClientMetaDataDto `json:"allowedClients"`
 }
 
 func toGroupResult(group model.UserGroup) (groupResult, error) {

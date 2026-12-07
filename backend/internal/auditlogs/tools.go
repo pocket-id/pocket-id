@@ -27,7 +27,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 type searchAuditLogsInput struct {
 	UserID      string  `json:"userId,omitempty" jsonschema:"Only entries about this user or actions they took"`
 	Events      []Event `json:"events,omitempty" jsonschema:"Only entries of these events, such as SIGN_IN, TOKEN_SIGN_IN and REMOTE_SIGN_IN for every kind of sign-in"`
-	ClientName  string  `json:"clientName,omitempty" jsonschema:"Only entries of the OIDC client with this name"`
+	ClientName  string  `json:"clientName,omitempty" jsonschema:"Only entries of the client with this name"`
 	From        string  `json:"from,omitempty" jsonschema:"Only entries created at or after this RFC 3339 time"`
 	To          string  `json:"to,omitempty" jsonschema:"Only entries created before this RFC 3339 time"`
 	OldestFirst bool    `json:"oldestFirst,omitempty" jsonschema:"List the oldest entries first"`

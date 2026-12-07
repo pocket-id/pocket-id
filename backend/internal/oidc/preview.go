@@ -31,7 +31,7 @@ func newClientPreviewBuilder(claimsService *ClaimsService, strategies tokenStrat
 	}
 }
 
-func (b *ClientPreviewBuilder) BuildClientPreview(ctx context.Context, client model.OidcClient, userID string, scopes []string, authenticationMethod string) (*ClientPreview, error) {
+func (b *ClientPreviewBuilder) BuildClientPreview(ctx context.Context, client model.Client, userID string, scopes []string, authenticationMethod string) (*ClientPreview, error) {
 	scopeArgs, err := b.validatedScopes(ctx, client, scopes)
 	if err != nil {
 		return nil, err
@@ -79,7 +79,7 @@ func (b *ClientPreviewBuilder) BuildClientPreview(ctx context.Context, client mo
 	return preview, nil
 }
 
-func (b *ClientPreviewBuilder) validatedScopes(ctx context.Context, client model.OidcClient, scopes []string) (fosite.Arguments, error) {
+func (b *ClientPreviewBuilder) validatedScopes(ctx context.Context, client model.Client, scopes []string) (fosite.Arguments, error) {
 	// Mirror the authorize endpoint's scope handling so the preview matches the tokens a real
 	// authorization would produce, including dropping unknown scopes when configured.
 	customScopes, err := claimmappingpolicy.ClientCustomScopeKeys(ctx, b.claimsService.db, client)
@@ -88,7 +88,7 @@ func (b *ClientPreviewBuilder) validatedScopes(ctx context.Context, client model
 	}
 
 	requested := fosite.Arguments(fosite.RemoveEmpty(scopes))
-	validated, err := fosite.FilterRequestedScopes(b.strategies.config.GetScopeStrategy(ctx), Client{OidcClient: client, customScopes: customScopes}, requested, b.strategies.config.GetIgnoreUnknownScopes(ctx))
+	validated, err := fosite.FilterRequestedScopes(b.strategies.config.GetScopeStrategy(ctx), Client{Client: client, customScopes: customScopes}, requested, b.strategies.config.GetIgnoreUnknownScopes(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -103,9 +103,9 @@ func (b *ClientPreviewBuilder) validatedScopes(ctx context.Context, client model
 	return scopeArgs, nil
 }
 
-func (b *ClientPreviewBuilder) newPreviewRequest(ctx context.Context, client model.OidcClient, userID string, scopes fosite.Arguments, authenticationMethod string) *fosite.Request {
+func (b *ClientPreviewBuilder) newPreviewRequest(ctx context.Context, client model.Client, userID string, scopes fosite.Arguments, authenticationMethod string) *fosite.Request {
 	now := time.Now().UTC()
-	runtimeClient := Client{OidcClient: client}
+	runtimeClient := Client{Client: client}
 	session := NewAuthenticatedSession(userID, authenticationMethod, now, now)
 	accessTokenLifespan := fosite.GetEffectiveLifespan(runtimeClient, fosite.GrantTypeAuthorizationCode, fosite.AccessToken, b.strategies.config.GetAccessTokenLifespan(ctx))
 	session.SetExpiresAt(fosite.AccessToken, now.Add(accessTokenLifespan))

@@ -62,7 +62,7 @@
 		data: z.infer<FormSchema>,
 		disabled = existingProvider?.disabled ?? false
 	) {
-		await onSave({ ...data, oidcClientId: client.id, disabled });
+		await onSave({ ...data, clientId: client.id, disabled });
 	}
 
 	// Enable, disable and sync have their own buttons rather than going through the unsaved-changes bar, so they report their outcome themselves

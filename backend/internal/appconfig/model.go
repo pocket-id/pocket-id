@@ -75,8 +75,8 @@ type AppConfigModel struct {
 	EmailOneTimeAccessAsUnauthenticatedEnabled AppConfigValue `json:"emailOneTimeAccessAsUnauthenticatedEnabled" env:"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED" type:"bool" public:"true"`
 	DeviceLoginEnabled                         AppConfigValue `json:"deviceLoginEnabled" env:"DEVICE_LOGIN_ENABLED" type:"bool" public:"true"`
 	// OIDC
-	CIMDURLAllowlist           AppConfigValue `json:"cimdUrlAllowlist" env:"CIMD_URL_ALLOWLIST"` // JSON-encoded array of strings
-	AutoCreateOIDCClientSecret AppConfigValue `json:"autoCreateOidcClientSecret" env:"AUTO_CREATE_OIDC_CLIENT_SECRET" type:"bool"`
+	CIMDURLAllowlist       AppConfigValue `json:"cimdUrlAllowlist" env:"CIMD_URL_ALLOWLIST"` // JSON-encoded array of strings
+	AutoCreateClientSecret AppConfigValue `json:"autoCreateClientSecret" env:"AUTO_CREATE_CLIENT_SECRET" type:"bool"`
 	// Features
 	EnabledFeatures AppConfigValue `json:"enabledFeatures" env:"ENABLED_FEATURES"` // JSON-encoded array of feature ids
 }
@@ -185,8 +185,8 @@ func getDefaultConfig() *AppConfigModel {
 		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
 		DeviceLoginEnabled:                         "true",
 		// OIDC
-		CIMDURLAllowlist:           "[]",
-		AutoCreateOIDCClientSecret: "true",
+		CIMDURLAllowlist:       "[]",
+		AutoCreateClientSecret: "true",
 		// Features
 		// Left unset so the feature module can tell a saved value from one it still has to derive from usage
 		EnabledFeatures: "",

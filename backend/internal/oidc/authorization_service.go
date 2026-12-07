@@ -49,7 +49,7 @@ type authorizationService struct {
 // Once the user is known, scopes they can never hold are dropped too, while an empty userID only validates the request before sign-in
 func (s *authorizationService) resolveGrant(ctx context.Context, clientID, userID, resource string, requestedScopes []string) (audience string, grantedScopes []string, consentKeys []string, err error) {
 	db := dbFromContext(ctx, s.db)
-	var client model.OidcClient
+	var client model.Client
 	err = db.Select("id", "client_type").First(&client, "id = ?", clientID).Error
 	if err != nil {
 		return "", nil, nil, err
@@ -258,7 +258,7 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		return authorizationResult{}, err
 	}
 
-	if !IsUserGroupAllowedToAuthorize(user, req.client.OidcClient) {
+	if !IsUserGroupAllowedToAuthorize(user, req.client.Client) {
 		// The wrapped application error lets the interaction error page translate the message by its code
 		return authorizationResult{}, fosite.ErrAccessDenied.WithWrap(apperror.OidcAccessDenied())
 	}
@@ -335,7 +335,7 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 func flagPkceSupportedClient(ctx context.Context, clientID string, tx *gorm.DB) error {
 	err := tx.
 		WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("id = ?", clientID).
 		Update("pkce_supported", true).
 		Error
@@ -896,14 +896,14 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 		// Create the record without scopes if the user has not authorized the client yet, so concurrent consents lock the same row instead of racing to insert it
 		res := tx.
 			Clauses(clause.OnConflict{DoNothing: true}).
-			Create(&model.UserAuthorizedOidcClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{}, LastUsedAt: now})
+			Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{}, LastUsedAt: now})
 		if res.Error != nil {
 			return res.Error
 		}
 		created := res.RowsAffected == 1
 
 		// Lock the record so concurrent consents merge their scopes one after the other
-		var existing model.UserAuthorizedOidcClient
+		var existing model.UserAuthorizedClient
 		err := tx.
 			Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
 			First(&existing, "client_id = ? AND user_id = ?", clientID, userID).
@@ -915,7 +915,7 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 		// Merge the requested scopes into the authorized ones, since the user may authorize scopes for several resources
 		hasAlreadyAuthorizedClient = !created && consentScopesInclude(existing.Scope, scope)
 		return tx.
-			Model(&model.UserAuthorizedOidcClient{}).
+			Model(&model.UserAuthorizedClient{}).
 			Where("user_id = ? AND client_id = ?", userID, clientID).
 			Updates(map[string]any{
 				"scope":        mergeConsentScopes(existing.Scope, scope),
@@ -927,9 +927,9 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 }
 
 func (s *authorizationService) hasAuthorizedClient(ctx context.Context, clientID, userID string, scope []string) (bool, error) {
-	var userAuthorizedOidcClient model.UserAuthorizedOidcClient
+	var userAuthorizedClient model.UserAuthorizedClient
 	err := dbFromContext(ctx, s.db).
-		First(&userAuthorizedOidcClient, "client_id = ? AND user_id = ?", clientID, userID).
+		First(&userAuthorizedClient, "client_id = ? AND user_id = ?", clientID, userID).
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -938,7 +938,7 @@ func (s *authorizationService) hasAuthorizedClient(ctx context.Context, clientID
 		return false, err
 	}
 
-	return consentScopesInclude(userAuthorizedOidcClient.Scope, scope), nil
+	return consentScopesInclude(userAuthorizedClient.Scope, scope), nil
 }
 
 func consentScopesInclude(authorizedScopes []string, requestedScopes []string) bool {
@@ -976,7 +976,7 @@ func mergeConsentScopes(authorizedScopes []string, requestedScopes []string) dat
 }
 
 // IsUserGroupAllowedToAuthorize reports whether the user may use the group-restricted client.
-func IsUserGroupAllowedToAuthorize(user model.User, client model.OidcClient) bool {
+func IsUserGroupAllowedToAuthorize(user model.User, client model.Client) bool {
 	if !client.IsGroupRestricted {
 		return true
 	}

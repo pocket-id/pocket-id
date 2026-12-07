@@ -15,7 +15,7 @@ import { pathSegment } from '#lib/utils/path-segment-util.ts';
 
 class OidcClaimMappingPolicyService extends APIService {
 	listClaimMappingPolicies = async (options?: ListRequestOptions, signal?: AbortSignal) => {
-		const res = await this.api.get('/admin/oidc/claim-mapping-policies', {
+		const res = await this.api.get('/admin/claim-mapping-policies', {
 			params: options,
 			signal
 		});
@@ -23,25 +23,22 @@ class OidcClaimMappingPolicyService extends APIService {
 	};
 
 	getClaimMappingPolicy = async (id: string) => {
-		const res = await this.api.get(`/admin/oidc/claim-mapping-policies/${pathSegment(id)}`);
+		const res = await this.api.get(`/admin/claim-mapping-policies/${pathSegment(id)}`);
 		return res.data as OidcClaimMappingPolicy;
 	};
 
 	createClaimMappingPolicy = async (policy: OidcClaimMappingPolicyInput) => {
-		const res = await this.api.post('/admin/oidc/claim-mapping-policies', policy);
+		const res = await this.api.post('/admin/claim-mapping-policies', policy);
 		return res.data as OidcClaimMappingPolicyInput & { id: string };
 	};
 
 	updateClaimMappingPolicy = async (id: string, policy: Partial<OidcClaimMappingPolicyInput>) => {
-		const res = await this.api.patch(
-			`/admin/oidc/claim-mapping-policies/${pathSegment(id)}`,
-			policy
-		);
+		const res = await this.api.patch(`/admin/claim-mapping-policies/${pathSegment(id)}`, policy);
 		return res.data as OidcClaimMappingPolicyInput & { id: string };
 	};
 
 	deleteClaimMappingPolicy = async (id: string) => {
-		await this.api.delete(`/admin/oidc/claim-mapping-policies/${pathSegment(id)}`);
+		await this.api.delete(`/admin/claim-mapping-policies/${pathSegment(id)}`);
 	};
 
 	previewClaimMappings = async (
@@ -51,7 +48,7 @@ class OidcClaimMappingPolicyService extends APIService {
 		signal?: AbortSignal
 	) => {
 		const res = await this.api.post(
-			'/admin/oidc/claim-mapping-policies/preview',
+			'/admin/claim-mapping-policies/preview',
 			{ userId, scopes, claimMappings },
 			{ signal }
 		);
@@ -59,12 +56,9 @@ class OidcClaimMappingPolicyService extends APIService {
 	};
 
 	listClients = async (id: string, options?: ListRequestOptions) => {
-		const res = await this.api.get(
-			`/admin/oidc/claim-mapping-policies/${pathSegment(id)}/clients`,
-			{
-				params: options
-			}
-		);
+		const res = await this.api.get(`/admin/claim-mapping-policies/${pathSegment(id)}/clients`, {
+			params: options
+		});
 		return res.data as Paginated<OidcClientMetaData>;
 	};
 
@@ -74,7 +68,7 @@ class OidcClaimMappingPolicyService extends APIService {
 		signal?: AbortSignal
 	) => {
 		const res = await this.api.get(
-			`/admin/oidc/claim-mapping-policies/${pathSegment(id)}/assignable-clients`,
+			`/admin/claim-mapping-policies/${pathSegment(id)}/assignable-clients`,
 			{ params: options, signal }
 		);
 		return res.data as Paginated<OidcClientMetaData>;
@@ -82,38 +76,38 @@ class OidcClaimMappingPolicyService extends APIService {
 
 	assignClient = async (id: string, clientId: string) => {
 		await this.api.post(
-			`/admin/oidc/claim-mapping-policies/${pathSegment(id)}/clients/${encodeClientIdParam(clientId)}`
+			`/admin/claim-mapping-policies/${pathSegment(id)}/clients/${encodeClientIdParam(clientId)}`
 		);
 	};
 
 	removeClient = async (id: string, clientId: string) => {
 		await this.api.delete(
-			`/admin/oidc/claim-mapping-policies/${pathSegment(id)}/clients/${encodeClientIdParam(clientId)}`
+			`/admin/claim-mapping-policies/${pathSegment(id)}/clients/${encodeClientIdParam(clientId)}`
 		);
 	};
 
 	listCustomScopes = async (options?: ListRequestOptions, signal?: AbortSignal) => {
-		const res = await this.api.get('/admin/oidc/custom-scopes', { params: options, signal });
+		const res = await this.api.get('/admin/custom-scopes', { params: options, signal });
 		return res.data as Paginated<CustomScope>;
 	};
 
 	listCustomScopeKeys = async () => {
-		const res = await this.api.get('/admin/oidc/custom-scopes/keys');
+		const res = await this.api.get('/admin/custom-scopes/keys');
 		return res.data as string[];
 	};
 
 	createCustomScope = async (scope: CustomScopeInput) => {
-		const res = await this.api.post('/admin/oidc/custom-scopes', scope);
+		const res = await this.api.post('/admin/custom-scopes', scope);
 		return res.data as CustomScope;
 	};
 
 	updateCustomScope = async (id: string, scope: CustomScopeInput) => {
-		const res = await this.api.put(`/admin/oidc/custom-scopes/${pathSegment(id)}`, scope);
+		const res = await this.api.put(`/admin/custom-scopes/${pathSegment(id)}`, scope);
 		return res.data as CustomScope;
 	};
 
 	deleteCustomScope = async (id: string) => {
-		await this.api.delete(`/admin/oidc/custom-scopes/${pathSegment(id)}`);
+		await this.api.delete(`/admin/custom-scopes/${pathSegment(id)}`);
 	};
 }
 

@@ -133,7 +133,7 @@ type EnvConfigSchema struct {
 	// CloudflareLocationHeaders trusts location headers supplied by a Cloudflare proxy instead of using GeoLite
 	CloudflareLocationHeaders bool `env:"CLOUDFLARE_LOCATION_HEADERS"`
 
-	// IconLibraryURL is the base URL of the icon collection admins can pick OIDC client logos from
+	// IconLibraryURL is the base URL of the icon collection admins can pick client logos from
 	// It must serve index.json and the svg and png directories in the same layout as the selfh.st/icons repository
 	// Setting it to "disabled" turns the icon library off, so Pocket ID never contacts it
 	IconLibraryURL string `env:"ICON_LIBRARY_URL" options:"trimTrailingSlash"`
@@ -592,7 +592,7 @@ func validateURLOrDisabled(key string, value *string, defaultURL string) error {
 	return nil
 }
 
-// IconLibraryEnabled reports whether admins can pick OIDC client logos from the icon library
+// IconLibraryEnabled reports whether admins can pick client logos from the icon library
 func (c *EnvConfigSchema) IconLibraryEnabled() bool {
 	return c.IconLibraryURL != URLDisabled
 }

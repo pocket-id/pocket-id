@@ -11,10 +11,10 @@ export type UserGroup = {
 	customClaims: CustomClaim[];
 	ldapId?: string;
 	users: User[];
-	allowedOidcClients: OidcClientMetaData[];
+	allowedClients: OidcClientMetaData[];
 };
 
-export type UserGroupMinimal = Omit<UserGroup, 'notes' | 'users' | 'allowedOidcClients'> & {
+export type UserGroupMinimal = Omit<UserGroup, 'notes' | 'users' | 'allowedClients'> & {
 	userCount: number;
 };
 

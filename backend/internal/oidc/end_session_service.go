@@ -61,7 +61,7 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 	}
 	clientID := clientIDs[0]
 	if input.ClientId != "" && clientID != input.ClientId {
-		return endSessionRequest{}, apperror.OidcClientIDNotMatching()
+		return endSessionRequest{}, apperror.ClientIDNotMatching()
 	}
 
 	subject, ok := token.Subject()
@@ -78,7 +78,7 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 	}
 	sessionID, _ := jwt.Get[string](token, common.SessionIDClaim)
 
-	var authorizedClient model.UserAuthorizedOidcClient
+	var authorizedClient model.UserAuthorizedClient
 	err = s.db.
 		WithContext(ctx).
 		Preload("Client").
@@ -93,7 +93,7 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 
 	// The client is loaded here without going through Store.GetClient, so a disabled client must be refused before it can end the user's session
 	if authorizedClient.Client.Disabled {
-		return endSessionRequest{}, apperror.OidcClientDisabled()
+		return endSessionRequest{}, apperror.ClientDisabled()
 	}
 
 	callbackURL, err := logoutCallbackURL(&authorizedClient.Client, input.PostLogoutRedirectUri)
@@ -147,7 +147,7 @@ func (s *endSessionService) verifyIDTokenHint(tokenString string) (jwt.Token, er
 	return token, nil
 }
 
-func logoutCallbackURL(client *model.OidcClient, inputLogoutCallbackURL string) (string, error) {
+func logoutCallbackURL(client *model.Client, inputLogoutCallbackURL string) (string, error) {
 	if len(client.LogoutCallbackURLs) == 0 {
 		return "", nil
 	}

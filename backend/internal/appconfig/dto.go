@@ -63,7 +63,7 @@ type AppConfigUpdateDto struct {
 	EmailOneTimeAccessAsUnauthenticatedEnabled string `json:"emailOneTimeAccessAsUnauthenticatedEnabled" binding:"required,boolean_string,needs_smtp"`
 	EmailVerification                          string `json:"emailVerification" binding:"required,oneof=disabled optional required,email_verification"`
 	CIMDURLAllowlist                           string `json:"cimdUrlAllowlist" binding:"omitempty,cimd_url_allowlist"`
-	AutoCreateOIDCClientSecret                 string `json:"autoCreateOidcClientSecret" binding:"required,boolean_string"`
+	AutoCreateClientSecret                     string `json:"autoCreateClientSecret" binding:"required,boolean_string"`
 	EnabledFeatures                            string `json:"enabledFeatures" binding:"omitempty,json_string_array"`
 }
 

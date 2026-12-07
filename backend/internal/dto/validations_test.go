@@ -255,8 +255,8 @@ func TestBackchannelLogoutURLValidation(t *testing.T) {
 		{name: "unsupported scheme", url: "ftp://rp.example/logout", wantErr: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			input := OidcClientUpdateDto{Name: "Test Client", BackchannelLogoutURL: test.url, IsPublic: test.isPublic}
-			for _, dto := range []any{input, OidcClientCreateDto{OidcClientUpdateDto: input}} {
+			input := ClientUpdateDto{Name: "Test Client", BackchannelLogoutURL: test.url, IsPublic: test.isPublic}
+			for _, dto := range []any{input, ClientCreateDto{ClientUpdateDto: input}} {
 				err := binding.Validator.ValidateStruct(dto)
 				if test.wantErr {
 					require.Error(t, err)

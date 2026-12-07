@@ -245,7 +245,7 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 
 // keySetForIdentity returns the keys that may have signed an assertion for the given identity.
 // Identities with public keys configured are verified against those alone, so no JWKS is fetched over the network.
-func (a *federatedClientAuthenticator) keySetForIdentity(ctx context.Context, federatedIdentity model.OidcClientFederatedIdentity) (jwk.Set, error) {
+func (a *federatedClientAuthenticator) keySetForIdentity(ctx context.Context, federatedIdentity model.ClientFederatedIdentity) (jwk.Set, error) {
 	if len(federatedIdentity.PublicKeys) > 0 {
 		jwks, err := jwkutils.ParsePublicKeySet(federatedIdentity.PublicKeys)
 		if err != nil {

@@ -209,7 +209,7 @@ func TestCIMDPolicyRejectsAPIAudienceAsClientID(t *testing.T) {
 }
 
 func TestMetadataClientChanges(t *testing.T) {
-	base := model.OidcClient{
+	base := model.Client{
 		Name:               "App",
 		CallbackURLs:       datatype.StringList{"https://app/cb"},
 		LogoutCallbackURLs: datatype.StringList{"https://app/lo"},
@@ -264,7 +264,7 @@ func TestRefreshMetadataClient(t *testing.T) {
 
 	t.Run("non-metadata client is rejected", func(t *testing.T) {
 		s := newMetadataStore(t, nil)
-		seed := model.OidcClient{Base: model.Base{ID: id}, Name: "Standard"}
+		seed := model.Client{Base: model.Base{ID: id}, Name: "Standard"}
 		require.NoError(t, s.db.Create(&seed).Error)
 		_, err := s.RefreshMetadataClient(t.Context(), id)
 		require.Error(t, err)
@@ -276,12 +276,12 @@ func TestRefreshMetadataClient(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base:                        model.Base{ID: id},
 			Name:                        "Old",
 			IsPublic:                    true,
 			PkceEnabled:                 true,
-			ClientType:                  model.OidcClientTypeCIMD,
+			ClientType:                  model.ClientTypeCIMD,
 			MetadataExpiresAt:           &fresh,
 			AccessTokenDurationMinutes:  2 * 60,
 			RefreshTokenDurationMinutes: 7 * 24 * 60,
@@ -322,7 +322,7 @@ func (s *metadataStore) GetClient(ctx context.Context, id string) (fosite.Client
 	return nil, err
 }
 
-func (s *metadataStore) RefreshMetadataClient(ctx context.Context, id string) (model.OidcClient, error) {
+func (s *metadataStore) RefreshMetadataClient(ctx context.Context, id string) (model.Client, error) {
 	return s.resolver.RefreshMetadataClient(ctx, id)
 }
 
@@ -355,7 +355,7 @@ func TestGetClient_CIMDURLAllowlist(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrInvalidClient)
 
 		var count int64
-		require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+		require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 		assert.Equal(t, int64(0), count)
 	})
 
@@ -423,7 +423,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp},
 			func() []string { return nil },
 		)
-		seed := model.OidcClient{Base: model.Base{ID: id}, Name: "Standard"}
+		seed := model.Client{Base: model.Base{ID: id}, Name: "Standard"}
 		require.NoError(t, s.db.Create(&seed).Error)
 
 		resolved, err := s.GetClient(t.Context(), id)
@@ -460,7 +460,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrInvalidClient)
 
 		var count int64
-		require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+		require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 		assert.Zero(t, count)
 	})
 
@@ -485,19 +485,19 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		resp := testutils.NewMockResponse(http.StatusOK, body) //nolint:bodyclose // mock response, no real body
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 		expired := datatype.DateTime(time.Now().Add(-time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base:              model.Base{ID: id},
 			Name:              "Old",
 			IsPublic:          true,
 			PkceEnabled:       true,
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &expired,
 			Disabled:          true,
 		}
 		require.NoError(t, s.db.Create(&seed).Error)
 
 		_, err := s.GetClient(t.Context(), id)
-		require.True(t, apperror.IsCode(err, apperror.CodeOidcClientDisabled), "expected a disabled client error, got %v", err)
+		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled), "expected a disabled client error, got %v", err)
 		stored, err := s.firstClientByID(t.Context(), id)
 		require.NoError(t, err)
 		assert.Equal(t, "Old", stored.Name, "the expired metadata document must not be fetched for a disabled client")
@@ -511,11 +511,11 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 	t.Run("cached authenticated metadata client is rejected", func(t *testing.T) {
 		s := newMetadataStore(t, nil)
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base:              model.Base{ID: id},
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &fresh,
-			Credentials: model.OidcClientCredentials{FederatedIdentities: []model.OidcClientFederatedIdentity{{
+			Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{
 				Issuer: id,
 				JWKS:   "https://8.8.4.4/jwks",
 			}}},
@@ -530,11 +530,11 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		resp := testutils.NewMockResponse(http.StatusOK, body) //nolint:bodyclose // mock response, no real body
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base:              model.Base{ID: id},
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &fresh,
-			Credentials: model.OidcClientCredentials{FederatedIdentities: []model.OidcClientFederatedIdentity{{
+			Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{
 				Issuer: id,
 				JWKS:   "https://8.8.4.4/jwks",
 			}}},
@@ -544,7 +544,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		resolved, err := s.GetClient(t.Context(), id)
 		require.NoError(t, err)
 		client := resolved.(Client)
-		assert.True(t, client.OidcClient.IsPublic)
+		assert.True(t, client.Client.IsPublic)
 		assert.True(t, client.PkceEnabled)
 		assert.Empty(t, client.Credentials.FederatedIdentities)
 	})
@@ -556,14 +556,14 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		fc, err := s.GetClient(t.Context(), id)
 		require.NoError(t, err)
-		c := fc.(Client).OidcClient
+		c := fc.(Client).Client
 		assert.Equal(t, id, c.ID)
 		assert.True(t, c.IsMetadataDocument())
 		assert.True(t, c.IsPublic)
 		require.NotNil(t, c.MetadataExpiresAt)
 
 		var count int64
-		require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+		require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 		assert.Equal(t, int64(1), count)
 
 		fc2, err := s.GetClient(t.Context(), id)
@@ -577,15 +577,15 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base: model.Base{ID: id}, Name: "Old", IsPublic: true, PkceEnabled: true,
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/cb"},
 			MetadataExpiresAt: &stale,
 		}
 		require.NoError(t, s.db.Create(&seed).Error)
 		require.NoError(t, s.db.Exec(
-			"INSERT INTO user_authorized_oidc_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO user_authorized_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
 			id, "user-1", "openid", time.Now()).Error)
 
 		fc, err := s.GetClient(t.Context(), id)
@@ -593,7 +593,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		assert.Equal(t, "App", fc.(Client).Name)
 
 		var consent int64
-		require.NoError(t, s.db.Table("user_authorized_oidc_clients").
+		require.NoError(t, s.db.Table("user_authorized_clients").
 			Where("client_id = ?", id).Count(&consent).Error)
 		assert.Equal(t, int64(1), consent)
 	})
@@ -604,15 +604,15 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/previous-cb"},
 			MetadataExpiresAt: &stale,
 		}
 		require.NoError(t, s.db.Create(&seed).Error)
 		require.NoError(t, s.db.Exec(
-			"INSERT INTO user_authorized_oidc_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO user_authorized_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
 			id, "user-1", "openid", time.Now()).Error)
 		require.NoError(t, s.CreateRefreshTokenSession(t.Context(), "refresh", "", newTestRequester("request", id, "user-1", "")))
 
@@ -620,7 +620,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		require.NoError(t, err)
 
 		var consent int64
-		require.NoError(t, s.db.Table("user_authorized_oidc_clients").
+		require.NoError(t, s.db.Table("user_authorized_clients").
 			Where("client_id = ?", id).Count(&consent).Error)
 		assert.Zero(t, consent, "consent must not survive a redirect_uris change")
 		_, err = s.GetRefreshTokenSession(t.Context(), "refresh", nil)
@@ -633,14 +633,14 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &stale,
 		}
 		require.NoError(t, s.db.Create(&seed).Error)
 		require.NoError(t, s.db.Exec(
-			"INSERT INTO user_authorized_oidc_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO user_authorized_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
 			id, "user-1", "openid", time.Now()).Error)
 		require.NoError(t, s.CreateRefreshTokenSession(t.Context(), "refresh", "", newTestRequester("request", id, "user-1", "")))
 
@@ -648,7 +648,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrCIMDClientIDMismatch)
 
 		var consent int64
-		require.NoError(t, s.db.Table("user_authorized_oidc_clients").
+		require.NoError(t, s.db.Table("user_authorized_clients").
 			Where("client_id = ?", id).Count(&consent).Error)
 		assert.Zero(t, consent)
 		_, err = s.GetRefreshTokenSession(t.Context(), "refresh", nil)
@@ -660,19 +660,19 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
-		seed := model.OidcClient{
+		seed := model.Client{
 			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/previous-cb"},
 			MetadataExpiresAt: &stale,
 		}
 		require.NoError(t, s.db.Create(&seed).Error)
 		require.NoError(t, s.db.Exec(
-			"INSERT INTO user_authorized_oidc_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
+			"INSERT INTO user_authorized_clients (client_id, user_id, scope, last_used_at) VALUES (?, ?, ?, ?)",
 			id, "user-1", "openid", time.Now()).Error)
 		require.NoError(t, s.db.Exec(`
 			CREATE TRIGGER reject_cimd_consent_delete
-			BEFORE DELETE ON user_authorized_oidc_clients
+			BEFORE DELETE ON user_authorized_clients
 			BEGIN
 				SELECT RAISE(ABORT, 'consent deletion blocked');
 			END;
@@ -685,7 +685,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{"https://app/previous-cb"}, []string(stored.CallbackURLs))
 		var consent int64
-		require.NoError(t, s.db.Table("user_authorized_oidc_clients").Where("client_id = ?", id).Count(&consent).Error)
+		require.NoError(t, s.db.Table("user_authorized_clients").Where("client_id = ?", id).Count(&consent).Error)
 		assert.Equal(t, int64(1), consent)
 	})
 }
@@ -738,9 +738,9 @@ func TestBuildClientFromMetadata_RejectsPatternRedirectURIs(t *testing.T) {
 }
 
 func TestMatchRedirectURI_MetadataClientExactMatchSucceeds(t *testing.T) {
-	metadataClient := Client{OidcClient: model.OidcClient{
+	metadataClient := Client{Client: model.Client{
 		Base:         model.Base{ID: "https://app.example.com/oauth/client"},
-		ClientType:   model.OidcClientTypeCIMD,
+		ClientType:   model.ClientTypeCIMD,
 		CallbackURLs: datatype.StringList{"https://app.example.com/callback"},
 	}}
 
@@ -753,8 +753,8 @@ func TestMatchRedirectURI_MetadataClientExactMatchSucceeds(t *testing.T) {
 // A document declaring only authorization_code must not silently receive refresh_token and device_code
 func TestClient_DeclaredCapabilitiesAreEnforced(t *testing.T) {
 	t.Run("grant types are restricted to the declaration", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{
-			ClientType:         model.OidcClientTypeCIMD,
+		client := Client{Client: model.Client{
+			ClientType:         model.ClientTypeCIMD,
 			IsPublic:           true,
 			MetadataGrantTypes: datatype.StringList{"authorization_code"},
 		}}
@@ -762,8 +762,8 @@ func TestClient_DeclaredCapabilitiesAreEnforced(t *testing.T) {
 	})
 
 	t.Run("declared refresh_token is honoured", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{
-			ClientType:         model.OidcClientTypeCIMD,
+		client := Client{Client: model.Client{
+			ClientType:         model.ClientTypeCIMD,
 			IsPublic:           true,
 			MetadataGrantTypes: datatype.StringList{"authorization_code", "refresh_token"},
 		}}
@@ -771,13 +771,13 @@ func TestClient_DeclaredCapabilitiesAreEnforced(t *testing.T) {
 	})
 
 	t.Run("an empty declaration uses the RFC default", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{ClientType: model.OidcClientTypeCIMD, IsPublic: true}}
+		client := Client{Client: model.Client{ClientType: model.ClientTypeCIMD, IsPublic: true}}
 		assert.Equal(t, fosite.Arguments{"authorization_code"}, client.GetGrantTypes())
 	})
 
 	t.Run("registered clients are unaffected", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{
-			ClientType:         model.OidcClientTypeStandard,
+		client := Client{Client: model.Client{
+			ClientType:         model.ClientTypeStandard,
 			IsPublic:           true,
 			MetadataGrantTypes: datatype.StringList{"authorization_code"},
 		}}
@@ -835,7 +835,7 @@ func TestCIMDURLAllowlist_HostilePatterns(t *testing.T) {
 			require.ErrorIs(t, err, fosite.ErrInvalidClient)
 
 			var count int64
-			require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+			require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 			assert.Zero(t, count, "a denied client must never be persisted")
 		})
 	}
@@ -888,7 +888,7 @@ func TestGetClient_HostileClientIDURLs(t *testing.T) {
 			require.Error(t, err, "must not be accepted as a Client Identifier URL")
 
 			var count int64
-			require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+			require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 			assert.Zero(t, count)
 		})
 	}
@@ -900,12 +900,12 @@ func TestGetClient_NonCanonicalCachedClientIsRefused(t *testing.T) {
 	s := newMetadataStore(t, nil)
 
 	fresh := datatype.DateTime(time.Now().Add(time.Hour))
-	require.NoError(t, s.db.Create(&model.OidcClient{
+	require.NoError(t, s.db.Create(&model.Client{
 		Base:              model.Base{ID: id},
 		Name:              "App",
 		IsPublic:          true,
 		PkceEnabled:       true,
-		ClientType:        model.OidcClientTypeCIMD,
+		ClientType:        model.ClientTypeCIMD,
 		MetadataExpiresAt: &fresh,
 	}).Error)
 
@@ -944,7 +944,7 @@ func TestGetClient_MetadataFailuresAreNotPersisted(t *testing.T) {
 			require.Error(t, err)
 
 			var count int64
-			require.NoError(t, s.db.Model(&model.OidcClient{}).Where("id = ?", id).Count(&count).Error)
+			require.NoError(t, s.db.Model(&model.Client{}).Where("id = ?", id).Count(&count).Error)
 			assert.Zero(t, count, "a failed or invalid document must never be cached")
 		})
 	}

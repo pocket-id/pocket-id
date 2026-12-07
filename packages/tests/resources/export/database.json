@@ -4,14 +4,14 @@
 	"tableOrder": [
 		"users",
 		"user_groups",
-		"oidc_claim_mapping_policies",
-		"oidc_clients",
+		"claim_mapping_policies",
+		"clients",
 		"oauth2_sessions",
 		"signup_tokens",
 		"apis",
 		"api_permissions",
-		"oidc_clients_allowed_apis",
-		"oidc_clients_allowed_api_permissions"
+		"clients_allowed_apis",
+		"clients_allowed_api_permissions"
 	],
 	"tables": {
 		"api_keys": [
@@ -26,7 +26,7 @@
 				"name": "Test API Key",
 				"previous_key": null,
 				"previous_key_expires_at": null,
-				"scopes": "WyJncm91cHM6d3JpdGUiLCJvaWRjLWNsYWltLW1hcHBpbmctcG9saWNpZXM6d3JpdGUiLCJhcGlzOndyaXRlIiwiY29uZmlnOnJlYWQiLCJhY2NvdW50OndyaXRlIiwiYWNjb3VudDphcHBzIiwiYWNjb3VudDphdWRpdC1sb2dzIiwiYXBpczpyZWFkIiwiYXVkaXQtbG9nczpyZWFkIiwib2lkYy1jbGllbnRzOndyaXRlIiwiY29uZmlnOndyaXRlIiwiYWNjb3VudDpyZWFkIiwiYWNjb3VudDphcGkta2V5cyIsInVzZXJzOnJlYWQiLCJvaWRjLWNsaWVudHM6cmVhZCIsIm9pZGMtY2xhaW0tbWFwcGluZy1wb2xpY2llczpyZWFkIiwiYWNjb3VudDpwYXNza2V5cyIsInVzZXJzOndyaXRlIiwiZ3JvdXBzOnJlYWQiLCJ1c2Vyczpsb2dpbi1jb2RlcyIsInVzZXJzOmludml0ZSIsImFkbWluLWFjY2Vzczp3cml0ZSJd",
+				"scopes": "WyJncm91cHM6d3JpdGUiLCJjbGFpbS1tYXBwaW5nLXBvbGljaWVzOndyaXRlIiwiYXBpczp3cml0ZSIsImNvbmZpZzpyZWFkIiwiYWNjb3VudDp3cml0ZSIsImFjY291bnQ6YXBwcyIsImFjY291bnQ6YXVkaXQtbG9ncyIsImFwaXM6cmVhZCIsImF1ZGl0LWxvZ3M6cmVhZCIsImNsaWVudHM6d3JpdGUiLCJjb25maWc6d3JpdGUiLCJhY2NvdW50OnJlYWQiLCJhY2NvdW50OmFwaS1rZXlzIiwidXNlcnM6cmVhZCIsImNsaWVudHM6cmVhZCIsImNsYWltLW1hcHBpbmctcG9saWNpZXM6cmVhZCIsImFjY291bnQ6cGFzc2tleXMiLCJ1c2Vyczp3cml0ZSIsImdyb3VwczpyZWFkIiwidXNlcnM6bG9naW4tY29kZXMiLCJ1c2VyczppbnZpdGUiLCJhZG1pbi1hY2Nlc3M6d3JpdGUiXQ==",
 				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
 			},
 			{
@@ -40,7 +40,7 @@
 				"name": "Expired API Key",
 				"previous_key": null,
 				"previous_key_expires_at": null,
-				"scopes": "WyJ1c2Vyczp3cml0ZSIsIm9pZGMtY2xpZW50czp3cml0ZSIsIm9pZGMtY2xhaW0tbWFwcGluZy1wb2xpY2llczp3cml0ZSIsImFwaXM6d3JpdGUiLCJhY2NvdW50OnJlYWQiLCJhY2NvdW50OmFwaS1rZXlzIiwiYXVkaXQtbG9nczpyZWFkIiwidXNlcnM6cmVhZCIsImdyb3Vwczp3cml0ZSIsIm9pZGMtY2xpZW50czpyZWFkIiwib2lkYy1jbGFpbS1tYXBwaW5nLXBvbGljaWVzOnJlYWQiLCJjb25maWc6cmVhZCIsImNvbmZpZzp3cml0ZSIsImFjY291bnQ6d3JpdGUiLCJhY2NvdW50OnBhc3NrZXlzIiwiZ3JvdXBzOnJlYWQiLCJhcGlzOnJlYWQiLCJhY2NvdW50OmFwcHMiLCJhY2NvdW50OmF1ZGl0LWxvZ3MiLCJ1c2Vyczpsb2dpbi1jb2RlcyIsInVzZXJzOmludml0ZSIsImFkbWluLWFjY2Vzczp3cml0ZSJd",
+				"scopes": "WyJ1c2Vyczp3cml0ZSIsImNsaWVudHM6d3JpdGUiLCJjbGFpbS1tYXBwaW5nLXBvbGljaWVzOndyaXRlIiwiYXBpczp3cml0ZSIsImFjY291bnQ6cmVhZCIsImFjY291bnQ6YXBpLWtleXMiLCJhdWRpdC1sb2dzOnJlYWQiLCJ1c2VyczpyZWFkIiwiZ3JvdXBzOndyaXRlIiwiY2xpZW50czpyZWFkIiwiY2xhaW0tbWFwcGluZy1wb2xpY2llczpyZWFkIiwiY29uZmlnOnJlYWQiLCJjb25maWc6d3JpdGUiLCJhY2NvdW50OndyaXRlIiwiYWNjb3VudDpwYXNza2V5cyIsImdyb3VwczpyZWFkIiwiYXBpczpyZWFkIiwiYWNjb3VudDphcHBzIiwiYWNjb3VudDphdWRpdC1sb2dzIiwidXNlcnM6bG9naW4tY29kZXMiLCJ1c2VyczppbnZpdGUiLCJhZG1pbi1hY2Nlc3M6d3JpdGUiXQ==",
 				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
 			}
 		],
@@ -72,8 +72,8 @@
 				"description": null,
 				"icon": "",
 				"id": "cbce4662-b509-42e8-b963-3f084b44cb42",
-				"key": "oidc-claim-mapping-policies:read",
-				"name": "oidc-claim-mapping-policies:read"
+				"key": "claim-mapping-policies:read",
+				"name": "claim-mapping-policies:read"
 			},
 			{
 				"allowed_for_cimd_clients": false,
@@ -122,8 +122,8 @@
 				"description": null,
 				"icon": "",
 				"id": "df8d5d97-592e-402c-bec1-7ba6e88373c9",
-				"key": "oidc-clients:read",
-				"name": "oidc-clients:read"
+				"key": "clients:read",
+				"name": "clients:read"
 			},
 			{
 				"allowed_for_cimd_clients": false,
@@ -172,8 +172,8 @@
 				"description": null,
 				"icon": "",
 				"id": "f43f5d92-b256-411e-a0a9-7a415113339e",
-				"key": "oidc-clients:write",
-				"name": "oidc-clients:write"
+				"key": "clients:write",
+				"name": "clients:write"
 			},
 			{
 				"allowed_for_cimd_clients": false,
@@ -222,8 +222,8 @@
 				"description": null,
 				"icon": "",
 				"id": "618e7c44-f1a0-48be-8354-040cc4ff5216",
-				"key": "oidc-claim-mapping-policies:write",
-				"name": "oidc-claim-mapping-policies:write"
+				"key": "claim-mapping-policies:write",
+				"name": "claim-mapping-policies:write"
 			},
 			{
 				"allowed_for_cimd_clients": false,
@@ -369,7 +369,7 @@
 				"rotated_at": null
 			}
 		],
-		"oidc_claim_mapping_policies": [
+		"claim_mapping_policies": [
 			{
 				"claim_mappings": "W3siY2xhaW1OYW1lIjoiZW1haWwiLCJzb3VyY2VUeXBlIjoidXNlcl9maWVsZCIsInNvdXJjZVZhbHVlIjoiZW1haWwiLCJzY29wZSI6WyJlbWFpbCJdLCJhY2Nlc3NUb2tlbiI6ZmFsc2UsImlkVG9rZW4iOnRydWUsInVzZXJJbmZvIjp0cnVlfSx7ImNsYWltTmFtZSI6ImVtYWlsX3ZlcmlmaWVkIiwic291cmNlVHlwZSI6InVzZXJfZmllbGQiLCJzb3VyY2VWYWx1ZSI6ImVtYWlsX3ZlcmlmaWVkIiwic2NvcGUiOlsiZW1haWwiXSwiYWNjZXNzVG9rZW4iOmZhbHNlLCJpZFRva2VuIjp0cnVlLCJ1c2VySW5mbyI6dHJ1ZX0seyJjbGFpbU5hbWUiOiJnaXZlbl9uYW1lIiwic291cmNlVHlwZSI6InVzZXJfZmllbGQiLCJzb3VyY2VWYWx1ZSI6ImZpcnN0X25hbWUiLCJzY29wZSI6WyJwcm9maWxlIl0sImFjY2Vzc1Rva2VuIjpmYWxzZSwiaWRUb2tlbiI6dHJ1ZSwidXNlckluZm8iOnRydWV9LHsiY2xhaW1OYW1lIjoiZmFtaWx5X25hbWUiLCJzb3VyY2VUeXBlIjoidXNlcl9maWVsZCIsInNvdXJjZVZhbHVlIjoibGFzdF9uYW1lIiwic2NvcGUiOlsicHJvZmlsZSJdLCJhY2Nlc3NUb2tlbiI6ZmFsc2UsImlkVG9rZW4iOnRydWUsInVzZXJJbmZvIjp0cnVlfSx7ImNsYWltTmFtZSI6Im5hbWUiLCJzb3VyY2VUeXBlIjoidXNlcl9maWVsZCIsInNvdXJjZVZhbHVlIjoiZnVsbF9uYW1lIiwic2NvcGUiOlsicHJvZmlsZSJdLCJhY2Nlc3NUb2tlbiI6ZmFsc2UsImlkVG9rZW4iOnRydWUsInVzZXJJbmZvIjp0cnVlfSx7ImNsYWltTmFtZSI6ImRpc3BsYXlfbmFtZSIsInNvdXJjZVR5cGUiOiJ1c2VyX2ZpZWxkIiwic291cmNlVmFsdWUiOiJkaXNwbGF5X25hbWUiLCJzY29wZSI6WyJwcm9maWxlIl0sImFjY2Vzc1Rva2VuIjpmYWxzZSwiaWRUb2tlbiI6dHJ1ZSwidXNlckluZm8iOnRydWV9LHsiY2xhaW1OYW1lIjoicHJlZmVycmVkX3VzZXJuYW1lIiwic291cmNlVHlwZSI6InVzZXJfZmllbGQiLCJzb3VyY2VWYWx1ZSI6InVzZXJuYW1lIiwic2NvcGUiOlsicHJvZmlsZSJdLCJhY2Nlc3NUb2tlbiI6ZmFsc2UsImlkVG9rZW4iOnRydWUsInVzZXJJbmZvIjp0cnVlfSx7ImNsYWltTmFtZSI6ImxvY2FsZSIsInNvdXJjZVR5cGUiOiJ1c2VyX2ZpZWxkIiwic291cmNlVmFsdWUiOiJsb2NhbGUiLCJzY29wZSI6WyJwcm9maWxlIl0sImFjY2Vzc1Rva2VuIjpmYWxzZSwiaWRUb2tlbiI6dHJ1ZSwidXNlckluZm8iOnRydWV9LHsiY2xhaW1OYW1lIjoicGljdHVyZSIsInNvdXJjZVR5cGUiOiJ1c2VyX2ZpZWxkIiwic291cmNlVmFsdWUiOiJwaWN0dXJlIiwic2NvcGUiOlsicHJvZmlsZSJdLCJhY2Nlc3NUb2tlbiI6ZmFsc2UsImlkVG9rZW4iOnRydWUsInVzZXJJbmZvIjp0cnVlfSx7ImNsYWltTmFtZSI6Imdyb3VwcyIsInNvdXJjZVR5cGUiOiJ1c2VyX2ZpZWxkIiwic291cmNlVmFsdWUiOiJncm91cHMiLCJzY29wZSI6WyJncm91cHMiXSwiYWNjZXNzVG9rZW4iOmZhbHNlLCJpZFRva2VuIjp0cnVlLCJ1c2VySW5mbyI6dHJ1ZX0seyJjbGFpbU5hbWUiOiIqIiwic291cmNlVHlwZSI6ImN1c3RvbV9jbGFpbSIsInNvdXJjZVZhbHVlIjoiKiIsInNjb3BlIjpbInByb2ZpbGUiXSwiYWNjZXNzVG9rZW4iOmZhbHNlLCJpZFRva2VuIjp0cnVlLCJ1c2VySW5mbyI6dHJ1ZX1d",
 				"created_at": "2026-11-14T12:09:15Z",
@@ -378,7 +378,7 @@
 				"name": "Built-in Policy"
 			}
 		],
-		"oidc_clients": [
+		"clients": [
 			{
 				"access_token_duration_minutes": 60,
 				"backchannel_logout_url": "http://host.docker.internal:18124/nextcloud",
@@ -583,45 +583,45 @@
 				"skip_consent": true
 			}
 		],
-		"oidc_clients_allowed_api_permissions": [
+		"clients_allowed_api_permissions": [
 			{
 				"api_permission_id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-				"oidc_client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
+				"client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				"subject_type": "user"
 			},
 			{
 				"api_permission_id": "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
-				"oidc_client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
+				"client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				"subject_type": "client"
 			}
 		],
-		"oidc_clients_allowed_apis": [
+		"clients_allowed_apis": [
 			{
 				"api_id": "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
-				"oidc_client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
+				"client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				"subject_type": "user"
 			},
 			{
 				"api_id": "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
-				"oidc_client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
+				"client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				"subject_type": "client"
 			}
 		],
-		"oidc_clients_allowed_user_groups": [
+		"clients_allowed_user_groups": [
 			{
-				"oidc_client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
+				"client_id": "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				"user_group_id": "adab18bf-f89d-4087-9ee1-70ff15b48211"
 			},
 			{
-				"oidc_client_id": "7c21a609-96b5-4011-9900-272b8d31a9d1",
+				"client_id": "7c21a609-96b5-4011-9900-272b8d31a9d1",
 				"user_group_id": "c7ae7c01-28a3-4f3c-9572-1ee734ea8368"
 			},
 			{
-				"oidc_client_id": "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
+				"client_id": "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
 				"user_group_id": "c7ae7c01-28a3-4f3c-9572-1ee734ea8368"
 			},
 			{
-				"oidc_client_id": "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
+				"client_id": "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
 				"user_group_id": "adab18bf-f89d-4087-9ee1-70ff15b48211"
 			}
 		],
@@ -634,7 +634,7 @@
 				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
 			}
 		],
-		"user_authorized_oidc_clients": [
+		"user_authorized_clients": [
 			{
 				"client_id": "3654a746-35d4-4321-ac61-0bdcff2b4055",
 				"last_used_at": "2025-08-01T13:00:00Z",
