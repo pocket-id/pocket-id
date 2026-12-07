@@ -768,16 +768,103 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 		}
 	}
 
-	// Replace the current user groups with the new set of user groups
+	err = s.replaceAllowedUserGroups(ctx, tx, &client, groups, origin)
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+
+	err = tx.Commit().Error
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+	s.notifyAllowedUserGroupsChanged(ctx, client)
+
+	return client, nil
+}
+
+// ChangeAllowedUserGroups computes the allowed groups of a client from its current ones while the client is locked, so concurrent changes can't overwrite each other
+// It refuses unknown group IDs, and restricts a client that isn't group restricted yet as soon as it has allowed groups
+func (s *clientService) ChangeAllowedUserGroups(ctx context.Context, id string, change func(groupIDs []string) ([]string, error), origin auditlogs.Origin) (client model.OidcClient, err error) {
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
+
+	client, err = s.getClientInternal(ctx, id, tx, true)
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+
+	// Compute the new groups from the current ones
+	currentIDs := make([]string, len(client.AllowedUserGroups))
+	for i, group := range client.AllowedUserGroups {
+		currentIDs[i] = group.ID
+	}
+	groupIDs, err := change(currentIDs)
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+
+	groups, err := findUserGroups(ctx, tx, groupIDs)
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+	err = s.replaceAllowedUserGroups(ctx, tx, &client, groups, origin)
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+
+	// Turn the restriction on in the same transaction, so members of the new groups never lose access in between
+	if len(groups) > 0 && !client.IsGroupRestricted {
+		err = tx.WithContext(ctx).Model(&client).Update("IsGroupRestricted", true).Error
+		if err != nil {
+			return model.OidcClient{}, err
+		}
+		s.auditLog.Record(ctx, auditlogs.EventClientUpdated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "changes": "isGroupRestricted"}, tx)
+	}
+
+	err = tx.Commit().Error
+	if err != nil {
+		return model.OidcClient{}, err
+	}
+	s.notifyAllowedUserGroupsChanged(ctx, client)
+
+	return client, nil
+}
+
+// findUserGroups loads the groups with the given IDs and reports the IDs of groups that don't exist
+func findUserGroups(ctx context.Context, db *gorm.DB, groupIDs []string) ([]model.UserGroup, error) {
+	groupIDs = slices.Compact(slices.Sorted(slices.Values(groupIDs)))
+	if len(groupIDs) == 0 {
+		return nil, nil
+	}
+
+	var groups []model.UserGroup
+	err := db.WithContext(ctx).Where("id IN (?)", groupIDs).Find(&groups).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(groups) == len(groupIDs) {
+		return groups, nil
+	}
+
+	unknownIDs := slices.DeleteFunc(groupIDs, func(groupID string) bool {
+		return slices.ContainsFunc(groups, func(group model.UserGroup) bool { return group.ID == groupID })
+	})
+	return nil, apperror.ValidationMessage("Unknown user group IDs: " + strings.Join(unknownIDs, ", "))
+}
+
+// replaceAllowedUserGroups replaces the allowed groups of a locked client and records each added and removed group
+func (s *clientService) replaceAllowedUserGroups(ctx context.Context, tx *gorm.DB, client *model.OidcClient, groups []model.UserGroup, origin auditlogs.Origin) error {
 	previousGroups := client.AllowedUserGroups
-	err = tx.
+	err := tx.
 		WithContext(ctx).
-		Model(&client).
+		Model(client).
 		Omit("AllowedUserGroups.*").
 		Association("AllowedUserGroups").
 		Replace(groups)
 	if err != nil {
-		return model.OidcClient{}, err
+		return err
 	}
 
 	added, removed := utils.Changes(previousGroups, groups, func(group model.UserGroup) string { return group.ID })
@@ -787,12 +874,11 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 	for _, group := range removed {
 		s.auditLog.Record(ctx, auditlogs.EventClientGroupRemoved, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "groupID": group.ID, "groupName": group.FriendlyName}, tx)
 	}
+	return nil
+}
 
-	err = tx.Commit().Error
-	if err != nil {
-		return model.OidcClient{}, err
-	}
-
+// notifyAllowedUserGroupsChanged brings the client's SCIM provider and signed-in users in line with committed group changes
+func (s *clientService) notifyAllowedUserGroupsChanged(ctx context.Context, client model.OidcClient) {
 	if s.scimSyncScheduler != nil {
 		s.scimSyncScheduler.ScheduleSync(ctx)
 	}
@@ -801,8 +887,6 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 	if s.backchannelLogout != nil && client.IsGroupRestricted {
 		s.backchannelLogout.NotifyLostGroupAccess(ctx, nil, client.ID)
 	}
-
-	return client, nil
 }
 
 func (s *clientService) ListAuthorizedClients(ctx context.Context, userID string, search string, listRequestOptions utils.ListRequestOptions) ([]model.UserAuthorizedOidcClient, utils.PaginationResponse, error) {
