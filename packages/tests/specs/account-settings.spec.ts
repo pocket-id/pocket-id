@@ -63,8 +63,8 @@ test('Failed account update remains dirty and can be retried', async ({ page }) 
 		failedUpdates++;
 		await route.fulfill({
 			status: 500,
-			contentType: 'application/json',
-			body: JSON.stringify({ error: 'Temporary account update failure' })
+			contentType: 'application/problem+json',
+			body: JSON.stringify({ detail: 'Temporary account update failure' })
 		});
 	});
 

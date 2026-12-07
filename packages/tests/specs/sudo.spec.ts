@@ -30,7 +30,7 @@ test('A change that needs sudo mode is made after confirming with the passkey', 
 	let attempts = 0;
 	await page.route('/api/admin/application-configuration', async (route) => {
 		if (route.request().method() !== 'PATCH' || ++attempts > 1) return route.continue();
-		await route.fulfill({ status: 403, json: { code: 'sudo_required', error: 'Sudo required' } });
+		await route.fulfill({ status: 403, json: { code: 'sudo_required', detail: 'Sudo required' } });
 	});
 	await (await passkeyUtil.init(page)).addPasskey();
 
@@ -48,7 +48,7 @@ test('A change that needs sudo mode is made after confirming with the passkey', 
 test('Cancelling the passkey prompt leaves the change undone', async ({ page }) => {
 	await page.route('/api/admin/application-configuration', async (route) => {
 		if (route.request().method() !== 'PATCH') return route.continue();
-		await route.fulfill({ status: 403, json: { code: 'sudo_required', error: 'Sudo required' } });
+		await route.fulfill({ status: 403, json: { code: 'sudo_required', detail: 'Sudo required' } });
 	});
 
 	const dialog = await saveMailServer(page);
