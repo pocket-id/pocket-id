@@ -305,8 +305,8 @@ func (s *Service) DeleteSignupToken(ctx context.Context, tokenID string) error {
 		return nil
 	}
 
-	// The token doesn't exist (or has expired): deleting it already reaches the desired end state
-	return nil
+	// Expired tokens are gone from the state store, so they are reported as missing too
+	return apperror.NotFound("Signup token")
 }
 
 // signupTokenEntry pairs a signup token's actor ID with its stored state
