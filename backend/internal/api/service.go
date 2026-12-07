@@ -195,8 +195,15 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 }
 
 // UpdatePermissions replaces the full permission set of an API, matching existing permissions by key
+func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPermissionsUpdateDto) (API, error) {
+	return s.ChangePermissions(ctx, id, func([]apiPermissionInputDto) ([]apiPermissionInputDto, error) {
+		return input.Permissions, nil
+	})
+}
+
+// ChangePermissions computes the permission set of an API from its current permissions on the locked row, so concurrent changes can't drop each other's permissions
 // Unchanged keys keep their grants, removed keys and their client grants are deleted, and new keys are inserted
-func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPermissionsUpdateDto) (api API, err error) {
+func (s *Service) ChangePermissions(ctx context.Context, id string, change func(current []apiPermissionInputDto) ([]apiPermissionInputDto, error)) (api API, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -209,6 +216,17 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 	if api.ID == BuiltInAPIID {
 		return API{}, apperror.BuiltInAPIReadOnly("The permissions of the built-in Pocket ID API follow Pocket ID's scopes and can't be changed")
 	}
+
+	// Compute the new permission set from the locked permissions
+	current := make([]apiPermissionInputDto, len(api.Permissions))
+	for i, permission := range api.Permissions {
+		current[i] = apiPermissionInputDto{Key: permission.Key, Name: permission.Name, Description: permission.Description, Icon: permission.Icon}
+	}
+	permissions, err := change(current)
+	if err != nil {
+		return API{}, err
+	}
+	input := apiPermissionsUpdateDto{Permissions: permissions}
 
 	// Collect all permission keys from the input for validation against custom scopes and reserved keys
 	keys := make([]string, len(input.Permissions))
@@ -311,14 +329,25 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 }
 
 // SetCIMDAccess toggles whether an API is open to CIMD clients and stores which permissions they may request
+func (s *Service) SetCIMDAccess(ctx context.Context, id string, input apiCimdAccessUpdateDto) (API, error) {
+	return s.ChangeCIMDAccess(ctx, id, func(API) (apiCimdAccessUpdateDto, error) {
+		return input, nil
+	})
+}
+
+// ChangeCIMDAccess computes whether an API is open to CIMD clients and which permissions they may request from the locked API
 // The selection is kept while access is off, so re-enabling restores the previous choice
-func (s *Service) SetCIMDAccess(ctx context.Context, id string, input apiCimdAccessUpdateDto) (api API, err error) {
+func (s *Service) ChangeCIMDAccess(ctx context.Context, id string, change func(current API) (apiCimdAccessUpdateDto, error)) (api API, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
 	}()
 
 	api, err = s.Get(ctx, tx, id)
+	if err != nil {
+		return API{}, err
+	}
+	input, err := change(api)
 	if err != nil {
 		return API{}, err
 	}
@@ -747,8 +776,15 @@ func (s *Service) ListAssignableAPIs(ctx context.Context, clientID, search strin
 }
 
 // SetAPIClientAccess replaces a single client's grants on one API, leaving whatever it was granted on other APIs untouched
+func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string, grant APIClientGrant) (APIClientGrant, error) {
+	return s.ChangeAPIClientAccess(ctx, apiID, clientID, func(API, APIClientGrant) (APIClientGrant, error) {
+		return grant, nil
+	})
+}
+
+// ChangeAPIClientAccess computes a single client's grants on one API from its current grants on the locked API, leaving whatever it was granted on other APIs untouched
 // Permission IDs that do not belong to this API are ignored, and a permission implies access for its subject type
-func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string, grant APIClientGrant) (applied APIClientGrant, err error) {
+func (s *Service) ChangeAPIClientAccess(ctx context.Context, apiID, clientID string, change func(api API, current APIClientGrant) (APIClientGrant, error)) (applied APIClientGrant, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -763,7 +799,17 @@ func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string
 		return APIClientGrant{}, err
 	}
 
+	// Compute the grant from the client's current grant on the locked API
 	permissionIDs := collectIDs(api.Permissions)
+	current, err := loadAPIClientGrant(ctx, tx, api.ID, permissionIDs, clientID)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	grant, err := change(api, current)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+
 	applied.UserDelegatedPermissionIDs = intersectIDs(permissionIDs, grant.UserDelegatedPermissionIDs)
 	// A client acting as itself has no account, so on Pocket ID's own API it can only be granted admin scopes
 	clientPermissionIDs := permissionIDs
@@ -830,6 +876,42 @@ func (s *Service) RemoveAPIClientAccess(ctx context.Context, apiID, clientID str
 	}
 
 	return tx.Commit().Error
+}
+
+// loadAPIClientGrant reads a single client's grant on one API, given the IDs of the API's permissions
+func loadAPIClientGrant(ctx context.Context, tx *gorm.DB, apiID string, permissionIDs []string, clientID string) (grant APIClientGrant, err error) {
+	var subjectTypes []oidc.SubjectType
+	err = tx.WithContext(ctx).
+		Model(&OidcClientAllowedAPI{}).
+		Where("oidc_client_id = ? AND api_id = ?", clientID, apiID).
+		Pluck("subject_type", &subjectTypes).
+		Error
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	grant.UserDelegatedAccess = slices.Contains(subjectTypes, oidc.SubjectTypeUser)
+	grant.ClientAccess = slices.Contains(subjectTypes, oidc.SubjectTypeClient)
+	if len(permissionIDs) == 0 {
+		return grant, nil
+	}
+
+	var rows []OidcClientAllowedAPIPermission
+	err = tx.WithContext(ctx).
+		Where("oidc_client_id = ? AND api_permission_id IN ?", clientID, permissionIDs).
+		Find(&rows).
+		Error
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	for _, row := range rows {
+		switch row.SubjectType {
+		case oidc.SubjectTypeClient:
+			grant.ClientPermissionIDs = append(grant.ClientPermissionIDs, row.APIPermissionID)
+		case oidc.SubjectTypeUser:
+			grant.UserDelegatedPermissionIDs = append(grant.UserDelegatedPermissionIDs, row.APIPermissionID)
+		}
+	}
+	return grant, nil
 }
 
 // deleteAPIClientGrants removes a client's access and permission grants for one API, leaving its grants on other APIs untouched

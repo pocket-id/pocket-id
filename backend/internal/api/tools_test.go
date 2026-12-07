@@ -1,0 +1,158 @@
+package api
+
+import (
+	"testing"
+
+	"github.com/stretchr/testify/require"
+
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/mcp"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
+	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
+)
+
+func callWith(scopes ...authz.Scope) mcp.Call {
+	return mcp.Call{Principal: authz.Principal{Kind: authz.KindAPIKey, Scopes: authz.NewScopeSet(scopes...)}}
+}
+
+func TestPermissionToolsChangeOnlyTheGivenPermissions(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	h := newHandler(New(Dependencies{DB: db}).service)
+
+	description := "Read orders"
+	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	orders, err = h.service.UpdatePermissions(t.Context(), orders.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{
+		{Key: "read:orders", Name: "Read", Description: &description, Icon: "eye"},
+		{Key: "write:orders", Name: "Write"},
+	}})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	_, err = h.service.SetAPIClientAccess(t.Context(), orders.ID, "shop", APIClientGrant{UserDelegatedPermissionIDs: []string{findPermission(orders, "read:orders").ID}})
+	require.NoError(t, err)
+
+	// Renaming an existing permission keeps its description, icon and grants
+	_, err = h.addAPIPermissionsTool(t.Context(), mcp.Call{}, addAPIPermissionsInput{ID: orders.ID, Permissions: []permissionInput{
+		{Key: "read:orders", Name: "Read orders"},
+		{Key: "delete:orders", Name: "Delete"},
+	}})
+	require.NoError(t, err)
+	orders, err = h.service.Get(t.Context(), nil, orders.ID)
+	require.NoError(t, err)
+	require.Len(t, orders.Permissions, 3)
+	read := findPermission(orders, "read:orders")
+	require.Equal(t, "Read orders", read.Name)
+	require.Equal(t, &description, read.Description)
+	require.Equal(t, "eye", read.Icon)
+	require.Equal(t, []string{"read:orders"}, clientGrantKeys(t, h, "shop", orders.ID))
+
+	// A key the API doesn't have is rejected instead of ignored, and nothing is removed
+	_, err = h.removeAPIPermissionsTool(t.Context(), mcp.Call{}, removeAPIPermissionsInput{ID: orders.ID, Keys: []string{"write:orders", "missing"}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+
+	output, err := h.removeAPIPermissionsTool(t.Context(), mcp.Call{}, removeAPIPermissionsInput{ID: orders.ID, Keys: []string{"write:orders"}})
+	require.NoError(t, err)
+	remaining := output.(apiResult).Permissions
+	require.Len(t, remaining, 2)
+	require.Equal(t, "eye", remaining[1].Icon)
+	require.Equal(t, []string{"read:orders"}, clientGrantKeys(t, h, "shop", orders.ID))
+}
+
+func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	h := newHandler(New(Dependencies{DB: db}).service)
+
+	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	_, err = h.service.UpdatePermissions(t.Context(), orders.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{
+		{Key: "read:orders", Name: "Read"},
+		{Key: "write:orders", Name: "Write"},
+	}})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "spa"}, Name: "SPA", IsPublic: true}).Error)
+
+	update := func(input updateAPIClientAccessInput) (grantResult, error) {
+		output, err := h.updateAPIClientAccessTool(t.Context(), mcp.Call{}, input)
+		if err != nil {
+			return grantResult{}, err
+		}
+		return output.(grantResult), nil
+	}
+
+	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, UserDelegatedPermissionKeys: &[]string{"read:orders"}})
+	require.NoError(t, err)
+	grant, err := update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, ClientPermissionKeys: &[]string{"write:orders"}})
+	require.NoError(t, err)
+	require.Equal(t, grantResult{
+		UserDelegatedAccess:         true,
+		UserDelegatedPermissionKeys: []string{"read:orders"},
+		ClientAccess:                true,
+		ClientPermissionKeys:        []string{"write:orders"},
+	}, grant)
+
+	// A key the API doesn't have is rejected instead of ignored
+	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, UserDelegatedPermissionKeys: &[]string{"read:orders", "missing"}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+
+	// The result shows what the service dropped, such as client access for a public client
+	grant, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "spa"}, ClientPermissionKeys: &[]string{"write:orders"}})
+	require.NoError(t, err)
+	require.False(t, grant.ClientAccess)
+	require.Empty(t, grant.ClientPermissionKeys)
+}
+
+func TestToolsChangingAccessToTheBuiltInAPIRequireAdminAccess(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	h := newHandler(New(Dependencies{DB: db, Issuer: bootstrapTestAppURL}).service)
+	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
+	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "automation"}, Name: "Automation"}).Error)
+	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+
+	cimdAccess := func(apiID string) updateAPIInput {
+		return updateAPIInput{ID: apiID, AllowCIMDClients: new(true)}
+	}
+	clientAccess := func(apiID string) updateAPIClientAccessInput {
+		return updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: apiID, ClientID: "automation"}, ClientPermissionKeys: &[]string{string(authz.UsersRead)}}
+	}
+
+	// Without admin access only the custom API's access may change
+	apisWrite := callWith(authz.APIsWrite)
+	_, err = h.updateAPITool(t.Context(), apisWrite, cimdAccess(BuiltInAPIID))
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	_, err = h.updateAPIClientAccessTool(t.Context(), apisWrite, clientAccess(BuiltInAPIID))
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	_, err = h.removeAPIClientAccessTool(t.Context(), apisWrite, apiClientInput{APIID: BuiltInAPIID, ClientID: "automation"})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	_, err = h.updateAPITool(t.Context(), apisWrite, cimdAccess(orders.ID))
+	require.NoError(t, err)
+
+	// With admin access, the built-in API's metadata document client access changes without a rename, which it refuses
+	adminAccess := callWith(authz.APIsWrite, authz.AdminAccessWrite)
+	output, err := h.updateAPITool(t.Context(), adminAccess, updateAPIInput{ID: BuiltInAPIID, CIMDPermissionKeys: &[]string{string(authz.AccountRead)}})
+	require.NoError(t, err)
+	updated := output.(apiResult)
+	require.True(t, updated.BuiltIn)
+	require.False(t, updated.AllowCIMDClients)
+	for _, permission := range updated.Permissions {
+		require.Equal(t, permission.Key == string(authz.AccountRead), permission.AllowedForCIMDClients, permission.Key)
+	}
+	_, err = h.updateAPIClientAccessTool(t.Context(), adminAccess, clientAccess(BuiltInAPIID))
+	require.NoError(t, err)
+	_, err = h.removeAPIClientAccessTool(t.Context(), adminAccess, apiClientInput{APIID: BuiltInAPIID, ClientID: "automation"})
+	require.NoError(t, err)
+}
+
+func clientGrantKeys(t *testing.T, h *handler, clientID, apiID string) []string {
+	t.Helper()
+	output, err := h.getClientAPIAccessTool(t.Context(), mcp.Call{}, clientAPIAccessInput{ClientID: clientID})
+	require.NoError(t, err)
+	for _, access := range output.(clientAPIAccessListResult).APIs {
+		if access.API.ID == apiID {
+			return access.UserDelegatedPermissionKeys
+		}
+	}
+	return nil
+}
