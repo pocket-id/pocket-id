@@ -1,6 +1,8 @@
 package claimmappingpolicy
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -15,15 +17,16 @@ func newHandler(service *Service) *handler {
 }
 
 func (h *handler) list(c *gin.Context) (dto.Paginated[OidcClaimMappingPolicyMetadataDto], error) {
-	searchTerm := c.Query("search")
-	listRequestOptions := utils.ParseListRequestOptions(c)
+	return h.listPolicies(c.Request.Context(), c.Query("search"), utils.ParseListRequestOptions(c))
+}
 
-	claimMappingPolicies, pagination, err := h.service.ListClaimMappingPolicy(c.Request.Context(), searchTerm, listRequestOptions)
+func (h *handler) listPolicies(ctx context.Context, searchTerm string, listRequestOptions utils.ListRequestOptions) (dto.Paginated[OidcClaimMappingPolicyMetadataDto], error) {
+	claimMappingPolicies, pagination, err := h.service.ListClaimMappingPolicy(ctx, searchTerm, listRequestOptions)
 	if err != nil {
 		return dto.Paginated[OidcClaimMappingPolicyMetadataDto]{}, err
 	}
 
-	clientCounts, err := h.service.ClientCounts(c.Request.Context(), claimMappingPolicies)
+	clientCounts, err := h.service.ClientCounts(ctx, claimMappingPolicies)
 	if err != nil {
 		return dto.Paginated[OidcClaimMappingPolicyMetadataDto]{}, err
 	}
@@ -51,7 +54,7 @@ func (h *handler) create(c *gin.Context, input OidcClaimMappingPolicyDto) (OidcC
 		return OidcClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
 func (h *handler) get(c *gin.Context) (OidcClaimMappingPolicyDto, error) {
@@ -60,11 +63,11 @@ func (h *handler) get(c *gin.Context) (OidcClaimMappingPolicyDto, error) {
 		return OidcClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
-func (h *handler) toDto(c *gin.Context, claimMappingPolicy OidcClaimMappingPolicy) (OidcClaimMappingPolicyDto, error) {
-	clientCounts, err := h.service.ClientCounts(c.Request.Context(), []OidcClaimMappingPolicy{claimMappingPolicy})
+func (h *handler) toDto(ctx context.Context, claimMappingPolicy OidcClaimMappingPolicy) (OidcClaimMappingPolicyDto, error) {
+	clientCounts, err := h.service.ClientCounts(ctx, []OidcClaimMappingPolicy{claimMappingPolicy})
 	if err != nil {
 		return OidcClaimMappingPolicyDto{}, err
 	}
@@ -89,7 +92,7 @@ func (h *handler) update(c *gin.Context, update dto.Update[OidcClaimMappingPolic
 		return OidcClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
 func (h *handler) listClients(c *gin.Context) (dto.Paginated[dto.OidcClientMetaDataDto], error) {

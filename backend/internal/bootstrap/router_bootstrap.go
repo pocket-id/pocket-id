@@ -175,6 +175,7 @@ func registerTools(t *mcp.Tools, svc *services) {
 	svc.usersModule.RegisterTools(t)
 	svc.userGroupsModule.RegisterTools(t)
 	svc.oidcModule.RegisterTools(t)
+	svc.claimMappingPolicyModule.RegisterTools(t)
 	svc.oneTimeAccessModule.RegisterTools(t)
 	svc.userSignUpModule.RegisterTools(t)
 	svc.auditLogsModule.RegisterTools(t)
