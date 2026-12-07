@@ -205,7 +205,6 @@ func defaultConfig() EnvConfigSchema {
 		FileBackend:                "filesystem",
 		CachePath:                  "cache",
 		AuditLogRetentionDays:      90,
-		AllowInsecureCallbackURLs:  true, // TODO: Default to false in major v3
 		AppURL:                     AppUrl,
 		Port:                       "1411",
 		Host:                       "0.0.0.0",
