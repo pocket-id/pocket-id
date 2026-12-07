@@ -76,8 +76,8 @@ func TestChangeUsersKeepsConcurrentChanges(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, userID := range userIDs {
 			wg.Go(func() {
-				_, err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) []string {
-					return append(memberIDs, userID)
+				_, err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) ([]string, error) {
+					return append(memberIDs, userID), nil
 				}, auditlogs.Origin{})
 				assert.NoError(t, err)
 			})

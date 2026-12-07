@@ -157,6 +157,21 @@ func (s *Service) memberIDs(ctx context.Context, tx *gorm.DB, groupID string) ([
 	return userIDs, nil
 }
 
+// unknownUserIDs returns the given IDs that belong to no user
+func (s *Service) unknownUserIDs(ctx context.Context, userIDs []string) ([]string, error) {
+	var knownIDs []string
+	err := s.db.
+		WithContext(ctx).
+		Model(&model.User{}).
+		Where("id IN ?", userIDs).
+		Pluck("id", &knownIDs).
+		Error
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(userIDs), func(userID string) bool { return slices.Contains(knownIDs, userID) }), nil
+}
+
 func (s *Service) Create(ctx context.Context, input dto.UserGroupCreateDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
 	group, err = s.createInternal(ctx, input, origin, s.db)
 	if err != nil {
@@ -279,11 +294,11 @@ func (s *Service) updateInternal(ctx context.Context, id string, input dto.UserG
 }
 
 func (s *Service) UpdateUsers(ctx context.Context, id string, userIds []string, origin auditlogs.Origin) (model.UserGroup, error) {
-	return s.ChangeUsers(ctx, id, func([]string) []string { return userIds }, origin)
+	return s.ChangeUsers(ctx, id, func([]string) ([]string, error) { return userIds, nil }, origin)
 }
 
 // ChangeUsers applies a change to the current members of a group in the transaction that saves them, so concurrent changes can't undo each other
-func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) []string, origin auditlogs.Origin) (group model.UserGroup, err error) {
+func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) ([]string, error), origin auditlogs.Origin) (group model.UserGroup, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -307,7 +322,10 @@ func (s *Service) ChangeUsers(ctx context.Context, id string, change func(member
 	if err != nil {
 		return model.UserGroup{}, err
 	}
-	userIds := change(slices.Clone(previousMemberIDs))
+	userIds, err := change(slices.Clone(previousMemberIDs))
+	if err != nil {
+		return model.UserGroup{}, err
+	}
 
 	group, err = s.updateUsersInternal(ctx, id, userIds, origin, tx)
 	if err != nil {
