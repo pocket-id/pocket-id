@@ -153,8 +153,10 @@ function compareExports(dir1: string, dir2: string): void {
 	}
 
 	// The newest version that started is the one of the image that started on the imported data, and the reset marker names the reset before the export
+	// The audit log stream cursor belongs to the stack's own stream, which the import skips and the reset keeps
 	actualData.tables.kv = actualData.tables.kv.filter(
-		(row: { key: string }) => !['newest_version', 'e2e_reset'].includes(row.key)
+		(row: { key: string }) =>
+			!['newest_version', 'e2e_reset', 'audit_log_stream_cursor'].includes(row.key)
 	);
 
 	// Check special fields
