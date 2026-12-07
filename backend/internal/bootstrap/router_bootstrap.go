@@ -182,6 +182,7 @@ func registerTools(t *mcp.Tools, svc *services) {
 	svc.auditLogsModule.RegisterTools(t)
 	svc.appConfigService.RegisterTools(t)
 	svc.apiModule.RegisterTools(t)
+	svc.customClaimsModule.RegisterTools(t)
 }
 
 func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLimitServices map[string]*ratelimit.RateLimitService, draining *atomic.Bool) error {

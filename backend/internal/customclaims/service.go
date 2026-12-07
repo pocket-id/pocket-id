@@ -31,44 +31,48 @@ const (
 	ownerUserGroup idType = "user_group_id"
 )
 
-// UpdateCustomClaimsForUser updates the custom claims for a user
+// UpdateCustomClaimsForUser replaces the custom claims of a user
 func (s *Service) UpdateCustomClaimsForUser(ctx context.Context, userID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
-
-	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := lockCustomClaimOwner(ctx, tx, ownerUser, userID); err != nil {
-		return nil, err
-	}
-
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerUser, userID, claims, tx)
-	if err != nil {
-		return nil, err
-	}
-
-	err = tx.Commit().Error
-	if err != nil {
-		return nil, err
-	}
-
-	return updatedClaims, nil
+	return s.changeCustomClaims(ctx, ownerUser, userID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
 }
 
-// UpdateCustomClaimsForUserGroup updates the custom claims for a user group
+// UpdateCustomClaimsForUserGroup replaces the custom claims of a user group
 func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
+	return s.changeCustomClaims(ctx, ownerUserGroup, userGroupID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
+}
+
+// changeCustomClaims applies a change to the current custom claims of a user or user group in the transaction that saves them, so concurrent changes can't undo each other
+func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) ([]model.CustomClaim, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
 	}()
 
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := lockCustomClaimOwner(ctx, tx, ownerUserGroup, userGroupID); err != nil {
+	if err := lockCustomClaimOwner(ctx, tx, ownerType, ownerID); err != nil {
 		return nil, err
 	}
 
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerUserGroup, userGroupID, claims, tx)
+	// Compute the new claims from the ones saved while the owner is locked
+	var currentClaims []model.CustomClaim
+	err := tx.
+		WithContext(ctx).
+		Where(string(ownerType)+" = ?", ownerID).
+		Find(&currentClaims).
+		Error
+	if err != nil {
+		return nil, err
+	}
+	claims := make([]CustomClaimCreateDto, len(currentClaims))
+	for i, claim := range currentClaims {
+		claims[i] = CustomClaimCreateDto{Key: claim.Key, Value: claim.Value}
+	}
+	claims, err = change(claims)
+	if err != nil {
+		return nil, err
+	}
+
+	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerType, ownerID, claims, tx)
 	if err != nil {
 		return nil, err
 	}
