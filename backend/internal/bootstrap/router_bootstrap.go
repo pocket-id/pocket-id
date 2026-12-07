@@ -165,6 +165,7 @@ func registerGlobalMiddleware(r *gin.Engine) {
 	r.Use(middleware.NewCacheControlMiddleware().Add())
 	r.Use(middleware.NewCorsMiddleware().Add())
 	r.Use(middleware.NewCspMiddleware().Add())
+	r.Use(middleware.StrictTransportSecurityMiddleware(common.EnvConfig.AppURL))
 	r.Use(middleware.NewErrorHandlerMiddleware().Add())
 	r.Use(middleware.NewCrossOriginProtectionMiddleware(common.EnvConfig.AppURL).Add())
 }
