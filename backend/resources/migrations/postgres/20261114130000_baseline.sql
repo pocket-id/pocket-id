@@ -49,7 +49,8 @@ CREATE TABLE audit_logs (
     city character varying(100),
     actor_type text,
     actor_id text,
-    actor_name text
+    actor_name text,
+    stream_seq bigint DEFAULT (pg_current_xact_id())::text::bigint NOT NULL
 );
 
 CREATE TABLE custom_claims (
@@ -399,6 +400,8 @@ CREATE INDEX idx_audit_logs_event ON audit_logs USING btree (event);
 CREATE INDEX idx_audit_logs_user_agent ON audit_logs USING btree (user_agent);
 
 CREATE INDEX idx_audit_logs_user_id ON audit_logs USING btree (user_id);
+
+CREATE INDEX idx_audit_logs_stream_seq ON audit_logs USING btree (stream_seq, id);
 
 CREATE INDEX idx_interaction_sessions_client_id ON interaction_sessions USING btree (client_id);
 

@@ -22,6 +22,8 @@ type service struct {
 	ipLocator        iplocation.Resolver
 	appConfigService appconfig.AppConfigResolver
 	browserTokens    browserTokenService
+	// stream is nil when the audit log stream is off
+	stream *stream
 }
 
 func newService(db *gorm.DB, emailSender NewLoginEmailSender, ipLocator iplocation.Resolver, appConfigService appconfig.AppConfigResolver, browserTokens browserTokenService) *service {
@@ -65,6 +67,11 @@ func (s *service) insert(ctx context.Context, entry AuditLog, ipAddress string, 
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to create audit log", "error", err)
 		return AuditLog{}, false
+	}
+
+	// The shipper waits a moment before it reads, which usually lets the caller's transaction commit first
+	if s.stream != nil {
+		s.stream.nudge()
 	}
 
 	return entry, true

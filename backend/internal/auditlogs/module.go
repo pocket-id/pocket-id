@@ -39,7 +39,7 @@ type Dependencies struct {
 	// RetentionDays is how long audit logs are kept before the cleanup job deletes them
 	RetentionDays int
 
-	// CleanupDisabled skips registering cleanup cron jobs, for example in tests
+	// CleanupDisabled skips registering the cleanup cron jobs, for example in tests
 	CleanupDisabled bool
 }
 
@@ -50,13 +50,22 @@ type Module struct {
 }
 
 func New(ctx context.Context, deps Dependencies) (*Module, error) {
-	// Register audit retention cleanup before the actor host starts
-	if !deps.CleanupDisabled {
-		if deps.Actors == nil {
-			return nil, errors.New("actor host is required for the audit log cleanup cron job")
+	// Set up the audit log stream when a collector is configured
+	var auditStream *stream
+	if deps.EnvConfig.AuditLogStreamURL != "" {
+		var err error
+		auditStream, err = newStream(&streamStore{db: deps.DB}, deps.EnvConfig, deps.InstanceID)
+		if err != nil {
+			return nil, err
 		}
+	}
 
-		jobs, err := newCleanupJobs(deps.DB, deps.RetentionDays)
+	// Register audit retention cleanup and the stream actor before the actor host starts
+	if deps.Actors == nil {
+		return nil, errors.New("actor host is required for the audit log stream and cleanup actors")
+	}
+	if !deps.CleanupDisabled {
+		jobs, err := newCleanupJobs(deps.DB, deps.RetentionDays, auditStream != nil)
 		if err != nil {
 			return nil, err
 		}
@@ -68,13 +77,23 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		}
 	}
 
+	// The stream actor is registered even when the stream is off, so this replica's bootstrap can delete the alarm an earlier run with the stream on left behind
+	err := deps.Actors.RegisterSingletonActor(StreamActorType, newStreamActor(auditStream),
+		francishost.WithIdleTimeout(-1),
+		francishost.WithBootstrapData(streamBootstrap{Enabled: auditStream != nil}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
+	}
+
 	browserTokens := &browserTokens{db: deps.DB, envConfig: deps.EnvConfig, appURL: deps.AppURL}
-	err := browserTokens.loadKey(ctx, deps.InstanceID)
+	err = browserTokens.loadKey(ctx, deps.InstanceID)
 	if err != nil {
 		return nil, err
 	}
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
+	service.stream = auditStream
 	return &Module{service: service, handler: newHandler(service), browserTokens: browserTokens}, nil
 }
 

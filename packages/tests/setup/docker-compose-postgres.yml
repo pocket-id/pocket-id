@@ -8,6 +8,10 @@ services:
     extends:
       file: docker-compose.yml
       service: scim-test-server
+  siem:
+    extends:
+      file: docker-compose.yml
+      service: siem
   postgres:
     image: postgres:19
     environment:

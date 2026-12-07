@@ -257,7 +257,7 @@ CREATE TABLE oidc_claim_mapping_policies (
 
 CREATE TABLE "audit_logs"
 (
-    id         TEXT NOT NULL PRIMARY KEY,
+    id         TEXT NOT NULL UNIQUE,
     created_at DATETIME NOT NULL,
     event      TEXT NOT NULL,
     ip_address TEXT,
@@ -268,7 +268,8 @@ CREATE TABLE "audit_logs"
     city       TEXT,
     actor_type TEXT,
     actor_id   TEXT,
-    actor_name TEXT
+    actor_name TEXT,
+    stream_seq INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
 );
 
 CREATE TABLE oidc_custom_scopes (

@@ -16,6 +16,7 @@ import (
 
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
@@ -335,6 +336,14 @@ func (s *ImportService) insertData(dbData DatabaseExport) error {
 		// Insert rows
 		for _, table := range tables {
 			for _, row := range dbData.Tables[table] {
+				// The audit log stream's order and cursor only hold in the database that assigned them, so imported entries are numbered anew and the stream starts after them
+				if table == "audit_logs" {
+					delete(row, "stream_seq")
+				}
+				if table == "kv" && row["key"] == auditlogs.StreamCursorKey {
+					continue
+				}
+
 				err = normalizeRowWithSchema(row, table, schema)
 				if err != nil {
 					return fmt.Errorf("failed to normalize row for table '%s': %w", table, err)

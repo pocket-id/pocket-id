@@ -29,6 +29,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apikey"
 	"github.com/pocket-id/pocket-id/backend/internal/appassets"
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -772,9 +773,14 @@ func (s *Service) ResetDatabase() error {
 			return fmt.Errorf("unsupported database provider: %s", common.EnvConfig.DbProvider)
 		}
 
-		// Delete all rows from all tables
+		// Delete all rows from all tables, except the cursor of the audit log stream, without which its shipper stops until the next restart
+		// The cursor stays valid, because the sequence that orders the audit log keeps growing across the reset
 		for _, table := range tables {
-			err = tx.Exec("DELETE FROM " + table).Error
+			if table == "kv" {
+				err = tx.Exec("DELETE FROM kv WHERE key <> ?", auditlogs.StreamCursorKey).Error
+			} else {
+				err = tx.Exec("DELETE FROM " + table).Error
+			}
 			if err != nil {
 				return fmt.Errorf("error deleting from table '%s': %w", table, err)
 			}

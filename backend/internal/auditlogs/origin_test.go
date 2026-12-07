@@ -31,13 +31,13 @@ func TestRecordDescribesTheOrigin(t *testing.T) {
 
 	t.Run("user acting on their own account", func(t *testing.T) {
 		entry := record(t, Origin{Principal: authz.Principal{Kind: authz.KindSession, UserID: "owner"}}, "owner")
-		assert.Equal(t, [3]string{"user", "owner", "owner"}, actor(entry))
+		assert.Equal(t, [3]string{"user", "owner", "owner"}, actorOf(entry))
 		assert.Equal(t, Data{"via": "session"}, entry.Data)
 	})
 
 	t.Run("user acting on someone else's account with an API key", func(t *testing.T) {
 		entry := record(t, Origin{Principal: authz.Principal{Kind: authz.KindAPIKey, UserID: "admin", APIKeyID: "terraform"}}, "owner")
-		assert.Equal(t, [3]string{"user", "admin", "administrator"}, actor(entry))
+		assert.Equal(t, [3]string{"user", "admin", "administrator"}, actorOf(entry))
 		assert.Equal(t, Data{"via": "api_key", "viaName": "Terraform"}, entry.Data)
 	})
 
@@ -49,30 +49,30 @@ func TestRecordDescribesTheOrigin(t *testing.T) {
 	t.Run("client acting as itself on no user", func(t *testing.T) {
 		entry := record(t, Origin{Principal: authz.Principal{Kind: authz.KindOAuthClient, ClientID: "provisioner"}}, "")
 		assert.Empty(t, entry.UserID)
-		assert.Equal(t, [3]string{"client", "provisioner", "Provisioner"}, actor(entry))
+		assert.Equal(t, [3]string{"client", "provisioner", "Provisioner"}, actorOf(entry))
 		assert.Equal(t, Data{"via": "oauth"}, entry.Data)
 	})
 
 	t.Run("static API key", func(t *testing.T) {
 		entry := record(t, Origin{Principal: authz.Principal{Kind: authz.KindStaticAPIKey}}, "owner")
-		assert.Equal(t, [3]string{"static_api_key", "", ""}, actor(entry))
+		assert.Equal(t, [3]string{"static_api_key", "", ""}, actorOf(entry))
 		assert.Equal(t, Data{"via": "api_key"}, entry.Data)
 	})
 
 	t.Run("LDAP sync", func(t *testing.T) {
 		entry := record(t, LDAPSync, "owner")
-		assert.Equal(t, [3]string{"ldap", "", ""}, actor(entry))
+		assert.Equal(t, [3]string{"ldap", "", ""}, actorOf(entry))
 		assert.Empty(t, entry.Data)
 	})
 
 	t.Run("nobody signed in", func(t *testing.T) {
 		entry := record(t, Origin{}, "owner")
-		assert.Equal(t, [3]string{"", "", ""}, actor(entry))
+		assert.Equal(t, [3]string{"", "", ""}, actorOf(entry))
 		assert.Empty(t, entry.Data)
 	})
 }
 
-func actor(entry AuditLog) [3]string {
+func actorOf(entry AuditLog) [3]string {
 	return [3]string{string(entry.ActorType), entry.ActorID, entry.ActorName}
 }
 

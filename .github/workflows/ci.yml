@@ -388,6 +388,21 @@ jobs:
         if: steps.scim-cache.outputs.cache-hit == 'true'
         run: docker load < /tmp/scim-test-server-image.tar
 
+      - name: Cache WireMock Docker image
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: wiremock-cache
+        with:
+          path: /tmp/wiremock-image.tar
+          key: wiremock-3.13.2-${{ runner.os }}
+      - name: Pull and save WireMock image
+        if: steps.wiremock-cache.outputs.cache-hit != 'true'
+        run: |
+          docker pull wiremock/wiremock:3.13.2
+          docker save wiremock/wiremock:3.13.2 > /tmp/wiremock-image.tar
+      - name: Load WireMock image
+        if: steps.wiremock-cache.outputs.cache-hit == 'true'
+        run: docker load < /tmp/wiremock-image.tar
+
       - name: Cache Localstack S3 Docker image
         if: matrix.storage == 's3'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -440,7 +455,7 @@ jobs:
           pids=()
           for shard in $(seq "$E2E_SHARDS"); do
             (
-              export COMPOSE_PROJECT_NAME="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard))
+              export COMPOSE_PROJECT_NAME="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard)) SIEM_PORT=$((18300 + shard))
               docker compose -f "$DOCKER_COMPOSE_FILE" up -d --no-build
 
               # The log followers write only to files, as an inherited stdout would keep the step open after the script ends
@@ -476,8 +491,8 @@ jobs:
           pids=()
           for shard in $(seq "$E2E_SHARDS"); do
             (
-              export E2E_SHARD="$shard" COMPOSE_PROJECT_NAME="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard))
-              export APP_URL="https://localhost:$APP_PORT" SCIM_SERVICE_PROVIDER_URL="http://localhost:$SCIM_PORT/v2" SCIM_SERVICE_PROVIDER_URL_INTERNAL=http://scim-test-server:8080/v2
+              export E2E_SHARD="$shard" COMPOSE_PROJECT_NAME="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard)) SIEM_PORT=$((18300 + shard))
+              export APP_URL="https://localhost:$APP_PORT" SCIM_SERVICE_PROVIDER_URL="http://localhost:$SCIM_PORT/v2" SCIM_SERVICE_PROVIDER_URL_INTERNAL=http://scim-test-server:8080/v2 SIEM_URL="http://localhost:$SIEM_PORT"
               vp exec playwright test --shard="$shard/$E2E_SHARDS" > "/tmp/playwright-$shard.log" 2>&1
             ) &
             pids+=($!)
@@ -610,8 +625,8 @@ jobs:
           pids=()
           for shard in $(seq "$E2E_SHARDS"); do
             (
-              export E2E_SHARD="$shard" E2E_KUBERNETES_NAMESPACE="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard))
-              export APP_URL="https://localhost:$APP_PORT" SCIM_SERVICE_PROVIDER_URL="http://localhost:$SCIM_PORT/v2" SCIM_SERVICE_PROVIDER_URL_INTERNAL=http://scim-test-server:8080/v2
+              export E2E_SHARD="$shard" E2E_KUBERNETES_NAMESPACE="e2e-$shard" APP_PORT=$((1510 + shard)) SCIM_PORT=$((18200 + shard)) SIEM_PORT=$((18300 + shard))
+              export APP_URL="https://localhost:$APP_PORT" SCIM_SERVICE_PROVIDER_URL="http://localhost:$SCIM_PORT/v2" SCIM_SERVICE_PROVIDER_URL_INTERNAL=http://scim-test-server:8080/v2 SIEM_URL="http://localhost:$SIEM_PORT"
               vp exec playwright test --shard="$shard/$E2E_SHARDS" > "/tmp/playwright-$shard.log" 2>&1
             ) &
             pids+=($!)

@@ -1,4 +1,4 @@
-# The services the end-to-end tests need next to the Helm chart, which up.sh applies after replacing APP_PORT and SCIM_PORT
+# The services the end-to-end tests need next to the Helm chart, which up.sh applies after replacing APP_PORT, SCIM_PORT and SIEM_PORT
 apiVersion: v1
 kind: Pod
 metadata:
@@ -77,6 +77,48 @@ metadata:
 spec:
   selector:
     app: scim-test-server
+  ports:
+    - port: 8080
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: siem-mappings
+data:
+  # The same stub as siem-mappings/ingest.json of the Docker Compose stack
+  ingest.json: |
+    { "request": { "method": "POST", "url": "/ingest" }, "response": { "status": 200 } }
+---
+apiVersion: v1
+kind: Pod
+metadata:
+  name: siem
+  labels:
+    app: siem
+spec:
+  containers:
+    - name: wiremock
+      image: wiremock/wiremock:3.13.2
+      ports:
+        - containerPort: 8080
+          hostPort: ${SIEM_PORT}
+      readinessProbe:
+        httpGet: { path: /__admin/health, port: 8080 }
+        periodSeconds: 1
+      volumeMounts:
+        - { name: mappings, mountPath: /home/wiremock/mappings }
+  volumes:
+    - name: mappings
+      configMap:
+        name: siem-mappings
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: siem
+spec:
+  selector:
+    app: siem
   ports:
     - port: 8080
 ---

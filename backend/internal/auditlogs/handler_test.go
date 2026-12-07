@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
+	"github.com/italypaleale/francis/host/local"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
@@ -19,8 +20,12 @@ import (
 
 func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	module, err := New(t.Context(), Dependencies{DB: db, EnvConfig: &common.EnvConfigSchema{EncryptionKey: []byte("0123456789abcdef0123456789abcdef")}, CleanupDisabled: true})
-	require.NoError(t, err)
+	var module *Module
+	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+		var err error
+		module, err = New(t.Context(), Dependencies{DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{EncryptionKey: []byte("0123456789abcdef0123456789abcdef")}, CleanupDisabled: true})
+		require.NoError(t, err)
+	})
 
 	// Alice's own activity leaves out what she did to Bob's account, which the admin list shows, while Carol's entry makes accidental loss of the current-user filter visible
 	for id, actor := range map[string]string{"alice": "alice", "bob": "alice", "carol": "carol"} {

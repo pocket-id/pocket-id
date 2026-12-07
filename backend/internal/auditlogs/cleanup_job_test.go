@@ -41,7 +41,7 @@ func TestModuleCleanupDeletesLogsPastRetention(t *testing.T) {
 }
 
 func TestNewCleanupJobsPreserveAuditActorName(t *testing.T) {
-	jobs, err := newCleanupJobs(testutils.NewDatabaseForTest(t), 90)
+	jobs, err := newCleanupJobs(testutils.NewDatabaseForTest(t), 90, false)
 	require.NoError(t, err)
 	require.Len(t, jobs, 1)
 	require.Equal(t, "cronjob.ClearAuditLogs", jobs[0].ActorType())
