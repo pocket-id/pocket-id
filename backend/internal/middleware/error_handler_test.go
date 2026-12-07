@@ -35,15 +35,13 @@ func TestErrorHandlerMiddlewareStructuredError(t *testing.T) {
 	request := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/users/1", nil)
 	router.ServeHTTP(recorder, request)
 
-	var body struct {
-		Error     string            `json:"error"`
-		Code      apperror.Code     `json:"code"`
-		Details   map[string]string `json:"details"`
-		RequestID string            `json:"request_id"`
-	}
+	var body dto.ProblemDto
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusNotFound, recorder.Code)
-	require.Equal(t, "User not found", body.Error)
+	require.Equal(t, "application/problem+json", recorder.Header().Get("Content-Type"))
+	require.Equal(t, "Not Found", body.Title)
+	require.Equal(t, http.StatusNotFound, body.Status)
+	require.Equal(t, "User not found", body.Detail)
 	require.Equal(t, apperror.CodeUserNotFound, body.Code)
 	require.Empty(t, body.Details)
 	require.NotEmpty(t, body.RequestID)
@@ -69,7 +67,7 @@ func TestErrorHandlerMiddlewareHidesUnexpectedError(t *testing.T) {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusInternalServerError, recorder.Code)
-	require.Equal(t, "Something went wrong", body["error"])
+	require.Equal(t, "Something went wrong", body["detail"])
 	require.Equal(t, string(apperror.CodeInternal), body["code"])
 	require.NotContains(t, recorder.Body.String(), "private database details")
 	require.NotEmpty(t, body["request_id"])
@@ -91,7 +89,7 @@ func TestErrorHandlerMiddlewareHidesRecoveredPanic(t *testing.T) {
 	var body map[string]any
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusInternalServerError, recorder.Code)
-	require.Equal(t, "Something went wrong", body["error"])
+	require.Equal(t, "Something went wrong", body["detail"])
 	require.Equal(t, string(apperror.CodeInternal), body["code"])
 	require.NotContains(t, recorder.Body.String(), "private panic details")
 	require.NotEmpty(t, body["request_id"])
@@ -152,13 +150,11 @@ func TestValidationResponseUsesJSONFieldNames(t *testing.T) {
 	router.ServeHTTP(recorder, request)
 
 	var body struct {
-		Details struct {
-			Fields []apperror.FieldError `json:"fields"`
-		} `json:"details"`
+		Errors []apperror.FieldError `json:"errors"`
 	}
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
-	require.Contains(t, body.Details.Fields, apperror.FieldError{
+	require.Contains(t, body.Errors, apperror.FieldError{
 		Field:   "username",
 		Code:    "required",
 		Message: "is required",
@@ -183,19 +179,17 @@ func TestValidationResponseUsesSpecificCustomMessages(t *testing.T) {
 	router.ServeHTTP(recorder, request)
 
 	var body struct {
-		Error   string `json:"error"`
-		Details struct {
-			Fields []apperror.FieldError `json:"fields"`
-		} `json:"details"`
+		Detail string                `json:"detail"`
+		Errors []apperror.FieldError `json:"errors"`
 	}
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
-	require.Equal(t, `SignupDefaultCustomClaims must be a JSON array of objects with string "key" and "value" properties`, body.Error)
+	require.Equal(t, `SignupDefaultCustomClaims must be a JSON array of objects with string "key" and "value" properties`, body.Detail)
 	require.Equal(t, []apperror.FieldError{{
 		Field:   "signupDefaultCustomClaims",
 		Code:    "invalid_format",
 		Message: `must be a JSON array of objects with string "key" and "value" properties`,
-	}}, body.Details.Fields)
+	}}, body.Errors)
 }
 
 func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
@@ -242,19 +236,17 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 	router.ServeHTTP(recorder, request)
 
 	var body struct {
-		Error   string `json:"error"`
-		Details struct {
-			Fields []apperror.FieldError `json:"fields"`
-		} `json:"details"`
+		Detail string                `json:"detail"`
+		Errors []apperror.FieldError `json:"errors"`
 	}
 	require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
 	require.Equal(t, http.StatusBadRequest, recorder.Code)
-	require.Equal(t, "RequireUserEmail must be either true or false", body.Error)
+	require.Equal(t, "RequireUserEmail must be either true or false", body.Detail)
 	require.Equal(t, []apperror.FieldError{{
 		Field:   "requireUserEmail",
 		Code:    "invalid_format",
 		Message: "must be either true or false",
-	}}, body.Details.Fields)
+	}}, body.Errors)
 }
 
 func TestAppConfigBindingValidatesEmailSettings(t *testing.T) {
@@ -318,14 +310,12 @@ func TestAppConfigBindingValidatesEmailSettings(t *testing.T) {
 			require.Equal(t, tt.wantStatus, recorder.Code, recorder.Body.String())
 			if tt.wantField != "" {
 				var body struct {
-					Details struct {
-						Fields []apperror.FieldError `json:"fields"`
-					} `json:"details"`
+					Errors []apperror.FieldError `json:"errors"`
 				}
 				require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &body))
-				require.Len(t, body.Details.Fields, 1)
-				require.Equal(t, tt.wantField, body.Details.Fields[0].Field)
-				require.Equal(t, "invalid_configuration", body.Details.Fields[0].Code)
+				require.Len(t, body.Errors, 1)
+				require.Equal(t, tt.wantField, body.Errors[0].Field)
+				require.Equal(t, "invalid_configuration", body.Errors[0].Code)
 			}
 		})
 	}

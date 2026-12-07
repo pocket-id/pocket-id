@@ -3,8 +3,9 @@ import { WebAuthnError } from '@simplewebauthn/browser';
 import { isAxiosError } from 'axios';
 import { toast } from 'svelte-sonner';
 
+// An RFC 9457 problem details body as the API returns it for every failed request
 interface ApiErrorResponse {
-	error?: unknown;
+	detail?: unknown;
 	code?: string;
 	request_id?: string;
 }
@@ -60,7 +61,7 @@ export function getAxiosErrorMessage(
 	}
 
 	const codeMessage = getErrorCodeMessage(response.code);
-	return codeMessage || (typeof response.error === 'string' ? response.error : defaultMessage);
+	return codeMessage || (typeof response.detail === 'string' ? response.detail : defaultMessage);
 }
 
 export function getAxiosErrorCode(e: unknown): string | undefined {
@@ -112,7 +113,7 @@ export function getWebauthnErrorMessage(e: unknown) {
 		message = errors[e.code as keyof typeof errors];
 	} else if (e instanceof WebAuthnError && e.cause instanceof Error && e.cause.name in errors) {
 		message = errors[e.cause.name as keyof typeof errors];
-	} else if (isAxiosError(e) && (response?.code || response?.error)) {
+	} else if (isAxiosError(e) && (response?.code || response?.detail)) {
 		message = getAxiosErrorMessage(e);
 	} else {
 		console.error(e);

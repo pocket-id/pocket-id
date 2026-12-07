@@ -113,25 +113,17 @@ func (m *ErrorHandlerMiddleware) Add() gin.HandlerFunc {
 }
 
 func writeErrorResponse(c *gin.Context, classified httpserver.ClassifiedError, requestID string) {
-	details := make(map[string]any, len(classified.Details)+1)
-	for key, value := range classified.Details {
-		details[key] = value
-	}
-	if len(classified.Fields) > 0 {
-		details["fields"] = classified.Fields
-	}
-	if len(details) == 0 {
-		details = nil
-	}
-
-	response := dto.ErrorDto{
-		Error:     classified.Message,
+	// Gin only sets its JSON content type when none is set yet
+	c.Header("Content-Type", "application/problem+json")
+	c.JSON(classified.Status, dto.ProblemDto{
+		Title:     http.StatusText(classified.Status),
+		Status:    classified.Status,
+		Detail:    classified.Message,
 		Code:      classified.Code,
-		Details:   details,
+		Errors:    classified.Fields,
+		Details:   classified.Details,
 		RequestID: requestID,
-	}
-
-	c.JSON(classified.Status, response)
+	})
 }
 
 func formatRetryAfter(retryAfter time.Duration) string {

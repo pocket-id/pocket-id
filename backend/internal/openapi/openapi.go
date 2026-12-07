@@ -84,8 +84,8 @@ func Spec(routes []Route, securitySchemes openapi3.SecuritySchemes) ([]byte, err
 
 	engine.OpenAPI.Description().Components.SecuritySchemes = securitySchemes
 
-	// Every error has the shape of ErrorDto, so each operation documents it once as its default response
-	errorResponse := option.DefaultResponse("Error", fuego.Response{Type: dto.ErrorDto{}, ContentTypes: []string{"application/json"}})
+	// Every error is a ProblemDto, so each operation documents it once as its default response
+	errorResponse := option.DefaultResponse("Error", fuego.Response{Type: dto.ProblemDto{}, ContentTypes: []string{"application/problem+json"}})
 
 	// openapi3gen replaces a component schema whenever another type nests it, so a stable order keeps the output stable
 	slices.SortFunc(routes, func(a, b Route) int {
