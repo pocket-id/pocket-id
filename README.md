@@ -25,6 +25,12 @@ Pocket ID can be set up in multiple ways. The easiest and recommended way is to 
 
 Visit the [documentation](https://pocket-id.org/docs) for the setup guide and more information.
 
+## Managed hosting
+
+Don't want to run it yourself? [CoreHost](https://corehost.io/p/pocket-id?utm_source=github&utm_medium=readme) runs Pocket ID for you as a managed app, with automatic updates and nightly backups, in Australia, the US and Poland.
+
+<a href="https://corehost.io/p/pocket-id?utm_source=github&utm_medium=readme"><picture><source media="(prefers-color-scheme: dark)" srcset="https://api.corehost.io/public/v1/apps/pocket-id/badge/price?theme=dark"><img alt="Pocket ID on CoreHost: from US$1.50/mo" src="https://api.corehost.io/public/v1/apps/pocket-id/badge/price?theme=light"></picture></a>
+
 ## Contribute
 
 You're very welcome to contribute to Pocket ID! Please follow the [contribution guide](https://github.com/pocket-id/.github/blob/main/CONTRIBUTING.md) to get started. See the [development guide](https://pocket-id.org/docs/helping-out/development) for setup, formatting, and testing instructions.
