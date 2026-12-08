@@ -731,9 +731,12 @@ func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode strin
 		return nil, err
 	}
 
-	// The token endpoint rebuilt the claims from the current user data, so the ID token must not carry the ones stored at approval
+	// The token endpoint rebuilt the claims from the current user data and the header from the client's current algorithm, so the ID token must not carry the ones stored at approval
+	// Fosite computes at_hash from the token endpoint's header, so signing with the stored one would make the hash mismatch the algorithm
 	if current, ok := requester.GetSession().(*Session); ok {
-		request.GetSession().(*Session).IDTokenClaims().Extra = current.IDTokenClaims().Extra
+		stored := request.GetSession().(*Session)
+		stored.IDTokenClaims().Extra = current.IDTokenClaims().Extra
+		stored.Headers = current.IDTokenHeaders()
 	}
 	return request, nil
 }

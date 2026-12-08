@@ -20,6 +20,7 @@ import (
 )
 
 // algorithms are the algorithms the instance always holds a signing key for, so a client can switch to any of them without waiting for a new key
+// The client DTO's validation lists them too
 var algorithms = []jwa.SignatureAlgorithm{jwa.RS256(), jwa.PS256(), jwa.ES256(), jwa.ES384(), jwa.MLDSA65(), jwa.MLDSA87()}
 
 type Key struct {
@@ -30,7 +31,6 @@ type Key struct {
 	keys             []jwk.Key
 	signingKeys      *jose.JSONWebKeySet
 	verificationKeys jwk.Set
-	jwks             []byte
 }
 
 // Load loads the keys stored for the instance, generating and storing the missing ones
@@ -184,10 +184,8 @@ func keysOf(set jwk.Set) []jwk.Key {
 }
 
 func (k *Key) set(keys []jwk.Key) error {
-	defaultAlg, _ := keys[0].Algorithm()
 	signingKeys := &jose.JSONWebKeySet{Keys: make([]jose.JSONWebKey, len(keys))}
 	verificationKeys := jwk.NewSet()
-	published := jwk.NewSet()
 	for i, key := range keys {
 		err := validate(key)
 		if err != nil {
@@ -203,7 +201,6 @@ func (k *Key) set(keys []jwk.Key) error {
 		keyID, _ := key.KeyID()
 		signingKeys.Keys[i] = jose.JSONWebKey{Key: rawKey, KeyID: keyID, Algorithm: alg.String()}
 
-		// Every key verifies tokens, but the JWKS only publishes the keys of the default algorithm
 		publicKey, err := key.PublicKey()
 		if err != nil {
 			return fmt.Errorf("failed to get public key: %w", err)
@@ -212,24 +209,11 @@ func (k *Key) set(keys []jwk.Key) error {
 		if err != nil {
 			return fmt.Errorf("failed to add public key: %w", err)
 		}
-		if alg.String() == defaultAlg.String() {
-			err = published.AddKey(publicKey)
-			if err != nil {
-				return fmt.Errorf("failed to add public key to JWKS: %w", err)
-			}
-		}
-	}
-
-	// Encode the JWKS once, since it only changes with the keys
-	jwks, err := json.Marshal(published)
-	if err != nil {
-		return fmt.Errorf("failed to encode JWKS to JSON: %w", err)
 	}
 
 	k.keys = keys
 	k.signingKeys = signingKeys
 	k.verificationKeys = verificationKeys
-	k.jwks = jwks
 	return nil
 }
 
@@ -262,6 +246,18 @@ func (k *Key) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	return alg, nil
 }
 
+// Algorithms returns the algorithms the instance signs with, the default key's first
+func (k *Key) Algorithms() []string {
+	defaultAlg, _ := k.keys[0].Algorithm()
+	algs := []string{defaultAlg.String()}
+	for _, alg := range algorithms {
+		if alg.String() != defaultAlg.String() {
+			algs = append(algs, alg.String())
+		}
+	}
+	return algs
+}
+
 // SigningKeys returns every private key, default key first, so a signer picks the first key for the algorithm a token asks for
 func (k *Key) SigningKeys() *jose.JSONWebKeySet {
 	return k.signingKeys
@@ -272,15 +268,37 @@ func (k *Key) VerificationKeys() jwk.Set {
 	return k.verificationKeys
 }
 
-// PublicJWKS returns the JSON-encoded JWKS that publishes the public keys
-func (k *Key) PublicJWKS() []byte {
-	return k.jwks
+// PublicJWKS returns the JSON-encoded JWKS with the public keys of the default algorithm and of algs, including the ones a rotation replaced
+// Every other key stays unpublished, because some clients reject a JWKS that contains a key type they don't know, such as the AKP keys of ML-DSA
+func (k *Key) PublicJWKS(algs []string) ([]byte, error) {
+	defaultAlg, _ := k.keys[0].Algorithm()
+	published := jwk.NewSet()
+	for i := range k.verificationKeys.Len() {
+		key, _ := k.verificationKeys.Key(i)
+		alg, _ := key.Algorithm()
+		if alg.String() != defaultAlg.String() && !slices.Contains(algs, alg.String()) {
+			continue
+		}
+		err := published.AddKey(key)
+		if err != nil {
+			return nil, fmt.Errorf("failed to add public key to JWKS: %w", err)
+		}
+	}
+	return json.Marshal(published)
 }
 
-// Sign signs the token with the default key and extra protected headers, and the key ID header that lets verifiers pick the key from the JWKS
-func (k *Key) Sign(token jwt.Token, headers jws.Headers) (string, error) {
-	alg, _ := k.keys[0].Algorithm()
-	signed, err := jwt.Sign(token, jwt.WithKey(alg, k.keys[0], jws.WithProtectedHeaders(headers)))
+// Sign signs the token with the signing key for alg, or with the default key when alg is empty
+// It adds extra protected headers, and the key ID header that lets verifiers pick the key from the JWKS
+func (k *Key) Sign(token jwt.Token, alg string, headers jws.Headers) (string, error) {
+	i := slices.IndexFunc(k.keys, func(key jwk.Key) bool {
+		keyAlg, _ := key.Algorithm()
+		return alg == "" || keyAlg.String() == alg
+	})
+	if i < 0 {
+		return "", fmt.Errorf("no signing key for algorithm %q", alg)
+	}
+	keyAlg, _ := k.keys[i].Algorithm()
+	signed, err := jwt.Sign(token, jwt.WithKey(keyAlg, k.keys[i], jws.WithProtectedHeaders(headers)))
 	if err != nil {
 		return "", fmt.Errorf("failed to sign token: %w", err)
 	}

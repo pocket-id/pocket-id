@@ -288,10 +288,17 @@ func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 			session.Subject = "alg-user"
 			src := &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}
 
-			require.NoError(t, service.applyTokenClaims(session, fosite.Arguments{"openid"}, src))
+			require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 			require.Equal(t, alg.String(), session.IDTokenHeaders().Get("alg"))
 		})
 	}
+
+	// A client's own algorithm replaces the default key's, so fosite signs with the key for it
+	service := newClaimsService(db, nil, "", algTestSigner{alg: jwa.RS256()}, appconfig.StaticResolver{})
+	session := NewEmptySession()
+	client := Client{Client: model.Client{IDTokenSignedResponseAlg: new("ML-DSA-65")}}
+	require.NoError(t, service.applyTokenClaims(session, client, fosite.Arguments{"openid"}, &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}))
+	require.Equal(t, "ML-DSA-65", session.IDTokenHeaders().Get("alg"))
 }
 
 func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
@@ -300,7 +307,7 @@ func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
 	session.SessionID = "browser-session"
 	src := &userClaimsSource{user: model.User{Base: model.Base{ID: "sid-user"}}}
 
-	require.NoError(t, service.applyTokenClaims(session, fosite.Arguments{"openid"}, src))
+	require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 	require.Equal(t, "browser-session", session.IDTokenClaims().Extra["sid"])
 	require.Equal(t, "browser-session", session.GetJWTClaims().(*fositejwt.JWTClaims).Extra["sid"])
 }

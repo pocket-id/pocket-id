@@ -48,6 +48,7 @@ export type OidcDiscoveryConfiguration = {
 	userinfo_endpoint: string;
 	end_session_endpoint: string;
 	jwks_uri: string;
+	id_token_signing_alg_values_supported: string[];
 };
 
 export type Client = ClientMetaData & {
@@ -61,6 +62,7 @@ export type Client = ClientMetaData & {
 	requiresPushedAuthorizationRequests: boolean;
 	skipConsent: boolean;
 	deviceCodeEnabled: boolean;
+	idTokenSignedResponseAlg?: string;
 	credentials?: ClientCredentials;
 	launchURL?: string;
 	isGroupRestricted: boolean;

@@ -53,7 +53,9 @@ func storeKey(t *testing.T, db *gorm.DB, envConfig *common.EnvConfigSchema, inst
 func publicKeyFromJWKS(t *testing.T, k *Key) jwk.Key {
 	t.Helper()
 
-	set, err := jwk.Parse(k.PublicJWKS())
+	jwks, err := k.PublicJWKS(nil)
+	require.NoError(t, err)
+	set, err := jwk.Parse(jwks)
 	require.NoError(t, err)
 	require.Equal(t, 1, set.Len())
 	publicKey, ok := set.Key(0)
@@ -103,10 +105,25 @@ func TestLoad(t *testing.T) {
 			assert.Contains(t, keyIDs, alg.String())
 		}
 
+		assert.Equal(t, []string{"RS256", "PS256", "ES256", "ES384", "ML-DSA-65", "ML-DSA-87"}, k.Algorithms())
+
 		// Only the default key is published, so clients that can't parse other key types keep working
 		publicKey := publicKeyFromJWKS(t, k)
 		publicKeyID, _ := publicKey.KeyID()
 		assert.Equal(t, keyIDs[jwa.RS256().String()], publicKeyID)
+
+		// A client's algorithm adds its key to the default one
+		jwksJSON, err := k.PublicJWKS([]string{"ML-DSA-65"})
+		require.NoError(t, err)
+		jwks, err := jwk.Parse(jwksJSON)
+		require.NoError(t, err)
+		var published []string
+		for i := range jwks.Len() {
+			key, _ := jwks.Key(i)
+			keyID, _ := key.KeyID()
+			published = append(published, keyID)
+		}
+		assert.Equal(t, []string{keyIDs["RS256"], keyIDs["ML-DSA-65"]}, published)
 
 		reloaded, err := Load(t.Context(), db, envConfig, instanceID)
 		require.NoError(t, err)
@@ -136,6 +153,8 @@ func TestLoad(t *testing.T) {
 			require.NoError(t, err)
 			assert.Equal(t, name, alg.String())
 			assert.Equal(t, storedKeyID, keyIDsByAlg(k)[name], "the stored key must stay the only key for its algorithm")
+			assert.Equal(t, name, k.Algorithms()[0], "discovery must list the default key's algorithm first")
+			assert.Contains(t, k.Algorithms(), "RS256")
 
 			publicKey := publicKeyFromJWKS(t, k)
 			keyID, _ := publicKey.KeyID()
@@ -165,7 +184,9 @@ func TestRotate(t *testing.T) {
 	}
 
 	// The JWKS publishes the replaced default key after the new one, so clients can verify tokens signed before the rotation
-	jwks, err := jwk.Parse(k.PublicJWKS())
+	jwksJSON, err := k.PublicJWKS(nil)
+	require.NoError(t, err)
+	jwks, err := jwk.Parse(jwksJSON)
 	require.NoError(t, err)
 	require.Equal(t, 2, jwks.Len())
 	newKey, _ := jwks.Key(0)

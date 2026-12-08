@@ -79,6 +79,7 @@ type createClientInput struct {
 	RequiresPushedAuthorizationRequests bool     `json:"requiresPushedAuthorizationRequests,omitempty" jsonschema:"Whether the app must start sign-ins with a pushed authorization request (PAR)"`
 	SkipConsent                         bool     `json:"skipConsent,omitempty" jsonschema:"Whether users sign in without being asked to approve the app"`
 	DeviceCodeEnabled                   *bool    `json:"deviceCodeEnabled,omitempty" jsonschema:"Whether the app may sign users in with the device code flow, for devices without a browser such as TVs. On by default"`
+	IDTokenSignedResponseAlg            string   `json:"idTokenSignedResponseAlg,omitempty" jsonschema:"Algorithm that signs the app's ID tokens and logout tokens: RS256, PS256, ES256, ES384, ML-DSA-65 or ML-DSA-87. Left empty, the default key's algorithm applies"`
 	LaunchURL                           *string  `json:"launchURL,omitempty" jsonschema:"URL that opens the app from the user's app list"`
 	LogoURL                             *string  `json:"logoUrl,omitempty" jsonschema:"http or https URL of a logo image, which Pocket ID downloads"`
 	DarkLogoURL                         *string  `json:"darkLogoUrl,omitempty" jsonschema:"http or https URL of a logo image for the dark theme, which Pocket ID downloads"`
@@ -99,6 +100,7 @@ type updateClientInput struct {
 	RequiresPushedAuthorizationRequests *bool     `json:"requiresPushedAuthorizationRequests,omitempty" jsonschema:"Whether the app must start sign-ins with a pushed authorization request (PAR)"`
 	SkipConsent                         *bool     `json:"skipConsent,omitempty" jsonschema:"Whether users sign in without being asked to approve the app"`
 	DeviceCodeEnabled                   *bool     `json:"deviceCodeEnabled,omitempty" jsonschema:"Whether the app may sign users in with the device code flow, for devices without a browser such as TVs"`
+	IDTokenSignedResponseAlg            *string   `json:"idTokenSignedResponseAlg,omitempty" jsonschema:"Algorithm that signs the app's ID tokens and logout tokens: RS256, PS256, ES256, ES384, ML-DSA-65 or ML-DSA-87, or an empty string for the default key's algorithm"`
 	Disabled                            *bool     `json:"disabled,omitempty" jsonschema:"Whether the client is disabled. Disabling signs its users out of the app, hides it from their app lists and pauses its SCIM provisioning"`
 	LaunchURL                           *string   `json:"launchURL,omitempty" jsonschema:"URL that opens the app from the user's app list, or an empty string to remove it"`
 	LogoURL                             *string   `json:"logoUrl,omitempty" jsonschema:"http or https URL of a logo image, which Pocket ID downloads, or an empty string to remove the logo"`
@@ -190,6 +192,7 @@ func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, inp
 			RequiresPushedAuthorizationRequests: input.RequiresPushedAuthorizationRequests,
 			SkipConsent:                         input.SkipConsent,
 			DeviceCodeEnabled:                   input.DeviceCodeEnabled,
+			IDTokenSignedResponseAlg:            input.IDTokenSignedResponseAlg,
 			LaunchURL:                           input.LaunchURL,
 			ClaimMappingPolicyId:                input.ClaimMappingPolicyID,
 			IsGroupRestricted:                   len(input.AllowedUserGroupIDs) > 0,
@@ -282,6 +285,7 @@ func (h *clientHandler) updateClientTool(ctx context.Context, call mcp.Call, inp
 		mcp.SetIfPresent(&updateDto.SkipConsent, input.SkipConsent)
 		mcp.SetIfPresent(&updateDto.Disabled, input.Disabled)
 		mcp.SetIfPresent(&updateDto.ClaimMappingPolicyId, input.ClaimMappingPolicyID)
+		mcp.SetIfPresent(&updateDto.IDTokenSignedResponseAlg, input.IDTokenSignedResponseAlg)
 		if input.DeviceCodeEnabled != nil {
 			updateDto.DeviceCodeEnabled = input.DeviceCodeEnabled
 		}

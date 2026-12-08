@@ -7,18 +7,18 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/pocket-id/fosite"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
-// KeyPublisher publishes the public half of the signing key, so clients can verify the tokens Pocket ID signs
+// KeyPublisher publishes the public half of the signing keys, so clients can verify the tokens Pocket ID signs
 type KeyPublisher interface {
-	GetKeyAlg() (jwa.KeyAlgorithm, error)
-	PublicJWKS() []byte
+	Algorithms() []string
+	PublicJWKS(algs []string) ([]byte, error)
 }
 
 type discoveryHandler struct {
@@ -28,7 +28,23 @@ type discoveryHandler struct {
 }
 
 func (h *discoveryHandler) jwksHandler(c *gin.Context) error {
-	c.Data(http.StatusOK, "application/json; charset=utf-8", h.keys.PublicJWKS())
+	// Publish the keys of the algorithms clients chose, read on every request so a changed client works on every replica right away
+	var algs []string
+	err := h.db.WithContext(c.Request.Context()).
+		Model(&model.Client{}).
+		Where("id_token_signed_response_alg IS NOT NULL").
+		Distinct().
+		Pluck("id_token_signed_response_alg", &algs).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to load the clients' signing algorithms: %w", err)
+	}
+
+	jwks, err := h.keys.PublicJWKS(algs)
+	if err != nil {
+		return err
+	}
+	c.Data(http.StatusOK, "application/json; charset=utf-8", jwks)
 	return nil
 }
 
@@ -54,10 +70,6 @@ func (h *discoveryHandler) computeServerMetadata(ctx context.Context) ([]byte, e
 
 	internalAppUrl := common.EnvConfig.InternalAppURL
 
-	alg, err := h.keys.GetKeyAlg()
-	if err != nil {
-		return nil, fmt.Errorf("failed to get key algorithm: %w", err)
-	}
 	customScopes, err := claimmappingpolicy.CustomScopesByKey(ctx, h.db, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to load custom scopes: %w", err)
@@ -88,7 +100,7 @@ func (h *discoveryHandler) computeServerMetadata(ctx context.Context) ([]byte, e
 		"response_types_supported":                       []string{"code"},
 		"response_modes_supported":                       []string{"query", "fragment", "form_post"},
 		"subject_types_supported":                        []string{"public"},
-		"id_token_signing_alg_values_supported":          []string{alg.String()},
+		"id_token_signing_alg_values_supported":          h.keys.Algorithms(),
 		"authorization_response_iss_parameter_supported": true,
 		"code_challenge_methods_supported":               []string{"plain", "S256"},
 		"request_parameter_supported":                    true,

@@ -7,21 +7,29 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin"
-	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
-type testKeyPublisher struct{}
+type testKeyPublisher struct {
+	// jwksAlgs records the algorithms of the last JWKS request
+	jwksAlgs *[]string
+}
 
-func (testKeyPublisher) GetKeyAlg() (jwa.KeyAlgorithm, error) { return jwa.RS256(), nil }
+func (testKeyPublisher) Algorithms() []string { return []string{"RS256", "ML-DSA-65"} }
 
-func (testKeyPublisher) PublicJWKS() []byte { return []byte(`{"keys":[]}`) }
+func (p testKeyPublisher) PublicJWKS(algs []string) ([]byte, error) {
+	if p.jwksAlgs != nil {
+		*p.jwksAlgs = algs
+	}
+	return []byte(`{"keys":[]}`), nil
+}
 
 func TestClientIDMetadataDocumentDiscoveryFollowsAllowlist(t *testing.T) {
 	origURL := common.EnvConfig.AppURL
@@ -100,6 +108,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Contains(t, doc["grant_types_supported"], "authorization_code")
 	assert.Contains(t, doc["code_challenge_methods_supported"], "S256")
 	assert.Equal(t, "https://pocket-id.org/docs", doc["service_documentation"])
+	assert.Equal(t, []any{"RS256", "ML-DSA-65"}, doc["id_token_signing_alg_values_supported"])
 	assert.ElementsMatch(t, []any{"query", "fragment", "form_post"}, doc["response_modes_supported"])
 	assert.NotContains(t, doc, "revocation_endpoint")
 	assert.NotContains(t, doc, "registration_endpoint")
@@ -111,4 +120,24 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	}
 
 	assert.JSONEq(t, get(t, "/.well-known/openid-configuration").Body.String(), w.Body.String())
+}
+
+func TestJWKSPublishesTheAlgorithmsClientsUse(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, db.Create(&[]model.Client{
+		{Base: model.Base{ID: "default"}, Name: "Default"},
+		{Base: model.Base{ID: "pss-1"}, Name: "PSS 1", IDTokenSignedResponseAlg: new("PS256")},
+		{Base: model.Base{ID: "pss-2"}, Name: "PSS 2", IDTokenSignedResponseAlg: new("PS256")},
+	}).Error)
+
+	var algs []string
+	h := &discoveryHandler{db: db, keys: testKeyPublisher{jwksAlgs: &algs}}
+	router := gin.New()
+	router.GET("/.well-known/jwks.json", httpserver.Handle(h.jwksHandler).Handler)
+
+	w := httptest.NewRecorder()
+	router.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/jwks.json", http.NoBody))
+	require.Equal(t, http.StatusOK, w.Code)
+	assert.Equal(t, []string{"PS256"}, algs)
 }

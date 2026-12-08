@@ -261,6 +261,23 @@ func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
 	}
 }
 
+func TestStoreSignsIDTokensWithTheAlgorithmOfTheTokenRequest(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	store := NewStore(db, nil)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+
+	// The code was approved while the client used ES384 and is redeemed after it switched to RS256
+	approved := newTestRequester("grant", "client", "user", "jti")
+	approved.GetSession().(*Session).IDTokenHeaders().Add("alg", "ES384")
+	require.NoError(t, store.CreateOpenIDConnectSession(t.Context(), "code", approved))
+	redeeming := newTestRequester("grant", "client", "user", "jti")
+	redeeming.GetSession().(*Session).IDTokenHeaders().Add("alg", "RS256")
+
+	request, err := store.GetOpenIDConnectSession(t.Context(), "code", redeeming)
+	require.NoError(t, err)
+	assert.Equal(t, "RS256", request.GetSession().(*Session).IDTokenHeaders().Get("alg"))
+}
+
 func newTestRequester(requestID, clientID, subject, idTokenJTI string) fosite.Requester {
 	session := NewEmptySession()
 	session.Subject = subject

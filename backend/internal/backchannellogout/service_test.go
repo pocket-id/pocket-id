@@ -23,12 +23,16 @@ import (
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
-// stubSigner returns a recognizable token so delivery tests can assert what was posted without a real key
+// stubSigner returns a recognizable token so delivery tests can assert what was posted and with which algorithm without a real key
 // Logout token contents are covered by TestGenerateLogoutToken
 type stubSigner struct{}
 
-func (stubSigner) GenerateLogoutToken(userID string, clientID string, sessionID string) (string, error) {
-	return "logout-token-" + userID + "-" + clientID + "-" + sessionID, nil
+func (stubSigner) GenerateLogoutToken(userID string, clientID string, sessionID string, alg string) (string, error) {
+	token := "logout-token-" + userID + "-" + clientID + "-" + sessionID
+	if alg != "" {
+		token += "-" + alg
+	}
+	return token, nil
 }
 
 // createGrant stores a refresh token of a grant the user authorized the client in from the given Pocket ID session
@@ -293,11 +297,13 @@ func TestService_SessionsEnded(t *testing.T) {
 	createGrant(t, db, "restricted", "user-1", "client-restricted", "ended-session", "offline_access")
 	createGrant(t, db, "silent", "user-1", "client-silent", "ended-session")
 	createGrant(t, db, "other-session", "user-1", "client-open", "other-session")
+	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-open").Update("id_token_signed_response_alg", "ES256").Error)
 
 	s.SessionsEnded(t.Context(), "user-1", []string{"ended-session"})
 
+	// A client with its own algorithm receives a logout token signed with it
 	assert.ElementsMatch(t, []string{
-		"logout-token-user-1-client-open-ended-session",
+		"logout-token-user-1-client-open-ended-session-ES256",
 		"logout-token-user-1-client-restricted-ended-session",
 	}, receiveLogoutTokens(t, received, 2))
 

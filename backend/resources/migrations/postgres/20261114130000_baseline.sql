@@ -140,7 +140,8 @@ CREATE TABLE clients (
     backchannel_logout_url text DEFAULT ''::text NOT NULL,
     claim_mapping_policy_id uuid,
     disabled boolean DEFAULT false NOT NULL,
-    device_code_disabled boolean DEFAULT false NOT NULL
+    device_code_disabled boolean DEFAULT false NOT NULL,
+    id_token_signed_response_alg text
 );
 
 CREATE TABLE clients_allowed_api_permissions (

@@ -106,7 +106,7 @@ func (h *tokenHandler) token(c *gin.Context) {
 		if accessRequest.GetGrantTypes().HasOneOf(string(fosite.GrantTypeAuthorizationCode), string(fosite.GrantTypeDeviceCode)) {
 			scopes = accessRequest.GetRequestedScopes()
 		}
-		err = h.claimsService.applyTokenClaims(requestSession, scopes, claimsSource)
+		err = h.claimsService.applyTokenClaims(requestSession, client, scopes, claimsSource)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to apply token claims", "error", err)
 			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, err)

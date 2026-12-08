@@ -428,7 +428,8 @@ test('Displays client endpoints from discovery configuration', async ({ page }) 
 		token_endpoint: 'http://pocket-id:1411/api/oidc/token',
 		userinfo_endpoint: 'http://pocket-id:1411/api/oidc/userinfo',
 		end_session_endpoint: 'https://id.example.com/api/oidc/end-session',
-		jwks_uri: 'http://pocket-id:1411/.well-known/jwks.json'
+		jwks_uri: 'http://pocket-id:1411/.well-known/jwks.json',
+		id_token_signing_alg_values_supported: ['RS256']
 	};
 
 	await page.route('**/.well-known/openid-configuration', async (route) => {
@@ -495,6 +496,33 @@ test('Update client token lifetimes', async ({ page }) => {
 	await expect(accessLifetime).toHaveValue('1');
 	await expect(refreshLifetime).toHaveValue('30');
 	await saveUnsavedChanges(page);
+});
+
+test('Change the signing algorithm of a client', async ({ page }) => {
+	const oidcClient = oidcClients.nextcloud;
+	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
+	await openAdvanced(page);
+
+	const algorithm = page.getByRole('combobox', { name: 'Signing algorithm' });
+	await expect(algorithm).toHaveText('Default (RS256)');
+	await algorithm.click();
+	await page.getByRole('option', { name: /^ML-DSA-65/ }).click();
+	await expect(
+		page.getByText('Only recent OpenID Connect libraries can verify ML-DSA tokens.')
+	).toBeVisible();
+	await saveUnsavedChanges(page);
+
+	// A chosen algorithm keeps Advanced open after the reload
+	await page.reload();
+	await expect(algorithm).toHaveText('ML-DSA-65');
+	let client = await (await page.request.get(`/api/admin/clients/${oidcClient.id}`)).json();
+	expect(client.idTokenSignedResponseAlg).toBe('ML-DSA-65');
+
+	await page.getByRole('button', { name: 'Reset Signing algorithm to default' }).click();
+	await expect(algorithm).toHaveText('Default (RS256)');
+	await saveUnsavedChanges(page);
+	client = await (await page.request.get(`/api/admin/clients/${oidcClient.id}`)).json();
+	expect(client.idTokenSignedResponseAlg).toBe('');
 });
 
 test('Save client details and token lifetimes together', async ({ page }) => {
