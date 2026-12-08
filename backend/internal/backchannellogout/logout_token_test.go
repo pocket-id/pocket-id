@@ -26,17 +26,15 @@ func TestGenerateLogoutToken(t *testing.T) {
 	signed, err := signer.GenerateLogoutToken("user-id", "client-id", "session-id")
 	require.NoError(t, err)
 
-	// The spec requires the typ header, and clients pick the verification key from the JWKS by the key ID
+	// The spec requires the typ header
 	message, err := jws.Parse([]byte(signed))
 	require.NoError(t, err)
 	require.Len(t, message.Signatures(), 1)
 	headers := message.Signatures()[0].ProtectedHeaders()
 	typ, _ := headers.Type()
 	assert.Equal(t, logoutTokenType, typ)
-	keyID, _ := headers.KeyID()
-	expectedKeyID, _ := key.GetKeyID()
-	assert.Equal(t, expectedKeyID, keyID)
 
+	// Clients pick the verification key from the JWKS by the key ID
 	jwks, err := jwk.Parse(key.PublicJWKS())
 	require.NoError(t, err)
 	token, err := jwt.ParseString(signed, jwt.WithValidate(true), jwt.WithKeySet(jwks))

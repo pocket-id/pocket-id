@@ -4,12 +4,12 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
 	"net/url"
 	"testing"
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/pocket-id/fosite"
 	"github.com/stretchr/testify/require"
@@ -121,7 +121,10 @@ func TestEndSessionService(t *testing.T) {
 		}
 		token, err := builder.Build()
 		require.NoError(t, err)
-		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), key))
+		// ID tokens carry the key ID, which selects the verification key
+		headers := jws.NewHeaders()
+		require.NoError(t, headers.Set(jws.KeyIDKey, "test-key-id"))
+		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), key, jws.WithProtectedHeaders(headers)))
 		require.NoError(t, err)
 		return string(signed)
 	}
@@ -156,12 +159,15 @@ func TestEndSessionService(t *testing.T) {
 
 	t.Run("token signed by a foreign key is rejected", func(t *testing.T) {
 		service, _ := newService(t)
-		otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		otherKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		require.NoError(t, err)
 		token, err := jwt.NewBuilder().
 			Issuer(baseURL).Subject(userID).Audience([]string{clientID}).JwtID(jti).IssuedAt(time.Now()).Build()
 		require.NoError(t, err)
-		signed, err := jwt.Sign(token, jwt.WithKey(jwa.RS256(), otherKey))
+		// The token names the instance's key ID, so only the signature tells it apart
+		headers := jws.NewHeaders()
+		require.NoError(t, headers.Set(jws.KeyIDKey, "test-key-id"))
+		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), otherKey, jws.WithProtectedHeaders(headers)))
 		require.NoError(t, err)
 
 		_, err = service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: string(signed)}, userID)

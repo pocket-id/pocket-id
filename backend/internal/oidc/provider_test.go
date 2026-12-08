@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -16,7 +17,9 @@ import (
 	"testing"
 	"time"
 
+	jose "github.com/go-jose/go-jose/v4"
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -29,16 +32,16 @@ type testTokenSigner struct {
 	key *ecdsa.PrivateKey
 }
 
-func (s testTokenSigner) GetPrivateKey() any {
-	return s.key
-}
-
 func (s testTokenSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	return jwa.ES256(), nil
 }
 
-func (s testTokenSigner) GetKeyID() (string, bool) {
-	return "test-key-id", true
+func (s testTokenSigner) SigningKeys() *jose.JSONWebKeySet {
+	return algTestSigner{key: s.key, alg: jwa.ES256()}.SigningKeys()
+}
+
+func (s testTokenSigner) VerificationKeys() jwk.Set {
+	return algTestSigner{key: s.key, alg: jwa.ES256()}.VerificationKeys()
 }
 
 func TestDeriveGlobalSecretUsesStableValue(t *testing.T) {
@@ -375,9 +378,27 @@ type algTestSigner struct {
 	alg jwa.KeyAlgorithm
 }
 
-func (s algTestSigner) GetPrivateKey() any                   { return s.key }
 func (s algTestSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) { return s.alg, nil }
-func (s algTestSigner) GetKeyID() (string, bool)             { return "test-key-id", true }
+
+func (s algTestSigner) SigningKeys() *jose.JSONWebKeySet {
+	return &jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: s.key, KeyID: "test-key-id", Algorithm: s.alg.String()}}}
+}
+
+func (s algTestSigner) VerificationKeys() jwk.Set {
+	key, err := jwk.Import[jwk.Key](s.key)
+	if err != nil {
+		panic(err)
+	}
+	publicKey, err := key.PublicKey()
+	if err != nil {
+		panic(err)
+	}
+	_ = publicKey.Set(jwk.KeyIDKey, "test-key-id")
+	_ = publicKey.Set(jwk.AlgorithmKey, s.alg)
+	set := jwk.NewSet()
+	_ = set.AddKey(publicKey)
+	return set
+}
 
 // TestProviderIssuesAndValidatesTokensForSupportedAlgorithms guards against the
 // regression where fosite's DefaultSigner derived the JWT algorithm from the Go key type
@@ -398,6 +419,16 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 		{"ES384", jwa.ES384(), func(t *testing.T) any { return generateECTestKey(t, elliptic.P384()) }},
 		{"ES512", jwa.ES512(), func(t *testing.T) any { return generateECTestKey(t, elliptic.P521()) }},
 		{"EdDSA", jwa.EdDSA(), generateEd25519TestKey},
+		{"ML-DSA-65", jwa.MLDSA65(), func(t *testing.T) any {
+			key, err := mldsa.GenerateKey(mldsa.MLDSA65())
+			require.NoError(t, err)
+			return key
+		}},
+		{"ML-DSA-87", jwa.MLDSA87(), func(t *testing.T) any {
+			key, err := mldsa.GenerateKey(mldsa.MLDSA87())
+			require.NoError(t, err)
+			return key
+		}},
 	}
 
 	for _, tc := range cases {

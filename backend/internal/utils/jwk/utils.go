@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -141,7 +142,7 @@ func EnsureAlgInKey(key jwk.Key, alg string, crv string) {
 func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 	var rawKey any
 	switch alg {
-	case jwa.RS256().String():
+	case jwa.RS256().String(), jwa.PS256().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 2048)
 	case jwa.RS384().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 3072)
@@ -153,6 +154,10 @@ func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 		rawKey, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	case jwa.ES512().String():
 		rawKey, err = ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	case jwa.MLDSA65().String():
+		rawKey, err = mldsa.GenerateKey(mldsa.MLDSA65())
+	case jwa.MLDSA87().String():
+		rawKey, err = mldsa.GenerateKey(mldsa.MLDSA87())
 	case jwa.EdDSA().String():
 		switch crv {
 		case jwa.Ed25519().String():

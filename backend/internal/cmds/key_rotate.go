@@ -14,6 +14,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/bootstrap"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/instanceid"
+	"github.com/pocket-id/pocket-id/backend/internal/signingkey"
 	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 )
 
@@ -30,7 +31,7 @@ func init() {
 
 	keyRotateCmd := &cobra.Command{
 		Use:   "key-rotate",
-		Short: "Generates a new signing key and replaces the current one",
+		Short: "Generates new signing keys and replaces the current ones",
 		RunE: func(cmd *cobra.Command, args []string) error {
 			// The session key is always a symmetric HS256 key, so the algorithm flags don't apply to it
 			if flags.SessionKey && (cmd.Flags().Changed("alg") || cmd.Flags().Changed("crv")) {
@@ -60,7 +61,7 @@ func init() {
 		},
 	}
 
-	keyRotateCmd.Flags().StringVarP(&flags.Alg, "alg", "a", "RS256", "Key algorithm. Supported values: RS256, RS384, RS512, ES256, ES384, ES512, EdDSA")
+	keyRotateCmd.Flags().StringVarP(&flags.Alg, "alg", "a", "RS256", "Algorithm of the default key, which signs for clients that ask for no algorithm. Supported values: RS256, RS384, RS512, PS256, ES256, ES384, ES512, EdDSA, ML-DSA-65, ML-DSA-87")
 	keyRotateCmd.Flags().StringVarP(&flags.Crv, "crv", "c", "", "Curve name when using EdDSA keys. Supported values: Ed25519")
 	keyRotateCmd.Flags().BoolVar(&flags.SessionKey, "session-key", false, "Rotate the key that signs the known-browser cookie instead of the token signing key")
 	keyRotateCmd.Flags().BoolVarP(&flags.Yes, "yes", "y", false, "Do not prompt for confirmation")
@@ -78,8 +79,8 @@ func prepareKeyRotate(flags *keyRotateFlags) error {
 
 	// Validate the flags
 	switch strings.ToUpper(flags.Alg) {
-	case jwa.RS256().String(), jwa.RS384().String(), jwa.RS512().String(),
-		jwa.ES256().String(), jwa.ES384().String(), jwa.ES512().String():
+	case jwa.RS256().String(), jwa.RS384().String(), jwa.RS512().String(), jwa.PS256().String(),
+		jwa.ES256().String(), jwa.ES384().String(), jwa.ES512().String(), jwa.MLDSA65().String(), jwa.MLDSA87().String():
 		// All good, but uppercase it for consistency
 		flags.Alg = strings.ToUpper(flags.Alg)
 	case strings.ToUpper(jwa.EdDSA().String()):
@@ -96,10 +97,10 @@ func prepareKeyRotate(flags *keyRotateFlags) error {
 	case "":
 		return errors.New("key algorithm is required")
 	default:
-		return errors.New("unsupported key algorithm; supported values: RS256, RS384, RS512, ES256, ES384, ES512, EdDSA")
+		return errors.New("unsupported key algorithm; supported values: RS256, RS384, RS512, PS256, ES256, ES384, ES512, EdDSA, ML-DSA-65, ML-DSA-87")
 	}
 
-	return confirmRotation(flags.Yes, "WARNING: Rotating the private key will invalidate all existing tokens. Both pocket-id and all client applications will likely need to be restarted.", "Confirm")
+	return confirmRotation(flags.Yes, "WARNING: Rotating replaces every signing key. Tokens signed with the replaced keys stay valid until the next rotation, so rotate twice to invalidate them right away, for example after a key leaked. Changing the algorithm removes the replaced default key from the JWKS, so apps that verify tokens themselves reject tokens signed before the rotation.", "Confirm")
 }
 
 // confirmRotation prints the warning and asks for confirmation, unless yes is set, and exits when it is declined
@@ -120,33 +121,20 @@ func confirmRotation(yes bool, warning string, prompt string) error {
 	return nil
 }
 
-// keyRotate replaces the signing key, or the session key, with a new one generated from the flags prepareKeyRotate validated
+// keyRotate replaces the signing keys, or the session key, with new ones generated from the flags prepareKeyRotate validated
 func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
 	// The session key is a separate key, generated with a fixed algorithm, so it's rotated on its own
 	if flags.SessionKey {
 		return sessionKeyRotate(ctx, db, instanceID, envConfig)
 	}
 
-	// Get the key provider
-	keyProvider, err := jwkutils.GetKeyProvider(db, envConfig, instanceID)
+	err := signingkey.Rotate(ctx, db, envConfig, instanceID, flags.Alg, flags.Crv)
 	if err != nil {
-		return fmt.Errorf("failed to get key provider: %w", err)
+		return err
 	}
 
-	// Generate a new key
-	key, err := jwkutils.GenerateKey(flags.Alg, flags.Crv)
-	if err != nil {
-		return fmt.Errorf("failed to generate key: %w", err)
-	}
-
-	// Save the key
-	err = keyProvider.ReplaceKey(ctx, key)
-	if err != nil {
-		return fmt.Errorf("failed to store new key: %w", err)
-	}
-
-	fmt.Println("Key rotated successfully")
-	fmt.Println("Start Pocket ID again to load the new key.")
+	fmt.Println("Keys rotated successfully")
+	fmt.Println("Start Pocket ID again to load the new keys.")
 
 	return nil
 }

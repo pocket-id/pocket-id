@@ -68,8 +68,9 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		ClientSecretsHasher:                     clientSecretHasher{},
 	}
 
+	// Fosite signs each token with the first key for the algorithm its header asks for, and with the default key when it asks for none
 	keyGetter := func(context.Context) (interface{}, error) {
-		return SigningKeyFromSigner(signer)
+		return signer.SigningKeys(), nil
 	}
 	sig := &jwt.DefaultSigner{GetPrivateKey: keyGetter}
 	deviceStrategy := &deviceStrategy{DefaultDeviceStrategy: compose.NewDeviceStrategy(fositeConfig)}

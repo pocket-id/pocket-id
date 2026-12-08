@@ -118,15 +118,10 @@ func (s *endSessionService) revokeClientGrant(ctx context.Context, req endSessio
 }
 
 func (s *endSessionService) verifyIDTokenHint(tokenString string) (jwt.Token, error) {
-	alg, err := s.signer.GetKeyAlg()
-	if err != nil {
-		return nil, err
-	}
-
 	token, err := jwt.ParseString(
 		tokenString,
 		jwt.WithValidate(true),
-		jwt.WithKey(alg, s.signer.GetPrivateKey()),
+		jwt.WithKeySet(s.signer.VerificationKeys()),
 		jwt.WithAcceptableSkew(time.Minute),
 		jwt.WithResetValidators(true),
 		jwt.WithIssuer(s.baseURL),

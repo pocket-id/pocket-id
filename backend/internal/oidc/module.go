@@ -11,8 +11,10 @@ import (
 	"github.com/go-fuego/fuego"
 	"github.com/go-fuego/fuego/option"
 	"github.com/go-fuego/fuego/param"
+	jose "github.com/go-jose/go-jose/v4"
 	francishost "github.com/italypaleale/francis/host"
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"gorm.io/gorm"
@@ -35,9 +37,9 @@ type Config struct {
 }
 
 type TokenSigner interface {
-	GetPrivateKey() any
 	GetKeyAlg() (jwa.KeyAlgorithm, error)
-	GetKeyID() (string, bool)
+	SigningKeys() *jose.JSONWebKeySet
+	VerificationKeys() jwk.Set
 }
 
 // Signer is the instance key, which signs tokens and is published for the discovery endpoints
