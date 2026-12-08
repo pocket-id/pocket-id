@@ -142,9 +142,7 @@ func EnsureAlgInKey(key jwk.Key, alg string, crv string) {
 func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 	var rawKey any
 	switch alg {
-	case jwa.RS256().String(), jwa.PS256().String():
-		rawKey, err = rsa.GenerateKey(rand.Reader, 2048)
-	case jwa.RS384().String():
+	case jwa.RS256().String(), jwa.PS256().String(), jwa.RS384().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 3072)
 	case jwa.RS512().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 4096)
