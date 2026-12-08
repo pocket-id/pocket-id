@@ -10,9 +10,9 @@ import (
 	"github.com/pocket-id/fosite"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
 // KeyPublisher publishes the public half of the signing keys, so clients can verify the tokens Pocket ID signs
@@ -28,16 +28,17 @@ type discoveryHandler struct {
 }
 
 func (h *discoveryHandler) jwksHandler(c *gin.Context) error {
-	// Publish the keys of the algorithms clients chose, read on every request so a changed client works on every replica right away
+	// Publish the keys of the algorithms clients and APIs chose, read on every request so a changed client or API works on every replica right away
+	// Only Pocket ID verifies the tokens of its own API, so its algorithm needs no published key
 	var algs []string
 	err := h.db.WithContext(c.Request.Context()).
-		Model(&model.Client{}).
-		Where("id_token_signed_response_alg IS NOT NULL").
-		Distinct().
-		Pluck("id_token_signed_response_alg", &algs).
+		Raw(`SELECT id_token_signed_response_alg FROM clients WHERE id_token_signed_response_alg IS NOT NULL
+			UNION SELECT access_token_signing_alg FROM apis WHERE access_token_signing_alg IS NOT NULL AND audience <> ?`,
+			authz.ResourceURI(common.EnvConfig.AppURL)).
+		Scan(&algs).
 		Error
 	if err != nil {
-		return fmt.Errorf("failed to load the clients' signing algorithms: %w", err)
+		return fmt.Errorf("failed to load the signing algorithms of clients and APIs: %w", err)
 	}
 
 	jwks, err := h.keys.PublicJWKS(algs)

@@ -288,6 +288,7 @@
 		],
 		"apis": [
 			{
+				"access_token_signing_alg": "ML-DSA-65",
 				"allow_cimd_clients": false,
 				"audience": "http://localhost:1411/api",
 				"created_at": "2026-11-14T12:09:15Z",
@@ -296,6 +297,7 @@
 				"updated_at": null
 			},
 			{
+				"access_token_signing_alg": null,
 				"allow_cimd_clients": false,
 				"audience": "https://api.orders.test",
 				"created_at": "2026-11-14T12:09:15Z",
@@ -360,13 +362,13 @@
 		],
 		"oauth2_sessions": [
 			{
-				"access_token_signature": "",
+				"access_token_key": "",
 				"active": true,
 				"client_id": "3654a746-35d4-4321-ac61-0bdcff2b4055",
 				"created_at": "2026-11-14T12:09:15Z",
 				"expires_at": "2099-01-01T00:00:00Z",
 				"id": "551ab785-c830-47d3-8a07-60c9f3bb4859",
-				"key": "cross-database-test-session",
+				"key": "3bd245dd742076df72b15711a311e483ea1bbb565252ca5fc1e78c61fb8c1e06",
 				"kind": "access_token",
 				"request_data": "eyJjbGllbnRfaWQiOiIzNjU0YTc0Ni0zNWQ0LTQzMjEtYWM2MS0wYmRjZmYyYjQwNTUiLCJzZXNzaW9uIjp7InN1YmplY3QiOiJmNGI4OWRjMi02MmZiLTQ2YmYtOWY1Zi1jMzRmNGVhZmU5M2UiLCJpZF90b2tlbl9jbGFpbXMiOnsianRpIjoiY3Jvc3MtZGF0YWJhc2UtdGVzdC1pZC10b2tlbi1qdGkifX19",
 				"request_id": "cross-database-test-request",

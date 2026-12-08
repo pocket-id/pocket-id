@@ -17,6 +17,8 @@ type API struct {
 	Audience         string `sortable:"case-insensitive"`
 	UpdatedAt        *datatype.DateTime
 	AllowCIMDClients bool `gorm:"column:allow_cimd_clients"`
+	// AccessTokenSigningAlg signs the access tokens issued for the API, where nil follows the default key
+	AccessTokenSigningAlg *string
 
 	Permissions []Permission `gorm:"foreignKey:APIID;references:ID;constraint:OnDelete:CASCADE"`
 }

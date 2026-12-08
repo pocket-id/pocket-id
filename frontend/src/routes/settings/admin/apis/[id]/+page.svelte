@@ -1,7 +1,9 @@
 <script lang="ts">
 	import CopyRows from '#lib/components/copy-rows.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
+	import OptionSelect from '#lib/components/form/option-select.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
+	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { Button } from '@pocket-id/ui/button';
@@ -19,6 +21,7 @@
 	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import { scopeLabel } from '#lib/utils/api-key-scopes.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
+	import { signingAlgorithmOptions } from '#lib/utils/signing-algorithm-util.ts';
 	import { trackFormChanges, trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
@@ -59,14 +62,18 @@
 	const isEmptyPermission = (p: ApiPermissionInput) =>
 		!p.key.trim() && !p.name.trim() && !p.description.trim();
 
-	const formStore = createForm(z.object({ name: z.string().min(1).max(50) }), { name: api.name });
+	const formStore = createForm(
+		z.object({ name: z.string().min(1).max(50), accessTokenSigningAlg: z.string() }),
+		{ name: api.name, accessTokenSigningAlg: api.accessTokenSigningAlg }
+	);
 	const { inputs } = formStore;
 	trackFormChanges(
 		() => formStore,
-		async ({ name }) => {
-			api = { ...api, ...(await apisService.update(api.id, { name })) };
+		async (update) => {
+			api = { ...api, ...(await apisService.update(api.id, update)) };
 		}
 	);
+	const signingAlgorithms = signingAlgorithmOptions(data.defaultSigningAlgorithm);
 
 	trackUnsavedValue(
 		() => permissions.filter((p) => !isEmptyPermission(p)),
@@ -164,7 +171,7 @@
 			</div>
 		</div>
 
-		<Tabs.Content value="general">
+		<Tabs.Content value="general" class="flex flex-col gap-4">
 			<SettingsCard title={m.name_and_identifiers()}>
 				<div class="flex flex-col gap-6 py-4">
 					<FormInput
@@ -188,6 +195,29 @@
 						</p>
 					</div>
 				</div>
+			</SettingsCard>
+			<SettingsCard title={m.tokens()}>
+				<SettingRow
+					title={m.signing_algorithm()}
+					description={builtIn
+						? m.built_in_api_signing_algorithm_description()
+						: m.api_signing_algorithm_description({ name: api.name })}
+					consequence={!builtIn && $inputs.accessTokenSigningAlg.value.startsWith('ML-DSA')
+						? m.api_signing_algorithm_ml_dsa_consequence()
+						: undefined}
+					changed={!builtIn && !!$inputs.accessTokenSigningAlg.value}
+					onReset={() => ($inputs.accessTokenSigningAlg.value = '')}
+				>
+					{#snippet control(props)}
+						<OptionSelect
+							{...props}
+							disabled={builtIn}
+							options={signingAlgorithms}
+							value={$inputs.accessTokenSigningAlg.value}
+							onValueChange={(alg) => ($inputs.accessTokenSigningAlg.value = alg)}
+						/>
+					{/snippet}
+				</SettingRow>
 			</SettingsCard>
 		</Tabs.Content>
 

@@ -52,7 +52,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 			require.NoError(t, err)
 			require.NoError(t, store.CreateRefreshTokenSession(t.Context(), signature, "original-access", request))
 			require.NoError(t, store.CreateAccessTokenSession(t.Context(), "original-access", request))
-			require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, signature).
+			require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(signature)).
 				Update("created_at", datatype.DateTime(time.Now().UTC().Add(-24*time.Hour))).Error)
 
 			// Exercise the real token endpoint, including authentication, user checks, rotation, and transactions
@@ -94,7 +94,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 				second = body(refresh(clientID, token), http.StatusOK)
 			}
 
-			rotated, err := store.getSession(t.Context(), sessionKindRefreshToken, signature)
+			rotated, err := store.getSession(t.Context(), sessionKindRefreshToken, sessionKey(signature))
 			require.NoError(t, err)
 			require.False(t, rotated.Active)
 			require.NotNil(t, rotated.RotatedAt)
@@ -104,7 +104,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 			switch scenario {
 			case "retry", "concurrent":
 				require.NotEqual(t, first["refresh_token"], second["refresh_token"])
-				afterRetry, err := store.getSession(t.Context(), sessionKindRefreshToken, signature)
+				afterRetry, err := store.getSession(t.Context(), sessionKindRefreshToken, sessionKey(signature))
 				require.NoError(t, err)
 				require.Equal(t, rotated.RotatedAt, afterRetry.RotatedAt)
 				for _, issued := range []map[string]any{first, second} {
@@ -114,7 +114,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 				}
 			case "reuse after grace":
 				second = body(refresh(clientID, token), http.StatusOK)
-				require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, signature).
+				require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(signature)).
 					Update("rotated_at", datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod-time.Second))).Error)
 				require.ErrorIs(t, store.RotateRefreshToken(t.Context(), requestID, signature), fosite.ErrInactiveToken)
 				require.Equal(t, "invalid_grant", body(refresh(clientID, token), http.StatusBadRequest)["error"])
@@ -127,7 +127,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 				request.GetSession().SetExpiresAt(fosite.RefreshToken, time.Now().UTC().Add(-time.Hour))
 				data, err := store.encodeRequester(request)
 				require.NoError(t, err)
-				require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, signature).Update("request_data", data).Error)
+				require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(signature)).Update("request_data", data).Error)
 				require.Equal(t, "invalid_grant", body(refresh(clientID, token), http.StatusBadRequest)["error"])
 				body(refresh(clientID, first["refresh_token"].(string)), http.StatusOK)
 			case "wrong client":

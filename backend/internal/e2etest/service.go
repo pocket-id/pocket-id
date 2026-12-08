@@ -330,14 +330,13 @@ func (s *Service) SeedDatabase(baseURL string) error {
 			Base: model.Base{
 				ID: "551ab785-c830-47d3-8a07-60c9f3bb4859",
 			},
-			Kind:                 "access_token",
-			Key:                  "cross-database-test-session",
-			RequestID:            "cross-database-test-request",
-			ClientID:             clients[0].ID,
-			AccessTokenSignature: "",
-			Active:               true,
-			RequestData:          `{"client_id":"3654a746-35d4-4321-ac61-0bdcff2b4055","session":{"subject":"f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e","id_token_claims":{"jti":"cross-database-test-id-token-jti"}}}`,
-			ExpiresAt:            &farFuture,
+			Kind:        "access_token",
+			Key:         utils.CreateSha256Hash("cross-database-test-session"),
+			RequestID:   "cross-database-test-request",
+			ClientID:    clients[0].ID,
+			Active:      true,
+			RequestData: `{"client_id":"3654a746-35d4-4321-ac61-0bdcff2b4055","session":{"subject":"f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e","id_token_claims":{"jti":"cross-database-test-id-token-jti"}}}`,
+			ExpiresAt:   &farFuture,
 		}
 		if err := tx.Create(&oauth2Session).Error; err != nil {
 			return err
@@ -982,7 +981,7 @@ func (s *Service) SignAccessToken(ctx context.Context, userID, clientID string, 
 	keyGetter := func(context.Context) (interface{}, error) {
 		return s.signingKey.SigningKeys(), nil
 	}
-	strategy := oidc.NewAccessTokenStrategy(compose.NewOAuth2RFC9068JWTStrategy(keyGetter, fositeConfig), common.EnvConfig.AppURL)
+	strategy := oidc.NewAccessTokenStrategy(compose.NewOAuth2RFC9068JWTStrategy(keyGetter, fositeConfig), common.EnvConfig.AppURL, s.db)
 
 	expiresAt := time.Now().UTC().Add(accessTokenDuration)
 	if expired {

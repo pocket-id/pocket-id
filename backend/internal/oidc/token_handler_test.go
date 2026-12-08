@@ -477,7 +477,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		strategy := compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret})
 		existingSignature := strategy.RefreshTokenSignature(t.Context(), token)
 		var existingBeforeUpdate OAuth2Session
-		require.NoError(t, db.First(&existingBeforeUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, existingSignature).Error)
+		require.NoError(t, db.First(&existingBeforeUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(existingSignature)).Error)
 		require.NotNil(t, existingBeforeUpdate.ExpiresAt)
 
 		require.NoError(t, db.Model(&model.Client{}).Where("id = ?", clientID).Updates(map[string]any{
@@ -485,7 +485,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 			"refresh_token_duration_minutes": int64(refreshDuration / time.Minute),
 		}).Error)
 		var existingAfterUpdate OAuth2Session
-		require.NoError(t, db.First(&existingAfterUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, existingSignature).Error)
+		require.NoError(t, db.First(&existingAfterUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(existingSignature)).Error)
 		require.Equal(t, existingBeforeUpdate.ExpiresAt, existingAfterUpdate.ExpiresAt)
 
 		rotationStartedAt := time.Now().UTC()
@@ -498,7 +498,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 
 		rotatedSignature := strategy.RefreshTokenSignature(t.Context(), body["refresh_token"].(string))
 		var stored OAuth2Session
-		require.NoError(t, db.First(&stored, "kind = ? AND key = ?", sessionKindRefreshToken, rotatedSignature).Error)
+		require.NoError(t, db.First(&stored, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(rotatedSignature)).Error)
 		require.NotNil(t, stored.ExpiresAt)
 		require.WithinDuration(t, rotationStartedAt.Add(refreshDuration), time.Time(*stored.ExpiresAt), 2*time.Second)
 	})

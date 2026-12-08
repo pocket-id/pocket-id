@@ -2,17 +2,20 @@ package oidc
 
 import (
 	"context"
+	"fmt"
 	"slices"
 
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
+	"gorm.io/gorm"
 )
 
-// NewAccessTokenStrategy applies Pocket ID's identity-audience policy to the provided access token strategy
-func NewAccessTokenStrategy(accessTokenStrategy fositeoauth2.AccessTokenStrategy, issuer string) fositeoauth2.AccessTokenStrategy {
+// NewAccessTokenStrategy applies Pocket ID's identity-audience policy and the signing algorithm of the APIs a token is for to the provided access token strategy
+func NewAccessTokenStrategy(accessTokenStrategy fositeoauth2.AccessTokenStrategy, issuer string, db *gorm.DB) fositeoauth2.AccessTokenStrategy {
 	return identityAudienceAccessTokenStrategy{
 		AccessTokenStrategy: accessTokenStrategy,
 		issuer:              issuer,
+		db:                  db,
 	}
 }
 
@@ -57,11 +60,54 @@ func (r identityAudienceRequester) GetGrantedAudience() fosite.Arguments {
 }
 
 // identityAudienceAccessTokenStrategy wraps the access token strategy so an access token granted an identity scope also lists the issuer in its audience, keeping the self-contained JWT consistent with what is persisted for introspection and userinfo
+// It also signs each token with the algorithm of the APIs it is for
 type identityAudienceAccessTokenStrategy struct {
 	fositeoauth2.AccessTokenStrategy
 	issuer string
+	db     *gorm.DB
 }
 
 func (s identityAudienceAccessTokenStrategy) GenerateAccessToken(ctx context.Context, requester fosite.Requester) (string, string, error) {
-	return s.AccessTokenStrategy.GenerateAccessToken(ctx, withIdentityAudience(requester, s.issuer))
+	requester = withIdentityAudience(requester, s.issuer)
+
+	// The session keeps the header across refreshes, so the algorithm is decided anew for every token
+	if session, ok := requester.GetSession().(fositeoauth2.JWTSessionContainer); ok {
+		alg, err := s.signingAlg(ctx, requester.GetGrantedAudience())
+		if err != nil {
+			return "", "", err
+		}
+		header := session.GetJWTHeader()
+		if alg != "" {
+			header.Add("alg", alg)
+		} else {
+			delete(header.Extra, "alg")
+		}
+	}
+	return s.AccessTokenStrategy.GenerateAccessToken(ctx, requester)
+}
+
+// signingAlg returns the algorithm every API in the audience asks for, or an empty one when the default key must sign
+// The issuer is skipped because Pocket ID verifies the tokens it receives itself
+// Any other audience that isn't an API, or APIs that disagree, fall back to the default key, which every verifier knows from the JWKS
+func (s identityAudienceAccessTokenStrategy) signingAlg(ctx context.Context, audience fosite.Arguments) (string, error) {
+	audience = slices.DeleteFunc(slices.Clone(audience), func(aud string) bool { return aud == s.issuer })
+	slices.Sort(audience)
+	audience = slices.Compact(audience)
+	if len(audience) == 0 {
+		return "", nil
+	}
+
+	var algs []string
+	err := s.db.WithContext(ctx).
+		Table("apis").
+		Where("audience IN ?", []string(audience)).
+		Pluck("COALESCE(access_token_signing_alg, '')", &algs).
+		Error
+	if err != nil {
+		return "", fmt.Errorf("failed to load the signing algorithm of the token's APIs: %w", err)
+	}
+	if len(algs) != len(audience) || slices.ContainsFunc(algs, func(alg string) bool { return alg != algs[0] }) {
+		return "", nil
+	}
+	return algs[0], nil
 }

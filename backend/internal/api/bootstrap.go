@@ -13,6 +13,9 @@ import (
 
 const builtInAPIName = "Pocket ID"
 
+// builtInAPIAccessTokenSigningAlg is quantum-safe without breaking any verifier, because only Pocket ID verifies the tokens of its own API
+const builtInAPIAccessTokenSigningAlg = "ML-DSA-65"
+
 // Bootstrap inserts the built-in API that represents Pocket ID itself, or refreshes it when it already exists, so its resource follows APP_URL and it has a permission for every scope in the catalog
 // It must run after the database migrations, since it writes into the tables they create
 func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
@@ -31,14 +34,15 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 
 		// Upsert on the fixed ID so concurrent instances booting at the same time converge on a single row, leaving the CIMD opt-in to the admin
 		api := API{
-			Base:     model.Base{ID: BuiltInAPIID},
-			Name:     builtInAPIName,
-			Audience: audience,
+			Base:                  model.Base{ID: BuiltInAPIID},
+			Name:                  builtInAPIName,
+			Audience:              audience,
+			AccessTokenSigningAlg: new(builtInAPIAccessTokenSigningAlg),
 		}
 		err = tx.
 			Clauses(clause.OnConflict{
 				Columns:   []clause.Column{{Name: "id"}},
-				DoUpdates: clause.AssignmentColumns([]string{"name", "audience"}),
+				DoUpdates: clause.AssignmentColumns([]string{"name", "audience", "access_token_signing_alg"}),
 			}).
 			Create(&api).
 			Error

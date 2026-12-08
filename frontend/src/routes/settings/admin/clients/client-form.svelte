@@ -19,6 +19,7 @@
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
+	import { signingAlgorithmOptions } from '#lib/utils/signing-algorithm-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import { callbackUrlSchema, optionalUrl } from '#lib/utils/zod-util.ts';
@@ -165,28 +166,7 @@
 	]);
 	// The policy whose claims the client gets, which is the default one while none is selected
 	const appliedPolicy = $derived(selectedPolicy ?? defaultPolicy);
-	// The algorithms the API accepts for a client, where an empty one follows the default key
-	const signingAlgorithmOptions = [
-		{
-			value: '',
-			label: m.default_signing_algorithm({ alg: defaultSigningAlgorithm }),
-			description: m.signing_algorithm_default_description()
-		},
-		{ value: 'RS256', label: 'RS256', description: m.signing_algorithm_rs256_description() },
-		{ value: 'PS256', label: 'PS256', description: m.signing_algorithm_ps256_description() },
-		{ value: 'ES256', label: 'ES256', description: m.signing_algorithm_es256_description() },
-		{ value: 'ES384', label: 'ES384', description: m.signing_algorithm_es384_description() },
-		{
-			value: 'ML-DSA-65',
-			label: 'ML-DSA-65',
-			description: m.signing_algorithm_ml_dsa_65_description()
-		},
-		{
-			value: 'ML-DSA-87',
-			label: 'ML-DSA-87',
-			description: m.signing_algorithm_ml_dsa_87_description()
-		}
-	];
+	const signingAlgorithms = signingAlgorithmOptions(defaultSigningAlgorithm);
 	const pkceRecommended = $derived(
 		existingClient.pkceSupported && !$inputs.isPublic.value && !$inputs.pkceEnabled.value
 	);
@@ -523,7 +503,7 @@
 					{#snippet control(props)}
 						<OptionSelect
 							{...props}
-							options={signingAlgorithmOptions}
+							options={signingAlgorithms}
 							value={$inputs.idTokenSignedResponseAlg.value}
 							onValueChange={(alg) => ($inputs.idTokenSignedResponseAlg.value = alg)}
 						/>

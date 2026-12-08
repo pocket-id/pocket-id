@@ -276,7 +276,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	}
 	if tt.createPAR {
 		var parCount int64
-		require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ? AND active = ?", sessionKindPAR, storedURI, true).Count(&parCount).Error)
+		require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ? AND active = ?", sessionKindPAR, sessionKey(storedURI), true).Count(&parCount).Error)
 		if tt.wantCode {
 			require.Zero(t, parCount)
 		} else {

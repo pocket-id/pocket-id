@@ -238,12 +238,12 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-sig").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-sig")).Error)
 		require.False(t, refresh.Active, "refresh token must be revoked on logout")
 
 		var accessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-sig").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-sig")).
 			Count(&accessCount).Error)
 		require.Zero(t, accessCount, "access token must be deleted on logout")
 	})
@@ -264,22 +264,22 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var matchingRefresh OAuth2Session
-		require.NoError(t, service.db.First(&matchingRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-matching").Error)
+		require.NoError(t, service.db.First(&matchingRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-matching")).Error)
 		require.False(t, matchingRefresh.Active, "refresh token matching id_token_hint must be revoked on logout")
 
 		var otherRefresh OAuth2Session
-		require.NoError(t, service.db.First(&otherRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-other").Error)
+		require.NoError(t, service.db.First(&otherRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-other")).Error)
 		require.True(t, otherRefresh.Active, "unrelated refresh token for the same user/client must remain active")
 
 		var matchingAccessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-matching").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-matching")).
 			Count(&matchingAccessCount).Error)
 		require.Zero(t, matchingAccessCount, "access token matching id_token_hint must be deleted on logout")
 
 		var otherAccessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-other").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-other")).
 			Count(&otherAccessCount).Error)
 		require.Equal(t, int64(1), otherAccessCount, "unrelated access token for the same user/client must remain active")
 	})
@@ -300,12 +300,12 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-no-session").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-no-session")).Error)
 		require.False(t, refresh.Active, "refresh token must be revoked on logout")
 
 		var accessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-no-session").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-no-session")).
 			Count(&accessCount).Error)
 		require.Zero(t, accessCount, "access token must be deleted on logout")
 	})
@@ -332,7 +332,7 @@ func TestEndSessionService(t *testing.T) {
 		require.NoError(t, service.revokeClientGrant(t.Context(), req))
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-offline").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-offline")).Error)
 		require.True(t, refresh.Active)
 	})
 }

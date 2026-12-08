@@ -2,9 +2,11 @@ package oidc
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -122,14 +124,35 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.JSONEq(t, get(t, "/.well-known/openid-configuration").Body.String(), w.Body.String())
 }
 
-func TestJWKSPublishesTheAlgorithmsClientsUse(t *testing.T) {
+func TestJWKSPublishesTheAlgorithmsClientsAndAPIsUse(t *testing.T) {
 	gin.SetMode(gin.TestMode)
+	origAppURL := common.EnvConfig.AppURL
+	t.Cleanup(func() { common.EnvConfig.AppURL = origAppURL })
+	common.EnvConfig.AppURL = "https://test.example.com"
+
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&[]model.Client{
 		{Base: model.Base{ID: "default"}, Name: "Default"},
 		{Base: model.Base{ID: "pss-1"}, Name: "PSS 1", IDTokenSignedResponseAlg: new("PS256")},
 		{Base: model.Base{ID: "pss-2"}, Name: "PSS 2", IDTokenSignedResponseAlg: new("PS256")},
 	}).Error)
+	// Pocket ID verifies the tokens of its own API itself, so its algorithm stays unpublished
+	for i, api := range []struct {
+		audience string
+		alg      string
+	}{
+		{"https://test.example.com/api", "ML-DSA-65"},
+		{"https://api.example.com", "ES384"},
+		{"https://pss.example.com", "PS256"},
+	} {
+		require.NoError(t, db.Table("apis").Create(map[string]any{
+			"id":                       fmt.Sprintf("00000000-0000-0000-0000-00000000000%d", i),
+			"created_at":               time.Now(),
+			"name":                     api.audience,
+			"audience":                 api.audience,
+			"access_token_signing_alg": api.alg,
+		}).Error)
+	}
 
 	var algs []string
 	h := &discoveryHandler{db: db, keys: testKeyPublisher{jwksAlgs: &algs}}
@@ -139,5 +162,5 @@ func TestJWKSPublishesTheAlgorithmsClientsUse(t *testing.T) {
 	w := httptest.NewRecorder()
 	router.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/jwks.json", http.NoBody))
 	require.Equal(t, http.StatusOK, w.Code)
-	assert.Equal(t, []string{"PS256"}, algs)
+	assert.ElementsMatch(t, []string{"PS256", "ES384"}, algs)
 }

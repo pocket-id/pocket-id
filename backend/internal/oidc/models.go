@@ -14,15 +14,15 @@ import (
 type OAuth2Session struct {
 	model.Base
 
-	Kind                 string
-	Key                  string
-	RequestID            string
-	ClientID             string
-	AccessTokenSignature string
-	Active               bool
-	RequestData          string
-	ExpiresAt            *datatype.DateTime
-	RotatedAt            *datatype.DateTime
+	Kind           string
+	Key            string
+	RequestID      string
+	ClientID       string
+	AccessTokenKey string
+	Active         bool
+	RequestData    string
+	ExpiresAt      *datatype.DateTime
+	RotatedAt      *datatype.DateTime
 }
 
 func (OAuth2Session) TableName() string {

@@ -37,6 +37,7 @@ func TestBootstrapInsertsBuiltInAPI(t *testing.T) {
 
 		api := loadBuiltInAPI(t, db)
 		assert.Equal(t, "https://id.example.com/api", api.Audience)
+		assert.Equal(t, new("ML-DSA-65"), api.AccessTokenSigningAlg)
 
 		keys := make([]string, len(api.Permissions))
 		for i, permission := range api.Permissions {

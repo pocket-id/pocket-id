@@ -6,12 +6,13 @@ import (
 
 // apiResponseDto is the full representation of an API including its permissions
 type apiResponseDto struct {
-	ID               string                     `json:"id"`
-	Name             string                     `json:"name"`
-	Resource         string                     `json:"resource" copier:"Audience"`
-	CreatedAt        datatype.DateTime          `json:"createdAt"`
-	Permissions      []apiPermissionResponseDto `json:"permissions"`
-	AllowCIMDClients bool                       `json:"allowCimdClients"`
+	ID                    string                     `json:"id"`
+	Name                  string                     `json:"name"`
+	Resource              string                     `json:"resource" copier:"Audience"`
+	CreatedAt             datatype.DateTime          `json:"createdAt"`
+	Permissions           []apiPermissionResponseDto `json:"permissions"`
+	AllowCIMDClients      bool                       `json:"allowCimdClients"`
+	AccessTokenSigningAlg string                     `json:"accessTokenSigningAlg"`
 }
 
 type apiPermissionResponseDto struct {
@@ -33,7 +34,8 @@ type apiCreateDto struct {
 // apiUpdateDto is the payload for updating an API
 // The resource identifier is intentionally not updatable
 type apiUpdateDto struct {
-	Name string `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
+	Name                  string `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
+	AccessTokenSigningAlg string `json:"accessTokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
 }
 
 type apiPermissionInputDto struct {

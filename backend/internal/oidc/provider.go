@@ -81,8 +81,8 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		},
 	}
 
-	// Apply Pocket ID's identity-audience policy outside Fosite's reusable RFC 9068 token profile
-	accessTokenStrategy := NewAccessTokenStrategy(rfc9068AccessTokenStrategy, config.BaseURL)
+	// Apply Pocket ID's identity-audience policy and the APIs' signing algorithms outside Fosite's reusable RFC 9068 token profile
+	accessTokenStrategy := NewAccessTokenStrategy(rfc9068AccessTokenStrategy, config.BaseURL, store.db)
 	idTokenStrategy := &openid.DefaultStrategy{
 		Signer: sig,
 		Config: fositeConfig,

@@ -30,8 +30,8 @@ func TestDeviceCodeExchangeConsumesOpenIDConnectSession(t *testing.T) {
 
 	// The approved authorization keeps an OpenID Connect session that expires together with the device code
 	var deviceSession, openIDSession OAuth2Session
-	require.NoError(t, store.db.First(&deviceSession, "kind = ? AND key = ?", sessionKindDeviceCode, signature).Error)
-	require.NoError(t, store.db.First(&openIDSession, "kind = ? AND key = ?", sessionKindOpenID, signature).Error)
+	require.NoError(t, store.db.First(&deviceSession, "kind = ? AND key = ?", sessionKindDeviceCode, sessionKey(signature)).Error)
+	require.NoError(t, store.db.First(&openIDSession, "kind = ? AND key = ?", sessionKindOpenID, sessionKey(signature)).Error)
 	require.NotNil(t, deviceSession.ExpiresAt)
 	require.NotNil(t, openIDSession.ExpiresAt)
 	require.True(t, deviceSession.ExpiresAt.ToTime().Equal(openIDSession.ExpiresAt.ToTime()))
