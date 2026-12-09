@@ -126,3 +126,14 @@ func (tc *handler) signRefreshToken(c *gin.Context) error {
 	c.String(http.StatusOK, token)
 	return nil
 }
+
+// signSessionToken returns the token of the browser session the E2E tests share
+func (tc *handler) signSessionToken(c *gin.Context) error {
+	token, err := tc.service.SignSessionToken()
+	if err != nil {
+		return err
+	}
+
+	c.String(http.StatusOK, token)
+	return nil
+}

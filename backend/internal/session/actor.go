@@ -2,7 +2,6 @@ package session
 
 import (
 	"context"
-	"crypto/subtle"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -46,10 +45,9 @@ const sudoDuration = 2 * time.Hour
 const sudoIdleTimeout = 15 * time.Minute
 
 // Session is a browser in which a user is signed in to Pocket ID
+// Its token is a JWT that names the user and the session, see tokens, so revoking the session is what ends the token before it expires
 type Session struct {
-	ID string
-	// TokenHash is the SHA-256 hash of the secret part of the session token, which is never stored itself
-	TokenHash            string
+	ID                   string
 	AuthenticationMethod string
 	IPAddress            string
 	UserAgent            string
@@ -100,11 +98,6 @@ func (s Session) alarmAt() time.Time {
 
 type actorState struct {
 	Sessions map[string]Session
-}
-
-type validateRequest struct {
-	SessionID string
-	TokenHash string
 }
 
 type validateResponse struct {
@@ -222,11 +215,11 @@ func (a *sessionsActor) Invoke(ctx context.Context, method string, data actor.En
 func (a *sessionsActor) Peek(ctx context.Context, method string, data actor.Envelope) (any, error) {
 	switch method {
 	case methodValidate:
-		var req validateRequest
+		var req sessionRequest
 		if err := decode(data, method, &req); err != nil {
 			return nil, err
 		}
-		return a.validate(ctx, req)
+		return a.validate(ctx, req.SessionID)
 	case methodList:
 		return a.list(ctx)
 	default:
@@ -274,17 +267,15 @@ func (a *sessionsActor) create(ctx context.Context, session Session) error {
 	return a.save(ctx, state)
 }
 
-func (a *sessionsActor) validate(ctx context.Context, req validateRequest) (validateResponse, error) {
+// validate reports whether the session is still active, which the caller checks after verifying the session token's signature
+func (a *sessionsActor) validate(ctx context.Context, sessionID string) (validateResponse, error) {
 	state, err := a.client.GetState(ctx)
 	if err != nil {
 		return validateResponse{}, fmt.Errorf("error retrieving actor state: %w", err)
 	}
 
-	session, ok := state.Sessions[req.SessionID]
+	session, ok := state.Sessions[sessionID]
 	if !ok || !session.endsAt().After(time.Now()) {
-		return validateResponse{}, nil
-	}
-	if subtle.ConstantTimeCompare([]byte(session.TokenHash), []byte(req.TokenHash)) != 1 {
 		return validateResponse{}, nil
 	}
 

@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/italypaleale/francis/actor"
@@ -30,13 +29,14 @@ const idleTimeout = 20 * time.Minute
 
 type Service struct {
 	actorService *actor.Service
+	tokens       *tokens
 	ipLocator    iplocation.Resolver
 	auditLog     AuditLogger
 	endNotifier  EndNotifier
 }
 
-func newService(actorService *actor.Service, ipLocator iplocation.Resolver, auditLog AuditLogger, endNotifier EndNotifier) *Service {
-	return &Service{actorService: actorService, ipLocator: ipLocator, auditLog: auditLog, endNotifier: endNotifier}
+func newService(actorService *actor.Service, tokens *tokens, ipLocator iplocation.Resolver, auditLog AuditLogger, endNotifier EndNotifier) *Service {
+	return &Service{actorService: actorService, tokens: tokens, ipLocator: ipLocator, auditLog: auditLog, endNotifier: endNotifier}
 }
 
 // Create starts a session for the user and returns its token
@@ -45,10 +45,6 @@ func newService(actorService *actor.Service, ipLocator iplocation.Resolver, audi
 // It invokes an actor, so it must not be called while a database transaction is open, which would deadlock on SQLite
 func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember bool) (string, error) {
 	sessionID, err := utils.GenerateRandomAlphanumericString(16)
-	if err != nil {
-		return "", err
-	}
-	secret, err := utils.GenerateRandomAlphanumericString(32)
 	if err != nil {
 		return "", err
 	}
@@ -70,9 +66,8 @@ func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAd
 		sudoStartedAt = now
 	}
 
-	_, err = s.actorService.Invoke(ctx, ActorType, userID, MethodCreate, Session{
+	session := Session{
 		ID:                   sessionID,
-		TokenHash:            utils.CreateSha256Hash(secret),
 		AuthenticationMethod: authenticationMethod,
 		IPAddress:            ipAddress,
 		UserAgent:            utils.TruncateUserAgent(userAgent),
@@ -84,27 +79,32 @@ func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAd
 		IdleTimeout:          sessionIdleTimeout,
 		SudoStartedAt:        sudoStartedAt,
 		SudoUsedAt:           sudoStartedAt,
-	})
+	}
+
+	// The token is signed before the session is stored, so a failure leaves no session behind that nobody can use
+	token, err := s.tokens.issue(userID, session)
+	if err != nil {
+		return "", err
+	}
+
+	_, err = s.actorService.Invoke(ctx, ActorType, userID, MethodCreate, session)
 	if err != nil {
 		return "", fmt.Errorf("error creating session: %w", err)
 	}
 
-	// The token carries the user ID so it can be routed to the actor that holds the session
-	return userID + "." + sessionID + "." + secret, nil
+	return token, nil
 }
 
 // Validate returns the active session the token belongs to, and the ID of its user
-// It returns a not_signed_in error when the token is malformed, revoked or expired
+// It returns a not_signed_in error when the token is not valid or its session was revoked or ended
 func (s *Service) Validate(ctx context.Context, token string) (string, Session, error) {
-	userID, sessionID, secret, ok := parseToken(token)
-	if !ok {
+	// Only a token Pocket ID signed reaches the actor, so a forged one can't make it load the state of any user ID it names
+	userID, sessionID, err := s.tokens.parse(token)
+	if err != nil {
 		return "", Session{}, apperror.NotSignedIn()
 	}
 
-	envelope, err := s.actorService.Peek(ctx, ActorType, userID, methodValidate, validateRequest{
-		SessionID: sessionID,
-		TokenHash: utils.CreateSha256Hash(secret),
-	})
+	envelope, err := s.actorService.Peek(ctx, ActorType, userID, methodValidate, sessionRequest{SessionID: sessionID})
 	if err != nil {
 		return "", Session{}, fmt.Errorf("error validating session: %w", err)
 	}
@@ -336,12 +336,4 @@ func (s *Service) find(ctx context.Context, userID, sessionID string) (Session, 
 		}
 	}
 	return Session{}, nil
-}
-
-func parseToken(token string) (userID, sessionID, secret string, ok bool) {
-	parts := strings.Split(token, ".")
-	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
-		return "", "", "", false
-	}
-	return parts[0], parts[1], parts[2], true
 }

@@ -27,6 +27,7 @@ func newBrowserTokens(keys *internaltoken.Keys, appURL string) (*browserTokens, 
 	if err != nil {
 		return nil, fmt.Errorf("failed to create the known-browser key: %w", err)
 	}
+
 	return &browserTokens{key: key}, nil
 }
 
@@ -51,6 +52,7 @@ func (s *browserTokens) generate(userID string, lifetime time.Duration) (string,
 	if err != nil {
 		return "", fmt.Errorf("failed to sign known-browser token: %w", err)
 	}
+
 	return signed, nil
 }
 
@@ -77,5 +79,6 @@ func (s *service) rememberBrowser(userID, token string) (bool, string, error) {
 	if err != nil {
 		return known, token, err
 	}
+
 	return known, renewed, nil
 }

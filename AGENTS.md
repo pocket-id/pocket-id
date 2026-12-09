@@ -73,7 +73,6 @@ cd ../../.. && pnpm test                         # = playwright test in packages
   `go run -tags exclude_frontend ./cmd/openapi` prints the spec the docs site renders, and a new tag must be added to `tags` in `internal/openapi`.
   A route that requires an admin scope is registered on `r.Group("/admin")` so it lives below `/api/admin/`, which lets a proxy block the admin API with one rule; `authz.Router` panics on an admin route outside that prefix or any other route inside it.
 - Fosite comes from Pocket ID's **fork** `github.com/pocket-id/fosite`, not `github.com/ory/fosite`. It ports upstream fixes from `ory/hydra`.
-- **Token keys:** a JWT that only Pocket ID issues and verifies is signed through `internal/internaltoken`, with an HS256 key per purpose that is derived from the stored session key and never published, while a token verified outside Pocket ID is signed by `internal/signingkey`, whose public key is in the JWKS.
 
 ## Frontend (SvelteKit)
 

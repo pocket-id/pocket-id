@@ -78,7 +78,8 @@ func TestKnownBrowserKey(t *testing.T) {
 	t.Run("a token stays valid on another replica with the same stored secret", func(t *testing.T) {
 		encoded, err := newBrowserTokenService(t).generate("user", time.Hour)
 		require.NoError(t, err)
-		require.NoError(t, newBrowserTokenService(t).verify(encoded, "user"))
+		err = newBrowserTokenService(t).verify(encoded, "user")
+		require.NoError(t, err)
 	})
 
 	t.Run("a token is rejected once the secret changes", func(t *testing.T) {
@@ -86,7 +87,8 @@ func TestKnownBrowserKey(t *testing.T) {
 		require.NoError(t, err)
 
 		rotated := newBrowserTokenServiceWithSecret(t, "fedcba9876543210fedcba9876543210")
-		require.Error(t, rotated.verify(encoded, "user"))
+		err = rotated.verify(encoded, "user")
+		require.Error(t, err)
 	})
 
 	t.Run("a token for another purpose is rejected", func(t *testing.T) {
@@ -96,6 +98,7 @@ func TestKnownBrowserKey(t *testing.T) {
 		require.NoError(t, err)
 		encoded, err := other.Sign(token)
 		require.NoError(t, err)
-		require.Error(t, newBrowserTokenService(t).verify(encoded, "user"))
+		err = newBrowserTokenService(t).verify(encoded, "user")
+		require.Error(t, err)
 	})
 }

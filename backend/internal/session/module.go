@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 )
 
@@ -38,6 +39,10 @@ type Dependencies struct {
 	IPLocator   iplocation.Resolver
 	AuditLog    AuditLogger
 	EndNotifier EndNotifier
+	AppURL      string
+
+	// InternalTokenKeys signs the session tokens
+	InternalTokenKeys *internaltoken.Keys
 }
 
 type Module struct {
@@ -46,13 +51,22 @@ type Module struct {
 }
 
 func New(deps Dependencies) (*Module, error) {
-	err := deps.Actors.RegisterActor(ActorType, newActorFactory(deps.EndNotifier))
+	tokens, err := newTokens(deps.InternalTokenKeys, deps.AppURL)
+	if err != nil {
+		return nil, err
+	}
+
+	err = deps.Actors.RegisterActor(ActorType, newActorFactory(deps.EndNotifier))
 	if err != nil {
 		return nil, fmt.Errorf("error registering the %s actor: %w", ActorType, err)
 	}
 
-	service := newService(deps.Actors.Service(), deps.IPLocator, deps.AuditLog, deps.EndNotifier)
-	return &Module{service: service, handler: &handler{service: service}}, nil
+	service := newService(deps.Actors.Service(), tokens, deps.IPLocator, deps.AuditLog, deps.EndNotifier)
+	m := &Module{
+		service: service,
+		handler: &handler{service: service},
+	}
+	return m, nil
 }
 
 // RegisterRoutes mounts the endpoints to review, remember and revoke the caller's own sessions and those of any user

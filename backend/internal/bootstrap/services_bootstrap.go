@@ -150,10 +150,12 @@ func initServices(
 	}
 
 	svc.sessionModule, err = session.New(session.Dependencies{
-		Actors:      actors,
-		IPLocator:   svc.ipLocator,
-		AuditLog:    svc.auditLogsModule,
-		EndNotifier: backchannelLogoutService,
+		Actors:            actors,
+		IPLocator:         svc.ipLocator,
+		AuditLog:          svc.auditLogsModule,
+		EndNotifier:       backchannelLogoutService,
+		AppURL:            common.EnvConfig.AppURL,
+		InternalTokenKeys: svc.internalTokenKeys,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create session module: %w", err)

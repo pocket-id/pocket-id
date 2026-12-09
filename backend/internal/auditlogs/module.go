@@ -96,7 +96,12 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
 	service.stream = auditStream
-	return &Module{service: service, handler: newHandler(service)}, nil
+
+	m := &Module{
+		service: service,
+		handler: newHandler(service),
+	}
+	return m, nil
 }
 
 // RegisterRoutes mounts the audit-log queries for the caller's own events and for all events

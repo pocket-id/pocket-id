@@ -59,6 +59,7 @@ type Service struct {
 	actors            francishost.Host
 	signingKey        *signingkey.Key
 	internalTokenKeys *internaltoken.Keys
+	sessions          *session.Module
 	appConfigService  *appconfig.AppConfigService
 	ldapSyncer        LdapSyncer
 	fileStorage       storage.FileStorage
@@ -79,7 +80,6 @@ const (
 	e2eEmailVerificationUserEmail      = "craig.federighi@test.com"
 	e2eEmailVerificationToken          = "2FZFSoupBdHyqIL65bWTsgCgHIhxlXup"
 	e2eSessionID                       = "e2e-session-tim"
-	e2eSessionSecret                   = "Tq4mV8cY2nB6xR1wK9pL3sD7fG5hJ0zA"
 
 	// authenticationMethodPhishingResistant is how a passkey sign-in is recorded
 	authenticationMethodPhishingResistant = "phr"
@@ -606,20 +606,29 @@ func (s *Service) SeedDatabase(baseURL string) error {
 	return nil
 }
 
-// seedSession restores the browser session the E2E tests share, since a test that signs out revokes it for every later test
-func (s *Service) seedSession(ctx context.Context) error {
-	now := time.Now()
-	_, err := s.actors.Service().Invoke(ctx, session.ActorType, e2eRefreshTokenUserID, session.MethodCreate, session.Session{
+// e2eSession is the browser session the E2E tests share, as it is seeded at now
+func e2eSession(now time.Time) session.Session {
+	return session.Session{
 		ID:                   e2eSessionID,
-		TokenHash:            utils.CreateSha256Hash(e2eSessionSecret),
 		AuthenticationMethod: authenticationMethodPhishingResistant,
 		CreatedAt:            now,
 		LastActiveAt:         now,
 		ExpiresAt:            now.Add(24 * time.Hour),
 		SudoStartedAt:        now,
 		SudoUsedAt:           now,
-	})
+	}
+}
+
+// seedSession restores the browser session the E2E tests share, since a test that signs out revokes it for every later test
+func (s *Service) seedSession(ctx context.Context) error {
+	_, err := s.actors.Service().Invoke(ctx, session.ActorType, e2eRefreshTokenUserID, session.MethodCreate, e2eSession(time.Now()))
 	return err
+}
+
+// SignSessionToken issues a token for the shared browser session
+// Every reset restores the internal token secret and seeds the session with the same ID again, so the token stays valid across resets until it expires
+func (s *Service) SignSessionToken() (string, error) {
+	return s.sessions.IssueToken(e2eRefreshTokenUserID, e2eSession(time.Now()))
 }
 
 // seedEmailVerificationToken replaces the outstanding verification state so every E2E reset starts from the same valid token

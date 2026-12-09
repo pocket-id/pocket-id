@@ -12,13 +12,22 @@ import (
 	"github.com/italypaleale/francis/actor"
 	"github.com/italypaleale/francis/components/standalone"
 	"github.com/italypaleale/francis/host/local"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
+)
+
+//nolint:gosec // G101 false positive: a fixture for the tests, not a credential
+const (
+	testInternalTokenSecret = "0123456789abcdef0123456789abcdef"
+	testAppURL              = "https://id.example.com"
 )
 
 type fakeIPLocator struct{}
@@ -98,11 +107,28 @@ func newServiceWithNotifier(t *testing.T, notifier EndNotifier, hostOpts ...loca
 
 	var service *Service
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
-		module, err := New(Dependencies{Actors: h, IPLocator: fakeIPLocator{}, AuditLog: &fakeAuditLogger{}, EndNotifier: notifier})
+		module, err := New(Dependencies{
+			Actors:            h,
+			IPLocator:         fakeIPLocator{},
+			AuditLog:          &fakeAuditLogger{},
+			EndNotifier:       notifier,
+			AppURL:            testAppURL,
+			InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte(testInternalTokenSecret)),
+		})
 		require.NoError(t, err)
 		service = module.service
 	}, hostOpts...)
 	return service
+}
+
+// sessionIDOf returns the ID of the session the token belongs to, without verifying the token, so it also reads the token of a session that already expired
+func sessionIDOf(t *testing.T, token string) string {
+	t.Helper()
+	parsed, err := jwt.ParseInsecure([]byte(token))
+	require.NoError(t, err)
+	sessionID, err := jwt.Get[string](parsed, common.SessionIDClaim)
+	require.NoError(t, err)
+	return sessionID
 }
 
 func TestValidate(t *testing.T) {
@@ -121,11 +147,23 @@ func TestValidate(t *testing.T) {
 		require.Equal(t, "Zurich", session.City)
 	})
 
+	// A token Pocket ID signed for the session but naming another user finds no such session in that user's actor
+	_, session, err := service.Validate(t.Context(), token)
+	require.NoError(t, err)
+	otherUserToken, err := service.tokens.issue("user-2", session)
+	require.NoError(t, err)
+
+	otherInstance, err := newTokens(internaltoken.NewKeysFromSecret([]byte("fedcba9876543210fedcba9876543210")), testAppURL)
+	require.NoError(t, err)
+	otherInstanceToken, err := otherInstance.issue("user-1", session)
+	require.NoError(t, err)
+
 	for name, invalid := range map[string]string{
-		"rejects a token with a wrong secret":   token + "x",
-		"rejects a token of another user":       "user-2" + token[len("user-1"):],
-		"rejects a token of an expired session": expiredToken,
-		"rejects a malformed token":             "not-a-session-token",
+		"rejects a token with a wrong signature":     token[:len(token)-4] + "AAAA",
+		"rejects a token signed by another instance": otherInstanceToken,
+		"rejects a token of another user":            otherUserToken,
+		"rejects a token of an expired session":      expiredToken,
+		"rejects a malformed token":                  "not-a-session-token",
 	} {
 		t.Run(name, func(t *testing.T) {
 			_, _, err := service.Validate(t.Context(), invalid)
@@ -325,7 +363,7 @@ func TestSignOutEverywhere(t *testing.T) {
 
 	token, err := service.Create(t.Context(), "everywhere", "phr", "", "", time.Hour, true)
 	require.NoError(t, err)
-	_, sessionID, _, _ := parseToken(token)
+	sessionID := sessionIDOf(t, token)
 
 	require.NoError(t, service.SignOutEverywhere(t.Context(), "everywhere", auditlogs.Origin{}))
 	require.Equal(t, []string{"ended", "everywhere", sessionID}, ended.next(t))
@@ -338,7 +376,7 @@ func TestExpiry(t *testing.T) {
 
 		token, err := service.Create(t.Context(), "expiring", "phr", "", "", -time.Minute, true)
 		require.NoError(t, err)
-		_, sessionID, _, _ := parseToken(token)
+		sessionID := sessionIDOf(t, token)
 
 		require.Equal(t, []string{"expired", "expiring", sessionID}, ended.next(t))
 	})
@@ -349,7 +387,7 @@ func TestExpiry(t *testing.T) {
 
 		token, err := service.Create(t.Context(), "expiring", "phr", "", "", -time.Minute, true)
 		require.NoError(t, err)
-		_, sessionID, _, _ := parseToken(token)
+		sessionID := sessionIDOf(t, token)
 
 		require.Equal(t, []string{"expired", "expiring", sessionID}, recorder.next(t))
 		require.Equal(t, []string{"expired", "expiring", sessionID}, recorder.next(t))
@@ -376,7 +414,7 @@ func TestExpiry(t *testing.T) {
 
 		token, err := service.Create(t.Context(), "in-use", "phr", "", "", time.Hour, false)
 		require.NoError(t, err)
-		_, sessionID, _, _ := parseToken(token)
+		sessionID := sessionIDOf(t, token)
 
 		// The alarm fires early when the session was used or remembered after it was set
 		require.NoError(t, service.actorService.SetAlarm(t.Context(), ActorType, "in-use", sessionID, actor.AlarmProperties{DueTime: time.Now()}))
@@ -395,7 +433,7 @@ func TestExpiry(t *testing.T) {
 
 		token, err := service.Create(t.Context(), "revoked", "phr", "", "", time.Second, true)
 		require.NoError(t, err)
-		_, sessionID, _, _ := parseToken(token)
+		sessionID := sessionIDOf(t, token)
 		require.NoError(t, service.Revoke(t.Context(), "revoked", sessionID, auditlogs.Origin{}))
 		require.Equal(t, []string{"ended", "revoked", sessionID}, ended.next(t))
 

@@ -154,6 +154,10 @@ func TestKey(t *testing.T) {
 	require.Error(t, err)
 	_, err = keys.Key(PurposeKnownBrowser, "")
 	require.Error(t, err)
+
+	var missing *Keys
+	_, err = missing.Key(PurposeKnownBrowser, testAppURL)
+	require.Error(t, err)
 }
 
 func TestDeriveKey(t *testing.T) {
@@ -165,6 +169,7 @@ func TestDeriveKey(t *testing.T) {
 
 	t.Run("gives each purpose and secret its own key", func(t *testing.T) {
 		key := mustDerive(t, newTestKey(t))
+		assert.NotEqual(t, key, mustDerive(t, newTestKeyFor(t, []byte(testSecret), PurposeSession, testAppURL)))
 		assert.NotEqual(t, key, mustDerive(t, newTestKeyFor(t, []byte(testSecret), Purpose("other"), testAppURL)))
 		assert.NotEqual(t, key, mustDerive(t, newTestKeyFor(t, []byte(otherSecret), PurposeKnownBrowser, testAppURL)))
 	})
