@@ -17,6 +17,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
@@ -36,6 +37,9 @@ type Dependencies struct {
 	InstanceID  string
 	AppURL      string
 
+	// InternalTokenKeys signs the known-browser cookie
+	InternalTokenKeys *internaltoken.Keys
+
 	// RetentionDays is how long audit logs are kept before the cleanup job deletes them
 	RetentionDays int
 
@@ -44,9 +48,8 @@ type Dependencies struct {
 }
 
 type Module struct {
-	service       *service
-	handler       *handler
-	browserTokens *browserTokens
+	service *service
+	handler *handler
 }
 
 func New(ctx context.Context, deps Dependencies) (*Module, error) {
@@ -86,20 +89,19 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
 	}
 
-	browserTokens := &browserTokens{db: deps.DB, envConfig: deps.EnvConfig, appURL: deps.AppURL}
-	err = browserTokens.loadKey(ctx, deps.InstanceID)
+	browserTokens, err := newBrowserTokens(deps.InternalTokenKeys, deps.AppURL)
 	if err != nil {
 		return nil, err
 	}
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
 	service.stream = auditStream
-	return &Module{service: service, handler: newHandler(service), browserTokens: browserTokens}, nil
-}
 
-// ReloadBrowserKey replaces the known-browser key with the one stored for the instance, which the E2E reset needs after switching to a fixed instance ID
-func (m *Module) ReloadBrowserKey(ctx context.Context, instanceID string) error {
-	return m.browserTokens.loadKey(ctx, instanceID)
+	m := &Module{
+		service: service,
+		handler: newHandler(service),
+	}
+	return m, nil
 }
 
 // RegisterRoutes mounts the audit-log queries for the caller's own events and for all events
