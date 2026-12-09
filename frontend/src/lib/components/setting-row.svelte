@@ -6,7 +6,9 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 	import RotateCcwIcon from '~icons/solar/restart-bold';
+	import { cssMs } from '#lib/utils/style.ts';
 	import { tick, type Component, type Snippet } from 'svelte';
+	import { cubicOut } from 'svelte/easing';
 
 	type ControlProps = { id: string; 'aria-describedby': string | undefined };
 
@@ -20,7 +22,8 @@
 		changed = false,
 		envOverride = false,
 		onReset,
-		control
+		control,
+		nested
 	}: {
 		title: string;
 		description?: string | Snippet;
@@ -35,6 +38,8 @@
 		onReset?: () => void;
 		// Spread the props on the control so the title labels it; leave `id` off for action buttons, whose own text is their name
 		control: Snippet<[ControlProps]>;
+		// Settings that only apply while this one is on, shown inside the row so they read as part of it
+		nested?: Snippet;
 	} = $props();
 
 	const uid = $props.id();
@@ -51,6 +56,16 @@
 			.filter(Boolean)
 			.join(' ') || undefined
 	);
+
+	// Nested settings open their space first and fade in behind it, so the rows below glide instead of jumping
+	function reveal(node: HTMLElement) {
+		const height = node.offsetHeight;
+		return {
+			duration: cssMs('--dur-slow'),
+			easing: cubicOut,
+			css: (t: number) => `overflow: hidden; height: ${t * height}px; opacity: ${t * t}`
+		};
+	}
 
 	async function reset() {
 		onReset?.();
@@ -75,67 +90,80 @@
 			<Icon class="size-[18px]" />
 		</span>
 	{/if}
-	<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3 max-sm:items-start">
-		<div class="flex min-w-0 flex-1 flex-col gap-0.5">
-			<div class="flex items-center gap-1">
-				<label for={controlId} class="text-heading text-fg">
-					{title}
-					{#if changed}
-						<span class="bg-fg ms-1.5 inline-block size-1.5 rounded-full align-middle"></span>
-						<span id="{uid}-changed" class="sr-only">{m.changed_from_the_default()}</span>
+	<div class="flex min-w-0 flex-1 flex-col">
+		<div class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-3 max-sm:items-start">
+			<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+				<div class="flex items-center gap-1">
+					<label for={controlId} class="text-heading text-fg">
+						{title}
+						{#if changed}
+							<span class="bg-fg ms-1.5 inline-block size-1.5 rounded-full align-middle"></span>
+							<span id="{uid}-changed" class="sr-only">{m.changed_from_the_default()}</span>
+						{/if}
+					</label>
+					{#if envOverride}
+						<EnvOverrideLock />
 					{/if}
-				</label>
-				{#if envOverride}
-					<EnvOverrideLock />
+				</div>
+				{#if description}
+					<p id="{uid}-desc" class="text-caption text-fg-muted max-w-[68ch]">
+						{#if typeof description === 'string'}{description}{:else}{@render description()}{/if}
+					</p>
+				{/if}
+				{#if consequence}
+					<p
+						id="{uid}-consequence"
+						class="text-caption text-fg-muted mt-1 flex items-start gap-1.5"
+					>
+						<InfoIcon class="mt-[3px] size-3 shrink-0" />
+						{consequence}
+					</p>
+				{/if}
+				{#if disabledReason}
+					<span id="{uid}-reason" class="sr-only">{disabledReason}</span>
 				{/if}
 			</div>
-			{#if description}
-				<p id="{uid}-desc" class="text-caption text-fg-muted max-w-[68ch]">
-					{#if typeof description === 'string'}{description}{:else}{@render description()}{/if}
-				</p>
+			<!-- Outside the control's box, so a control that wraps under the text leaves the reset on the title line -->
+			{#if changed && onReset && !envOverride}
+				<Tooltip.Root>
+					<Tooltip.Trigger>
+						{#snippet child({ props })}
+							<Button
+								{...props}
+								variant="ghost"
+								size="icon-xs"
+								class={cn(!stacked && 'sm:-me-3')}
+								aria-label={m.reset_setting_to_default({ setting: title })}
+								onclick={reset}
+							>
+								<RotateCcwIcon />
+							</Button>
+						{/snippet}
+					</Tooltip.Trigger>
+					<Tooltip.Content>{m.reset_to_default()}</Tooltip.Content>
+				</Tooltip.Root>
 			{/if}
-			{#if consequence}
-				<p id="{uid}-consequence" class="text-caption text-fg-muted mt-1 flex items-start gap-1.5">
-					<InfoIcon class="mt-[3px] size-3 shrink-0" />
-					{consequence}
-				</p>
-			{/if}
-			{#if disabledReason}
-				<span id="{uid}-reason" class="sr-only">{disabledReason}</span>
-			{/if}
+			<fieldset class="contents" disabled={envOverride}>
+				<div
+					bind:this={controlContainer}
+					class={cn(
+						'flex items-center gap-2',
+						stacked
+							? 'basis-full'
+							: 'shrink-0 justify-end max-sm:not-has-[>[data-slot=switch]:only-child]:basis-full max-sm:not-has-[>[data-slot=switch]:only-child]:justify-start'
+					)}
+				>
+					{@render control({ id: controlId, 'aria-describedby': describedBy })}
+				</div>
+			</fieldset>
 		</div>
-		<!-- Outside the control's box, so a control that wraps under the text leaves the reset on the title line -->
-		{#if changed && onReset && !envOverride}
-			<Tooltip.Root>
-				<Tooltip.Trigger>
-					{#snippet child({ props })}
-						<Button
-							{...props}
-							variant="ghost"
-							size="icon-xs"
-							class={cn(!stacked && 'sm:-me-3')}
-							aria-label={m.reset_setting_to_default({ setting: title })}
-							onclick={reset}
-						>
-							<RotateCcwIcon />
-						</Button>
-					{/snippet}
-				</Tooltip.Trigger>
-				<Tooltip.Content>{m.reset_to_default()}</Tooltip.Content>
-			</Tooltip.Root>
-		{/if}
-		<fieldset class="contents" disabled={envOverride}>
-			<div
-				bind:this={controlContainer}
-				class={cn(
-					'flex items-center gap-2',
-					stacked
-						? 'basis-full'
-						: 'shrink-0 justify-end max-sm:not-has-[>[data-slot=switch]:only-child]:basis-full max-sm:not-has-[>[data-slot=switch]:only-child]:justify-start'
-				)}
-			>
-				{@render control({ id: controlId, 'aria-describedby': describedBy })}
+		<!-- The spacing above sits inside the animated element, so it opens and closes with the panel -->
+		{#if nested}
+			<div transition:reveal>
+				<div class="pt-3">
+					<div class="bg-surface-sunken rounded-lg px-4">{@render nested()}</div>
+				</div>
 			</div>
-		</fieldset>
+		{/if}
 	</div>
 </div>

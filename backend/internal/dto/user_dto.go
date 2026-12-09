@@ -67,7 +67,7 @@ func (u UserCreateDto) Validate() error {
 type UserPreferencesDto struct {
 	SignInNotifications string   `json:"signInNotifications" binding:"required,oneof=disabled always unrecognizedBrowser"`
 	APIKeyExpiryEmails  bool     `json:"apiKeyExpiryEmails"`
-	EmailLoginCodes     bool     `json:"emailLoginCodes"`
+	EmailLoginCodes     *bool    `json:"emailLoginCodes"`
 	PinnedApps          []string `json:"pinnedApps" binding:"required,max=100,dive,max=128"`
 }
 

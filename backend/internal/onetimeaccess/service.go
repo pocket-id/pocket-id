@@ -67,7 +67,7 @@ func (s *Service) RequestOneTimeAccessEmailAsAdmin(ctx context.Context, dbConfig
 }
 
 func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Context, dbConfig *appconfig.AppConfigModel, email, redirectPath string, origin auditlogs.Origin) (string, error) {
-	if !dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled.IsTrue() {
+	if dbConfig.EmailLoginCodes.String() == appconfig.EmailLoginCodesDisabled {
 		return "", apperror.OneTimeAccessDisabled()
 	}
 
@@ -92,20 +92,32 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 	// An unknown address gets nothing
 	var recipient struct {
 		ID              string
-		EmailLoginCodes bool
+		IsAdmin         bool
+		EmailLoginCodes *bool
 	}
-	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, user_preferences.email_login_codes").
+	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, users.is_admin, user_preferences.email_login_codes").
 		Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
 		Where("users.email = ?", email).
 		First(&recipient).Error
 	if err != nil {
 		return err
 	}
-	if recipient.EmailLoginCodes {
+
+	// An admin gets nothing while admins are left out, since no user setting could turn codes on for them
+	if recipient.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue() {
+		return nil
+	}
+
+	// A user who never chose gets what the admin made the default
+	allowed := dbConfig.EmailLoginCodes.String() != appconfig.EmailLoginCodesOptIn
+	if recipient.EmailLoginCodes != nil {
+		allowed = *recipient.EmailLoginCodes
+	}
+	if allowed {
 		return s.requestOneTimeAccessEmailInternal(ctx, recipient.ID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
 	}
 
-	// A user who turned off login codes gets no code, but learns that someone asked for one and how to turn them back on
+	// A user without login codes gets no code, but learns that someone asked for one and how to turn them on
 	user, err := s.userProvider.GetUser(ctx, recipient.ID)
 	if err != nil {
 		return err
@@ -125,7 +137,8 @@ func (s *Service) requestOneTimeAccessEmailInternal(ctx context.Context, userID,
 		return apperror.UserEmailNotSet()
 	}
 
-	forbidAdmin := false
+	// A code the user asks for must stop working if they become an admin while admins are left out
+	forbidAdmin := !byAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue()
 	if byAdmin {
 		forbidAdmin, err = adminCodeRestriction(user, origin)
 		if err != nil {

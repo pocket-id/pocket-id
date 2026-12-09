@@ -7,7 +7,8 @@ export type AppConfig = {
 	homePageUrl: string;
 	allowOwnAccountEdit: boolean;
 	allowUserSignups: 'disabled' | 'withToken' | 'open';
-	emailOneTimeAccessAsUnauthenticatedEnabled: boolean;
+	emailLoginCodes: 'disabled' | 'enabled' | 'optIn';
+	emailLoginCodesForAdmins: boolean;
 	deviceLoginEnabled: boolean;
 	emailVerification: 'disabled' | 'optional' | 'required';
 	ldapEnabled: boolean;

@@ -60,7 +60,8 @@ test.describe('Login code by email', () => {
 		const admin = await browser.newContext({ baseURL, storageState: authFile });
 		await setAppConfigValues(admin.request, {
 			...smtp.config,
-			emailOneTimeAccessAsUnauthenticatedEnabled: 'true'
+			emailLoginCodes: 'enabled',
+			emailLoginCodesForAdmins: 'true'
 		});
 		await admin.close();
 

@@ -18,6 +18,13 @@ const (
 	EmailVerificationRequired = "required"
 )
 
+// Whether users may request a login code by email, where optIn leaves it off until each user turns it on
+const (
+	EmailLoginCodesDisabled = "disabled"
+	EmailLoginCodesEnabled  = "enabled"
+	EmailLoginCodesOptIn    = "optIn"
+)
+
 const redactedValue = "XXXXXXXXXX"
 
 type AppConfigModel struct {
@@ -72,8 +79,9 @@ type AppConfigModel struct {
 	WebauthnAuthenticatorAttachment AppConfigValue `json:"webauthnAuthenticatorAttachment" env:"WEBAUTHN_AUTHENTICATOR_ATTACHMENT"`
 	WebauthnAttestation             AppConfigValue `json:"webauthnAttestation" env:"WEBAUTHN_ATTESTATION"`
 	// Other ways to sign in
-	EmailOneTimeAccessAsUnauthenticatedEnabled AppConfigValue `json:"emailOneTimeAccessAsUnauthenticatedEnabled" env:"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED" type:"bool" public:"true"`
-	DeviceLoginEnabled                         AppConfigValue `json:"deviceLoginEnabled" env:"DEVICE_LOGIN_ENABLED" type:"bool" public:"true"`
+	EmailLoginCodes          AppConfigValue `json:"emailLoginCodes" env:"EMAIL_LOGIN_CODES" public:"true"`
+	EmailLoginCodesForAdmins AppConfigValue `json:"emailLoginCodesForAdmins" env:"EMAIL_LOGIN_CODES_FOR_ADMINS" type:"bool" public:"true"`
+	DeviceLoginEnabled       AppConfigValue `json:"deviceLoginEnabled" env:"DEVICE_LOGIN_ENABLED" type:"bool" public:"true"`
 	// OIDC
 	CIMDURLAllowlist       AppConfigValue `json:"cimdUrlAllowlist" env:"CIMD_URL_ALLOWLIST"` // JSON-encoded array of strings
 	AutoCreateClientSecret AppConfigValue `json:"autoCreateClientSecret" env:"AUTO_CREATE_CLIENT_SECRET" type:"bool"`
@@ -182,8 +190,9 @@ func getDefaultConfig() *AppConfigModel {
 		WebauthnAuthenticatorAttachment: "any",
 		WebauthnAttestation:             "none",
 		// Other ways to sign in
-		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
-		DeviceLoginEnabled:                         "true",
+		EmailLoginCodes:          EmailLoginCodesDisabled,
+		EmailLoginCodesForAdmins: "false",
+		DeviceLoginEnabled:       "true",
 		// OIDC
 		CIMDURLAllowlist:       "[]",
 		AutoCreateClientSecret: "true",

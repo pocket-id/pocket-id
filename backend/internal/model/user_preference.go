@@ -15,6 +15,7 @@ type UserPreference struct {
 	UserID              string `gorm:"primaryKey"`
 	SignInNotifications string
 	APIKeyExpiryEmails  bool
-	EmailLoginCodes     bool
-	PinnedApps          datatype.StringList
+	// EmailLoginCodes is nil until the user chooses, which leaves it to the admin's default
+	EmailLoginCodes *bool
+	PinnedApps      datatype.StringList
 }

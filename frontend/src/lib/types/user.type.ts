@@ -22,7 +22,8 @@ export type User = {
 export type UserPreferences = {
 	signInNotifications: 'disabled' | 'always' | 'unrecognizedBrowser';
 	apiKeyExpiryEmails: boolean;
-	emailLoginCodes: boolean;
+	// null until the user chooses, which leaves it to the admin's default
+	emailLoginCodes: boolean | null;
 	pinnedApps: string[];
 };
 

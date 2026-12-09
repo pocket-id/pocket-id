@@ -3,6 +3,8 @@ package onetimeaccess
 import (
 	"context"
 	"errors"
+	"fmt"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
@@ -123,7 +125,7 @@ func TestRequestOneTimeAccessEmailDoesNotWaitForRegisteredUser(t *testing.T) {
 	testutils.CreateUser(t, db, &model.User{Username: "registered", Email: new("registered@example.com")})
 
 	dbConfig := appconfig.NewTestConfig(nil)
-	dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
+	dbConfig.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
 	done := make(chan error)
 	go func() {
 		_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, "registered@example.com", "", auditlogs.Origin{})
@@ -373,10 +375,10 @@ func TestRequestOneTimeAccessEmailTellsUserWhoTurnedOffEmailCodes(t *testing.T) 
 	testutils.CreateUser(t, db, &model.User{Username: "allowed", Email: new("allowed@example.com")})
 	passkeysOnly := model.User{Username: "passkeys-only", Email: new("passkeys-only@example.com")}
 	require.NoError(t, db.Create(&passkeysOnly).Error)
-	require.NoError(t, db.Create(&model.UserPreference{UserID: passkeysOnly.ID, SignInNotifications: model.SignInNotificationsUnrecognizedBrowser, APIKeyExpiryEmails: true}).Error)
+	require.NoError(t, db.Create(&model.UserPreference{UserID: passkeysOnly.ID, SignInNotifications: model.SignInNotificationsUnrecognizedBrowser, APIKeyExpiryEmails: true, EmailLoginCodes: new(false)}).Error)
 
 	dbConfig := appconfig.NewTestConfig(nil)
-	dbConfig.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
+	dbConfig.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
 	for _, email := range []string{"allowed@example.com", "passkeys-only@example.com"} {
 		_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, email, "", auditlogs.Origin{})
 		require.NoError(t, err)
@@ -386,4 +388,38 @@ func TestRequestOneTimeAccessEmailTellsUserWhoTurnedOffEmailCodes(t *testing.T) 
 	// Only the user who still allows email login codes gets one, and the other learns that someone asked
 	require.Equal(t, []auditlogs.Event{auditlogs.EventLoginCodeCreated}, auditLog.events)
 	require.ElementsMatch(t, []string{"code to allowed@example.com", "codes off to passkeys-only@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
+}
+
+// A user who never chose follows the mode, while an admin gets nothing at all as long as admins are left out
+func TestRequestOneTimeAccessEmailFollowsTheMode(t *testing.T) {
+	for _, tt := range []struct {
+		mode      string
+		forAdmins bool
+		want      []string
+	}{
+		{appconfig.EmailLoginCodesEnabled, false, []string{"code to user@example.com", "code to opted-in@example.com"}},
+		{appconfig.EmailLoginCodesOptIn, false, []string{"codes off to user@example.com", "code to opted-in@example.com"}},
+		{appconfig.EmailLoginCodesOptIn, true, []string{"codes off to admin@example.com", "codes off to user@example.com", "code to opted-in@example.com"}},
+	} {
+		t.Run(fmt.Sprintf("%s for admins %t", tt.mode, tt.forAdmins), func(t *testing.T) {
+			db := testutils.NewDatabaseForTest(t)
+			svc, _, _ := newServiceForTest(t, db)
+			testutils.CreateUser(t, db, &model.User{Username: "admin", Email: new("admin@example.com"), IsAdmin: true})
+			testutils.CreateUser(t, db, &model.User{Username: "user", Email: new("user@example.com")})
+			optedIn := model.User{Username: "opted-in", Email: new("opted-in@example.com")}
+			testutils.CreateUser(t, db, &optedIn)
+			require.NoError(t, db.Model(&model.UserPreference{}).Where("user_id = ?", optedIn.ID).Update("email_login_codes", true).Error)
+
+			dbConfig := appconfig.NewTestConfig(nil)
+			dbConfig.EmailLoginCodes = appconfig.AppConfigValue(tt.mode)
+			dbConfig.EmailLoginCodesForAdmins = appconfig.AppConfigValue(strconv.FormatBool(tt.forAdmins))
+			for _, email := range []string{"admin@example.com", "user@example.com", "opted-in@example.com"} {
+				_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, email, "", auditlogs.Origin{})
+				require.NoError(t, err)
+			}
+			require.NoError(t, background.Wait(t.Context()))
+
+			require.ElementsMatch(t, tt.want, svc.emailSender.(*fakeEmailSender).sent)
+		})
+	}
 }

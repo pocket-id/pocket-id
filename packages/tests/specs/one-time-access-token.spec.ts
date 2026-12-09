@@ -126,7 +126,7 @@ async function setEmailLoginEnabled(browser: Browser) {
 				({ key, value }) => [key, value]
 			)
 		);
-		config.emailOneTimeAccessAsUnauthenticatedEnabled = 'true';
+		config.emailLoginCodes = 'enabled';
 		config.smtpEnabled = 'true';
 		config.smtpHost = 'smtp.example.com';
 		config.smtpFrom = 'id@example.com';

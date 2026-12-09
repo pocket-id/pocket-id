@@ -186,7 +186,7 @@
 	// The features that only work by email are turned off in the same save, since the server refuses them while emails are off
 	function onDisable() {
 		const verificationOn = appConfig.emailVerification !== 'disabled';
-		const loginCodesOn = appConfig.emailOneTimeAccessAsUnauthenticatedEnabled;
+		const loginCodesOn = appConfig.emailLoginCodes !== 'disabled';
 		openConfirmDialog({
 			title: m.config_disable_emails_title(),
 			message: [
@@ -204,7 +204,7 @@
 					await callback({
 						smtpEnabled: false,
 						...(verificationOn ? { emailVerification: 'disabled' as const } : {}),
-						...(loginCodesOn ? { emailOneTimeAccessAsUnauthenticatedEnabled: false } : {})
+						...(loginCodesOn ? { emailLoginCodes: 'disabled' as const } : {})
 					});
 					smtpEnabled = false;
 					if (verificationOn) {

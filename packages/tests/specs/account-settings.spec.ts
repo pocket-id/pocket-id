@@ -153,7 +153,8 @@ smtpTest(
 	async ({ browser, baseURL, page, smtp }) => {
 		await setAppConfigValues(page.request, {
 			...smtp.config,
-			emailOneTimeAccessAsUnauthenticatedEnabled: 'true'
+			emailLoginCodes: 'enabled',
+			emailLoginCodesForAdmins: 'true'
 		});
 		await page.goto('/settings/account#preferences');
 

@@ -223,9 +223,10 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 		WebauthnAttestation:             "none",
 		DeviceLoginEnabled:              "true",
 
-		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
-		EmailVerification:                          "disabled",
-		AutoCreateClientSecret:                     "true",
+		EmailLoginCodes:          "disabled",
+		EmailLoginCodesForAdmins: "false",
+		EmailVerification:        "disabled",
+		AutoCreateClientSecret:   "true",
 	}
 	payload, err := json.Marshal(input)
 	require.NoError(t, err)
@@ -269,8 +270,8 @@ func TestAppConfigBindingValidatesEmailSettings(t *testing.T) {
 		{"emails on without sender address", func(input *appconfig.AppConfigUpdateDto) { input.SmtpFrom = "" }, "smtpEnabled", http.StatusBadRequest},
 		{"login codes with emails off", func(input *appconfig.AppConfigUpdateDto) {
 			input.SmtpEnabled = "false"
-			input.EmailOneTimeAccessAsUnauthenticatedEnabled = "true"
-		}, "emailOneTimeAccessAsUnauthenticatedEnabled", http.StatusBadRequest},
+			input.EmailLoginCodes = "enabled"
+		}, "emailLoginCodes", http.StatusBadRequest},
 		{"optional verification with emails off", func(input *appconfig.AppConfigUpdateDto) {
 			input.SmtpEnabled = "false"
 			input.EmailVerification = "optional"

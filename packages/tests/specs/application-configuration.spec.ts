@@ -296,9 +296,9 @@ test('Canceling enabling emails leaves no unsaved changes', async ({ page }) => 
 	await expect(unsavedChangesBar(page)).toBeHidden();
 });
 
-test('Login codes requested by people need emails', async ({ page }) => {
+test('Login codes by email need emails', async ({ page }) => {
 	await page.goto(`${configUrl}/signin`);
-	const loginCodes = page.getByRole('switch', { name: 'Login codes requested by people' });
+	const loginCodes = page.getByRole('combobox', { name: 'Login codes by email' });
 	await expect(loginCodes).toBeDisabled();
 	await expect(page.getByText('Enable emails on the Email tab first.')).toBeVisible();
 
@@ -311,11 +311,14 @@ test('Login codes requested by people need emails', async ({ page }) => {
 	await page.reload();
 
 	await loginCodes.click();
+	await page.getByRole('option', { name: 'On', exact: true }).click();
 	await page.getByLabel('Session duration', { exact: true }).fill('30');
 	await saveUnsavedChanges(page);
 
+	// Admins stay left out until they are included on purpose
 	await page.reload();
-	await expect(loginCodes).toBeChecked();
+	await expect(loginCodes).toHaveText('On');
+	await expect(page.getByRole('switch', { name: 'Include admins' })).not.toBeChecked();
 	await expect(page.getByLabel('Session duration', { exact: true })).toHaveValue('30');
 
 	// The mail server can't be cleared while emails are on
@@ -329,12 +332,12 @@ test('Login codes requested by people need emails', async ({ page }) => {
 
 	// Disabling emails also turns off the login codes, which can't work without them
 	await page.getByRole('button', { name: 'Disable emails…' }).click();
-	await expect(page.getByText('Login codes requested by people are turned off too.')).toBeVisible();
+	await expect(page.getByText('Login codes by email are turned off too.')).toBeVisible();
 	await page.getByRole('button', { name: 'Disable emails', exact: true }).click();
 	await expect(page.getByRole('button', { name: 'Enable emails…' })).toBeVisible();
 
 	await page.goto(`${configUrl}/signin`);
-	await expect(loginCodes).not.toBeChecked();
+	await expect(loginCodes).toHaveText('Off');
 	await expect(loginCodes).toBeDisabled();
 });
 

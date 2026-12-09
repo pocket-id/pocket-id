@@ -32,7 +32,8 @@
 		webauthnAllowSyncedPasskeys: z.boolean(),
 		webauthnAuthenticatorAttachment: z.enum(['any', 'platform', 'cross-platform']),
 		webauthnAttestation: z.enum(['none', 'verified', 'l1', 'l2', 'l3']),
-		emailOneTimeAccessAsUnauthenticatedEnabled: z.boolean(),
+		emailLoginCodes: z.enum(['disabled', 'enabled', 'optIn']),
+		emailLoginCodesForAdmins: z.boolean(),
 		deviceLoginEnabled: z.boolean(),
 		sessionDuration: z
 			.number()
@@ -102,19 +103,49 @@
 		}
 	];
 
+	const loginCodeOptions = [
+		{
+			value: 'disabled' as const,
+			label: m.config_login_codes_disabled(),
+			description: m.config_login_codes_disabled_description()
+		},
+		{
+			value: 'enabled' as const,
+			label: m.config_login_codes_enabled(),
+			description: m.config_login_codes_enabled_description()
+		},
+		{
+			value: 'optIn' as const,
+			label: m.config_login_codes_opt_in(),
+			description: m.config_login_codes_opt_in_description()
+		}
+	];
+
 	const formStore = createForm(formSchema, pickSchemaValues(formSchema, appConfig));
 	const inputs = formStore.inputs;
 
 	const attestationRequired = $derived($inputs.webauthnAttestation.value !== 'none');
 
 	// Login codes go out by email, so they can only be turned on while emails are on
-	// A switch that is already on stays usable, so it can still be turned off
+	// A setting that is already on stays usable, so it can still be turned off
 	const loginCodesLocked = $derived(
-		!appConfig.emailOneTimeAccessAsUnauthenticatedEnabled && !appConfig.smtpEnabled
+		appConfig.emailLoginCodes === 'disabled' && !appConfig.smtpEnabled
 	);
 
 	trackFormChanges(() => formStore, callback);
 </script>
+
+{#snippet includeAdmins()}
+	<SettingRow
+		title={m.config_login_codes_include_admins()}
+		description={m.config_login_codes_include_admins_description()}
+		envOverride={envOverrides.has('emailLoginCodesForAdmins')}
+	>
+		{#snippet control(props)}
+			<Switch {...props} bind:checked={$inputs.emailLoginCodesForAdmins.value} />
+		{/snippet}
+	</SettingRow>
+{/snippet}
 
 <fieldset class="flex min-w-0 flex-col gap-4" disabled={$appConfigStore.uiConfigDisabled}>
 	<SettingsCard title={m.passkeys()} description={m.config_registration_description()}>
@@ -199,17 +230,20 @@
 			description={m.config_user_login_codes_description()}
 			consequence={loginCodesLocked
 				? m.config_user_login_codes_needs_emails()
-				: $inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value
+				: $inputs.emailLoginCodes.value !== 'disabled'
 					? m.config_user_login_codes_note()
 					: undefined}
 			icon={HashIcon}
-			envOverride={envOverrides.has('emailOneTimeAccessAsUnauthenticatedEnabled')}
+			envOverride={envOverrides.has('emailLoginCodes')}
+			nested={$inputs.emailLoginCodes.value !== 'disabled' ? includeAdmins : undefined}
 		>
 			{#snippet control(props)}
-				<Switch
+				<OptionSelect
 					{...props}
 					disabled={loginCodesLocked}
-					bind:checked={$inputs.emailOneTimeAccessAsUnauthenticatedEnabled.value}
+					value={$inputs.emailLoginCodes.value}
+					options={loginCodeOptions}
+					onValueChange={(v) => ($inputs.emailLoginCodes.value = v)}
 				/>
 			{/snippet}
 		</SettingRow>
