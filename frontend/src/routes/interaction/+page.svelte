@@ -25,7 +25,7 @@
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { startAuthentication } from '@simplewebauthn/browser';
+	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 	import { onMount } from 'svelte';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 	import type { PageProps } from './$types';
@@ -64,6 +64,8 @@
 					? 'verify'
 					: (currentStep ?? 'authenticate')
 	);
+	// A browser without WebAuthn can never finish a passkey sign-in, so the sign-in step points to the other ways right away
+	const passkeysUnsupported = $derived(view === 'sign-in' && !browserSupportsWebAuthn());
 	const showScopes = $derived(hasScopes && (view === 'consent' || (view === 'success' && granted)));
 
 	// Someone who signed in another way, like with a login code, comes back here already signed in, so the sign-in step continues without a second click
@@ -167,7 +169,12 @@
 </svelte:head>
 
 <SignInWrapper wide={showScopes} done={view === 'success'}>
-	<AuthorizeTiles {client} success={!!redirectUrl} error={!!failure} onsuccessshown={redirect} />
+	<AuthorizeTiles
+		{client}
+		success={!!redirectUrl}
+		error={!!failure || passkeysUnsupported}
+		onsuccessshown={redirect}
+	/>
 
 	{#if view === 'success'}
 		<AuthHeading title={m.auth_signed_in()}>
@@ -193,7 +200,9 @@
 						? m.auth_allow_access()
 						: m.auth_sign_in_to_client({ name: clientName })}
 		>
-			{#if failure}
+			{#if passkeysUnsupported}
+				{m.auth_passkeys_not_supported()}
+			{:else if failure}
 				{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
 			{:else if view === 'select_account'}
 				{m.auth_continue_with_chosen_account({ name: clientName })}
@@ -271,6 +280,10 @@
 					{#if view === 'verify'}
 						<Button class={authPrimaryClass} href="/settings/account">
 							{m.verify_email_address()}
+						</Button>
+					{:else if passkeysUnsupported}
+						<Button class={authPrimaryClass} href={alternativeSignInHref()}>
+							{m.auth_other_ways_to_sign_in()}
 						</Button>
 					{:else if view === 'sign-in'}
 						<Button class={authPrimaryClass} {isLoading} onclick={handlePipeline}>

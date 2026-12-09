@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import { WebAuthnError } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, WebAuthnError } from '@simplewebauthn/browser';
 import { isAxiosError } from 'axios';
 import { toast } from 'svelte-sonner';
 
@@ -115,6 +115,9 @@ export function getWebauthnErrorMessage(e: unknown) {
 		message = errors[e.cause.name as keyof typeof errors];
 	} else if (isAxiosError(e) && (response?.code || response?.detail)) {
 		message = getAxiosErrorMessage(e);
+	} else if (!browserSupportsWebAuthn()) {
+		// The library throws a plain error when the browser has no WebAuthn at all
+		message = m.auth_passkeys_not_supported();
 	} else {
 		console.error(e);
 	}
