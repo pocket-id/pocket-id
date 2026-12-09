@@ -1,4 +1,4 @@
-// Package internaltoken signs and verifies the JWTs that only Pocket ID issues and verifies, such as the known-browser cookie
+// Package internaltoken signs and verifies the JWTs that only Pocket ID issues and verifies, such as the session token and the known-browser cookie
 // Each kind of token has its own HS256 key, derived from a secret that is generated once per instance and stored encrypted like the signing key, and no JWKS ever publishes it
 // Anything that holds the secret can mint these tokens as well as verify them, so it never leaves Pocket ID
 package internaltoken
@@ -25,6 +25,8 @@ import (
 type Purpose string
 
 const (
+	// PurposeSession is the purpose of the token of a browser session a user signed in to Pocket ID with
+	PurposeSession Purpose = "session"
 	// PurposeKnownBrowser is the purpose of the cookie that recognizes a browser a user signed in with before
 	PurposeKnownBrowser Purpose = "known-browser"
 )
@@ -90,6 +92,9 @@ func secretFromKey(key jwk.Key) ([]byte, error) {
 // Key returns the key that signs and verifies the internal tokens of the purpose, which are issued by and for appURL
 // A token that another Pocket ID instance issued is rejected even if it had the same secret, because its issuer and audience don't match
 func (k *Keys) Key(purpose Purpose, appURL string) (*Key, error) {
+	if k == nil {
+		return nil, errors.New("the internal token keys are required")
+	}
 	if purpose == "" {
 		return nil, errors.New("the purpose of internal tokens is required")
 	}

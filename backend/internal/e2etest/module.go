@@ -13,6 +13,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
+	"github.com/pocket-id/pocket-id/backend/internal/session"
 	"github.com/pocket-id/pocket-id/backend/internal/signingkey"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
@@ -23,6 +24,7 @@ type Dependencies struct {
 	AppConfig         *appconfig.AppConfigService
 	SigningKey        *signingkey.Key
 	InternalTokenKeys *internaltoken.Keys
+	Sessions          *session.Module
 	LdapSyncer        LdapSyncer
 	FileStorage       storage.FileStorage
 }
@@ -39,6 +41,7 @@ func New(deps Dependencies) (*Module, error) {
 		appConfigService:  deps.AppConfig,
 		signingKey:        deps.SigningKey,
 		internalTokenKeys: deps.InternalTokenKeys,
+		sessions:          deps.Sessions,
 		ldapSyncer:        deps.LdapSyncer,
 		fileStorage:       deps.FileStorage,
 	}
@@ -67,6 +70,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 	r.POST("/test/reset", authz.Public, httpserver.Handle(m.handler.resetAndSeedHandler))
 	r.POST("/test/accesstoken", authz.Public, httpserver.Handle(m.handler.signAccessToken))
 	r.POST("/test/refreshtoken", authz.Public, httpserver.Handle(m.handler.signRefreshToken))
+	r.POST("/test/sessiontoken", authz.Public, httpserver.Handle(m.handler.signSessionToken))
 
 	r.GET("/externalidp/jwks.json", authz.Public, httpserver.Handle(m.handler.externalIdPJWKS))
 	r.POST("/externalidp/sign", authz.Public, httpserver.Handle(m.handler.externalIdPSignToken))

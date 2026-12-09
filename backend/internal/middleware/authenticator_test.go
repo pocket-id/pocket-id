@@ -24,6 +24,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
@@ -63,7 +64,7 @@ func TestAuthorizationWithRealCredentials(t *testing.T) {
 
 	var sessions *session.Module
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
-		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}})
+		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}, AppURL: common.EnvConfig.AppURL, InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))})
 		require.NoError(t, err)
 	})
 	userSession, err := sessions.Create(t.Context(), user.ID, "", "", "", time.Hour, true)
@@ -213,7 +214,7 @@ func TestDeviceBoundSession(t *testing.T) {
 	var sessions *session.Module
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
 		var err error
-		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}})
+		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}, AppURL: common.EnvConfig.AppURL, InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))})
 		require.NoError(t, err)
 	})
 

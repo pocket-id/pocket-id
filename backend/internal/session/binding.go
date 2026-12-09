@@ -126,8 +126,8 @@ func (h *handler) refreshBinding(c *gin.Context) error {
 	// A browser that signed in again holds the token of another session, so the session it still refreshes is stale
 	token, err := c.Cookie(cookie.SessionTokenCookieName)
 	if err == nil {
-		tokenUserID, tokenSessionID, _, ok := parseToken(token)
-		if ok && (tokenUserID != userID || tokenSessionID != sessionID) {
+		tokenUserID, tokenSessionID, err := h.service.tokens.parse(token)
+		if err == nil && (tokenUserID != userID || tokenSessionID != sessionID) {
 			endBinding(c, id)
 			return nil
 		}

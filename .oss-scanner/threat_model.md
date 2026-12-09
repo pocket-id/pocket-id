@@ -45,7 +45,7 @@ OAuth access tokens issued to relying parties cannot call the management `/api`.
 - Cross-device login (`backend/internal/devicelogin/`).
 - Self-signup and signup tokens (`backend/internal/usersignup/`), and the initial admin setup at `/api/signup/setup`.
 - Email verification and email change (`backend/internal/emailverification/`).
-- Sessions are HS256 JWTs in the `__Host-access_token` cookie (`service/jwt_service.go`, `utils/cookie/`).
+- Sessions are HS256 JWTs in the `__Host-session_token` cookie, typed `session+jwt` and signed with the key derived for sessions from the session key, and a token only signs in while the session it names is still active in its user's actor, which is how sign-out, revocation and the idle timeout end it (`backend/internal/session/`, `backend/internal/internaltoken/`, `utils/cookie/`).
 
 ### Management API
 

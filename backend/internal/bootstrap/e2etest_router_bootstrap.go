@@ -17,6 +17,7 @@ func init() {
 			AppConfig:         svc.appConfigService,
 			SigningKey:        svc.signingKey,
 			InternalTokenKeys: svc.internalTokenKeys,
+			Sessions:          svc.sessionModule,
 			LdapSyncer:        svc.ldapSyncModule,
 			FileStorage:       svc.fileStorage,
 		})

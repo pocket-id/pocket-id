@@ -17,6 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
 	"github.com/pocket-id/pocket-id/backend/internal/session"
@@ -263,7 +264,7 @@ func newServiceWithReceiver(t *testing.T, db *gorm.DB) (*Service, *session.Modul
 		var err error
 		s, err = NewService(db, stubSigner{}, server.Client(), h)
 		require.NoError(t, err)
-		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, EndNotifier: s})
+		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, EndNotifier: s, AppURL: "https://id.example.com", InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))})
 		require.NoError(t, err)
 	})
 	return s, sessions, received
