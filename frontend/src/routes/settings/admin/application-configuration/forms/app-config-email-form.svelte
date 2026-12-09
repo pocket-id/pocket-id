@@ -296,6 +296,7 @@
 				title={m.email_verification()}
 				description={$inputs.emailVerification.error ? verificationError : undefined}
 				consequence={verificationRequired ? m.config_verification_required_note() : undefined}
+				risk
 				disabledReason={verificationLocked ? m.config_needs_emails() : undefined}
 				icon={MailCheckIcon}
 				envOverride={envOverrides.has('emailVerification')}

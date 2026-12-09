@@ -4,7 +4,8 @@
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
 	import { cn } from '@pocket-id/ui/utils';
-	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
+	import HintIcon from '~icons/solar/lightbulb-minimalistic-bold-duotone';
+	import WarningIcon from '~icons/solar/danger-triangle-bold-duotone';
 	import RotateCcwIcon from '~icons/solar/restart-bold';
 	import { cssMs } from '#lib/utils/style.ts';
 	import { tick, type Component, type Snippet } from 'svelte';
@@ -19,6 +20,7 @@
 		stacked = false,
 		disabledReason,
 		consequence,
+		risk = false,
 		changed = false,
 		envOverride = false,
 		onReset,
@@ -32,6 +34,8 @@
 		// Dims a dependent row; the reason ("Requires Allow sign-ups") is announced with the control, which the caller disables
 		disabledReason?: string;
 		consequence?: string;
+		// Marks the consequence as a security risk, shown with a warning sign instead of an info icon
+		risk?: boolean;
 		changed?: boolean;
 		// Makes the control read-only and marks it as set by an environment variable
 		envOverride?: boolean;
@@ -57,7 +61,7 @@
 			.join(' ') || undefined
 	);
 
-	// Nested settings open their space first and fade in behind it, so the rows below glide instead of jumping
+	// Nested settings and the note open their space first and fade in behind it, so the rows below glide instead of jumping
 	function reveal(node: HTMLElement) {
 		const height = node.offsetHeight;
 		return {
@@ -110,15 +114,6 @@
 						{#if typeof description === 'string'}{description}{:else}{@render description()}{/if}
 					</p>
 				{/if}
-				{#if consequence}
-					<p
-						id="{uid}-consequence"
-						class="text-caption text-fg-muted mt-1 flex items-start gap-1.5"
-					>
-						<InfoIcon class="mt-[3px] size-3 shrink-0" />
-						{consequence}
-					</p>
-				{/if}
 				{#if disabledReason}
 					<span id="{uid}-reason" class="sr-only">{disabledReason}</span>
 				{/if}
@@ -157,12 +152,28 @@
 				</div>
 			</fieldset>
 		</div>
-		<!-- The spacing above sits inside the animated element, so it opens and closes with the panel -->
+		<!-- The spacing above sits inside the animated element, so it opens and closes with the block -->
 		{#if nested}
 			<div transition:reveal>
 				<div class="pt-3">
 					<div class="bg-surface-sunken rounded-lg px-4">{@render nested()}</div>
 				</div>
+			</div>
+		{/if}
+		<!-- The note closes the row below any nested settings, so it never splits a setting from its description -->
+		{#if consequence}
+			<div transition:reveal>
+				<p
+					id="{uid}-consequence"
+					class="text-caption text-fg-muted border-border mt-3 flex items-start gap-1.5 border-t border-dashed pt-2.5"
+				>
+					{#if risk}
+						<WarningIcon class="text-warning-solid mt-0.5 size-3.5 shrink-0" />
+					{:else}
+						<HintIcon class="mt-0.5 size-3.5 shrink-0" />
+					{/if}
+					{consequence}
+				</p>
 			</div>
 		{/if}
 	</div>

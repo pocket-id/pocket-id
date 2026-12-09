@@ -233,6 +233,7 @@
 				: $inputs.emailLoginCodes.value !== 'disabled'
 					? m.config_user_login_codes_note()
 					: undefined}
+			risk={!loginCodesLocked}
 			icon={HashIcon}
 			envOverride={envOverrides.has('emailLoginCodes')}
 			nested={$inputs.emailLoginCodes.value !== 'disabled' ? includeAdmins : undefined}
