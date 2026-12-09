@@ -39,7 +39,10 @@
 	const barOpen = $derived(unsavedChanges.hasChanges || !!unsavedChanges.status);
 </script>
 
-{#if !appConfig}
+<!-- Without a secure context the browser drops the Secure session cookie and hides WebAuthn, so signing up or in would only fail later in confusing ways -->
+{#if !window.isSecureContext}
+	<Error message={m.insecure_context_error()} showButton={false} />
+{:else if !appConfig}
 	<Error message={m.critical_error_occurred_contact_administrator()} showButton={false} />
 {:else}
 	{@render children()}
