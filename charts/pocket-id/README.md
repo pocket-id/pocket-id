@@ -10,12 +10,11 @@ To run Pocket ID with SQLite, use [Docker](https://pocket-id.org/docs/setup/inst
 Passkeys only work over HTTPS with a trusted certificate, so this expects an ingress controller and a TLS certificate for the host, for example from [cert-manager](https://cert-manager.io).
 The ingress controller terminates TLS, and Pocket ID serves plain HTTP behind it.
 
-Create a Secret with the encryption key, the secret of the tokens Pocket ID issues to itself and the connection string of the database:
+Create a Secret with the encryption key and the connection string of the database:
 
 ```sh
 kubectl create secret generic pocket-id-secrets \
   --from-literal=ENCRYPTION_KEY="$(openssl rand -base64 32)" \
-  --from-literal=INTERNAL_TOKEN_SECRET="$(openssl rand -base64 32)" \
   --from-literal=DB_CONNECTION_STRING=postgres://pocket-id:password@postgres:5432/pocket-id
 ```
 
@@ -54,7 +53,7 @@ env:
   S3_REGION: eu-central-1
   S3_ACCESS_KEY_ID: AKIAIOSFODNN7EXAMPLE
 
-# A Secret with the keys ENCRYPTION_KEY, INTERNAL_TOKEN_SECRET, DB_CONNECTION_STRING and S3_SECRET_ACCESS_KEY
+# A Secret with the keys ENCRYPTION_KEY, DB_CONNECTION_STRING and S3_SECRET_ACCESS_KEY
 existingSecret: pocket-id-secrets
 ```
 
@@ -76,12 +75,12 @@ spec:
 ```
 
 The operator keeps the connection string in the Secret `pocket-id-db-app` under the key `uri`.
-`extraEnv` reads a single key of a Secret, so Pocket ID takes it from there, and the encryption key and internal token secret from a Secret of your own:
+`extraEnv` reads a single key of a Secret, so Pocket ID takes it from there, and the encryption key from a Secret of your own:
 
 ```yaml
 appUrl: https://id.example.com
 
-# A Secret with the keys ENCRYPTION_KEY and INTERNAL_TOKEN_SECRET
+# A Secret with the key ENCRYPTION_KEY
 existingSecret: pocket-id-secrets
 
 extraEnv:

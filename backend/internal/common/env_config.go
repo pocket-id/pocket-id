@@ -59,8 +59,6 @@ const (
 	FrancisRuntimeEmbedded string = "embedded"
 	// francisHostPSKMinLength is the min length for the host bootstrap pre-shared key for Francis
 	francisHostPSKMinLength int = 16
-	// InternalTokenSecretMinLength is the min length of INTERNAL_TOKEN_SECRET, which must carry at least as much entropy as the 256-bit keys derived from it
-	InternalTokenSecretMinLength int = 32
 )
 
 type EnvConfigSchema struct {
@@ -81,11 +79,6 @@ type EnvConfigSchema struct {
 	DisableRateLimiting       bool             `env:"DISABLE_RATE_LIMITING"`
 	VersionCheckDisabled      bool             `env:"VERSION_CHECK_DISABLED"`
 	StaticApiKey              string           `env:"STATIC_API_KEY" options:"file"`
-
-	// InternalTokenSecret is what the keys that sign the tokens only Pocket ID issues and verifies, such as the known-browser cookie, are derived from
-	// It's separate from EncryptionKey so it can be rotated by just changing it, since it doesn't encrypt any stored data
-	// Every replica must have the same value
-	InternalTokenSecret string `env:"INTERNAL_TOKEN_SECRET" options:"file"`
 
 	// AuditLogStreamURL is the HTTP collector, such as a SIEM, that audit events are shipped to, and leaving it empty turns the stream off
 	AuditLogStreamURL        string `env:"AUDIT_LOG_STREAM_URL"`
@@ -266,16 +259,6 @@ func ValidateEnvConfig(config *EnvConfigSchema) error {
 	// Check required properties
 	if len(config.EncryptionKey) < 16 {
 		return errors.New("ENCRYPTION_KEY must be at least 16 bytes long")
-	}
-
-	// The keys of internal tokens are derived from INTERNAL_TOKEN_SECRET, which must be at least as strong as those keys
-	if len(config.InternalTokenSecret) < InternalTokenSecretMinLength {
-		return fmt.Errorf("INTERNAL_TOKEN_SECRET must be at least %d characters long: generate one with 'openssl rand -base64 32'", InternalTokenSecretMinLength)
-	}
-
-	// Reusing ENCRYPTION_KEY would tie rotating the secret of internal tokens to re-encrypting the stored data
-	if config.InternalTokenSecret == string(config.EncryptionKey) {
-		return errors.New("INTERNAL_TOKEN_SECRET must be different from ENCRYPTION_KEY")
 	}
 
 	if config.SystemdSocket && config.UnixSocket != "" {

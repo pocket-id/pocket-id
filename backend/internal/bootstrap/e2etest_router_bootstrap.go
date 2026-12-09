@@ -12,12 +12,13 @@ import (
 func init() {
 	newTestModule = func(db *gorm.DB, svc *services) (testModule, error) {
 		return e2etest.New(e2etest.Dependencies{
-			DB:          db,
-			Actors:      svc.actors,
-			AppConfig:   svc.appConfigService,
-			SigningKey:  svc.signingKey,
-			LdapSyncer:  svc.ldapSyncModule,
-			FileStorage: svc.fileStorage,
+			DB:                db,
+			Actors:            svc.actors,
+			AppConfig:         svc.appConfigService,
+			SigningKey:        svc.signingKey,
+			InternalTokenKeys: svc.internalTokenKeys,
+			LdapSyncer:        svc.ldapSyncModule,
+			FileStorage:       svc.fileStorage,
 		})
 	}
 }

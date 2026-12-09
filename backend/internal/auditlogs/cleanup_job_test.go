@@ -8,6 +8,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -26,8 +27,10 @@ func TestModuleCleanupDeletesLogsPastRetention(t *testing.T) {
 		t.Helper()
 		_, err := New(t.Context(), Dependencies{
 			DB: db, Actors: host, RetentionDays: retentionDays,
-			EnvConfig: &common.EnvConfigSchema{InternalTokenSecret: testInternalTokenSecret},
+			EnvConfig: &common.EnvConfigSchema{},
 			AppURL:    testAppURL,
+			// The cleanup job doesn't use the known-browser cookie, but the module can't start without its key
+			InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte(testInternalTokenSecret)),
 		})
 		require.NoError(t, err)
 	})

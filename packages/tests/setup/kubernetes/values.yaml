@@ -13,6 +13,5 @@ env:
 
 secretEnv:
   ENCRYPTION_KEY: test-encryption-key
-  INTERNAL_TOKEN_SECRET: test-internal-token-secret-0123456789
   AUDIT_LOG_STREAM_KEY: Bearer e2e-siem-key
   DB_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/pocket-id

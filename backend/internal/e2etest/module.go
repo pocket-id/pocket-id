@@ -12,17 +12,19 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/signingkey"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
 type Dependencies struct {
-	DB          *gorm.DB
-	Actors      francishost.Host
-	AppConfig   *appconfig.AppConfigService
-	SigningKey  *signingkey.Key
-	LdapSyncer  LdapSyncer
-	FileStorage storage.FileStorage
+	DB                *gorm.DB
+	Actors            francishost.Host
+	AppConfig         *appconfig.AppConfigService
+	SigningKey        *signingkey.Key
+	InternalTokenKeys *internaltoken.Keys
+	LdapSyncer        LdapSyncer
+	FileStorage       storage.FileStorage
 }
 
 // Module exposes the endpoints that only builds for the end-to-end tests contain
@@ -32,12 +34,13 @@ type Module struct {
 
 func New(deps Dependencies) (*Module, error) {
 	service := &Service{
-		db:               deps.DB,
-		actors:           deps.Actors,
-		appConfigService: deps.AppConfig,
-		signingKey:       deps.SigningKey,
-		ldapSyncer:       deps.LdapSyncer,
-		fileStorage:      deps.FileStorage,
+		db:                deps.DB,
+		actors:            deps.Actors,
+		appConfigService:  deps.AppConfig,
+		signingKey:        deps.SigningKey,
+		internalTokenKeys: deps.InternalTokenKeys,
+		ldapSyncer:        deps.LdapSyncer,
+		fileStorage:       deps.FileStorage,
 	}
 	err := service.initExternalIdP()
 	if err != nil {

@@ -17,6 +17,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
@@ -35,6 +36,9 @@ type Dependencies struct {
 	EnvConfig   *common.EnvConfigSchema
 	InstanceID  string
 	AppURL      string
+
+	// InternalTokenKeys signs the known-browser cookie
+	InternalTokenKeys *internaltoken.Keys
 
 	// RetentionDays is how long audit logs are kept before the cleanup job deletes them
 	RetentionDays int
@@ -85,7 +89,7 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
 	}
 
-	browserTokens, err := newBrowserTokens(deps.EnvConfig.InternalTokenSecret, deps.AppURL)
+	browserTokens, err := newBrowserTokens(deps.InternalTokenKeys, deps.AppURL)
 	if err != nil {
 		return nil, err
 	}

@@ -18,12 +18,12 @@ type browserTokenService interface {
 }
 
 type browserTokens struct {
-	// key signs known-browser tokens, and is derived from INTERNAL_TOKEN_SECRET so every replica has it without storing it
+	// key signs known-browser tokens, and is derived from the instance's internal token secret, which only Pocket ID holds
 	key *internaltoken.Key
 }
 
-func newBrowserTokens(secret string, appURL string) (*browserTokens, error) {
-	key, err := internaltoken.NewKey(secret, internaltoken.PurposeKnownBrowser, appURL)
+func newBrowserTokens(keys *internaltoken.Keys, appURL string) (*browserTokens, error) {
+	key, err := keys.Key(internaltoken.PurposeKnownBrowser, appURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create the known-browser key: %w", err)
 	}

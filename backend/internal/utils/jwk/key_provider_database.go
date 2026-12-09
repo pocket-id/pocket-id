@@ -18,14 +18,18 @@ import (
 const (
 	// PrivateKeyDBKey is the row in the "kv" table containing the key used to sign tokens that are consumed externally
 	PrivateKeyDBKey = "jwt_private_key.json"
+
+	// SessionKeyDBKey is the row in the "kv" table containing the secret that the keys of internal tokens are derived from
+	SessionKeyDBKey = "session_key.json"
 )
 
 // ErrRetryKeyStorage signals that the caller should reload the key before trying to store it again
 var ErrRetryKeyStorage = errors.New("retry key storage")
 
 type KeyProviderDatabase struct {
-	db  *gorm.DB
-	kek []byte
+	db    *gorm.DB
+	kek   []byte
+	dbKey string
 }
 
 func (f *KeyProviderDatabase) Init(opts KeyProviderOpts) error {
@@ -36,12 +40,18 @@ func (f *KeyProviderDatabase) Init(opts KeyProviderOpts) error {
 	f.db = opts.DB
 	f.kek = opts.Kek
 
+	// Callers that don't ask for a specific row get the token signing key, which is the key most of the codebase deals with
+	f.dbKey = opts.DBKey
+	if f.dbKey == "" {
+		f.dbKey = PrivateKeyDBKey
+	}
+
 	return nil
 }
 
 func (f *KeyProviderDatabase) LoadKey(ctx context.Context) (key jwk.Key, err error) {
 	row := model.KV{
-		Key: PrivateKeyDBKey,
+		Key: f.dbKey,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
@@ -150,7 +160,7 @@ func (f *KeyProviderDatabase) prepareKeyRow(key jwk.Key) (model.KV, error) {
 
 	// Build the row once so inserts and explicit replacements encode keys identically
 	return model.KV{
-		Key:   PrivateKeyDBKey,
+		Key:   f.dbKey,
 		Value: new(base64.StdEncoding.EncodeToString(enc)),
 	}, nil
 }

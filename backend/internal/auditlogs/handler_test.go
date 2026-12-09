@@ -14,6 +14,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -23,7 +24,7 @@ func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 	var module *Module
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
 		var err error
-		module, err = New(t.Context(), Dependencies{DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{InternalTokenSecret: testInternalTokenSecret}, AppURL: testAppURL, CleanupDisabled: true})
+		module, err = New(t.Context(), Dependencies{DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{}, AppURL: testAppURL, InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte(testInternalTokenSecret)), CleanupDisabled: true})
 		require.NoError(t, err)
 	})
 

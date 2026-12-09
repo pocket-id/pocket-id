@@ -74,9 +74,8 @@ OAuth access tokens issued to relying parties cannot call the management `/api`.
 
 ## 4. Secrets and data worth protecting
 
-- `ENCRYPTION_KEY` is the root secret: it encrypts the signing key at rest, derives the fosite HMAC secret for codes and refresh tokens, encrypts SCIM bearer tokens and keys the actor runtime's mTLS.
-- `INTERNAL_TOKEN_SECRET` derives, with HKDF and one context per purpose, the HS256 keys of the JWTs only Pocket ID issues and verifies, such as the known-browser cookie; these keys are never published in the JWKS.
-- The signing key (RS256 by default) signs ID tokens and JWT access tokens.
+- `ENCRYPTION_KEY` is the root secret: it encrypts the signing keys and the session key at rest, derives the fosite HMAC secret for codes and refresh tokens, encrypts SCIM bearer tokens and keys the actor runtime's mTLS.
+- The signing key (RS256 by default) signs ID tokens and JWT access tokens; the session key is the secret that the HS256 keys of the JWTs only Pocket ID issues and verifies, such as the known-browser cookie, are derived from with HKDF and one context per purpose, and neither is ever published in the JWKS.
 - Client secrets and API keys are stored hashed, refresh tokens and codes as fosite HMAC signatures.
 - Passkey credentials, user profiles, group memberships, audit logs and SMTP and LDAP credentials in the application configuration.
 
@@ -86,7 +85,7 @@ The image has the checkout at `/src`, Go modules and the pnpm store pre-fetched 
 
 - `/src/backend/pocket-id` is the release build with the SPA embedded.
 - `/src/backend/pocket-id-e2etest` adds the end-to-end routes: `POST /api/test/reset?skip-ldap=true` seeds users (`tim` is an admin, `craig` and `eddy` are not), groups and OIDC clients, and `POST /api/test/accesstoken` signs tokens for them; see `tests/data.ts` for the seed data.
-- Start a server with `cd /tmp && ENCRYPTION_KEY=test-encryption-key INTERNAL_TOKEN_SECRET=test-internal-token-secret-0123456789 APP_URL=http://localhost:1411 APP_ENV=test /src/backend/pocket-id-e2etest`; data goes to `./data` with SQLite, and the seed's signing key is encrypted with exactly that `ENCRYPTION_KEY`.
+- Start a server with `cd /tmp && ENCRYPTION_KEY=test-encryption-key APP_URL=http://localhost:1411 APP_ENV=test /src/backend/pocket-id-e2etest`; data goes to `./data` with SQLite, and the seed's signing key is encrypted with exactly that `ENCRYPTION_KEY`.
 - Passkeys cannot be used without a browser and authenticator, so sign in as a user with `pocket-id one-time-access-token <username>` (same env vars) and exchange the code with `POST /api/one-time-access-token/<code>`, which sets the session cookie.
 - Unit tests: `cd /src/backend && go test -tags exclude_frontend,unit ./...`; tests that need Postgres skip without `POCKET_ID_TEST_POSTGRES_URL`, and no Postgres is installed.
 - Regression tests belong next to the code they test, as `*_test.go` with the `unit` build tag where test helpers are needed; `backend/internal/utils/testing/` has database and actor helpers.
@@ -101,7 +100,7 @@ The image has the checkout at `/src`, Go modules and the pnpm store pre-fetched 
 
 ## 7. Severity
 
-- **Critical**: an anonymous attacker or a malicious OIDC client signs in as another user, obtains tokens for another user, becomes admin, forges tokens or reads `ENCRYPTION_KEY`, `INTERNAL_TOKEN_SECRET` or signing keys; remote code execution.
+- **Critical**: an anonymous attacker or a malicious OIDC client signs in as another user, obtains tokens for another user, becomes admin, forges tokens or reads `ENCRYPTION_KEY`, signing keys or the session key; remote code execution.
 - **High**: a regular user gains admin or another user's account; a client receives claims, scopes or groups the user did not grant or is not allowed; redirect URI validation lets codes or tokens reach an attacker; stored XSS that runs in an admin's session; SSRF through the guarded transport to an address the policy blocks with default settings; a bypass of a passkey, user verification or re-authentication requirement.
 - **Medium**: account or email enumeration, bypassing rate limits on code entry, CSRF on a state-changing request, information disclosure of other users' profile data, refresh-token reuse detection bypass, denial of service by an unauthenticated attacker with modest traffic.
 - **Low**: issues that need an admin or a non-default insecure setting, self-XSS, missing hardening without a demonstrated impact, timing differences without a practical attack.
