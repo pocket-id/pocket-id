@@ -75,7 +75,7 @@ OAuth access tokens issued to relying parties cannot call the management `/api`.
 ## 4. Secrets and data worth protecting
 
 - `ENCRYPTION_KEY` is the root secret: it encrypts the signing keys and the session key at rest, derives the fosite HMAC secret for codes and refresh tokens, encrypts SCIM bearer tokens and keys the actor runtime's mTLS.
-- The signing key (RS256 by default) signs ID tokens and JWT access tokens; the session key signs Pocket ID's own sessions.
+- The signing key (RS256 by default) signs ID tokens and JWT access tokens; the session key is the secret that the HS256 keys of the JWTs only Pocket ID issues and verifies, such as the known-browser cookie, are derived from with HKDF and one context per purpose, and neither is ever published in the JWKS.
 - Client secrets and API keys are stored hashed, refresh tokens and codes as fosite HMAC signatures.
 - Passkey credentials, user profiles, group memberships, audit logs and SMTP and LDAP credentials in the application configuration.
 
