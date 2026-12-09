@@ -35,6 +35,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
@@ -53,20 +54,15 @@ type LdapSyncer interface {
 	SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigModel) error
 }
 
-// BrowserKeyReloader reloads the key that signs known-browser cookies
-type BrowserKeyReloader interface {
-	ReloadBrowserKey(ctx context.Context, instanceID string) error
-}
-
 type Service struct {
-	db               *gorm.DB
-	actors           francishost.Host
-	signingKey       *signingkey.Key
-	browserKey       BrowserKeyReloader
-	appConfigService *appconfig.AppConfigService
-	ldapSyncer       LdapSyncer
-	fileStorage      storage.FileStorage
-	externalIdPKey   jwk.Key
+	db                *gorm.DB
+	actors            francishost.Host
+	signingKey        *signingkey.Key
+	internalTokenKeys *internaltoken.Keys
+	appConfigService  *appconfig.AppConfigService
+	ldapSyncer        LdapSyncer
+	fileStorage       storage.FileStorage
+	externalIdPKey    jwk.Key
 
 	// resetID is the reset this replica loaded its keys for, guarded by resetMu
 	resetMu sync.Mutex
@@ -838,7 +834,7 @@ func (s *Service) reloadKeys(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	return s.browserKey.ReloadBrowserKey(ctx, testInstanceID)
+	return s.internalTokenKeys.Reload(ctx, testInstanceID)
 }
 
 // ReloadKeysAfterReset loads the keys of the last reset if another replica handled it, since each replica keeps its keys in memory
