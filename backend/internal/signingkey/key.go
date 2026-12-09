@@ -102,20 +102,16 @@ func validate(privateKey jwk.Key) error {
 	return nil
 }
 
-// GetPrivateKey returns the raw private key
-func (k *Key) GetPrivateKey() any {
-	privateKey, _ := jwk.Export[any](k.privateKey)
-	return privateKey
+// GetPrivateKey returns the private key, which names the algorithm it signs with and its key ID
+// The key is shared, so callers must not modify it
+func (k *Key) GetPrivateKey() jwk.Key {
+	return k.privateKey
 }
 
 // GetKeyAlg returns the algorithm the key signs with
 func (k *Key) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	alg, _ := k.privateKey.Algorithm()
 	return alg, nil
-}
-
-func (k *Key) GetKeyID() (string, bool) {
-	return k.privateKey.KeyID()
 }
 
 // PublicJWKS returns the JSON-encoded JWKS that publishes the public key

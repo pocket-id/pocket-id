@@ -74,8 +74,8 @@ func TestLoad(t *testing.T) {
 
 		reloaded, err := Load(t.Context(), db, envConfig, instanceID)
 		require.NoError(t, err)
-		keyID, _ := k.GetKeyID()
-		reloadedKeyID, _ := reloaded.GetKeyID()
+		keyID, _ := k.GetPrivateKey().KeyID()
+		reloadedKeyID, _ := reloaded.GetPrivateKey().KeyID()
 		assert.Equal(t, keyID, reloadedKeyID, "a second load must reuse the stored key")
 	})
 

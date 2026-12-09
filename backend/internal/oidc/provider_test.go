@@ -17,10 +17,12 @@ import (
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -29,16 +31,25 @@ type testTokenSigner struct {
 	key *ecdsa.PrivateKey
 }
 
-func (s testTokenSigner) GetPrivateKey() any {
-	return s.key
+func (s testTokenSigner) GetPrivateKey() jwk.Key {
+	return testSigningKey(s.key, jwa.ES256())
 }
 
 func (s testTokenSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	return jwa.ES256(), nil
 }
 
-func (s testTokenSigner) GetKeyID() (string, bool) {
-	return "test-key-id", true
+// testSigningKey wraps a raw test key in a JSON Web Key like the one the instance stores, which names its algorithm, key ID and usage
+func testSigningKey(rawKey any, alg jwa.KeyAlgorithm) jwk.Key {
+	key, err := jwkutils.ImportRawKey(rawKey, alg.String(), "")
+	if err != nil {
+		panic(err)
+	}
+	err = key.Set(jwk.KeyIDKey, "test-key-id")
+	if err != nil {
+		panic(err)
+	}
+	return key
 }
 
 func TestDeriveGlobalSecretUsesStableValue(t *testing.T) {
@@ -375,9 +386,15 @@ type algTestSigner struct {
 	alg jwa.KeyAlgorithm
 }
 
-func (s algTestSigner) GetPrivateKey() any                   { return s.key }
+// GetPrivateKey returns nil when the signer has no key, for the tests that only read its algorithm
+func (s algTestSigner) GetPrivateKey() jwk.Key {
+	if s.key == nil {
+		return nil
+	}
+	return testSigningKey(s.key, s.alg)
+}
+
 func (s algTestSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) { return s.alg, nil }
-func (s algTestSigner) GetKeyID() (string, bool)             { return "test-key-id", true }
 
 // TestProviderIssuesAndValidatesTokensForSupportedAlgorithms guards against the
 // regression where fosite's DefaultSigner derived the JWT algorithm from the Go key type

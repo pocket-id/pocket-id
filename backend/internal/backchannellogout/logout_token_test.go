@@ -34,7 +34,7 @@ func TestGenerateLogoutToken(t *testing.T) {
 	typ, _ := headers.Type()
 	assert.Equal(t, logoutTokenType, typ)
 	keyID, _ := headers.KeyID()
-	expectedKeyID, _ := key.GetKeyID()
+	expectedKeyID, _ := key.GetPrivateKey().KeyID()
 	assert.Equal(t, expectedKeyID, keyID)
 
 	jwks, err := jwk.Parse(key.PublicJWKS())
