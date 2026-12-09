@@ -10,10 +10,11 @@ env:
   FILE_BACKEND: database
 
 # Environment variables with secret values, which the chart stores in a Secret
-# ENCRYPTION_KEY and DB_CONNECTION_STRING are required here, in existingSecret or in extraEnv, or as a file their *_FILE variable points to
+# ENCRYPTION_KEY, INTERNAL_TOKEN_SECRET and DB_CONNECTION_STRING are required here, in existingSecret or in extraEnv, or as a file their *_FILE variable points to
 # Prefer existingSecret for the encryption key, since this Secret is deleted with the release and the data can't be read without the key
 secretEnv: {}
   # ENCRYPTION_KEY: ""
+  # INTERNAL_TOKEN_SECRET: ""
   # DB_CONNECTION_STRING: postgres://user:password@host:5432/pocket-id
 
 # Name of a Secret you created yourself, whose keys are added as environment variables

@@ -16,7 +16,6 @@ func init() {
 			Actors:      svc.actors,
 			AppConfig:   svc.appConfigService,
 			SigningKey:  svc.signingKey,
-			BrowserKey:  svc.auditLogsModule,
 			LdapSyncer:  svc.ldapSyncModule,
 			FileStorage: svc.fileStorage,
 		})

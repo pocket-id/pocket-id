@@ -26,7 +26,8 @@ func TestModuleCleanupDeletesLogsPastRetention(t *testing.T) {
 		t.Helper()
 		_, err := New(t.Context(), Dependencies{
 			DB: db, Actors: host, RetentionDays: retentionDays,
-			EnvConfig: &common.EnvConfigSchema{EncryptionKey: []byte("0123456789abcdef0123456789abcdef")},
+			EnvConfig: &common.EnvConfigSchema{InternalTokenSecret: testInternalTokenSecret},
+			AppURL:    testAppURL,
 		})
 		require.NoError(t, err)
 	})

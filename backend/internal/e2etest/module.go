@@ -21,7 +21,6 @@ type Dependencies struct {
 	Actors      francishost.Host
 	AppConfig   *appconfig.AppConfigService
 	SigningKey  *signingkey.Key
-	BrowserKey  BrowserKeyReloader
 	LdapSyncer  LdapSyncer
 	FileStorage storage.FileStorage
 }
@@ -37,7 +36,6 @@ func New(deps Dependencies) (*Module, error) {
 		actors:           deps.Actors,
 		appConfigService: deps.AppConfig,
 		signingKey:       deps.SigningKey,
-		browserKey:       deps.BrowserKey,
 		ldapSyncer:       deps.LdapSyncer,
 		fileStorage:      deps.FileStorage,
 	}

@@ -18,7 +18,6 @@ type KeyProviderOpts struct {
 	EnvConfig *common.EnvConfigSchema
 	DB        *gorm.DB
 	Kek       []byte
-	DBKey     string
 }
 
 type KeyProvider interface {
@@ -29,17 +28,7 @@ type KeyProvider interface {
 }
 
 // GetKeyProvider returns the provider for the key used to sign tokens that are consumed externally, such as ID tokens and access tokens for apps
-func GetKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string) (KeyProvider, error) {
-	return getKeyProvider(db, envConfig, instanceID, PrivateKeyDBKey)
-}
-
-// GetSessionKeyProvider returns the provider for the symmetric key that signs the known-browser cookie
-// The key is stored as the session key because it signed the browser session before sessions became stateful
-func GetSessionKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string) (KeyProvider, error) {
-	return getKeyProvider(db, envConfig, instanceID, SessionKeyDBKey)
-}
-
-func getKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string, dbKey string) (keyProvider KeyProvider, err error) {
+func GetKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string) (keyProvider KeyProvider, err error) {
 	// Load the encryption key (KEK) if present
 	kek, err := LoadKeyEncryptionKey(envConfig, instanceID)
 	if err != nil {
@@ -51,7 +40,6 @@ func getKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID s
 		DB:        db,
 		EnvConfig: envConfig,
 		Kek:       kek,
-		DBKey:     dbKey,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to init key provider: %w", err)

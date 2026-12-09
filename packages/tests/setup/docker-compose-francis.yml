@@ -34,6 +34,7 @@ services:
     environment:
       APP_ENV: test
       ENCRYPTION_KEY: test-encryption-key
+      INTERNAL_TOKEN_SECRET: test-internal-token-secret-0123456789
       FILE_BACKEND: ${FILE_BACKEND}
       # The runtime's port is UDP, since WebTransport runs over HTTP/3
       FRANCIS_RUNTIME_ADDRESS: francis-runtime:7400

@@ -16,6 +16,9 @@ func parseAndValidateEnvConfig(t *testing.T) error {
 	if _, exists := os.LookupEnv("ENCRYPTION_KEY"); !exists {
 		t.Setenv("ENCRYPTION_KEY", "0123456789abcdef")
 	}
+	if _, exists := os.LookupEnv("INTERNAL_TOKEN_SECRET"); !exists {
+		t.Setenv("INTERNAL_TOKEN_SECRET", "0123456789abcdef0123456789abcdef")
+	}
 
 	if err := parseEnvConfig(); err != nil {
 		return err
@@ -61,6 +64,40 @@ func TestParseEnvConfig(t *testing.T) {
 		err := parseAndValidateEnvConfig(t)
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "ENCRYPTION_KEY must be at least 16 bytes long")
+	})
+
+	t.Run("should fail when INTERNAL_TOKEN_SECRET is missing", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+		t.Setenv("APP_URL", "http://localhost:3000")
+		t.Setenv("INTERNAL_TOKEN_SECRET", "")
+
+		err := parseAndValidateEnvConfig(t)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "INTERNAL_TOKEN_SECRET must be at least 32 characters long")
+	})
+
+	t.Run("should fail when INTERNAL_TOKEN_SECRET is too short", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+		t.Setenv("APP_URL", "http://localhost:3000")
+		t.Setenv("INTERNAL_TOKEN_SECRET", "0123456789abcdef0123456789abcde")
+
+		err := parseAndValidateEnvConfig(t)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "INTERNAL_TOKEN_SECRET must be at least 32 characters long")
+	})
+
+	t.Run("should fail when INTERNAL_TOKEN_SECRET is the same as ENCRYPTION_KEY", func(t *testing.T) {
+		EnvConfig = defaultConfig()
+		t.Setenv("DB_CONNECTION_STRING", "file:test")
+		t.Setenv("APP_URL", "http://localhost:3000")
+		t.Setenv("ENCRYPTION_KEY", "0123456789abcdef0123456789abcdef")
+		t.Setenv("INTERNAL_TOKEN_SECRET", "0123456789abcdef0123456789abcdef")
+
+		err := parseAndValidateEnvConfig(t)
+		require.Error(t, err)
+		assert.ErrorContains(t, err, "INTERNAL_TOKEN_SECRET must be different from ENCRYPTION_KEY")
 	})
 
 	t.Run("should set default SQLite connection string when DB_CONNECTION_STRING is empty", func(t *testing.T) {
@@ -636,6 +673,12 @@ func TestPrepareEnvConfig_FileBasedAndToLower(t *testing.T) {
 	err = os.WriteFile(dbConnFile, []byte(dbConnContent), 0600)
 	require.NoError(t, err)
 
+	// Tools that write secrets to files usually end them with a newline, which isn't part of the secret
+	internalTokenSecretFile := tempDir + "/internal_token_secret.txt"
+	internalTokenSecretContent := "0123456789abcdef0123456789abcdef"
+	err = os.WriteFile(internalTokenSecretFile, []byte(internalTokenSecretContent+"\n"), 0600)
+	require.NoError(t, err)
+
 	binaryKeyFile := tempDir + "/binary_key.bin"
 	binaryKeyContent := []byte{0x01, 0x02, 0x03, 0x04}
 	err = os.WriteFile(binaryKeyFile, binaryKeyContent, 0600)
@@ -647,6 +690,7 @@ func TestPrepareEnvConfig_FileBasedAndToLower(t *testing.T) {
 		config.Host = "LOCALHOST"
 
 		t.Setenv("ENCRYPTION_KEY_FILE", encryptionKeyFile)
+		t.Setenv("INTERNAL_TOKEN_SECRET_FILE", internalTokenSecretFile)
 		t.Setenv("DB_CONNECTION_STRING_FILE", dbConnFile)
 
 		err := prepareEnvConfig(&config)
@@ -655,6 +699,7 @@ func TestPrepareEnvConfig_FileBasedAndToLower(t *testing.T) {
 		assert.Equal(t, AppEnv("staging"), config.AppEnv)
 		assert.Equal(t, "localhost", config.Host)
 		assert.Equal(t, []byte(encryptionKeyContent), config.EncryptionKey)
+		assert.Equal(t, internalTokenSecretContent, config.InternalTokenSecret)
 		assert.Equal(t, dbConnContent, config.DbConnectionString)
 	})
 

@@ -23,7 +23,7 @@ func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 	var module *Module
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
 		var err error
-		module, err = New(t.Context(), Dependencies{DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{EncryptionKey: []byte("0123456789abcdef0123456789abcdef")}, CleanupDisabled: true})
+		module, err = New(t.Context(), Dependencies{DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{InternalTokenSecret: testInternalTokenSecret}, AppURL: testAppURL, CleanupDisabled: true})
 		require.NoError(t, err)
 	})
 

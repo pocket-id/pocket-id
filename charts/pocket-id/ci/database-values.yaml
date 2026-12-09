@@ -1,8 +1,9 @@
 # The default: two replicas that keep the uploaded files in the database, exposed through an Ingress
-# The encryption key comes from the values, and the connection string from the Secret of a Postgres operator
+# The encryption key and internal token secret come from the values, and the connection string from the Secret of a Postgres operator
 appUrl: https://id.example.com
 secretEnv:
   ENCRYPTION_KEY: not-a-real-key-not-a-real-key-00
+  INTERNAL_TOKEN_SECRET: not-a-real-secret-not-a-real-secret
 extraEnv:
   - name: DB_CONNECTION_STRING
     valueFrom:

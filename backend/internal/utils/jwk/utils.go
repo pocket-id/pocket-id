@@ -7,7 +7,6 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"crypto/rsa"
-	"crypto/sha256"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -25,12 +24,6 @@ const (
 	// KeyUsageSigning is the usage for the private keys, for the "use" property
 	KeyUsageSigning = "sig"
 )
-
-// SessionKeyAlg returns the algorithm used to sign session tokens
-func SessionKeyAlg() jwa.SignatureAlgorithm {
-	// Session tokens are only consumed by Pocket ID itself, so use a faster symmetric key that's kept private
-	return jwa.HS256()
-}
 
 // EncodeJWK encodes a jwk.Key to a writable stream.
 func EncodeJWK(w io.Writer, key jwk.Key) error {
@@ -169,17 +162,4 @@ func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 
 	// Import the raw key
 	return ImportRawKey(rawKey, alg, crv)
-}
-
-// GenerateSessionKey generates a new symmetric key used to sign session tokens
-func GenerateSessionKey() (jwk.Key, error) {
-	// Use HS256, which is based on SHA256
-	rawKey := make([]byte, sha256.Size)
-	_, err := io.ReadFull(rand.Reader, rawKey)
-	if err != nil {
-		return nil, fmt.Errorf("failed to generate session key: %w", err)
-	}
-
-	// Import the raw key
-	return ImportRawKey(rawKey, SessionKeyAlg().String(), "")
 }

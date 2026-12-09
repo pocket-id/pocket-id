@@ -20,7 +20,6 @@ import (
 type keyRotateFlags struct {
 	Alg                   string
 	Crv                   string
-	SessionKey            bool
 	Yes                   bool
 	ForcefullyAcquireLock bool
 }
@@ -32,11 +31,6 @@ func init() {
 		Use:   "key-rotate",
 		Short: "Generates a new signing key and replaces the current one",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// The session key is always a symmetric HS256 key, so the algorithm flags don't apply to it
-			if flags.SessionKey && (cmd.Flags().Changed("alg") || cmd.Flags().Changed("crv")) {
-				return errors.New("the --alg and --crv flags cannot be used together with --session-key")
-			}
-
 			db, pg, err := bootstrap.NewDatabase(cmd.Context())
 			if err != nil {
 				return err
@@ -62,7 +56,6 @@ func init() {
 
 	keyRotateCmd.Flags().StringVarP(&flags.Alg, "alg", "a", "RS256", "Key algorithm. Supported values: RS256, RS384, RS512, ES256, ES384, ES512, EdDSA")
 	keyRotateCmd.Flags().StringVarP(&flags.Crv, "crv", "c", "", "Curve name when using EdDSA keys. Supported values: Ed25519")
-	keyRotateCmd.Flags().BoolVar(&flags.SessionKey, "session-key", false, "Rotate the key that signs the known-browser cookie instead of the token signing key")
 	keyRotateCmd.Flags().BoolVarP(&flags.Yes, "yes", "y", false, "Do not prompt for confirmation")
 	keyRotateCmd.Flags().BoolVarP(&flags.ForcefullyAcquireLock, "forcefully-acquire-lock", "", false, "Forcefully acquire exclusive access by terminating any running Pocket ID instance")
 
@@ -71,11 +64,6 @@ func init() {
 
 // prepareKeyRotate validates and normalizes the flags and asks for confirmation
 func prepareKeyRotate(flags *keyRotateFlags) error {
-	// The session key is a separate key, generated with a fixed algorithm, so only the confirmation applies to it
-	if flags.SessionKey {
-		return confirmRotation(flags.Yes, "WARNING: Rotating the session key makes every browser unknown again, so users get a new sign-in notification the next time they sign in. Sessions and tokens issued to client applications are not affected.", "Confirm")
-	}
-
 	// Validate the flags
 	switch strings.ToUpper(flags.Alg) {
 	case jwa.RS256().String(), jwa.RS384().String(), jwa.RS512().String(),
@@ -120,13 +108,8 @@ func confirmRotation(yes bool, warning string, prompt string) error {
 	return nil
 }
 
-// keyRotate replaces the signing key, or the session key, with a new one generated from the flags prepareKeyRotate validated
+// keyRotate replaces the signing key with a new one generated from the flags prepareKeyRotate validated
 func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	// The session key is a separate key, generated with a fixed algorithm, so it's rotated on its own
-	if flags.SessionKey {
-		return sessionKeyRotate(ctx, db, instanceID, envConfig)
-	}
-
 	// Get the key provider
 	keyProvider, err := jwkutils.GetKeyProvider(db, envConfig, instanceID)
 	if err != nil {
@@ -146,31 +129,6 @@ func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceI
 	}
 
 	fmt.Println("Key rotated successfully")
-	fmt.Println("Start Pocket ID again to load the new key.")
-
-	return nil
-}
-
-func sessionKeyRotate(ctx context.Context, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	// Get the key provider for the session key
-	keyProvider, err := jwkutils.GetSessionKeyProvider(db, envConfig, instanceID)
-	if err != nil {
-		return fmt.Errorf("failed to get session key provider: %w", err)
-	}
-
-	// Generate a new key
-	key, err := jwkutils.GenerateSessionKey()
-	if err != nil {
-		return fmt.Errorf("failed to generate session key: %w", err)
-	}
-
-	// Save the key
-	err = keyProvider.ReplaceKey(ctx, key)
-	if err != nil {
-		return fmt.Errorf("failed to store new session key: %w", err)
-	}
-
-	fmt.Println("Session key rotated successfully")
 	fmt.Println("Start Pocket ID again to load the new key.")
 
 	return nil

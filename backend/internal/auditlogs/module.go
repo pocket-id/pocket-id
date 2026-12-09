@@ -44,9 +44,8 @@ type Dependencies struct {
 }
 
 type Module struct {
-	service       *service
-	handler       *handler
-	browserTokens *browserTokens
+	service *service
+	handler *handler
 }
 
 func New(ctx context.Context, deps Dependencies) (*Module, error) {
@@ -86,20 +85,14 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
 	}
 
-	browserTokens := &browserTokens{db: deps.DB, envConfig: deps.EnvConfig, appURL: deps.AppURL}
-	err = browserTokens.loadKey(ctx, deps.InstanceID)
+	browserTokens, err := newBrowserTokens(deps.EnvConfig.InternalTokenSecret, deps.AppURL)
 	if err != nil {
 		return nil, err
 	}
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
 	service.stream = auditStream
-	return &Module{service: service, handler: newHandler(service), browserTokens: browserTokens}, nil
-}
-
-// ReloadBrowserKey replaces the known-browser key with the one stored for the instance, which the E2E reset needs after switching to a fixed instance ID
-func (m *Module) ReloadBrowserKey(ctx context.Context, instanceID string) error {
-	return m.browserTokens.loadKey(ctx, instanceID)
+	return &Module{service: service, handler: newHandler(service)}, nil
 }
 
 // RegisterRoutes mounts the audit-log queries for the caller's own events and for all events

@@ -10,7 +10,7 @@
 {{- end }}
 {{- end }}
 {{- if not .Values.existingSecret }}
-{{- range list "ENCRYPTION_KEY" "DB_CONNECTION_STRING" }}
+{{- range list "ENCRYPTION_KEY" "INTERNAL_TOKEN_SECRET" "DB_CONNECTION_STRING" }}
 {{- if not (or (has . $provided) (has (printf "%s_FILE" .) $provided)) }}
 {{- fail (printf "set %s through existingSecret, secretEnv or extraEnv" .) }}
 {{- end }}
