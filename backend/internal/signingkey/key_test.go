@@ -173,7 +173,7 @@ func TestRotate(t *testing.T) {
 	firstKeyIDs := keyIDsByAlg(k)
 
 	// A rotation signs with new keys but keeps verifying with the replaced ones
-	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), ""))
+	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), "", false))
 	k, err = Load(t.Context(), db, envConfig, instanceID)
 	require.NoError(t, err)
 	secondKeyIDs := keyIDsByAlg(k)
@@ -197,7 +197,7 @@ func TestRotate(t *testing.T) {
 	assert.Equal(t, firstKeyIDs[jwa.RS256().String()], replacedKeyID)
 
 	// The next rotation drops the keys the previous one replaced
-	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.ES384().String(), ""))
+	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.ES384().String(), "", false))
 	k, err = Load(t.Context(), db, envConfig, instanceID)
 	require.NoError(t, err)
 	alg, err := k.GetKeyAlg()
@@ -221,15 +221,34 @@ func TestRotateRetiresALegacyDefaultKey(t *testing.T) {
 	require.NoError(t, err)
 
 	// The first rotation keeps the replaced EdDSA key for verification and the second one drops it
-	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), ""))
+	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), "", false))
 	k, err := Load(t.Context(), db, envConfig, instanceID)
 	require.NoError(t, err)
 	assert.Contains(t, verificationKeyIDs(k), legacyKeyID)
 
-	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), ""))
+	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), "", false))
 	k, err = Load(t.Context(), db, envConfig, instanceID)
 	require.NoError(t, err)
 	assert.NotContains(t, verificationKeyIDs(k), legacyKeyID)
+}
+
+func TestRotateDiscardsKeysItCannotRead(t *testing.T) {
+	db, envConfig, instanceID := newTestEnv(t)
+	k, err := Load(t.Context(), db, envConfig, instanceID)
+	require.NoError(t, err)
+	oldKeyIDs := verificationKeyIDs(k)
+
+	// A restored row that no longer decodes keeps a plain rotation from reading the keys it would retain
+	require.NoError(t, db.Exec(`UPDATE kv SET value = 'not base64' WHERE key = ?`, jwkutils.PrivateKeyDBKey).Error)
+	require.Error(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), "", false))
+
+	require.NoError(t, Rotate(t.Context(), db, envConfig, instanceID, jwa.RS256().String(), "", true))
+	k, err = Load(t.Context(), db, envConfig, instanceID)
+	require.NoError(t, err)
+	assert.Len(t, verificationKeyIDs(k), len(algorithms), "only the new keys must verify")
+	for _, keyID := range oldKeyIDs {
+		assert.NotContains(t, verificationKeyIDs(k), keyID)
+	}
 }
 
 func TestSigningKeysMatchVerificationKeys(t *testing.T) {

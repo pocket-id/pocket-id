@@ -77,9 +77,10 @@ func (k *Key) Reload(ctx context.Context, instanceID string) error {
 	return k.set(append([]jwk.Key{defaultKey}, keysOf(others)...))
 }
 
-// Rotate replaces every signing key, with a default key for alg, and keeps the replaced keys for verification until the next rotation
+// Rotate replaces every signing key, with a default key for alg, and keeps the replaced keys for verification until the next rotation unless discard is set
+// Discarding never reads the stored keys, so it also replaces keys that can no longer be read
 // Replicas only load the keys when they start, so it must run while none is running
-func Rotate(ctx context.Context, db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string, alg string, crv string) error {
+func Rotate(ctx context.Context, db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string, alg string, crv string, discard bool) error {
 	return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		provider, err := jwkutils.GetKeyProvider(tx, envConfig, instanceID)
 		if err != nil {
@@ -90,24 +91,26 @@ func Rotate(ctx context.Context, db *gorm.DB, envConfig *common.EnvConfigSchema,
 			return fmt.Errorf("failed to get key set provider: %w", err)
 		}
 
-		// Load the keys that signed until now
+		// Load the keys that signed until now, unless they are discarded
 		// Only the default key signs with a legacy algorithm, so a legacy key in the set is one an earlier rotation replaced
 		var current []jwk.Key
-		oldDefaultKey, err := provider.LoadKey(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to load signing key: %w", err)
-		}
-		if oldDefaultKey != nil {
-			current = append(current, oldDefaultKey)
-		}
-		oldOthers, err := setProvider.LoadKeySet(ctx)
-		if err != nil {
-			return fmt.Errorf("failed to load signing keys: %w", err)
-		}
-		for _, key := range keysOf(oldOthers) {
-			keyAlg, _ := key.Algorithm()
-			if slices.ContainsFunc(algorithms, func(alg jwa.SignatureAlgorithm) bool { return alg.String() == keyAlg.String() }) {
-				current = append(current, key)
+		if !discard {
+			oldDefaultKey, err := provider.LoadKey(ctx)
+			if err != nil {
+				return fmt.Errorf("failed to load signing key: %w", err)
+			}
+			if oldDefaultKey != nil {
+				current = append(current, oldDefaultKey)
+			}
+			oldOthers, err := setProvider.LoadKeySet(ctx)
+			if err != nil {
+				return fmt.Errorf("failed to load signing keys: %w", err)
+			}
+			for _, key := range keysOf(oldOthers) {
+				keyAlg, _ := key.Algorithm()
+				if slices.ContainsFunc(algorithms, func(alg jwa.SignatureAlgorithm) bool { return alg.String() == keyAlg.String() }) {
+					current = append(current, key)
+				}
 			}
 		}
 
