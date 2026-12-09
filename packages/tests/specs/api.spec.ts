@@ -85,6 +85,8 @@ test('Edit the name of an API', async ({ page }) => {
 
 test('Change the signing algorithm of an API', async ({ page }) => {
 	await page.goto(`/settings/admin/apis/${apis.orders.id}`);
+	const advanced = page.getByRole('button', { name: /^Advanced/ });
+	await advanced.click();
 
 	const algorithm = page.getByRole('combobox', { name: 'Signing algorithm' });
 	await expect(algorithm).toHaveText('Default (RS256)');
@@ -93,6 +95,7 @@ test('Change the signing algorithm of an API', async ({ page }) => {
 	await expect(page.getByText('Only recent JWT libraries can verify ML-DSA tokens.')).toBeVisible();
 	await saveUnsavedChanges(page);
 
+	// A chosen algorithm keeps the Advanced section open
 	await page.reload();
 	await expect(algorithm).toHaveText('ML-DSA-65');
 	let api = await (await page.request.get(`/api/admin/apis/${apis.orders.id}`)).json();
@@ -106,6 +109,7 @@ test('Change the signing algorithm of an API', async ({ page }) => {
 
 	// Pocket ID verifies the tokens of its own API itself, so admins can't change their algorithm
 	await page.goto(`/settings/admin/apis/${pocketIdApi.id}`);
+	await advanced.click();
 	await expect(algorithm).toHaveText('ML-DSA-65');
 	await expect(algorithm).toBeDisabled();
 });

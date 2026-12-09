@@ -870,6 +870,7 @@
 	"signing_algorithm_ml_dsa_65_description": "Quantum-safe, tokens grow to about 5 KB",
 	"signing_algorithm_ml_dsa_87_description": "Quantum-safe at the highest level, tokens grow to about 7 KB",
 	"signing_algorithm_ml_dsa_consequence": "Only recent OpenID Connect libraries can verify ML-DSA tokens.",
+	"api_advanced_summary": "Access token signing algorithm",
 	"api_signing_algorithm_description": "Signs the access tokens issued for {name}. Pick one that {name} supports.",
 	"api_signing_algorithm_ml_dsa_consequence": "Only recent JWT libraries can verify ML-DSA tokens.",
 	"built_in_api_signing_algorithm_description": "Pocket ID verifies the access tokens of its own API itself, so they always use the quantum-safe ML-DSA-65.",

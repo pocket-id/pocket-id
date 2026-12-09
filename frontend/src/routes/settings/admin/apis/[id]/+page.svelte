@@ -1,4 +1,5 @@
 <script lang="ts">
+	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
 	import CopyRows from '#lib/components/copy-rows.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import OptionSelect from '#lib/components/form/option-select.svelte';
@@ -196,29 +197,34 @@
 					</div>
 				</div>
 			</SettingsCard>
-			<SettingsCard title={m.tokens()}>
-				<SettingRow
-					title={m.signing_algorithm()}
-					description={builtIn
-						? m.built_in_api_signing_algorithm_description()
-						: m.api_signing_algorithm_description({ name: api.name })}
-					consequence={!builtIn && $inputs.accessTokenSigningAlg.value.startsWith('ML-DSA')
-						? m.api_signing_algorithm_ml_dsa_consequence()
-						: undefined}
-					changed={!builtIn && !!$inputs.accessTokenSigningAlg.value}
-					onReset={() => ($inputs.accessTokenSigningAlg.value = '')}
-				>
-					{#snippet control(props)}
-						<OptionSelect
-							{...props}
-							disabled={builtIn}
-							options={signingAlgorithms}
-							value={$inputs.accessTokenSigningAlg.value}
-							onValueChange={(alg) => ($inputs.accessTokenSigningAlg.value = alg)}
-						/>
-					{/snippet}
-				</SettingRow>
-			</SettingsCard>
+			<AdvancedDisclosure
+				summary={m.api_advanced_summary()}
+				changedCount={!builtIn && $inputs.accessTokenSigningAlg.value ? 1 : 0}
+			>
+				<SettingsCard title={m.tokens()}>
+					<SettingRow
+						title={m.signing_algorithm()}
+						description={builtIn
+							? m.built_in_api_signing_algorithm_description()
+							: m.api_signing_algorithm_description({ name: api.name })}
+						consequence={!builtIn && $inputs.accessTokenSigningAlg.value.startsWith('ML-DSA')
+							? m.api_signing_algorithm_ml_dsa_consequence()
+							: undefined}
+						changed={!builtIn && !!$inputs.accessTokenSigningAlg.value}
+						onReset={() => ($inputs.accessTokenSigningAlg.value = '')}
+					>
+						{#snippet control(props)}
+							<OptionSelect
+								{...props}
+								disabled={builtIn}
+								options={signingAlgorithms}
+								value={$inputs.accessTokenSigningAlg.value}
+								onValueChange={(alg) => ($inputs.accessTokenSigningAlg.value = alg)}
+							/>
+						{/snippet}
+					</SettingRow>
+				</SettingsCard>
+			</AdvancedDisclosure>
 		</Tabs.Content>
 
 		<Tabs.Content value="permissions">
