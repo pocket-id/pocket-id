@@ -117,7 +117,7 @@ test.describe('Initial User Signup', () => {
 		await expect(
 			page.getByRole('heading', { name: 'Which features do you want to enable?' })
 		).toBeVisible();
-		await page.getByRole('checkbox', { name: /^APIs/ }).click();
+		await page.getByRole('switch', { name: 'APIs', exact: true }).click();
 		await page.getByRole('button', { name: 'Continue' }).click();
 
 		await page.waitForURL('/signup/add-passkey');
