@@ -28,7 +28,7 @@ type handler struct {
 }
 
 func newHandler(appConfig appconfig.AppConfigResolver, service *Service, webAuthn PasskeyManager, groupMembers GroupMemberCounter) *handler {
-	return &handler{appConfig: appConfig, service: service, webAuthn: webAuthn}
+	return &handler{appConfig: appConfig, service: service, webAuthn: webAuthn, groupMembers: groupMembers}
 }
 
 func (h *handler) getUserGroupsHandler(c *gin.Context) ([]dto.UserGroupDto, error) {
