@@ -107,7 +107,12 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 	}
 
 	// Write the verified binary to a directory only this user can access, so what runs is what was verified
-	dir, err := os.MkdirTemp("", "pocket-id-upgrade-")
+	// It goes in the cache folder rather than /tmp because hardened containers often mount /tmp as a noexec tmpfs
+	err = os.MkdirAll(common.EnvConfig.CachePath, 0o700)
+	if err != nil {
+		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+	}
+	dir, err := os.MkdirTemp(common.EnvConfig.CachePath, "pocket-id-upgrade-")
 	if err != nil {
 		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
 	}
