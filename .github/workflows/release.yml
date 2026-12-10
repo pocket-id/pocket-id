@@ -303,7 +303,8 @@ jobs:
     name: Publish UI package
     needs: [prepare, publish]
     if: needs.prepare.outputs.ui-tag != ''
-    runs-on: depot-ubuntu-latest
+    # npm trusted publishing only accepts GitHub-hosted runners
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       # Needed by npm trusted publishing and provenance
