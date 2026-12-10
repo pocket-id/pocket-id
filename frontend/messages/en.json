@@ -860,7 +860,7 @@
 	"device_code_enabled": "Allow device code sign-in",
 	"device_code_enabled_description": "Lets TVs and command-line tools sign in with a code.",
 	"signing_algorithm": "Signing algorithm",
-	"signing_algorithm_description": "Signs the ID tokens and back-channel logout tokens {name} receives. Pick one that {name} supports.",
+	"signing_algorithm_description": "Signs the ID tokens, back-channel logout tokens and access tokens {name} receives. Pick one that {name} supports.",
 	"default_signing_algorithm": "Default ({alg})",
 	"signing_algorithm_default_description": "Follows the algorithm of this instance’s key",
 	"signing_algorithm_rs256_description": "Supported by every app",

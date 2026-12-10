@@ -78,7 +78,7 @@ func TestWithIdentityAudienceLeavesNonIdentityTokensUntouched(t *testing.T) {
 	assert.Equal(t, fosite.Arguments{"client-1"}, withIdentityAudience(newScopeTestRequester("client-1", fosite.Arguments{"openid"}, fosite.Arguments{"client-1"}), "").GetGrantedAudience())
 }
 
-func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
+func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAudience(t *testing.T) {
 	const issuer = "https://issuer.example.com"
 	db := testutils.NewDatabaseForTest(t)
 	instanceID, err := instanceid.Load(t.Context(), db)
@@ -115,22 +115,26 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 	session.Subject = "user-1"
 	session.SetExpiresAt(fosite.AccessToken, time.Now().Add(time.Hour))
 	cases := []struct {
-		name     string
-		scopes   fosite.Arguments
-		audience fosite.Arguments
-		alg      string
+		name      string
+		clientAlg string
+		scopes    fosite.Arguments
+		audience  fosite.Arguments
+		alg       string
 	}{
-		{"own API", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
-		{"own API and userinfo", fosite.Arguments{"openid", "users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
-		{"API with its own algorithm", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com"}, "ES384"},
-		{"API listed twice", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com", "https://es384.example.com"}, "ES384"},
-		{"API on the default key", fosite.Arguments{"read"}, fosite.Arguments{"https://default.example.com"}, "RS256"},
-		{"client sign-in", fosite.Arguments{"openid"}, fosite.Arguments{"client-1"}, "RS256"},
-		{"APIs with different algorithms", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api", "https://es384.example.com"}, "RS256"},
+		{"own API", "PS256", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
+		{"own API and userinfo", "PS256", fosite.Arguments{"openid", "users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
+		{"API with its own algorithm", "PS256", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com"}, "ES384"},
+		{"API listed twice", "PS256", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com", "https://es384.example.com"}, "ES384"},
+		{"API on the default key", "PS256", fosite.Arguments{"read"}, fosite.Arguments{"https://default.example.com"}, "RS256"},
+		{"client sign-in", "", fosite.Arguments{"openid"}, fosite.Arguments{"client-1"}, "RS256"},
+		{"client sign-in with its own algorithm", "PS256", fosite.Arguments{"openid"}, fosite.Arguments{"client-1"}, "PS256"},
+		{"client and API", "PS256", fosite.Arguments{"openid", "read"}, fosite.Arguments{"client-1", "https://es384.example.com"}, "RS256"},
+		{"APIs with different algorithms", "PS256", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api", "https://es384.example.com"}, "RS256"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			request := newScopeTestRequester("client-1", tc.scopes, tc.audience)
+			request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}, IDTokenSignedResponseAlg: tc.clientAlg}}
 			request.Session = session
 
 			token, _, err := strategy.GenerateAccessToken(t.Context(), request)

@@ -1,5 +1,5 @@
 import test, { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
-import { createLocalJWKSet, decodeProtectedHeader, jwtVerify, type JSONWebKeySet } from 'jose';
+import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import { oidcClients, oneTimeAccessTokens, refreshTokens, users } from '../data';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { generateIdToken } from '../utils/jwt.util';
@@ -187,7 +187,7 @@ test('Authorize new client with a deselected scope', async ({ page }) => {
 	expect(userinfo.email).toBeUndefined();
 });
 
-test('ID tokens use the signing algorithm of the client', async ({ page }) => {
+test('Tokens use the signing algorithm of the client', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const jwks = () =>
 		page.request.get('/.well-known/jwks.json').then((r) => r.json() as Promise<JSONWebKeySet>);
@@ -214,19 +214,23 @@ test('ID tokens use the signing algorithm of the client', async ({ page }) => {
 		client_secret: oidcClient.secret
 	})) as { access_token: string; id_token: string };
 
-	// The ID token verifies against the published ML-DSA key, while the access token stays on the default key
-	const { protectedHeader, payload } = await jwtVerify(
-		token.id_token,
-		createLocalJWKSet(await jwks()),
-		{
-			issuer: discovery.issuer,
-			audience: oidcClient.id,
-			algorithms: ['ML-DSA-65']
-		}
-	);
+	// The ID token and the access token for the client itself both verify against the published ML-DSA key
+	const keySet = createLocalJWKSet(await jwks());
+	const verifyOptions = {
+		issuer: discovery.issuer,
+		audience: oidcClient.id,
+		algorithms: ['ML-DSA-65']
+	};
+	const { protectedHeader, payload } = await jwtVerify(token.id_token, keySet, verifyOptions);
 	expect(protectedHeader.alg).toBe('ML-DSA-65');
 	expect(payload.sub).toBe(users.tim.id);
-	expect(decodeProtectedHeader(token.access_token).alg).toBe('RS256');
+	await jwtVerify(token.access_token, keySet, verifyOptions);
+
+	// Pocket ID accepts the ML-DSA access token at the userinfo endpoint
+	const userinfo = await page.request.get('/api/oidc/userinfo', {
+		headers: { Authorization: `Bearer ${token.access_token}` }
+	});
+	expect(userinfo.status()).toBe(200);
 });
 
 test('Authorize existing client without scopes', async ({ page }) => {

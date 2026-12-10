@@ -10,7 +10,7 @@ import (
 	"gorm.io/gorm"
 )
 
-// NewAccessTokenStrategy applies Pocket ID's identity-audience policy and the signing algorithm of the APIs a token is for to the provided access token strategy
+// NewAccessTokenStrategy applies Pocket ID's identity-audience policy and the signing algorithm of the client or APIs a token is for to the provided access token strategy
 func NewAccessTokenStrategy(accessTokenStrategy fositeoauth2.AccessTokenStrategy, issuer string, db *gorm.DB) fositeoauth2.AccessTokenStrategy {
 	return identityAudienceAccessTokenStrategy{
 		AccessTokenStrategy: accessTokenStrategy,
@@ -60,7 +60,7 @@ func (r identityAudienceRequester) GetGrantedAudience() fosite.Arguments {
 }
 
 // identityAudienceAccessTokenStrategy wraps the access token strategy so an access token granted an identity scope also lists the issuer in its audience, keeping the self-contained JWT consistent with what is persisted for introspection and userinfo
-// It also signs each token with the algorithm of the APIs it is for
+// It also signs each token with the algorithm of the client or APIs it is for
 type identityAudienceAccessTokenStrategy struct {
 	fositeoauth2.AccessTokenStrategy
 	issuer string
@@ -72,7 +72,7 @@ func (s identityAudienceAccessTokenStrategy) GenerateAccessToken(ctx context.Con
 
 	// The session keeps the header across refreshes, so the algorithm is decided anew for every token
 	if session, ok := requester.GetSession().(fositeoauth2.JWTSessionContainer); ok {
-		alg, err := s.signingAlg(ctx, requester.GetGrantedAudience())
+		alg, err := s.signingAlg(ctx, requester)
 		if err != nil {
 			return "", "", err
 		}
@@ -86,17 +86,23 @@ func (s identityAudienceAccessTokenStrategy) GenerateAccessToken(ctx context.Con
 	return s.AccessTokenStrategy.GenerateAccessToken(ctx, requester)
 }
 
-// signingAlg returns the algorithm every API in the audience asks for, or an empty one when the default key must sign
-// The issuer is skipped because Pocket ID verifies the tokens it receives itself
-// Any other audience that isn't an API, or APIs that disagree, fall back to the default key, which every verifier knows from the JWKS
-func (s identityAudienceAccessTokenStrategy) signingAlg(ctx context.Context, audience fosite.Arguments) (string, error) {
-	audience = slices.DeleteFunc(slices.Clone(audience), func(aud string) bool { return aud == s.issuer })
+// signingAlg returns the algorithm that the token's audience verifies with, or an empty one when the default key must sign
+func (s identityAudienceAccessTokenStrategy) signingAlg(ctx context.Context, requester fosite.Requester) (string, error) {
+	// Only the audiences other than Pocket ID decide the algorithm, since Pocket ID verifies a token with any of its keys
+	audience := slices.DeleteFunc(slices.Clone(requester.GetGrantedAudience()), func(aud string) bool { return aud == s.issuer })
 	slices.Sort(audience)
 	audience = slices.Compact(audience)
 	if len(audience) == 0 {
 		return "", nil
 	}
 
+	// A sign-in token is for the client alone, so it uses the algorithm the client chose, whose key the JWKS publishes for it
+	client, ok := requester.GetClient().(Client)
+	if ok && len(audience) == 1 && audience[0] == client.GetID() {
+		return client.IDTokenSignedResponseAlg, nil
+	}
+
+	// A token for APIs uses the algorithm they all ask for, and any other audience or APIs that disagree fall back to the default key, which every verifier knows from the JWKS
 	var algs []string
 	err := s.db.WithContext(ctx).
 		Table("apis").
