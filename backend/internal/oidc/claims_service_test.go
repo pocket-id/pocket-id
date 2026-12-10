@@ -273,6 +273,31 @@ func TestClaimsServiceBuildClaimsKeepsIntegerCustomClaims(t *testing.T) {
 	require.Equal(t, "1 2", claims["not_json"])
 }
 
+// Several groups setting the same key must all reach the token instead of one value winning at random
+func TestClaimsServiceBuildClaimsMergesSameKeyCustomClaims(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
+
+	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{
+		{Key: "roles", Value: "ocisAdmin"},
+		{Key: "roles", Value: "opencloudAdmin"},
+		{Key: "tier", Value: "gold"},
+		{Key: "tier", Value: "gold"},
+		{Key: "scopes", Value: "a"},
+		{Key: "scopes", Value: `["a","b"]`},
+	}}
+	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
+
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", "client-1")
+	require.NoError(t, err)
+
+	claims := service.buildClaims(claimsSource, []string{"profile"}, IDTokenType)
+	require.Equal(t, []any{"ocisAdmin", "opencloudAdmin"}, claims["roles"])
+	require.Equal(t, "gold", claims["tier"])
+	require.Equal(t, []any{"a", "b"}, claims["scopes"])
+}
+
 // TestClaimsServiceAppliesSigningAlgToIDTokenHeader verifies the ID token header carries the
 // signing algorithm so fosite derives the at_hash/c_hash digest from it (e.g. RS384 ->
 // SHA-384, ES512 -> SHA-512) instead of always defaulting to SHA-256.

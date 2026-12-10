@@ -30,6 +30,42 @@ func TestIsReservedClaimIgnoresUnicodeCase(t *testing.T) {
 	}
 }
 
+func TestGetCustomClaimsForUserWithUserGroupsKeepsEveryGroupValue(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := &Service{db: db}
+
+	// The user is in two groups that both set roles
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	for _, name := range []string{"opencloud", "ocis"} {
+		group := model.UserGroup{Name: name, FriendlyName: name}
+		require.NoError(t, db.Create(&group).Error)
+		require.NoError(t, db.Model(&user).Association("UserGroups").Append(&group))
+		_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "roles", Value: name + "Admin"}})
+		require.NoError(t, err)
+	}
+
+	// Both group values come back in group name order
+	claims, err := service.GetCustomClaimsForUserWithUserGroups(t.Context(), user.ID, db)
+	require.NoError(t, err)
+	require.Equal(t, []string{"ocisAdmin", "opencloudAdmin"}, claimValues(claims))
+
+	// A claim set on the user shadows the key in every group
+	_, err = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "roles", Value: "viewer"}})
+	require.NoError(t, err)
+	claims, err = service.GetCustomClaimsForUserWithUserGroups(t.Context(), user.ID, db)
+	require.NoError(t, err)
+	require.Equal(t, []string{"viewer"}, claimValues(claims))
+}
+
+func claimValues(claims []model.CustomClaim) []string {
+	values := make([]string, len(claims))
+	for i, claim := range claims {
+		values[i] = claim.Value
+	}
+	return values
+}
+
 func TestCustomClaimConcurrentUpdates(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		service := &Service{db: db}

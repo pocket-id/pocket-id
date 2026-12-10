@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -71,7 +72,7 @@ var errClaimsUserNotFound = errors.New("user not found")
 type userClaimsSource struct {
 	user         model.User
 	policy       claimmappingpolicy.ClaimMappingPolicy
-	customClaims []model.CustomClaim
+	customClaims map[string]any
 }
 
 // loadUserClaimsSource reads the user with its groups, the claim mapping policy of the client and, when the policy needs them, the custom claims of the user
@@ -110,14 +111,54 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 			return nil
 		}
 
-		src.customClaims, err = s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
-		return err
+		customClaims, err := s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
+		if err != nil {
+			return err
+		}
+		src.customClaims = mergeCustomClaims(customClaims)
+		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
 
 	return &src, nil
+}
+
+// mergeCustomClaims parses the custom claim values and combines the ones that share a key, which happens when several groups set the same claim
+// A single distinct value stays as it is, while several values or any array value become one array without duplicates
+func mergeCustomClaims(customClaims []model.CustomClaim) map[string]any {
+	merged := make(map[string]any, len(customClaims))
+	for _, claim := range customClaims {
+		value := parseCustomClaimValue(claim.Value)
+		existing, ok := merged[claim.Key]
+		if !ok {
+			merged[claim.Key] = value
+			continue
+		}
+
+		// Groups that agree on a scalar value keep it a scalar
+		list, existingIsList := existing.([]any)
+		items, valueIsList := value.([]any)
+		if !existingIsList && !valueIsList && reflect.DeepEqual(existing, value) {
+			continue
+		}
+
+		// Flatten both sides into one list and append only the items it does not hold yet
+		if !existingIsList {
+			list = []any{existing}
+		}
+		if !valueIsList {
+			items = []any{value}
+		}
+		for _, item := range items {
+			if !slices.ContainsFunc(list, func(v any) bool { return reflect.DeepEqual(v, item) }) {
+				list = append(list, item)
+			}
+		}
+		merged[claim.Key] = list
+	}
+	return merged
 }
 
 func policyHasCustomClaimMapping(policy claimmappingpolicy.ClaimMappingPolicy) bool {
@@ -361,25 +402,26 @@ func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSo
 
 	case claimmappingpolicy.MappingSourceCustomClaim:
 		// Map from custom claim
-		for _, customClaim := range src.customClaims {
-			if mapping.SourceValue == "*" || customClaim.Key == mapping.SourceValue {
-				claimName := mapping.ClaimName
-				if mapping.ClaimName == "*" {
-					// A custom claim that passes through under its own name must not stand in for a claim the policy sets itself, whatever the order of the mappings
-					// Names are compared without case, because a relying party that reads claims that way would take either one
-					mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.ClaimMapping) bool {
-						return strings.EqualFold(m.ClaimName, customClaim.Key)
-					})
-					if mapped {
-						continue
-					}
-					claimName = customClaim.Key
-				}
-				claims[claimName] = parseCustomClaimValue(customClaim.Value)
-				if mapping.SourceValue != "*" {
-					break
-				}
+		if mapping.SourceValue != "*" {
+			if value, ok := src.customClaims[mapping.SourceValue]; ok {
+				claims[mapping.ClaimName] = value
 			}
+			break
+		}
+		for key, value := range src.customClaims {
+			claimName := mapping.ClaimName
+			if mapping.ClaimName == "*" {
+				// A custom claim that passes through under its own name must not stand in for a claim the policy sets itself, whatever the order of the mappings
+				// Names are compared without case, because a relying party that reads claims that way would take either one
+				mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.ClaimMapping) bool {
+					return strings.EqualFold(m.ClaimName, key)
+				})
+				if mapped {
+					continue
+				}
+				claimName = key
+			}
+			claims[claimName] = value
 		}
 
 	case claimmappingpolicy.MappingSourceStatic:

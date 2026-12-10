@@ -1158,7 +1158,7 @@
 	"expires_tomorrow": "Expires tomorrow",
 	"expires_on": "Expires on",
 	"group": "Group",
-	"group_custom_claims_description": "Added to members’ ID tokens with the profile scope. Claims set on a user override them.",
+	"group_custom_claims_description": "Added to members’ ID tokens with the profile scope. When several groups set the same claim, members get all values as a list. Claims set on a user override them.",
 	"group_friendly_name_placeholder": "Photographers",
 	"group_id": "Group ID",
 	"group_id_copied": "Group ID copied",
