@@ -59,6 +59,23 @@ func TestPermissionToolsChangeOnlyTheGivenPermissions(t *testing.T) {
 	require.Equal(t, []string{"read:orders"}, clientGrantKeys(t, h, "shop", orders.ID))
 }
 
+func TestUpdateAPIToolKeepsFieldsThatWereNotGiven(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	h := newHandler(New(Dependencies{DB: db}).service)
+	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+
+	output, err := h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, AccessTokenSigningAlg: new("ES384")})
+	require.NoError(t, err)
+	require.Equal(t, "Orders", output.(apiResult).Name)
+	require.Equal(t, "ES384", output.(apiResult).AccessTokenSigningAlg)
+
+	output, err = h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, Name: new("Shop orders")})
+	require.NoError(t, err)
+	require.Equal(t, "Shop orders", output.(apiResult).Name)
+	require.Equal(t, "ES384", output.(apiResult).AccessTokenSigningAlg)
+}
+
 func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := newHandler(New(Dependencies{DB: db}).service)

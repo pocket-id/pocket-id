@@ -34,7 +34,8 @@ CREATE TABLE apis (
     updated_at timestamp with time zone,
     name text NOT NULL,
     audience text NOT NULL,
-    allow_cimd_clients boolean DEFAULT false NOT NULL
+    allow_cimd_clients boolean DEFAULT false NOT NULL,
+    access_token_signing_alg text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE audit_logs (
@@ -96,7 +97,7 @@ CREATE TABLE oauth2_sessions (
     kind text NOT NULL,
     key text NOT NULL,
     request_id text NOT NULL,
-    access_token_signature text DEFAULT ''::text NOT NULL,
+    access_token_key text DEFAULT ''::text NOT NULL,
     active boolean DEFAULT true NOT NULL,
     request_data jsonb NOT NULL,
     expires_at timestamp with time zone,
@@ -140,7 +141,8 @@ CREATE TABLE clients (
     backchannel_logout_url text DEFAULT ''::text NOT NULL,
     claim_mapping_policy_id uuid,
     disabled boolean DEFAULT false NOT NULL,
-    device_code_disabled boolean DEFAULT false NOT NULL
+    device_code_disabled boolean DEFAULT false NOT NULL,
+    token_signing_alg text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE clients_allowed_api_permissions (

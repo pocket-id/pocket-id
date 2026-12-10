@@ -96,7 +96,7 @@ CREATE TABLE apis (
     updated_at DATETIME,
     name TEXT NOT NULL,
     audience TEXT NOT NULL UNIQUE
-, allow_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE);
+, allow_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE, access_token_signing_alg TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE api_permissions (
     id TEXT NOT NULL PRIMARY KEY,
@@ -162,7 +162,7 @@ CREATE TABLE "oauth2_sessions" (
     key TEXT NOT NULL,
     request_id TEXT NOT NULL,
     client_id TEXT NOT NULL REFERENCES "clients"(id) ON DELETE CASCADE,
-    access_token_signature TEXT NOT NULL DEFAULT '',
+    access_token_key TEXT NOT NULL DEFAULT '',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     request_data BLOB NOT NULL,
     expires_at DATETIME,
@@ -210,7 +210,7 @@ CREATE TABLE "clients"
     access_token_duration_minutes          INTEGER NOT NULL DEFAULT 60,
     refresh_token_duration_minutes         INTEGER NOT NULL DEFAULT 43200,
     backchannel_logout_url                 TEXT NOT NULL DEFAULT ''
-, claim_mapping_policy_id TEXT REFERENCES "claim_mapping_policies"(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE, device_code_disabled BOOLEAN NOT NULL DEFAULT FALSE);
+, claim_mapping_policy_id TEXT REFERENCES "claim_mapping_policies"(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE, device_code_disabled BOOLEAN NOT NULL DEFAULT FALSE, token_signing_alg TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE "reauthentication_tokens"
 (

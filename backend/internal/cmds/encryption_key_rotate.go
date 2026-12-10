@@ -121,11 +121,11 @@ func encryptionKeyRotate(ctx context.Context, flags encryptionKeyRotateFlags, db
 	}
 
 	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Both the key used for tokens meant for external consumption and the session key are encrypted with the KEK
-		for _, dbKey := range []string{jwkutils.PrivateKeyDBKey, jwkutils.SessionKeyDBKey} {
-			err = rotateJWKEncryption(ctx, tx, oldKek, newKek, dbKey)
+		// The signing keys and the session key are encrypted with the KEK
+		for _, dbKey := range []string{jwkutils.PrivateKeyDBKey, jwkutils.PrivateKeysDBKey, jwkutils.SessionKeyDBKey} {
+			err = jwkutils.ReencryptKeyRow(ctx, tx, oldKek, newKek, dbKey)
 			if err != nil {
-				return err
+				return fmt.Errorf("failed to re-encrypt %q: %w", dbKey, err)
 			}
 		}
 
@@ -151,43 +151,6 @@ func encryptionKeyRotate(ctx context.Context, flags encryptionKeyRotateFlags, db
 
 	fmt.Println("Encryption key rotation completed successfully.")
 	fmt.Println("Restart pocket-id with the new ENCRYPTION_KEY to use the rotated data.")
-
-	return nil
-}
-
-func rotateJWKEncryption(ctx context.Context, db *gorm.DB, oldKek []byte, newKek []byte, dbKey string) error {
-	oldProvider := &jwkutils.KeyProviderDatabase{}
-	err := oldProvider.Init(jwkutils.KeyProviderOpts{
-		DB:    db,
-		Kek:   oldKek,
-		DBKey: dbKey,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to init key provider for %q with old encryption key: %w", dbKey, err)
-	}
-
-	key, err := oldProvider.LoadKey(ctx)
-	if err != nil {
-		return fmt.Errorf("failed to load key %q using old encryption key: %w", dbKey, err)
-	}
-	if key == nil {
-		return nil
-	}
-
-	newProvider := &jwkutils.KeyProviderDatabase{}
-	err = newProvider.Init(jwkutils.KeyProviderOpts{
-		DB:    db,
-		Kek:   newKek,
-		DBKey: dbKey,
-	})
-	if err != nil {
-		return fmt.Errorf("failed to init key provider for %q with new encryption key: %w", dbKey, err)
-	}
-
-	err = newProvider.ReplaceKey(ctx, key)
-	if err != nil {
-		return fmt.Errorf("failed to store key %q with new encryption key: %w", dbKey, err)
-	}
 
 	return nil
 }

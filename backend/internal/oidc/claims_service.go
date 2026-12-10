@@ -194,12 +194,13 @@ func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string,
 }
 
 // applyTokenClaims applies the claims of a user to both the ID token and the access token of the session based on the granted scopes
-func (s *ClaimsService) applyTokenClaims(session *Session, scopes fosite.Arguments, src *userClaimsSource) error {
-	// Record the signing algorithm on the ID token header so fosite derives the at_hash/c_hash digest from it (e.g. RS384 -> SHA-384, ES512 -> SHA-512)
-	// Without this the header is empty and fosite defaults to SHA-256, producing wrong hashes whenever the signing key is not a 256-bit algorithm
-	// ToMap() strips "alg" before signing, so this never overrides the real JWS header
+func (s *ClaimsService) applyTokenClaims(session *Session, client Client, scopes fosite.Arguments, src *userClaimsSource) error {
+	// The algorithm on the ID token header picks the key fosite signs with, and the digest of at_hash and c_hash (e.g. RS384 -> SHA-384, ES512 -> SHA-512)
+	// A client without its own algorithm gets the default key's, which also keeps the digest right when that key is not a 256-bit algorithm
 	// The signer is always wired in production: it is only nil in unit tests that do not assert hash correctness
-	if s.signer != nil {
+	if client.TokenSigningAlg != "" {
+		session.IDTokenHeaders().Add("alg", client.TokenSigningAlg)
+	} else if s.signer != nil {
 		alg, err := s.signer.GetKeyAlg()
 		if err != nil {
 			return err

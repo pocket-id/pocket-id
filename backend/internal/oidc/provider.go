@@ -68,20 +68,26 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		ClientSecretsHasher:                     clientSecretHasher{},
 	}
 
-	keyGetter := func(context.Context) (any, error) {
-		return signer.GetPrivateKey(), nil
+	// Fosite signs each token with the first key for the algorithm its header asks for, and with the default key when it asks for none
+	keyGetter := func(context.Context) (interface{}, error) {
+		return signer.SigningKeys(), nil
 	}
 	sig := &jwt.DefaultSigner{GetPrivateKey: keyGetter}
 	deviceStrategy := &deviceStrategy{DefaultDeviceStrategy: compose.NewDeviceStrategy(fositeConfig)}
+
+	// Access tokens get the internal key of Pocket ID's own API on top of the signing keys, which ID tokens never sign with
+	accessTokenSig := &jwt.DefaultSigner{GetPrivateKey: func(context.Context) (any, error) {
+		return accessTokenKeys(signer.SigningKeys(), config.InternalTokenKeys)
+	}}
 	rfc9068AccessTokenStrategy := &fositeoauth2.RFC9068JWTStrategy{
 		DefaultJWTStrategy: &fositeoauth2.DefaultJWTStrategy{
-			Signer: sig,
+			Signer: accessTokenSig,
 			Config: fositeConfig,
 		},
 	}
 
-	// Apply Pocket ID's identity-audience policy outside Fosite's reusable RFC 9068 token profile
-	accessTokenStrategy := NewAccessTokenStrategy(rfc9068AccessTokenStrategy, config.BaseURL)
+	// Apply Pocket ID's identity-audience policy and the signing algorithms of clients and APIs outside Fosite's reusable RFC 9068 token profile
+	accessTokenStrategy := NewAccessTokenStrategy(rfc9068AccessTokenStrategy, config.BaseURL, store.db)
 	idTokenStrategy := &openid.DefaultStrategy{
 		Signer: sig,
 		Config: fositeConfig,

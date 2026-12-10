@@ -23,21 +23,21 @@ func TestGenerateLogoutToken(t *testing.T) {
 	require.NoError(t, err)
 
 	signer := NewTokenSigner(key, "https://test.example.com")
-	signed, err := signer.GenerateLogoutToken("user-id", "client-id", "session-id")
+	signed, err := signer.GenerateLogoutToken("user-id", "client-id", "session-id", "")
 	require.NoError(t, err)
 
-	// The spec requires the typ header, and clients pick the verification key from the JWKS by the key ID
+	// The spec requires the typ header
 	message, err := jws.Parse([]byte(signed))
 	require.NoError(t, err)
 	require.Len(t, message.Signatures(), 1)
 	headers := message.Signatures()[0].ProtectedHeaders()
 	typ, _ := headers.Type()
 	assert.Equal(t, logoutTokenType, typ)
-	keyID, _ := headers.KeyID()
-	expectedKeyID, _ := key.GetPrivateKey().KeyID()
-	assert.Equal(t, expectedKeyID, keyID)
 
-	jwks, err := jwk.Parse(key.PublicJWKS())
+	// Clients pick the verification key from the JWKS by the key ID
+	jwksJSON, err := key.PublicJWKS(nil)
+	require.NoError(t, err)
+	jwks, err := jwk.Parse(jwksJSON)
 	require.NoError(t, err)
 	token, err := jwt.ParseString(signed, jwt.WithValidate(true), jwt.WithKeySet(jwks))
 	require.NoError(t, err)
@@ -61,9 +61,23 @@ func TestGenerateLogoutToken(t *testing.T) {
 	assert.False(t, token.Has("nonce"))
 
 	// Without a session the token tells the client to end every session of the user
-	signed, err = signer.GenerateLogoutToken("user-id", "client-id", "")
+	signed, err = signer.GenerateLogoutToken("user-id", "client-id", "", "")
 	require.NoError(t, err)
 	token, err = jwt.ParseString(signed, jwt.WithValidate(true), jwt.WithKeySet(jwks))
 	require.NoError(t, err)
 	assert.False(t, token.Has("sid"))
+
+	// A client with its own algorithm gets logout tokens signed like its ID tokens, with a key the JWKS publishes once the client uses it
+	signed, err = signer.GenerateLogoutToken("user-id", "client-id", "", "ML-DSA-65")
+	require.NoError(t, err)
+	message, err = jws.Parse([]byte(signed))
+	require.NoError(t, err)
+	alg, _ := message.Signatures()[0].ProtectedHeaders().Algorithm()
+	assert.Equal(t, "ML-DSA-65", alg.String())
+	jwksJSON, err = key.PublicJWKS([]string{"ML-DSA-65"})
+	require.NoError(t, err)
+	jwks, err = jwk.Parse(jwksJSON)
+	require.NoError(t, err)
+	_, err = jwt.ParseString(signed, jwt.WithValidate(true), jwt.WithKeySet(jwks))
+	require.NoError(t, err)
 }

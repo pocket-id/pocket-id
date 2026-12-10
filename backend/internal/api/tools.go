@@ -33,7 +33,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.APIsWrite, m.handler.createAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "update_api",
-		Description: "Update an API. Only the given fields change. The built-in Pocket ID API can't be renamed, and changing its metadata document client access needs admin-access:write, since its permissions are admin scopes.",
+		Description: "Update an API. Only the given fields change. The built-in Pocket ID API keeps its name and signing algorithm, and changing its metadata document client access needs admin-access:write, since its permissions are admin scopes.",
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.updateAPITool)
 	mcp.AddTool(t, mcp.Tool{
@@ -89,10 +89,11 @@ type createAPIInput struct {
 }
 
 type updateAPIInput struct {
-	ID                 string    `json:"id" jsonschema:"ID of the API"`
-	Name               *string   `json:"name,omitempty" jsonschema:"Name of the API"`
-	AllowCIMDClients   *bool     `json:"allowCimdClients,omitempty" jsonschema:"Whether every client registered through a Client ID Metadata Document may request user-delegated tokens for the API without access of its own"`
-	CIMDPermissionKeys *[]string `json:"cimdPermissionKeys,omitempty" jsonschema:"Keys of the permissions metadata document clients may request, replacing the current ones, which are kept while their access is off"`
+	ID                    string    `json:"id" jsonschema:"ID of the API"`
+	Name                  *string   `json:"name,omitempty" jsonschema:"Name of the API"`
+	AccessTokenSigningAlg *string   `json:"accessTokenSigningAlg,omitempty" jsonschema:"Algorithm that signs the access tokens issued for the API: RS256, PS256, ES256, ES384, ML-DSA-65 or ML-DSA-87, or an empty string for the default key's algorithm"`
+	AllowCIMDClients      *bool     `json:"allowCimdClients,omitempty" jsonschema:"Whether every client registered through a Client ID Metadata Document may request user-delegated tokens for the API without access of its own"`
+	CIMDPermissionKeys    *[]string `json:"cimdPermissionKeys,omitempty" jsonschema:"Keys of the permissions metadata document clients may request, replacing the current ones, which are kept while their access is off"`
 }
 
 type addAPIPermissionsInput struct {
@@ -206,12 +207,17 @@ func (h *handler) updateAPITool(ctx context.Context, call mcp.Call, input update
 		}
 	}
 
-	// Rename only when asked, because the built-in API refuses a rename but allows changing its metadata document client access
+	// Update the name and algorithm only when asked, because the built-in API refuses that but allows changing its metadata document client access
 	var api API
 	var err error
-	if input.Name != nil {
-		api, err = h.service.Update(ctx, input.ID, func(any) (apiUpdateDto, error) {
-			updateDto := apiUpdateDto{Name: *input.Name}
+	if input.Name != nil || input.AccessTokenSigningAlg != nil {
+		api, err = h.service.Update(ctx, input.ID, func(current any) (apiUpdateDto, error) {
+			var updateDto apiUpdateDto
+			if err := dto.MapStruct(current, &updateDto); err != nil {
+				return updateDto, err
+			}
+			mcp.SetIfPresent(&updateDto.Name, input.Name)
+			mcp.SetIfPresent(&updateDto.AccessTokenSigningAlg, input.AccessTokenSigningAlg)
 			return updateDto, httpserver.Validate(&updateDto)
 		})
 		if err != nil {
@@ -243,7 +249,7 @@ func (h *handler) updateAPITool(ctx context.Context, call mcp.Call, input update
 		}
 	}
 
-	if input.Name == nil && !changesCIMDAccess {
+	if input.Name == nil && input.AccessTokenSigningAlg == nil && !changesCIMDAccess {
 		api, err = h.service.Get(ctx, nil, input.ID)
 		if err != nil {
 			return nil, err

@@ -59,6 +59,7 @@ type Client struct {
 	RequiresPushedAuthorizationRequests bool `sortable:"true" filterable:"true"`
 	SkipConsent                         bool `sortable:"true" filterable:"true"`
 	DeviceCodeDisabled                  bool
+	TokenSigningAlg                     string
 	Disabled                            bool `sortable:"true" filterable:"true"`
 	Credentials                         ClientCredentials
 	LaunchURL                           *string

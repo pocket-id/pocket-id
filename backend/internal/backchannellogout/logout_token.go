@@ -33,9 +33,9 @@ func NewTokenSigner(key *signingkey.Key, issuer string) TokenSigner {
 	return keySigner{key: key, issuer: issuer}
 }
 
-// GenerateLogoutToken creates a logout token for OIDC Back-Channel Logout 1.0
+// GenerateLogoutToken creates a logout token for OIDC Back-Channel Logout 1.0, signed with alg like the client's ID tokens
 // Without a session ID the token only carries "sub", which tells the client to end every session of the user
-func (s keySigner) GenerateLogoutToken(userID string, clientID string, sessionID string) (string, error) {
+func (s keySigner) GenerateLogoutToken(userID string, clientID string, sessionID string, alg string) (string, error) {
 	now := time.Now()
 	builder := jwt.NewBuilder()
 	if sessionID != "" {
@@ -60,5 +60,5 @@ func (s keySigner) GenerateLogoutToken(userID string, clientID string, sessionID
 		return "", fmt.Errorf("failed to set 'typ' header: %w", err)
 	}
 
-	return s.key.Sign(token, headers)
+	return s.key.Sign(token, alg, headers)
 }

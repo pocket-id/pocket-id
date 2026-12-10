@@ -236,6 +236,7 @@ func initServices(
 			TokenBaseURL:              common.EnvConfig.AppURL,
 			Secret:                    common.EnvConfig.EncryptionKey,
 			AllowInsecureCallbackURLs: common.EnvConfig.AllowInsecureCallbackURLs,
+			InternalTokenKeys:         svc.internalTokenKeys,
 		},
 		Signer:            svc.signingKey,
 		CustomClaims:      svc.customClaimsModule,

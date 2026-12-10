@@ -23,6 +23,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
@@ -33,13 +34,13 @@ type Config struct {
 	TokenBaseURL              string
 	Secret                    []byte
 	AllowInsecureCallbackURLs bool
+	InternalTokenKeys         *internaltoken.Keys
 }
 
 type TokenSigner interface {
-	// GetPrivateKey returns the key that signs the tokens, which names its algorithm and key ID
-	// fosite signs with the algorithm the key names, and puts the key ID in the "kid" header of the tokens
-	GetPrivateKey() jwk.Key
 	GetKeyAlg() (jwa.KeyAlgorithm, error)
+	SigningKeys() jwk.Set
+	VerificationKeys() jwk.Set
 }
 
 // Signer is the instance key, which signs tokens and is published for the discovery endpoints

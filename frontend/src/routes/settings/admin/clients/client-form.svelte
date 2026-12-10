@@ -2,6 +2,7 @@
 	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
 	import DurationInput from '#lib/components/form/duration-input.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
+	import OptionSelect from '#lib/components/form/option-select.svelte';
 	import SearchableSelect from '#lib/components/form/searchable-select.svelte';
 	import FormattedMessage from '#lib/components/formatted-message.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
@@ -18,6 +19,7 @@
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
+	import { signingAlgorithmOptions } from '#lib/utils/signing-algorithm-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import { callbackUrlSchema, optionalUrl } from '#lib/utils/zod-util.ts';
@@ -32,9 +34,12 @@
 	let {
 		callback,
 		existingClient,
+		defaultSigningAlgorithm,
 		claimMappingPolicies
 	}: {
 		existingClient: Client;
+		// The default key's algorithm, which is the first one discovery lists
+		defaultSigningAlgorithm: string;
 		// Left out while the claim mappings feature is off, which hides the Claims section
 		claimMappingPolicies?: ClaimMappingPolicyMetadataDto[];
 		callback: (client: Partial<ClientCreateWithLogo>) => Promise<void>;
@@ -76,6 +81,7 @@
 		requiresPushedAuthorizationRequests: z.boolean(),
 		skipConsent: z.boolean(),
 		deviceCodeEnabled: z.boolean(),
+		tokenSigningAlg: z.string(),
 		launchURL: optionalUrl,
 		logoUrl: optionalUrl,
 		darkLogoUrl: optionalUrl,
@@ -97,6 +103,7 @@
 		requiresPushedAuthorizationRequests: existingClient.requiresPushedAuthorizationRequests,
 		skipConsent: existingClient.skipConsent,
 		deviceCodeEnabled: existingClient.deviceCodeEnabled,
+		tokenSigningAlg: existingClient.tokenSigningAlg || '',
 		launchURL: existingClient.launchURL || '',
 		logoUrl: '',
 		darkLogoUrl: '',
@@ -112,6 +119,7 @@
 		consent: $inputs.skipConsent.value,
 		par: $inputs.requiresPushedAuthorizationRequests.value,
 		deviceCode: !$inputs.deviceCodeEnabled.value,
+		signing: !!$inputs.tokenSigningAlg.value,
 		access: $inputs.accessTokenDurationMinutes.value !== defaultAccessTokenMinutes,
 		refresh: $inputs.refreshTokenDurationMinutes.value !== defaultRefreshTokenMinutes,
 		claims: !!$inputs.claimMappingPolicyId.value
@@ -158,6 +166,7 @@
 	]);
 	// The policy whose claims the client gets, which is the default one while none is selected
 	const appliedPolicy = $derived(selectedPolicy ?? defaultPolicy);
+	const signingAlgorithms = signingAlgorithmOptions(defaultSigningAlgorithm);
 	const pkceRecommended = $derived(
 		existingClient.pkceSupported && !$inputs.isPublic.value && !$inputs.pkceEnabled.value
 	);
@@ -444,41 +453,62 @@
 			</div>
 		</SettingsCard>
 
-		<SettingsCard title={m.token_lifetimes()}>
-			<div class="grid gap-6 py-4 sm:grid-cols-2">
-				<div class="relative min-w-0">
-					<DurationInput
-						id="access-token-lifetime"
-						label={m.access_token_lifetime()}
-						changed={changed.access}
-						bind:input={$inputs.accessTokenDurationMinutes}
-					/>
-					{#if changed.access}
-						<ChangedMarker
+		<SettingsCard title={m.tokens()}>
+			<div>
+				<div class="grid gap-6 border-b py-4 sm:grid-cols-2">
+					<div class="relative min-w-0">
+						<DurationInput
+							id="access-token-lifetime"
 							label={m.access_token_lifetime()}
-							onReset={() => ($inputs.accessTokenDurationMinutes.value = defaultAccessTokenMinutes)}
+							changed={changed.access}
+							bind:input={$inputs.accessTokenDurationMinutes}
 						/>
-					{/if}
-				</div>
-				<div class="relative min-w-0">
-					<DurationInput
-						id="refresh-token-lifetime"
-						label={m.refresh_token_inactivity_timeout()}
-						description={m.refresh_token_lifetime_helper({
-							name: existingClient.name,
-							appName: $appConfigStore.appName
-						})}
-						changed={changed.refresh}
-						bind:input={$inputs.refreshTokenDurationMinutes}
-					/>
-					{#if changed.refresh}
-						<ChangedMarker
+						{#if changed.access}
+							<ChangedMarker
+								label={m.access_token_lifetime()}
+								onReset={() =>
+									($inputs.accessTokenDurationMinutes.value = defaultAccessTokenMinutes)}
+							/>
+						{/if}
+					</div>
+					<div class="relative min-w-0">
+						<DurationInput
+							id="refresh-token-lifetime"
 							label={m.refresh_token_inactivity_timeout()}
-							onReset={() =>
-								($inputs.refreshTokenDurationMinutes.value = defaultRefreshTokenMinutes)}
+							description={m.refresh_token_lifetime_helper({
+								name: existingClient.name,
+								appName: $appConfigStore.appName
+							})}
+							changed={changed.refresh}
+							bind:input={$inputs.refreshTokenDurationMinutes}
 						/>
-					{/if}
+						{#if changed.refresh}
+							<ChangedMarker
+								label={m.refresh_token_inactivity_timeout()}
+								onReset={() =>
+									($inputs.refreshTokenDurationMinutes.value = defaultRefreshTokenMinutes)}
+							/>
+						{/if}
+					</div>
 				</div>
+				<SettingRow
+					title={m.signing_algorithm()}
+					description={m.signing_algorithm_description({ name: existingClient.name })}
+					consequence={$inputs.tokenSigningAlg.value.startsWith('ML-DSA')
+						? m.signing_algorithm_ml_dsa_consequence()
+						: undefined}
+					changed={changed.signing}
+					onReset={() => ($inputs.tokenSigningAlg.value = '')}
+				>
+					{#snippet control(props)}
+						<OptionSelect
+							{...props}
+							options={signingAlgorithms}
+							value={$inputs.tokenSigningAlg.value}
+							onValueChange={(alg) => ($inputs.tokenSigningAlg.value = alg)}
+						/>
+					{/snippet}
+				</SettingRow>
 			</div>
 		</SettingsCard>
 

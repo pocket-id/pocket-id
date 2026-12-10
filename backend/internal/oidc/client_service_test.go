@@ -754,6 +754,29 @@ func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
 	assert.False(t, clientDto.DeviceCodeEnabled)
 }
 
+func TestClientService_UpdateClient_tokenSigningAlg(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+
+	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
+		Name:            "Test Client",
+		CallbackURLs:    []string{"https://example.com/callback"},
+		TokenSigningAlg: "ML-DSA-65",
+	}}, auditlogs.Origin{}, false)
+	require.NoError(t, err)
+	assert.Equal(t, "ML-DSA-65", created.TokenSigningAlg)
+
+	// Updates that leave the algorithm out keep it
+	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
+	require.NoError(t, err)
+	assert.Equal(t, "ML-DSA-65", updated.TokenSigningAlg)
+
+	// An empty algorithm returns the client to the default key
+	updated, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"tokenSigningAlg": ""}), auditlogs.Origin{})
+	require.NoError(t, err)
+	assert.Empty(t, updated.TokenSigningAlg)
+}
+
 // Every PATCH merges onto the client it locked, so concurrent PATCHes of different fields keep each other's changes
 func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {

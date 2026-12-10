@@ -145,7 +145,7 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 		return API{}, err
 	}
 	if api.ID == BuiltInAPIID {
-		return API{}, apperror.BuiltInAPIReadOnly("The built-in Pocket ID API can't be renamed")
+		return API{}, apperror.BuiltInAPIReadOnly("The built-in Pocket ID API can't be changed")
 	}
 
 	// Compute the update from the locked API, so a PATCH merges onto the state it saves over
@@ -155,6 +155,7 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 	}
 
 	api.Name = input.Name
+	api.AccessTokenSigningAlg = input.AccessTokenSigningAlg
 	api.UpdatedAt = new(datatype.DateTime(time.Now()))
 
 	err = tx.WithContext(ctx).Save(&api).Error
