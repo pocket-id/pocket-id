@@ -17,13 +17,13 @@ import (
 	"testing"
 	"time"
 
-	jose "github.com/go-jose/go-jose/v4"
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -36,7 +36,7 @@ func (s testTokenSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	return jwa.ES256(), nil
 }
 
-func (s testTokenSigner) SigningKeys() *jose.JSONWebKeySet {
+func (s testTokenSigner) SigningKeys() jwk.Set {
 	return algTestSigner{key: s.key, alg: jwa.ES256()}.SigningKeys()
 }
 
@@ -380,8 +380,15 @@ type algTestSigner struct {
 
 func (s algTestSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) { return s.alg, nil }
 
-func (s algTestSigner) SigningKeys() *jose.JSONWebKeySet {
-	return &jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: s.key, KeyID: "test-key-id", Algorithm: s.alg.String()}}}
+func (s algTestSigner) SigningKeys() jwk.Set {
+	key, err := jwkutils.ImportRawKey(s.key, s.alg.String(), "")
+	if err != nil {
+		panic(err)
+	}
+	_ = key.Set(jwk.KeyIDKey, "test-key-id")
+	set := jwk.NewSet()
+	_ = set.AddKey(key)
+	return set
 }
 
 func (s algTestSigner) VerificationKeys() jwk.Set {

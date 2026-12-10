@@ -20,7 +20,7 @@ const (
 	// PrivateKeyDBKey is the row in the "kv" table containing the key used to sign tokens that are consumed externally
 	PrivateKeyDBKey = "jwt_private_key.json"
 
-	// SessionKeyDBKey is the row in the "kv" table containing the symmetric key used to sign session tokens
+	// SessionKeyDBKey is the row in the "kv" table containing the secret that the keys of internal tokens are derived from
 	SessionKeyDBKey = "session_key.json"
 
 	// PrivateKeysDBKey is the row in the "kv" table containing the key set with the signing keys for the algorithms other than the default key's, followed by the keys the last rotation replaced

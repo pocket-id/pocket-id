@@ -70,9 +70,10 @@ func publicKeyFromJWKS(t *testing.T, k *Key) jwk.Key {
 // keyIDsByAlg returns the key ID of the key that signs for each algorithm
 func keyIDsByAlg(k *Key) map[string]string {
 	keyIDs := make(map[string]string)
-	for _, key := range k.SigningKeys().Keys {
-		if _, ok := keyIDs[key.Algorithm]; !ok {
-			keyIDs[key.Algorithm] = key.KeyID
+	for _, key := range k.SigningKeys().All() {
+		alg, _ := key.Algorithm()
+		if _, ok := keyIDs[alg.String()]; !ok {
+			keyIDs[alg.String()], _ = key.KeyID()
 		}
 	}
 	return keyIDs
@@ -98,7 +99,9 @@ func TestLoad(t *testing.T) {
 		alg, err := k.GetKeyAlg()
 		require.NoError(t, err)
 		assert.Equal(t, jwa.RS256().String(), alg.String())
-		assert.Equal(t, jwa.RS256().String(), k.SigningKeys().Keys[0].Algorithm, "the default key must sign tokens that ask for no algorithm")
+		firstKey, _ := k.SigningKeys().Key(0)
+		firstAlg, _ := firstKey.Algorithm()
+		assert.Equal(t, jwa.RS256().String(), firstAlg.String(), "the default key must sign tokens that ask for no algorithm")
 		keyIDs := keyIDsByAlg(k)
 		assert.Len(t, keyIDs, len(algorithms))
 		for _, alg := range algorithms {
@@ -256,7 +259,7 @@ func TestSigningKeysMatchVerificationKeys(t *testing.T) {
 	k, err := Load(t.Context(), db, envConfig, instanceID)
 	require.NoError(t, err)
 
-	// Fosite signs with the go-jose keys, while the end session endpoint verifies with the jwx keys, so both must agree on every key
+	// Fosite signs with the private keys, while the end session endpoint verifies with the public keys, so both must agree on every key
 	signer := &fositejwt.DefaultSigner{GetPrivateKey: func(context.Context) (any, error) { return k.SigningKeys(), nil }}
 	for _, alg := range algorithms {
 		t.Run(alg.String(), func(t *testing.T) {

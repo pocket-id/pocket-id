@@ -11,7 +11,6 @@ import (
 	"github.com/go-fuego/fuego"
 	"github.com/go-fuego/fuego/option"
 	"github.com/go-fuego/fuego/param"
-	jose "github.com/go-jose/go-jose/v4"
 	francishost "github.com/italypaleale/francis/host"
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/lestrrat-go/jwx/v4/jwk"
@@ -38,7 +37,7 @@ type Config struct {
 
 type TokenSigner interface {
 	GetKeyAlg() (jwa.KeyAlgorithm, error)
-	SigningKeys() *jose.JSONWebKeySet
+	SigningKeys() jwk.Set
 	VerificationKeys() jwk.Set
 }
 

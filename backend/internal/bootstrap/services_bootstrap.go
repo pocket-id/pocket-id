@@ -26,6 +26,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/environment"
 	"github.com/pocket-id/pocket-id/backend/internal/feature"
 	"github.com/pocket-id/pocket-id/backend/internal/geolite"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/ldapsync"
 	"github.com/pocket-id/pocket-id/backend/internal/logopreset"
@@ -51,6 +52,7 @@ type services struct {
 	geoLiteModule            *geolite.Module
 	ipLocator                iplocation.Resolver
 	signingKey               *signingkey.Key
+	internalTokenKeys        *internaltoken.Keys
 	customClaimsModule       *customclaims.Module
 	claimMappingPolicyModule *claimmappingpolicy.Module
 	fileStorage              storage.FileStorage
@@ -119,16 +121,22 @@ func initServices(
 		return nil, fmt.Errorf("failed to load signing key: %w", err)
 	}
 
+	svc.internalTokenKeys, err = internaltoken.Load(ctx, db, &common.EnvConfig, instanceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load internal token secret: %w", err)
+	}
+
 	svc.auditLogsModule, err = auditlogs.New(ctx, auditlogs.Dependencies{
-		EnvConfig:     &common.EnvConfig,
-		InstanceID:    instanceID,
-		AppURL:        common.EnvConfig.AppURL,
-		EmailSender:   svc.emailModule,
-		IPLocator:     svc.ipLocator,
-		AppConfig:     svc.appConfigService,
-		DB:            db,
-		Actors:        actors,
-		RetentionDays: common.EnvConfig.AuditLogRetentionDays,
+		EnvConfig:         &common.EnvConfig,
+		InstanceID:        instanceID,
+		AppURL:            common.EnvConfig.AppURL,
+		InternalTokenKeys: svc.internalTokenKeys,
+		EmailSender:       svc.emailModule,
+		IPLocator:         svc.ipLocator,
+		AppConfig:         svc.appConfigService,
+		DB:                db,
+		Actors:            actors,
+		RetentionDays:     common.EnvConfig.AuditLogRetentionDays,
 		// Disable in test environment
 		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})

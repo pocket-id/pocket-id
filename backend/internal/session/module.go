@@ -52,7 +52,11 @@ func New(deps Dependencies) (*Module, error) {
 	}
 
 	service := newService(deps.Actors.Service(), deps.IPLocator, deps.AuditLog, deps.EndNotifier)
-	return &Module{service: service, handler: &handler{service: service}}, nil
+	m := &Module{
+		service: service,
+		handler: &handler{service: service},
+	}
+	return m, nil
 }
 
 // RegisterRoutes mounts the endpoints to review, remember and revoke the caller's own sessions and those of any user

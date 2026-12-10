@@ -33,8 +33,8 @@ func GetKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID s
 	return getKeyProvider(db, envConfig, instanceID, PrivateKeyDBKey)
 }
 
-// GetSessionKeyProvider returns the provider for the symmetric key that signs the known-browser cookie
-// The key is stored as the session key because it signed the browser session before sessions became stateful
+// GetSessionKeyProvider returns the provider for the secret that the keys of internal tokens, such as the known-browser cookie, are derived from
+// The secret is stored as the session key because it signed the browser session before sessions became stateful
 func GetSessionKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID string) (KeyProvider, error) {
 	return getKeyProvider(db, envConfig, instanceID, SessionKeyDBKey)
 }

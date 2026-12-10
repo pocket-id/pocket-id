@@ -8,7 +8,6 @@ import (
 	"fmt"
 	"slices"
 
-	jose "github.com/go-jose/go-jose/v4"
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/lestrrat-go/jwx/v4/jws"
@@ -29,7 +28,7 @@ type Key struct {
 
 	// keys holds the default key first, then the other keys, where the first key of each algorithm signs and the later ones, which a rotation replaced, only verify
 	keys             []jwk.Key
-	signingKeys      *jose.JSONWebKeySet
+	signingKeys      jwk.Set
 	verificationKeys jwk.Set
 }
 
@@ -187,22 +186,18 @@ func keysOf(set jwk.Set) []jwk.Key {
 }
 
 func (k *Key) set(keys []jwk.Key) error {
-	signingKeys := &jose.JSONWebKeySet{Keys: make([]jose.JSONWebKey, len(keys))}
+	signingKeys := jwk.NewSet()
 	verificationKeys := jwk.NewSet()
-	for i, key := range keys {
+	for _, key := range keys {
 		err := validate(key)
 		if err != nil {
 			return fmt.Errorf("private key is not valid: %w", err)
 		}
 
-		// Fosite signs with go-jose, so each key is also kept as a go-jose key that carries its algorithm and key ID
-		rawKey, err := jwk.Export[any](key)
+		err = signingKeys.AddKey(key)
 		if err != nil {
-			return fmt.Errorf("failed to export private key: %w", err)
+			return fmt.Errorf("failed to add private key: %w", err)
 		}
-		alg, _ := key.Algorithm()
-		keyID, _ := key.KeyID()
-		signingKeys.Keys[i] = jose.JSONWebKey{Key: rawKey, KeyID: keyID, Algorithm: alg.String()}
 
 		publicKey, err := key.PublicKey()
 		if err != nil {
@@ -262,7 +257,7 @@ func (k *Key) Algorithms() []string {
 }
 
 // SigningKeys returns every private key, default key first, so a signer picks the first key for the algorithm a token asks for
-func (k *Key) SigningKeys() *jose.JSONWebKeySet {
+func (k *Key) SigningKeys() jwk.Set {
 	return k.signingKeys
 }
 

@@ -27,9 +27,9 @@ const (
 	KeyUsageSigning = "sig"
 )
 
-// SessionKeyAlg returns the algorithm used to sign session tokens
+// SessionKeyAlg returns the algorithm of the session key, which the keys of internal tokens are derived from
 func SessionKeyAlg() jwa.SignatureAlgorithm {
-	// Session tokens are only consumed by Pocket ID itself, so use a faster symmetric key that's kept private
+	// Internal tokens are only consumed by Pocket ID itself, so they use faster symmetric keys that are kept private
 	return jwa.HS256()
 }
 
@@ -174,7 +174,7 @@ func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 	return ImportRawKey(rawKey, alg, crv)
 }
 
-// GenerateSessionKey generates a new symmetric key used to sign session tokens
+// GenerateSessionKey generates a new session key, the secret that the keys of internal tokens are derived from
 func GenerateSessionKey() (jwk.Key, error) {
 	// Use HS256, which is based on SHA256
 	rawKey := make([]byte, sha256.Size)
