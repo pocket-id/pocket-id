@@ -288,7 +288,7 @@
 		],
 		"apis": [
 			{
-				"access_token_signing_alg": "ML-DSA-65",
+				"access_token_signing_alg": "HS256",
 				"allow_cimd_clients": false,
 				"audience": "http://localhost:1411/api",
 				"created_at": "2026-11-14T12:09:15Z",

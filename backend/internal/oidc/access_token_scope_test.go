@@ -6,14 +6,16 @@ import (
 	"testing"
 	"time"
 
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
-	"github.com/pocket-id/fosite/compose"
+	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
 	fositejwt "github.com/pocket-id/fosite/token/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/instanceid"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/signingkey"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -87,7 +89,7 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 		audience string
 		alg      string
 	}{
-		{issuer + "/api", "ML-DSA-65"},
+		{issuer + "/api", "HS256"},
 		{"https://es384.example.com", "ES384"},
 		{"https://default.example.com", ""},
 	} {
@@ -100,9 +102,13 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 		}).Error)
 	}
 
-	keyGetter := func(context.Context) (any, error) { return key.SigningKeys(), nil }
-	strategy := NewAccessTokenStrategy(compose.NewOAuth2RFC9068JWTStrategy(keyGetter, &fosite.Config{AccessTokenIssuer: issuer, AccessTokenLifespan: time.Hour}), issuer, db)
-	signer := &fositejwt.DefaultSigner{GetPrivateKey: keyGetter}
+	internalKeys := internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))
+	signer := &fositejwt.DefaultSigner{GetPrivateKey: func(context.Context) (any, error) {
+		return accessTokenKeys(key.SigningKeys(), internalKeys)
+	}}
+	strategy := NewAccessTokenStrategy(&fositeoauth2.RFC9068JWTStrategy{
+		DefaultJWTStrategy: &fositeoauth2.DefaultJWTStrategy{Signer: signer, Config: &fosite.Config{AccessTokenIssuer: issuer, AccessTokenLifespan: time.Hour}},
+	}, issuer, db)
 
 	// One session goes through every case, because a refresh reuses the session and its header
 	session := NewEmptySession()
@@ -114,8 +120,8 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 		audience fosite.Arguments
 		alg      string
 	}{
-		{"own API", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api"}, "ML-DSA-65"},
-		{"own API and userinfo", fosite.Arguments{"openid", "users:read"}, fosite.Arguments{issuer + "/api"}, "ML-DSA-65"},
+		{"own API", fosite.Arguments{"users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
+		{"own API and userinfo", fosite.Arguments{"openid", "users:read"}, fosite.Arguments{issuer + "/api"}, "HS256"},
 		{"API with its own algorithm", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com"}, "ES384"},
 		{"API listed twice", fosite.Arguments{"read"}, fosite.Arguments{"https://es384.example.com", "https://es384.example.com"}, "ES384"},
 		{"API on the default key", fosite.Arguments{"read"}, fosite.Arguments{"https://default.example.com"}, "RS256"},
@@ -134,4 +140,13 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 			assert.Equal(t, tc.alg, decoded.Header["alg"])
 		})
 	}
+}
+
+func TestAccessTokenKeysLeaveTheSigningKeysUntouched(t *testing.T) {
+	signingKeys := jwk.NewSet()
+	_, err := accessTokenKeys(signingKeys, internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef")))
+	require.NoError(t, err)
+
+	// The shared set also signs ID tokens, which must never use the internal key
+	assert.Equal(t, 0, signingKeys.Len())
 }

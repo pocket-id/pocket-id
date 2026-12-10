@@ -1,6 +1,7 @@
 // Package internaltoken signs and verifies the JWTs that only Pocket ID issues and verifies, such as the known-browser cookie
 // Each kind of token has its own HS256 key, derived from a secret that is generated once per instance and stored encrypted like the signing key, and no JWKS ever publishes it
 // Anything that holds the secret can mint these tokens as well as verify them, so it never leaves Pocket ID
+// The access tokens of Pocket ID's own API are internal tokens too, but Fosite signs them, so it only takes their key from here
 package internaltoken
 
 import (
@@ -27,6 +28,8 @@ type Purpose string
 const (
 	// PurposeKnownBrowser is the purpose of the cookie that recognizes a browser a user signed in with before
 	PurposeKnownBrowser Purpose = "known-browser"
+	// PurposeAPIAccessToken is the purpose of the access tokens of Pocket ID's own API
+	PurposeAPIAccessToken Purpose = "api-access-token"
 )
 
 // Keys owns the instance's internal token secret, and derives the key of each purpose from it
@@ -106,6 +109,16 @@ func (k *Keys) Key(purpose Purpose, appURL string) (*Key, error) {
 	}, nil
 }
 
+// HMACKey derives the HS256 key of the purpose from the current secret, which is cheap enough to do for every token
+// Key uses it for the tokens it signs itself, and the oidc package for the access tokens of Pocket ID's own API, which Fosite signs
+func (k *Keys) HMACKey(purpose Purpose) ([]byte, error) {
+	key, err := deriveKey(*k.secret.Load(), purpose)
+	if err != nil {
+		return nil, fmt.Errorf("failed to derive the key for %s tokens: %w", purpose, err)
+	}
+	return key, nil
+}
+
 // deriveKey derives the 256-bit HS256 key of the purpose with HKDF-SHA256, using the purpose as the context so that no two purposes share a key
 // Note: changing the derivation is a breaking change, since it invalidates every internal token issued before
 func deriveKey(secret []byte, purpose Purpose) ([]byte, error) {
@@ -120,18 +133,9 @@ type Key struct {
 	appURL  string
 }
 
-// derive derives the key of the purpose from the current secret, which is cheap enough to do for every token
-func (k *Key) derive() ([]byte, error) {
-	key, err := deriveKey(*k.keys.secret.Load(), k.purpose)
-	if err != nil {
-		return nil, fmt.Errorf("failed to derive the key for %s tokens: %w", k.purpose, err)
-	}
-	return key, nil
-}
-
 // Sign signs the token after setting its issuer and audience to Pocket ID and its "typ" header to the type of the purpose
 func (k *Key) Sign(token jwt.Token) (string, error) {
-	key, err := k.derive()
+	key, err := k.keys.HMACKey(k.purpose)
 	if err != nil {
 		return "", err
 	}
@@ -162,7 +166,7 @@ func (k *Key) Sign(token jwt.Token) (string, error) {
 // Parse verifies the token's signature, algorithm, type, issuer and audience, then validates its expiration and the other claims that opts ask for
 // Every internal token must expire, so a token without an expiration is rejected
 func (k *Key) Parse(token string, opts ...jwt.ValidateOption) (jwt.Token, error) {
-	key, err := k.derive()
+	key, err := k.keys.HMACKey(k.purpose)
 	if err != nil {
 		return nil, err
 	}

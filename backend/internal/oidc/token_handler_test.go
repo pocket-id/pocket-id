@@ -66,9 +66,10 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -125,9 +126,10 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -185,9 +187,10 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 	}}
 
 	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -256,9 +259,10 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 	}}
 
 	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -414,9 +418,10 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 	doRefresh := func(t *testing.T, db *gorm.DB, clientID, refreshToken string, sessions ...Sessions) map[string]any {
 		t.Helper()
 		provider, err := newProvider(NewStore(db, nil), nil, signer, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte(secret),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte(secret),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, nil)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -639,9 +644,10 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 	doRefresh := func(t *testing.T, db *gorm.DB, apiAccess APIAccessProvider, clientID, refreshToken string, extra url.Values) map[string]any {
 		t.Helper()
 		provider, err := newProvider(NewStore(db, apiAccess), nil, signer, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte(secret),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte(secret),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, nil)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -845,9 +851,10 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -913,9 +920,10 @@ func TestTokenHandlerClientWithoutSecrets(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -975,9 +983,10 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 		authenticator, err := newFederatedClientAuthenticator(t.Context(), store, nil, baseURL)
 		require.NoError(t, err)
 		provider, err := newProvider(store, authenticator, testTokenSigner{key: key}, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte("test-secret"),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte("test-secret"),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, resolver)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -1080,9 +1089,10 @@ func TestTokenHandlerRefusesOversizedBody(t *testing.T) {
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)

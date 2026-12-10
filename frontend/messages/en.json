@@ -873,7 +873,7 @@
 	"api_advanced_summary": "Access token signing algorithm",
 	"api_signing_algorithm_description": "Signs the access tokens issued for {name}. Pick one that {name} supports.",
 	"api_signing_algorithm_ml_dsa_consequence": "Only recent JWT libraries can verify ML-DSA tokens.",
-	"built_in_api_signing_algorithm_description": "Pocket ID verifies the access tokens of its own API itself, so they always use the quantum-safe ML-DSA-65.",
+	"built_in_api_signing_algorithm_description": "Only Pocket ID verifies the access tokens of its own API, so they are signed with HS256 and a key that never leaves Pocket ID, which is quantum-safe and keeps them small.",
 	"requires_pushed_authorization_requests_description": "The app must send sign-in requests directly instead of through the browser.",
 	"refresh_token_lifetime_helper": "Restarts whenever {name} refreshes its tokens. Without offline_access, refresh tokens also end when the user’s {appName} session ends.",
 	"anyone_with_an_appname_account_can_sign_in": "Anyone with a {appName} account can sign in.",

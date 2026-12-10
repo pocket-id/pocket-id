@@ -21,12 +21,16 @@ import (
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 )
+
+// testInternalTokenKeys holds the key that signs the access tokens of Pocket ID's own API in tests
+var testInternalTokenKeys = internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))
 
 type testTokenSigner struct {
 	key *ecdsa.PrivateKey
@@ -63,9 +67,10 @@ func TestProviderIssuesJWTAccessTokens(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -148,6 +153,7 @@ func TestProviderInsecureCallbackURLCompatibility(t *testing.T) {
 				BaseURL:                   "https://issuer.example.com",
 				TokenBaseURL:              "https://issuer.example.com",
 				Secret:                    []byte("test-secret"),
+				InternalTokenKeys:         testInternalTokenKeys,
 				AllowInsecureCallbackURLs: tt.allowInsecureCallbackURLs,
 			}, nil)
 			require.NoError(t, err)
@@ -183,9 +189,10 @@ func TestProviderAcceptsWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -217,9 +224,10 @@ func TestProviderAcceptsPushedAuthorizationWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -250,9 +258,10 @@ func TestProviderRejectsUnmatchedWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -291,9 +300,10 @@ func TestProviderAcceptsUnsignedRequestObject(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -333,9 +343,10 @@ func TestProviderRejectsSignedRequestObject(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -445,9 +456,10 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 
 			// #nosec G101
 			provider, err := newProvider(NewStore(db, nil), nil, algTestSigner{key: tc.gen(t), alg: tc.alg}, Config{
-				BaseURL:      "https://issuer.example.com",
-				TokenBaseURL: "https://issuer.example.com",
-				Secret:       []byte("test-secret"),
+				BaseURL:           "https://issuer.example.com",
+				TokenBaseURL:      "https://issuer.example.com",
+				Secret:            []byte("test-secret"),
+				InternalTokenKeys: testInternalTokenKeys,
 			}, nil)
 			require.NoError(t, err)
 
@@ -516,9 +528,10 @@ func TestProviderIgnoresUnknownScopes(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 

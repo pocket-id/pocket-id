@@ -141,7 +141,7 @@ func TestJWKSPublishesTheAlgorithmsClientsAndAPIsUse(t *testing.T) {
 		audience string
 		alg      string
 	}{
-		{"https://test.example.com/api", "ML-DSA-65"},
+		{"https://test.example.com/api", "HS256"},
 		{"https://api.example.com", "ES384"},
 		{"https://pss.example.com", "PS256"},
 	} {

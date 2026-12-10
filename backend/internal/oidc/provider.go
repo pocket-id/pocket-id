@@ -74,9 +74,14 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 	}
 	sig := &jwt.DefaultSigner{GetPrivateKey: keyGetter}
 	deviceStrategy := &deviceStrategy{DefaultDeviceStrategy: compose.NewDeviceStrategy(fositeConfig)}
+
+	// Access tokens get the internal key of Pocket ID's own API on top of the signing keys, which ID tokens never sign with
+	accessTokenSig := &jwt.DefaultSigner{GetPrivateKey: func(context.Context) (any, error) {
+		return accessTokenKeys(signer.SigningKeys(), config.InternalTokenKeys)
+	}}
 	rfc9068AccessTokenStrategy := &fositeoauth2.RFC9068JWTStrategy{
 		DefaultJWTStrategy: &fositeoauth2.DefaultJWTStrategy{
-			Signer: sig,
+			Signer: accessTokenSig,
 			Config: fositeConfig,
 		},
 	}

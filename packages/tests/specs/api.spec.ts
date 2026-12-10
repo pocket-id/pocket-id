@@ -110,7 +110,7 @@ test('Change the signing algorithm of an API', async ({ page }) => {
 	// Pocket ID verifies the tokens of its own API itself, so admins can't change their algorithm
 	await page.goto(`/settings/admin/apis/${pocketIdApi.id}`);
 	await advanced.click();
-	await expect(algorithm).toHaveText('ML-DSA-65');
+	await expect(algorithm).toHaveText('HS256');
 	await expect(algorithm).toBeDisabled();
 });
 
@@ -630,8 +630,8 @@ test('A client calls Pocket ID as itself with the client credentials grant', asy
 		resource: `${baseURL}/api`
 	});
 	expect(tokenScopes(jose.decodeJwt(res.access_token!))).toEqual(['users:read']);
-	// Only Pocket ID verifies the tokens of its own API, so they are quantum-safe without breaking any other verifier
-	expect(jose.decodeProtectedHeader(res.access_token!).alg).toBe('ML-DSA-65');
+	// Only Pocket ID verifies the tokens of its own API, so they are signed with an internal key that is never published
+	expect(jose.decodeProtectedHeader(res.access_token!).alg).toBe('HS256');
 
 	// The context would inherit the signed-in session cookie, so it is cleared to let only the access token authenticate the requests
 	const apiClient = await playwright.request.newContext({

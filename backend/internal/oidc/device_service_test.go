@@ -284,9 +284,10 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 	require.NoError(t, err)
 	// #nosec G101
 	provider, err := newProvider(store, nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 

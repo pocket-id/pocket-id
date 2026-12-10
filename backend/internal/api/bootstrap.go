@@ -13,8 +13,9 @@ import (
 
 const builtInAPIName = "Pocket ID"
 
-// builtInAPIAccessTokenSigningAlg is quantum-safe without breaking any verifier, because only Pocket ID verifies the tokens of its own API
-const builtInAPIAccessTokenSigningAlg = "ML-DSA-65"
+// builtInAPIAccessTokenSigningAlg signs the tokens of Pocket ID's own API with an internal key, since only Pocket ID verifies them
+// HMAC-SHA256 is quantum-safe, and its tokens stay far smaller than those of ML-DSA
+const builtInAPIAccessTokenSigningAlg = "HS256"
 
 // Bootstrap inserts the built-in API that represents Pocket ID itself, or refreshes it when it already exists, so its resource follows APP_URL and it has a permission for every scope in the catalog
 // It must run after the database migrations, since it writes into the tables they create

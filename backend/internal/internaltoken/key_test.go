@@ -43,7 +43,7 @@ func newTestKeyFor(t *testing.T, secret []byte, purpose Purpose, appURL string) 
 // mustDerive returns the key the purpose's tokens are signed with, so tests can sign tokens that Sign never would
 func mustDerive(t *testing.T, key *Key) []byte {
 	t.Helper()
-	derived, err := key.derive()
+	derived, err := key.keys.HMACKey(key.purpose)
 	require.NoError(t, err)
 	return derived
 }

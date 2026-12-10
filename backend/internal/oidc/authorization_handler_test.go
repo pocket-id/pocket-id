@@ -166,7 +166,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	}).Error)
 	store := NewStore(db, nil)
 	provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{
-		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"),
+		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
@@ -329,7 +329,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 			require.NoError(t, db.Create(&interaction).Error)
 
 			provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-				BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"),
+				BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 			}, nil)
 			require.NoError(t, err)
 			service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
@@ -402,7 +402,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 	require.NoError(t, db.Create(&interaction).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"),
+		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)

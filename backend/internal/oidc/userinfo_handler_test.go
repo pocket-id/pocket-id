@@ -65,9 +65,10 @@ func TestUserInfoHandler(t *testing.T) {
 	require.NoError(t, err)
 
 	provider, err := newProvider(NewStore(db, nil).WithIssuer(baseURL), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte("test-secret"),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 

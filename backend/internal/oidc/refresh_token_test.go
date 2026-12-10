@@ -41,7 +41,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 			store := NewStore(db, nil)
 			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Grace client", IsPublic: true}).Error)
 			require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "grace"}).Error)
-			provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{BaseURL: issuer, TokenBaseURL: issuer, Secret: []byte(secret)}, nil)
+			provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{BaseURL: issuer, TokenBaseURL: issuer, Secret: []byte(secret), InternalTokenKeys: testInternalTokenKeys}, nil)
 			require.NoError(t, err)
 			handler := newTokenHandler(provider, newClaimsService(db, nil, issuer, nil, appconfig.StaticResolver{}), nil, nil)
 
