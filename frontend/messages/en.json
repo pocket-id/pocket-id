@@ -981,7 +981,6 @@
 	"disable_users_consequence": "{names} won’t be able to sign in until you enable them again.",
 	"done": "Done",
 	"email_address_is_verified": "Email address is verified",
-	"email_used_for_login_codes": "Used for login codes and notifications.",
 	"enable_client": "Enable client",
 	"enable_user": "Enable user",
 	"expired_on_date": "Expired {date}",
