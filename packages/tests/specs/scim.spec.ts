@@ -151,9 +151,11 @@ test.describe('SCIM Sync', () => {
 		await page
 			.getByRole('button', { name: `Remove ${userGroups.developers.friendlyName} from` })
 			.click();
-		await expect(page.locator('[data-type="success"]').last()).toContainText(
-			`${userGroups.developers.friendlyName} removed from`
-		);
+		await expect(
+			page.getByText(`${userGroups.developers.friendlyName} removed from SCIM Client`, {
+				exact: true
+			})
+		).toBeVisible();
 
 		await syncScimServiceProvider(page);
 
