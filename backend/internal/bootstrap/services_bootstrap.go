@@ -223,6 +223,15 @@ func initServices(
 
 	svc.apiModule = api.New(api.Dependencies{DB: db, Issuer: common.EnvConfig.AppURL})
 
+	svc.userGroupsModule = usergroups.New(usergroups.Dependencies{
+		DB:                db,
+		AppConfig:         svc.appConfigService,
+		ScimSync:          svc.scimSyncModule,
+		BackchannelLogout: backchannelLogoutService,
+		AuditLog:          svc.auditLogsModule,
+		PocketIDClients:   svc.apiModule,
+	})
+
 	svc.oidcModule, err = oidc.New(ctx, oidc.Dependencies{
 		DB:                  db,
 		Actors:              actors,
@@ -247,6 +256,7 @@ func initServices(
 		AppConfig:         svc.appConfigService,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
+		GroupMembers:      svc.userGroupsModule,
 		// Disable in test environment
 		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})
@@ -255,14 +265,6 @@ func initServices(
 	}
 
 	svc.claimMappingPolicyModule = claimmappingpolicy.New(claimmappingpolicy.Dependencies{DB: db})
-	svc.userGroupsModule = usergroups.New(usergroups.Dependencies{
-		DB:                db,
-		AppConfig:         svc.appConfigService,
-		ScimSync:          svc.scimSyncModule,
-		BackchannelLogout: backchannelLogoutService,
-		AuditLog:          svc.auditLogsModule,
-		PocketIDClients:   svc.apiModule,
-	})
 	// The users module sends verification links through this module, so it's created first and never depends on the users module itself
 	var sendLimiter emailverification.SendLimiter
 	var ownAccountLimiter users.OwnAccountLimiter
@@ -292,6 +294,7 @@ func initServices(
 		CustomClaims:      svc.customClaimsModule,
 		AppAssets:         svc.appAssetsModule,
 		WebAuthn:          svc.webauthnModule,
+		GroupMembers:      svc.userGroupsModule,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
 		EmailVerification: svc.emailVerificationModule,

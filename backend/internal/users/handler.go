@@ -1,6 +1,7 @@
 package users
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	"github.com/pocket-id/pocket-id/backend/internal/webauthn"
 )
@@ -21,9 +23,11 @@ type handler struct {
 	appConfig appconfig.AppConfigResolver
 	service   *Service
 	webAuthn  PasskeyManager
+	// Fills the member counts of the user's groups, which the user's Groups tab lists
+	groupMembers GroupMemberCounter
 }
 
-func newHandler(appConfig appconfig.AppConfigResolver, service *Service, webAuthn PasskeyManager) *handler {
+func newHandler(appConfig appconfig.AppConfigResolver, service *Service, webAuthn PasskeyManager, groupMembers GroupMemberCounter) *handler {
 	return &handler{appConfig: appConfig, service: service, webAuthn: webAuthn}
 }
 
@@ -88,11 +92,17 @@ func (h *handler) getUserHandler(c *gin.Context) (dto.UserDto, error) {
 		return dto.UserDto{}, err
 	}
 
+	return h.toUserDtoWithGroupMemberCounts(c.Request.Context(), user)
+}
+
+func (h *handler) toUserDtoWithGroupMemberCounts(ctx context.Context, user model.User) (dto.UserDto, error) {
 	var userDto dto.UserDto
 	if err := dto.MapStruct(user, &userDto); err != nil {
 		return dto.UserDto{}, err
 	}
-
+	if err := h.groupMembers.FillMemberCounts(ctx, userDto.UserGroups); err != nil {
+		return dto.UserDto{}, err
+	}
 	return userDto, nil
 }
 
@@ -239,12 +249,7 @@ func (h *handler) updateUserGroups(c *gin.Context, input dto.UserUpdateUserGroup
 		return dto.UserDto{}, err
 	}
 
-	var userDto dto.UserDto
-	if err := dto.MapStruct(user, &userDto); err != nil {
-		return dto.UserDto{}, err
-	}
-
-	return userDto, nil
+	return h.toUserDtoWithGroupMemberCounts(c.Request.Context(), user)
 }
 
 // updateUser is an internal helper method, not exposed as an API endpoint

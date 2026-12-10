@@ -416,31 +416,42 @@ func (s *Service) updateUsersInternal(ctx context.Context, id string, userIds []
 	return group, nil
 }
 
-func (s *Service) GetUserCountOfGroup(ctx context.Context, id string) (int64, error) {
-	// We only perform select queries here, so we can rollback in all cases
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
+// FillMemberCounts sets the member count of each group with one query
+func (s *Service) FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error {
+	if len(groups) == 0 {
+		return nil
+	}
 
-	var group model.UserGroup
-	err := tx.
+	ids := make([]string, len(groups))
+	for i, group := range groups {
+		ids[i] = group.ID
+	}
+
+	var rows []struct {
+		UserGroupID string
+		Count       int64
+	}
+	err := s.db.
 		WithContext(ctx).
-		Where("id = ?", id).
-		First(&group).
+		Table("user_groups_users").
+		Select("user_group_id, COUNT(*) AS count").
+		Where("user_group_id IN ?", ids).
+		Group("user_group_id").
+		Scan(&rows).
 		Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, apperror.NotFound("User group")
-	}
 	if err != nil {
-		return 0, err
+		return err
 	}
-	count := tx.
-		WithContext(ctx).
-		Model(&group).
-		Association("Users").
-		Count()
-	return count, nil
+
+	// Groups without members have no row and keep a count of zero
+	counts := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		counts[row.UserGroupID] = row.Count
+	}
+	for i := range groups {
+		groups[i].UserCount = counts[groups[i].ID]
+	}
+	return nil
 }
 
 func (s *Service) UpdateAllowedClient(ctx context.Context, id string, input dto.UserGroupUpdateAllowedClientsDto, origin auditlogs.Origin) (group model.UserGroup, err error) {

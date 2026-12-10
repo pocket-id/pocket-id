@@ -73,6 +73,11 @@ type ScimSyncScheduler interface {
 	ScheduleSync(ctx context.Context)
 }
 
+// GroupMemberCounter is implemented by the user groups module
+type GroupMemberCounter interface {
+	FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error
+}
+
 // BackchannelLogout tells clients to end the sessions of users who lost access to them
 type BackchannelLogout interface {
 	PrepareAuthorizationNotification(ctx context.Context, tx *gorm.DB, userID string, clientID string) (func(), error)
@@ -102,6 +107,7 @@ type Dependencies struct {
 	AppConfig         appconfig.AppConfigResolver
 	ScimSync          ScimSyncScheduler
 	BackchannelLogout BackchannelLogout
+	GroupMembers      GroupMemberCounter
 
 	// CleanupDisabled skips registering the cron jobs that delete expired rows from the database, for example in tests
 	CleanupDisabled bool
@@ -191,9 +197,10 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		claimMappingsPreviewHandler: &claimMappingsPreviewHandler{claimsService: claimsService},
 		discoveryHandler:            &discoveryHandler{db: deps.DB, keys: deps.Signer, getCIMDURLAllowlist: deps.GetCIMDURLAllowlist},
 		clientHandler: &clientHandler{
-			service:   newClientService(deps.DB, previewBuilder, cimdResolver, deps.ScimSync, deps.BackchannelLogout, deps.AuditLog, deps.LogoHTTPClient, deps.FileStorage),
-			appConfig: deps.AppConfig,
-			apiAccess: deps.APIAccess,
+			service:      newClientService(deps.DB, previewBuilder, cimdResolver, deps.ScimSync, deps.BackchannelLogout, deps.AuditLog, deps.LogoHTTPClient, deps.FileStorage),
+			appConfig:    deps.AppConfig,
+			apiAccess:    deps.APIAccess,
+			groupMembers: deps.GroupMembers,
 		},
 	}, nil
 }

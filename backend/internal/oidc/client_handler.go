@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -21,6 +23,8 @@ type clientHandler struct {
 	service   *clientService
 	appConfig appconfig.AppConfigResolver
 	apiAccess APIAccessProvider
+	// Fills the member counts of the allowed groups, which the client's Access tab lists
+	groupMembers GroupMemberCounter
 }
 
 func (h *clientHandler) getClientHandler(c *gin.Context) (dto.ClientWithAllowedUserGroupsDto, error) {
@@ -30,12 +34,19 @@ func (h *clientHandler) getClientHandler(c *gin.Context) (dto.ClientWithAllowedU
 		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	clientDto := dto.ClientWithAllowedUserGroupsDto{}
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
+}
+
+func (h *clientHandler) toClientWithAllowedUserGroupsDto(ctx context.Context, client model.Client) (dto.ClientWithAllowedUserGroupsDto, error) {
+	var clientDto dto.ClientWithAllowedUserGroupsDto
+	if err := dto.MapStruct(client, &clientDto); err != nil {
 		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
+	clientDto.HasDarkLogo = client.HasDarkLogo()
 
+	if err := h.groupMembers.FillMemberCounts(ctx, clientDto.AllowedUserGroups); err != nil {
+		return dto.ClientWithAllowedUserGroupsDto{}, err
+	}
 	return clientDto, nil
 }
 
@@ -103,13 +114,7 @@ func (h *clientHandler) updateClientHandler(c *gin.Context, update dto.Update[dt
 		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var clientDto dto.ClientWithAllowedUserGroupsDto
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
-		return dto.ClientWithAllowedUserGroupsDto{}, err
-	}
-
-	return clientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
 func (h *clientHandler) refreshClientMetadataHandler(c *gin.Context) (dto.ClientWithAllowedUserGroupsDto, error) {
@@ -118,14 +123,7 @@ func (h *clientHandler) refreshClientMetadataHandler(c *gin.Context) (dto.Client
 		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var clientDto dto.ClientWithAllowedUserGroupsDto
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
-		return dto.ClientWithAllowedUserGroupsDto{}, err
-	}
-
-	clientDto.HasDarkLogo = client.HasDarkLogo()
-	return clientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
 func (h *clientHandler) listClientSecretsHandler(c *gin.Context) ([]dto.ClientSecretDto, error) {
@@ -212,19 +210,13 @@ func (h *clientHandler) deleteClientLogoHandler(c *gin.Context) error {
 	return nil
 }
 
-func (h *clientHandler) updateAllowedUserGroupsHandler(c *gin.Context, input dto.ClientUpdateAllowedUserGroupsDto) (dto.ClientDto, error) {
+func (h *clientHandler) updateAllowedUserGroupsHandler(c *gin.Context, input dto.ClientUpdateAllowedUserGroupsDto) (dto.ClientWithAllowedUserGroupsDto, error) {
 	client, err := h.service.UpdateAllowedUserGroups(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
 	if err != nil {
-		return dto.ClientDto{}, err
+		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var clientDto dto.ClientDto
-	if err := dto.MapStruct(client, &clientDto); err != nil {
-		return dto.ClientDto{}, err
-	}
-	clientDto.HasDarkLogo = client.HasDarkLogo()
-
-	return clientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
 func (h *clientHandler) listOwnAuthorizedClientsHandler(c *gin.Context) (dto.Paginated[dto.AuthorizedClientDto], error) {

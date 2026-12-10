@@ -210,3 +210,21 @@ func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"create clients_allowed_user_groups"}, *writes)
 }
+
+func TestFillMemberCounts(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	groupService := newService(db, nil, nil, &fakeAuditLogger{}, noPocketIDClients{})
+	alice := model.User{Username: "alice"}
+	bob := model.User{Username: "bob"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+	family := model.UserGroup{Name: "family", FriendlyName: "Family", Users: []model.User{alice, bob}}
+	friends := model.UserGroup{Name: "friends", FriendlyName: "Friends"}
+	require.NoError(t, db.Create(&family).Error)
+	require.NoError(t, db.Create(&friends).Error)
+
+	groups := []dto.UserGroupMinimalDto{{ID: family.ID}, {ID: friends.ID}}
+	require.NoError(t, groupService.FillMemberCounts(t.Context(), groups))
+	assert.Equal(t, int64(2), groups[0].UserCount)
+	assert.Equal(t, int64(0), groups[1].UserCount)
+}

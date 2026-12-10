@@ -101,6 +101,11 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 	)
 }
 
+// FillMemberCounts sets the member count of groups that another resource lists, such as a client's allowed groups
+func (m *Module) FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error {
+	return m.service.FillMemberCounts(ctx, groups)
+}
+
 // CreateInternal creates a user group within an existing transaction
 // It's exported for the LDAP sync, which reconciles users and groups in a single transaction of its own
 func (m *Module) CreateInternal(ctx context.Context, input dto.UserGroupCreateDto, tx *gorm.DB) (model.UserGroup, error) {
