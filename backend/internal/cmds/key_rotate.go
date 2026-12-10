@@ -21,7 +21,6 @@ import (
 type keyRotateFlags struct {
 	Alg                   string
 	Crv                   string
-	SessionKey            bool
 	DiscardOldKeys        bool
 	Yes                   bool
 	ForcefullyAcquireLock bool
@@ -34,11 +33,6 @@ func init() {
 		Use:   "key-rotate",
 		Short: "Generates new signing keys and replaces the current ones",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			// The session key is always a symmetric HS256 key whose replaced key is never kept, so the signing key flags don't apply to it
-			if flags.SessionKey && (cmd.Flags().Changed("alg") || cmd.Flags().Changed("crv") || flags.DiscardOldKeys) {
-				return errors.New("the --alg, --crv and --discard-old-keys flags cannot be used together with --session-key")
-			}
-
 			db, pg, err := bootstrap.NewDatabase(cmd.Context())
 			if err != nil {
 				return err
@@ -64,8 +58,7 @@ func init() {
 
 	keyRotateCmd.Flags().StringVarP(&flags.Alg, "alg", "a", "RS256", "Algorithm of the default key, which signs for clients that ask for no algorithm. Supported values: RS256, RS384, RS512, PS256, ES256, ES384, ES512, EdDSA, ML-DSA-65, ML-DSA-87")
 	keyRotateCmd.Flags().StringVarP(&flags.Crv, "crv", "c", "", "Curve name when using EdDSA keys. Supported values: Ed25519")
-	keyRotateCmd.Flags().BoolVar(&flags.DiscardOldKeys, "discard-old-keys", false, "Discard the replaced keys instead of keeping them for verification until the next rotation, for example after a key leaked or when the stored keys can no longer be read")
-	keyRotateCmd.Flags().BoolVar(&flags.SessionKey, "session-key", false, "Rotate the key that internal tokens (e.g. the known-browser cookie) are signed with instead of the token signing key")
+	keyRotateCmd.Flags().BoolVar(&flags.DiscardOldKeys, "discard-old-keys", false, "Discard the replaced keys instead of keeping them for verification until the next rotation, and also replace the secret of internal tokens such as the access tokens of Pocket ID's own API, for example after a key leaked or when the stored keys can no longer be read")
 	keyRotateCmd.Flags().BoolVarP(&flags.Yes, "yes", "y", false, "Do not prompt for confirmation")
 	keyRotateCmd.Flags().BoolVarP(&flags.ForcefullyAcquireLock, "forcefully-acquire-lock", "", false, "Forcefully acquire exclusive access by terminating any running Pocket ID instance")
 
@@ -74,11 +67,6 @@ func init() {
 
 // prepareKeyRotate validates and normalizes the flags and asks for confirmation
 func prepareKeyRotate(flags *keyRotateFlags) error {
-	// The session key is a separate key, generated with a fixed algorithm, so only the confirmation applies to it
-	if flags.SessionKey {
-		return confirmRotation(flags.Yes, "WARNING: Rotating the session key makes every browser unknown again, so users get a new sign-in notification the next time they sign in. Sessions and tokens issued to client applications are not affected.", "Confirm")
-	}
-
 	// Validate the flags
 	switch strings.ToUpper(flags.Alg) {
 	case jwa.RS256().String(), jwa.RS384().String(), jwa.RS512().String(), jwa.PS256().String(),
@@ -103,7 +91,7 @@ func prepareKeyRotate(flags *keyRotateFlags) error {
 	}
 
 	if flags.DiscardOldKeys {
-		return confirmRotation(flags.Yes, "WARNING: Rotating replaces every signing key and discards the replaced ones, so every token signed before the rotation stops working right away.", "Confirm")
+		return confirmRotation(flags.Yes, "WARNING: Rotating replaces every signing key and the secret of internal tokens, and discards the replaced ones, so every token signed before the rotation stops working right away, including the access tokens of Pocket ID's own API. Every browser also becomes unknown again, so users get a new sign-in notification the next time they sign in.", "Confirm")
 	}
 	return confirmRotation(flags.Yes, "WARNING: Rotating replaces every signing key. Tokens signed with the replaced keys stay valid until the next rotation, or until you rotate with --discard-old-keys, for example after a key leaked. Changing the algorithm removes the replaced default key from the JWKS, so apps that verify tokens themselves reject tokens signed before the rotation.", "Confirm")
 }
@@ -126,45 +114,32 @@ func confirmRotation(yes bool, warning string, prompt string) error {
 	return nil
 }
 
-// keyRotate replaces the signing keys, or the session key, with new ones generated from the flags prepareKeyRotate validated
+// keyRotate replaces the signing keys with new ones generated from the flags prepareKeyRotate validated, and the secret of internal tokens too when the old keys are discarded
 func keyRotate(ctx context.Context, flags keyRotateFlags, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	// The session key is a separate key, generated with a fixed algorithm, so it's rotated on its own
-	if flags.SessionKey {
-		return sessionKeyRotate(ctx, db, instanceID, envConfig)
-	}
-
 	err := signingkey.Rotate(ctx, db, envConfig, instanceID, flags.Alg, flags.Crv, flags.DiscardOldKeys)
 	if err != nil {
 		return err
 	}
 
+	// The secret keeps no previous version for verification, so replacing it invalidates every internal token at once, which only a discarding rotation may do
+	// It is stored next to the signing keys, so a leak that calls for discarding them exposed it too
+	if flags.DiscardOldKeys {
+		keyProvider, err := jwkutils.GetSessionKeyProvider(db, envConfig, instanceID)
+		if err != nil {
+			return fmt.Errorf("failed to get the internal token secret provider: %w", err)
+		}
+		key, err := jwkutils.GenerateSessionKey()
+		if err != nil {
+			return fmt.Errorf("failed to generate the internal token secret: %w", err)
+		}
+		err = keyProvider.ReplaceKey(ctx, key)
+		if err != nil {
+			return fmt.Errorf("the signing keys were rotated, but storing the new internal token secret failed, so run the command again: %w", err)
+		}
+	}
+
 	fmt.Println("Keys rotated successfully")
 	fmt.Println("Start Pocket ID again to load the new keys.")
-
-	return nil
-}
-
-func sessionKeyRotate(ctx context.Context, db *gorm.DB, instanceID string, envConfig *common.EnvConfigSchema) error {
-	// Get the key provider for the session key
-	keyProvider, err := jwkutils.GetSessionKeyProvider(db, envConfig, instanceID)
-	if err != nil {
-		return fmt.Errorf("failed to get session key provider: %w", err)
-	}
-
-	// Generate a new key
-	key, err := jwkutils.GenerateSessionKey()
-	if err != nil {
-		return fmt.Errorf("failed to generate session key: %w", err)
-	}
-
-	// Save the key
-	err = keyProvider.ReplaceKey(ctx, key)
-	if err != nil {
-		return fmt.Errorf("failed to store new session key: %w", err)
-	}
-
-	fmt.Println("Session key rotated successfully")
-	fmt.Println("Start Pocket ID again to load the new key.")
 
 	return nil
 }

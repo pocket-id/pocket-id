@@ -124,7 +124,7 @@ func testKeyRotateWithDatabaseStorage(t *testing.T, flags keyRotateFlags, wantEr
 	}
 }
 
-func TestKeyRotateSessionKey(t *testing.T) {
+func TestKeyRotateDiscardingOldKeysReplacesTheInternalTokenSecret(t *testing.T) {
 	envConfig := &common.EnvConfigSchema{
 		EncryptionKey: []byte("test-encryption-key-characters-long"),
 	}
@@ -134,14 +134,6 @@ func TestKeyRotateSessionKey(t *testing.T) {
 	instanceID, err := instanceid.Load(t.Context(), db)
 	require.NoError(t, err)
 
-	// Seed both keys so we can check that only the session key is replaced
-	keyProvider, err := jwkutils.GetKeyProvider(db, envConfig, instanceID)
-	require.NoError(t, err)
-	signingKey, err := jwkutils.GenerateKey("ES256", "")
-	require.NoError(t, err)
-	err = keyProvider.SaveKey(t.Context(), signingKey)
-	require.NoError(t, err)
-
 	sessionKeyProvider, err := jwkutils.GetSessionKeyProvider(db, envConfig, instanceID)
 	require.NoError(t, err)
 	originalSessionKey, err := jwkutils.GenerateSessionKey()
@@ -149,11 +141,10 @@ func TestKeyRotateSessionKey(t *testing.T) {
 	err = sessionKeyProvider.SaveKey(t.Context(), originalSessionKey)
 	require.NoError(t, err)
 
-	// Rotate the session key
-	err = keyRotate(t.Context(), keyRotateFlags{SessionKey: true, Yes: true}, db, instanceID, envConfig)
+	// A leak that calls for discarding the signing keys exposed the internal token secret stored next to them too
+	err = keyRotate(t.Context(), keyRotateFlags{Alg: "ES256", DiscardOldKeys: true, Yes: true}, db, instanceID, envConfig)
 	require.NoError(t, err)
 
-	// The session key must have been replaced with a new HS256 key
 	rotatedSessionKey, err := sessionKeyProvider.LoadKey(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rotatedSessionKey)
@@ -164,16 +155,7 @@ func TestKeyRotateSessionKey(t *testing.T) {
 
 	originalKeyID, _ := originalSessionKey.KeyID()
 	rotatedKeyID, _ := rotatedSessionKey.KeyID()
-	assert.NotEqual(t, originalKeyID, rotatedKeyID, "Session key should have been replaced")
-
-	// The token signing key must be left untouched
-	unchangedSigningKey, err := keyProvider.LoadKey(t.Context())
-	require.NoError(t, err)
-	require.NotNil(t, unchangedSigningKey)
-
-	signingKeyID, _ := signingKey.KeyID()
-	unchangedSigningKeyID, _ := unchangedSigningKey.KeyID()
-	assert.Equal(t, signingKeyID, unchangedSigningKeyID, "Token signing key should not have been rotated")
+	assert.NotEqual(t, originalKeyID, rotatedKeyID, "The internal token secret should have been replaced")
 }
 
 func TestKeyRotateDoesNotChangeSessionKey(t *testing.T) {
@@ -193,7 +175,7 @@ func TestKeyRotateDoesNotChangeSessionKey(t *testing.T) {
 	err = sessionKeyProvider.SaveKey(t.Context(), originalSessionKey)
 	require.NoError(t, err)
 
-	// Rotating the token signing key must leave existing sessions valid
+	// Rotating without discarding must leave the internal tokens valid, since their secret keeps no previous version
 	err = keyRotate(t.Context(), keyRotateFlags{Alg: "ES256", Yes: true}, db, instanceID, envConfig)
 	require.NoError(t, err)
 
