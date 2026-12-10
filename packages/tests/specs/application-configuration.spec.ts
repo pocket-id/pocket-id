@@ -311,7 +311,7 @@ test('Login codes by email need emails', async ({ page }) => {
 	await page.reload();
 
 	await loginCodes.click();
-	await page.getByRole('option', { name: 'On', exact: true }).click();
+	await page.getByRole('option', { name: /^On / }).click();
 	await page.getByLabel('Session duration', { exact: true }).fill('30');
 	await saveUnsavedChanges(page);
 

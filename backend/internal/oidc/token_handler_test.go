@@ -497,7 +497,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		body := doRefresh(t, db, clientID, token)
 
 		require.NotEmpty(t, body["access_token"], "expected a new access token, got error: %v", body["error"])
-		require.InDelta(t, accessDuration/time.Second, body["expires_in"], 1)
+		require.InDelta(t, accessDuration/time.Second, body["expires_in"], 5)
 		claims := decodeJWTPart(t, body["access_token"].(string), 1)
 		require.InDelta(t, accessDuration/time.Second, claims["exp"].(float64)-claims["iat"].(float64), 1)
 

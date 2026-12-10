@@ -33,7 +33,9 @@ func (f *fakeSessionCreator) Create(_ context.Context, _, _, _, _ string, _ time
 	return "session-token", nil
 }
 
+// fakeAuditLogger is safe to call from the background work that sends login codes
 type fakeAuditLogger struct {
+	mu            sync.Mutex
 	events        []auditlogs.Event
 	notifications []auditlogs.SignInResult
 	createFails   bool
@@ -43,11 +45,15 @@ func (f *fakeAuditLogger) Create(_ context.Context, event auditlogs.Event, _, _,
 	if f.createFails {
 		return auditlogs.AuditLog{}, false
 	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.events = append(f.events, event)
 	return auditlogs.AuditLog{}, true
 }
 
 func (f *fakeAuditLogger) Record(_ context.Context, event auditlogs.Event, _ auditlogs.Origin, _ string, _ auditlogs.Data, _ *gorm.DB) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	f.events = append(f.events, event)
 }
 
