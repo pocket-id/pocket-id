@@ -38,7 +38,7 @@
 	import { cachedApplicationLogo } from '#lib/utils/cached-asset-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import { mode } from 'mode-watcher';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 
 	let {
 		class: className,
@@ -84,7 +84,7 @@
 	}
 
 	function claimDefaultLogoAnimation() {
-		if (!animate || defaultOnly || defaultLogoHasAnimated || prefersReducedMotion.current) {
+		if (!animate || defaultOnly || defaultLogoHasAnimated || reducedMotion.current) {
 			return false;
 		}
 

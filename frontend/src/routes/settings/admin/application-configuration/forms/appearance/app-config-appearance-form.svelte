@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PagedBanner from '#lib/components/paged-banner.svelte';
+	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
 	import AppearancePreview from '#lib/components/appearance/appearance-preview.svelte';
 	import {
 		appearance,
@@ -24,6 +25,7 @@
 	import { Switch } from '@pocket-id/ui/switch';
 	import { cn } from '@pocket-id/ui/utils';
 	import { RadioGroup } from 'bits-ui';
+	import { prefersReducedMotion } from 'svelte/motion';
 	import CheckIcon from '~icons/solar/check-circle-linear';
 	import LockIcon from '~icons/solar/lock-keyhole-minimalistic-bold-duotone';
 	import RestartIcon from '~icons/solar/restart-bold';
@@ -56,6 +58,19 @@
 		const face = new FontFace('Uploaded Font', `url("${customFont.url}")`);
 		document.fonts.add(face);
 		return () => document.fonts.delete(face);
+	});
+
+	// The preview follows the draft rather than the saved appearance, unless the system asks for less motion
+	const previewMotion = $derived(appearance.value.animations && !prefersReducedMotion.current);
+
+	// The preview signs in over and over, so the tiles keep merging and coming apart
+	let previewAuthorized = $state(false);
+	$effect(() => {
+		const timer = setTimeout(
+			() => (previewAuthorized = !previewAuthorized),
+			previewAuthorized ? 2400 : 1600
+		);
+		return () => clearTimeout(timer);
 	});
 
 	function uploadFont(e: Event & { currentTarget: HTMLInputElement }) {
@@ -283,6 +298,38 @@
 		</RadioGroup.Root>
 	</PreviewSection>
 
+	<PreviewSection title={m.appearance_animations()} preview={motionPreview} {disabled}>
+		<RadioGroup.Root
+			aria-label={m.appearance_animations()}
+			orientation="horizontal"
+			class="grid grid-cols-3 gap-2"
+			bind:value={
+				() => String(appearance.value.animations),
+				(v) => (appearance.value.animations = v === 'true')
+			}
+		>
+			{#each [{ value: true, label: m.on() }, { value: false, label: m.off() }] as option (option.value)}
+				<RadioGroup.Item
+					value={String(option.value)}
+					class={cn(tileClass, 'flex flex-col items-start gap-3 p-3.5')}
+				>
+					{#snippet children({ checked })}
+						<!-- A dot with a fading trail for motion, a dot alone for none -->
+						<span aria-hidden="true" class="flex h-6 items-center gap-1">
+							{#if option.value}
+								<span class="bg-fg size-1.5 rounded-full opacity-20"></span>
+								<span class="bg-fg size-2 rounded-full opacity-45"></span>
+							{/if}
+							<span class="bg-fg size-3 rounded-full"></span>
+						</span>
+						<span class="text-control font-medium">{option.label}</span>
+						{@render check(checked, 'absolute top-3 end-3')}
+					{/snippet}
+				</RadioGroup.Item>
+			{/each}
+		</RadioGroup.Root>
+	</PreviewSection>
+
 	<ImageSections />
 </div>
 
@@ -318,6 +365,23 @@
 
 {#snippet signInPreview()}
 	<AppearancePreview screen="signin" />
+{/snippet}
+
+{#snippet motionPreview()}
+	<!-- Even while the saved appearance stops motion, the preview shows what turning it on looks like -->
+	<div class={cn('-mb-6', previewMotion && 'allow-motion')}>
+		<AuthorizeTiles
+			client={{
+				id: 'preview',
+				name: 'Grafana',
+				hasLogo: false,
+				hasDarkLogo: false,
+				clientType: 'standard'
+			}}
+			success={previewAuthorized}
+			motion={previewMotion}
+		/>
+	</div>
 {/snippet}
 
 {#snippet radiusPreview()}

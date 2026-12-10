@@ -10,7 +10,7 @@
 	import CircleCheckIcon from '~icons/solar/check-circle-bold-duotone';
 	import { tick } from 'svelte';
 	import { cubicOut } from 'svelte/easing';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 
 	const ROW_HEIGHT = 52;
 	const VIEWPORT_MARGIN = 16;
@@ -34,7 +34,7 @@
 	let statusMessage = $state<HTMLElement>();
 	let actions = $state<HTMLElement>();
 
-	const animate = $derived(!prefersReducedMotion.current);
+	const animate = $derived(!reducedMotion.current);
 	const status = $derived(unsavedChanges.status);
 	const showingStatus = $derived(!!status);
 	const showingActions = $derived(unsavedChanges.hasChanges);

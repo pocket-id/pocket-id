@@ -16,7 +16,7 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import { cssMs, cssVar } from '#lib/utils/style.ts';
 	import { tick, type Snippet } from 'svelte';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 
@@ -150,7 +150,7 @@
 		if (pinnedTop === undefined) pin(stack);
 		const to = card.getBoundingClientRect();
 		last = { rect: to, width: innerWidth, height: innerHeight };
-		if (!from || windowResized || prefersReducedMotion.current) return;
+		if (!from || windowResized || reducedMotion.current) return;
 
 		if (isCard.current) growCard(card, column, from, to, entering || to.width > from.width);
 		else if (photo) slideSheet(card, column, from.top - to.top, entering);

@@ -3,6 +3,16 @@
 /* A .light or .dark element forces its mode on its subtree, such as a preview, so .light inside a dark page opts out of dark: utilities */
 @variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 
+/* Motion stops when the system asks for less, or when an app sets the reduce-motion class on the root element */
+@custom-variant reduced-motion {
+	@media (prefers-reduced-motion: reduce) {
+		@slot;
+	}
+	&:where(.reduce-motion) {
+		@slot;
+	}
+}
+
 /* The values below are the Mono theme, which Pocket ID adjusts at runtime with the appearance an admin sets */
 :root,
 .light {
@@ -29,24 +39,6 @@
 	--z-progress: 80;
 	--halo-width: 3px;
 	--selection-border: 1.5px;
-	--dur-fast: 120ms;
-	--dur-base: 200ms;
-	--dur-slow: 280ms;
-	--dur-unfold: 420ms;
-	--rise: 4px;
-	--nudge: 2px;
-	--slide: 24px;
-	--press-scale: 0.98;
-	--pop-scale: 0.96;
-	--t-success-hold: 800ms;
-	--t-success-dwell: 300ms;
-	--t-redirect-fallback: 3000ms;
-	--t-dim-delay: 200ms;
-	--t-skeleton-delay: 150ms;
-	--t-pulse: 1600ms;
-	--t-spin: 800ms;
-	--t-caret: 1000ms;
-	--t-progress: 3000ms;
 
 	--canvas: #ffffff;
 	--surface: #ffffff;
@@ -107,6 +99,29 @@
 	--primary-control: #0a0a0a;
 	--primary-control-fg: #ffffff;
 	--primary-edge: transparent;
+}
+
+/* An allow-motion element keeps the motion tokens where the root reduces motion, such as a preview of the animations */
+:root,
+.allow-motion {
+	--dur-fast: 120ms;
+	--dur-base: 200ms;
+	--dur-slow: 280ms;
+	--dur-unfold: 420ms;
+	--rise: 4px;
+	--nudge: 2px;
+	--slide: 24px;
+	--press-scale: 0.98;
+	--pop-scale: 0.96;
+	--t-success-hold: 800ms;
+	--t-success-dwell: 300ms;
+	--t-redirect-fallback: 3000ms;
+	--t-dim-delay: 200ms;
+	--t-skeleton-delay: 150ms;
+	--t-pulse: 1600ms;
+	--t-spin: 800ms;
+	--t-caret: 1000ms;
+	--t-progress: 3000ms;
 }
 
 .dark {
@@ -171,8 +186,8 @@
 	color-scheme: dark;
 }
 
-@media (prefers-reduced-motion: reduce) {
-	:root {
+:root {
+	@variant reduced-motion {
 		--dur-fast: 0ms;
 		--dur-base: 0ms;
 		--dur-slow: 0ms;

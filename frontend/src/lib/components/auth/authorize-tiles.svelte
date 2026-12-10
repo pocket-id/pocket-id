@@ -5,7 +5,8 @@
 	import type { InteractionClient } from '#lib/types/oidc.type.ts';
 	import { untrack } from 'svelte';
 	import { cubicIn, cubicOut } from 'svelte/easing';
-	import { prefersReducedMotion, Tween } from 'svelte/motion';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
+	import { Tween } from 'svelte/motion';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
 
@@ -15,12 +16,15 @@
 		success,
 		error,
 		client,
-		onsuccessshown
+		onsuccessshown,
+		motion
 	}: {
 		success?: boolean;
 		error?: boolean;
 		client?: InteractionClient;
 		onsuccessshown?: () => void;
+		// Overrides whether the tiles animate, for a preview of the appearance that is not saved yet
+		motion?: boolean;
 	} = $props();
 
 	// The 56px tiles start this far apart, with the 100px arrow and 12px on each side of it
@@ -65,7 +69,7 @@
 
 	async function show(outcome: Outcome | null) {
 		// An outcome that is already set when the page loads is shown without replaying the animation
-		const animate = hasMounted && !prefersReducedMotion.current;
+		const animate = hasMounted && (motion ?? !reducedMotion.current);
 		hasMounted = true;
 
 		resultTile?.getAnimations().forEach((animation) => animation.cancel());

@@ -14,6 +14,7 @@ import { deriveAccent, parseColor, primaryVars } from '#lib/utils/color-theme-ut
 import { monoTheme } from '#lib/utils/mono-theme.ts';
 import { trackUnsavedSection } from '#lib/utils/unsaved-changes-util.svelte.ts';
 import { mode } from 'mode-watcher';
+import { prefersReducedMotion } from 'svelte/motion';
 import { fromStore } from 'svelte/store';
 
 export type Mode = 'light' | 'dark';
@@ -36,6 +37,8 @@ export type Appearance = {
 	textSize: number;
 	// Multiplies every radius token
 	radius: number;
+	// Off stops transitions and animations for everyone, as if each visitor's system asked for reduced motion
+	animations: boolean;
 };
 
 const recessed: Record<Mode, Surfaces> = {
@@ -62,7 +65,8 @@ export const defaultAppearance: Appearance = {
 	primary: null,
 	font: { kind: 'serif' },
 	textSize: 16,
-	radius: 1.25
+	radius: 1.25,
+	animations: true
 };
 
 export const layouts: { value: Layout; label: () => string; description: () => string }[] = [
@@ -374,6 +378,13 @@ class AppearanceDraft {
 
 export const appearance = new AppearanceDraft();
 
+// Script-driven motion checks this, because only CSS sees the reduce-motion class
+export const reducedMotion = {
+	get current() {
+		return prefersReducedMotion.current || !appearance.saved.animations;
+	}
+};
+
 // The previews switch between light and dark on their own, so the app keeps its mode while an admin compares both
 class PreviewMode {
 	#picked = $state<Mode | null>(null);
@@ -623,8 +634,12 @@ export function applyAppearance() {
 	$effect(() => {
 		draft.textContent = draftCss(appearance.value, base, appearance.customFont?.url);
 	});
+	$effect(() => {
+		document.documentElement.classList.toggle('reduce-motion', !appearance.saved.animations);
+	});
 	$effect(() => () => {
 		live.remove();
 		draft.remove();
+		document.documentElement.classList.remove('reduce-motion');
 	});
 }

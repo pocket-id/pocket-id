@@ -563,6 +563,7 @@
 	"appearance_radius_medium": "Medium",
 	"appearance_radius_round": "Round",
 	"appearance_radius_rounder": "Rounder",
+	"appearance_animations": "Animations",
 	"appearance_branding": "Branding",
 	"appearance_change_image": "Change {name}",
 	"appearance_replace_image": "Replace {name}",

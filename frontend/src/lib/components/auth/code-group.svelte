@@ -2,7 +2,7 @@
 	import * as InputOTP from '@pocket-id/ui/input-otp';
 	import { cn } from '@pocket-id/ui/utils';
 	import { untrack } from 'svelte';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 
 	let {
 		value = $bindable(''),
@@ -39,7 +39,7 @@
 	$effect(() => {
 		if (!invalid) return;
 		untrack(() => {
-			if (!prefersReducedMotion.current) root?.animate(WIGGLE, { duration: 650 });
+			if (!reducedMotion.current) root?.animate(WIGGLE, { duration: 650 });
 		});
 	});
 
