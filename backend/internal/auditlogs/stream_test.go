@@ -29,6 +29,7 @@ func TestStreamStoreShipsEntriesAfterTheCursor(t *testing.T) {
 
 		// Entries written before the stream is turned on are never shipped
 		s.Create(t.Context(), EventSignIn, "203.0.113.1", "curl/8", "", nil, nil)
+		waitUntilSettled(t, db)
 		seeded, err := store.bootstrapToHead(t.Context())
 		require.NoError(t, err)
 		assert.True(t, seeded)
@@ -40,6 +41,7 @@ func TestStreamStoreShipsEntriesAfterTheCursor(t *testing.T) {
 		first, _ := s.Record(t.Context(), EventClientCreated, origin, "", Data{"clientName": "Grafana"}, nil)
 		second, _ := s.Record(t.Context(), EventClientDeleted, origin, "", nil, nil)
 		third, _ := s.Record(t.Context(), EventGroupCreated, LDAPSync, "", nil, nil)
+		waitUntilSettled(t, db)
 
 		pos, err := store.GetPosition(t.Context())
 		require.NoError(t, err)
@@ -103,6 +105,7 @@ func TestStreamStoreWaitsForOpenTransactionsOnPostgres(t *testing.T) {
 	assert.Empty(t, events)
 
 	require.NoError(t, tx.Commit().Error)
+	waitUntilSettled(t, db)
 	events, err = store.ListForShipping(t.Context(), pos, 10)
 	require.NoError(t, err)
 	require.Len(t, events, 2)
@@ -127,6 +130,7 @@ func TestStreamStoreBootstrapOnPostgres(t *testing.T) {
 	require.NoError(t, err)
 	entry, _ := s.Create(t.Context(), EventSignIn, "", "", "", nil, tx)
 	require.NoError(t, tx.Commit().Error)
+	waitUntilSettled(t, db)
 
 	pos, err := store.GetPosition(t.Context())
 	require.NoError(t, err)
@@ -145,12 +149,26 @@ func TestStreamStoreBootstrapOnPostgres(t *testing.T) {
 	assert.True(t, seeded)
 
 	late, _ := s.Create(t.Context(), EventSignIn, "", "", "", nil, nil)
+	waitUntilSettled(t, db)
 	pos, err = store.GetPosition(t.Context())
 	require.NoError(t, err)
 	events, err = store.ListForShipping(t.Context(), pos, 10)
 	require.NoError(t, err)
 	require.NotEmpty(t, events)
 	assert.Equal(t, late.ID, events[len(events)-1].ID)
+}
+
+// waitUntilSettled waits until the snapshot's xmin has passed every entry, so ListForShipping returns all of them
+// The xmin covers the whole Postgres server, so an open transaction of a test in another package can hold it back for a moment
+func waitUntilSettled(t *testing.T, db *gorm.DB) {
+	if db.Name() == "sqlite" {
+		return
+	}
+	require.Eventually(t, func() bool {
+		var unsettled int64
+		err := db.Raw("SELECT COUNT(*) FROM audit_logs WHERE stream_seq >= pg_snapshot_xmin(pg_current_snapshot())::text::bigint").Scan(&unsettled).Error
+		return err == nil && unsettled == 0
+	}, 10*time.Second, 20*time.Millisecond)
 }
 
 func TestStreamSeqNeverRepeatsOnSQLite(t *testing.T) {
