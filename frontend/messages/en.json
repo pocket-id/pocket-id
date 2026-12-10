@@ -598,7 +598,6 @@
 	"config_manage_signup_tokens": "Manage signup tokens",
 	"config_new_accounts": "New accounts",
 	"config_default_groups": "Default groups",
-	"config_default_groups_description": "Also preselected for new signup tokens.",
 	"config_default_custom_claims": "Default custom claims",
 	"config_registration_description": "Applies to new passkeys. Passkeys people already have keep working unless noted.",
 	"config_user_verification_description": "Whether a fingerprint, face or PIN is needed to use a passkey.",

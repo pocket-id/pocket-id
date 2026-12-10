@@ -106,7 +106,6 @@
 						{/if}
 					</div>
 					<UserGroupInput bind:selectedGroupIds />
-					<Field.Description>{m.config_default_groups_description()}</Field.Description>
 				</Field.Field>
 			</fieldset>
 			{#if showCustomClaims}
