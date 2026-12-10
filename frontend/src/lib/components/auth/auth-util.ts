@@ -1,4 +1,6 @@
 import { WebAuthnError } from '@simplewebauthn/browser';
+import { goto } from '$app/navigation';
+import { match } from '$app/paths';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
 import { cssMs } from '#lib/utils/style.ts';
@@ -38,6 +40,13 @@ export function takingYouMessage(redirect?: string | null) {
 	return !redirect || redirect.startsWith('/settings')
 		? m.auth_taking_you_to_your_account()
 		: m.auth_taking_you_back();
+}
+
+export async function goToRedirect(redirect: string) {
+	const url = new URL(redirect, location.origin);
+	if (url.origin !== location.origin) throw new Error('Redirect target is not on this origin');
+	if (await match(url)) return goto(url);
+	location.assign(url);
 }
 
 // The success tile shows for a moment before the page moves on

@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		authPrimaryClass,
 		authQuietClass,
 		emailedLoginCode,
+		goToRedirect,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
@@ -67,7 +67,7 @@
 			await userStore.setUser(user);
 			success = true;
 			await successHold();
-			await goto(data.redirect).catch(() => {
+			await goToRedirect(data.redirect).catch(() => {
 				success = false;
 				error = { message: m.invalid_redirect_url(), invalid: false };
 			});

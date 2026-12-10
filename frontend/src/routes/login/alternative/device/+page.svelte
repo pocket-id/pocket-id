@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		authPrimaryClass,
 		authQuietClass,
+		goToRedirect,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
@@ -108,7 +108,7 @@
 			if (requestController !== controller) return;
 			success = true;
 			await successHold();
-			await goto(data.redirect);
+			await goToRedirect(data.redirect);
 		} catch (error) {
 			if (controller.signal.aborted) return;
 			// Retry transport and proxy failures because the device login request remains pending

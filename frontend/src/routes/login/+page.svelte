@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		alternativeSignInHref,
 		authPrimaryClass,
 		authQuietClass,
+		goToRedirect,
 		isPasskeyPromptClosed,
 		successHold,
 		takingYouMessage
@@ -57,7 +57,7 @@
 			await userStore.setUser(user);
 			success = true;
 			await successHold();
-			await goto(data.redirect);
+			await goToRedirect(data.redirect);
 		} catch (e) {
 			failure = { message: getWebauthnErrorMessage(e), closed: isPasskeyPromptClosed(e) };
 		}
