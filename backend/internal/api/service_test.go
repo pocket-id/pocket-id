@@ -62,13 +62,13 @@ func TestAPICrudAndPermissionDiff(t *testing.T) {
 	renamed, err := svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders", AccessTokenSigningAlg: "ES384"}))
 	require.NoError(t, err)
 	assert.Equal(t, "Orders", renamed.Name)
-	assert.Equal(t, new("ES384"), renamed.AccessTokenSigningAlg)
+	assert.Equal(t, "ES384", renamed.AccessTokenSigningAlg)
 	require.NotNil(t, renamed.UpdatedAt)
 
 	// An empty algorithm goes back to the default key
 	renamed, err = svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders"}))
 	require.NoError(t, err)
-	assert.Nil(t, renamed.AccessTokenSigningAlg)
+	assert.Empty(t, renamed.AccessTokenSigningAlg)
 
 	require.NoError(t, svc.Delete(t.Context(), created.ID))
 	_, err = svc.Get(t.Context(), nil, created.ID)

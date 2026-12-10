@@ -101,7 +101,7 @@ func (s identityAudienceAccessTokenStrategy) signingAlg(ctx context.Context, aud
 	err := s.db.WithContext(ctx).
 		Table("apis").
 		Where("audience IN ?", []string(audience)).
-		Pluck("COALESCE(access_token_signing_alg, '')", &algs).
+		Pluck("access_token_signing_alg", &algs).
 		Error
 	if err != nil {
 		return "", fmt.Errorf("failed to load the signing algorithm of the token's APIs: %w", err)

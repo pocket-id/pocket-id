@@ -155,10 +155,7 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 	}
 
 	api.Name = input.Name
-	api.AccessTokenSigningAlg = nil
-	if input.AccessTokenSigningAlg != "" {
-		api.AccessTokenSigningAlg = new(input.AccessTokenSigningAlg)
-	}
+	api.AccessTokenSigningAlg = input.AccessTokenSigningAlg
 	api.UpdatedAt = new(datatype.DateTime(time.Now()))
 
 	err = tx.WithContext(ctx).Save(&api).Error

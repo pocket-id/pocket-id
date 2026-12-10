@@ -85,11 +85,11 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAPIs(t *testing.T) {
 	require.NoError(t, err)
 	for i, api := range []struct {
 		audience string
-		alg      *string
+		alg      string
 	}{
-		{issuer + "/api", new("ML-DSA-65")},
-		{"https://es384.example.com", new("ES384")},
-		{"https://default.example.com", nil},
+		{issuer + "/api", "ML-DSA-65"},
+		{"https://es384.example.com", "ES384"},
+		{"https://default.example.com", ""},
 	} {
 		require.NoError(t, db.Table("apis").Create(map[string]any{
 			"id":                       fmt.Sprintf("00000000-0000-0000-0000-00000000000%d", i),

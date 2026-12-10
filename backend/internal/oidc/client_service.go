@@ -312,7 +312,7 @@ func clientChanges(before, after model.Client) string {
 		"requiresPushedAuthorizationRequests": before.RequiresPushedAuthorizationRequests != after.RequiresPushedAuthorizationRequests,
 		"skipConsent":                         before.SkipConsent != after.SkipConsent,
 		"deviceCodeEnabled":                   before.DeviceCodeDisabled != after.DeviceCodeDisabled,
-		"idTokenSignedResponseAlg":            !reflect.DeepEqual(before.IDTokenSignedResponseAlg, after.IDTokenSignedResponseAlg),
+		"idTokenSignedResponseAlg":            before.IDTokenSignedResponseAlg != after.IDTokenSignedResponseAlg,
 		"disabled":                            before.Disabled != after.Disabled,
 		"isGroupRestricted":                   before.IsGroupRestricted != after.IsGroupRestricted,
 		"accessTokenDurationMinutes":          before.AccessTokenDurationMinutes != after.AccessTokenDurationMinutes,
@@ -363,12 +363,7 @@ func updateClientModelFromDto(client *model.Client, input *dto.ClientUpdateDto) 
 	if input.DeviceCodeEnabled != nil {
 		client.DeviceCodeDisabled = !*input.DeviceCodeEnabled
 	}
-	// An empty algorithm leaves the column NULL, so the client follows the default key
-	if input.IDTokenSignedResponseAlg == "" {
-		client.IDTokenSignedResponseAlg = nil
-	} else {
-		client.IDTokenSignedResponseAlg = new(input.IDTokenSignedResponseAlg)
-	}
+	client.IDTokenSignedResponseAlg = input.IDTokenSignedResponseAlg
 	client.LaunchURL = input.LaunchURL
 	client.IsGroupRestricted = input.IsGroupRestricted
 	client.Disabled = input.Disabled

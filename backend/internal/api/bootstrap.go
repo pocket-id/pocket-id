@@ -37,7 +37,7 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 			Base:                  model.Base{ID: BuiltInAPIID},
 			Name:                  builtInAPIName,
 			Audience:              audience,
-			AccessTokenSigningAlg: new(builtInAPIAccessTokenSigningAlg),
+			AccessTokenSigningAlg: builtInAPIAccessTokenSigningAlg,
 		}
 		err = tx.
 			Clauses(clause.OnConflict{

@@ -133,8 +133,8 @@ func TestJWKSPublishesTheAlgorithmsClientsAndAPIsUse(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&[]model.Client{
 		{Base: model.Base{ID: "default"}, Name: "Default"},
-		{Base: model.Base{ID: "pss-1"}, Name: "PSS 1", IDTokenSignedResponseAlg: new("PS256")},
-		{Base: model.Base{ID: "pss-2"}, Name: "PSS 2", IDTokenSignedResponseAlg: new("PS256")},
+		{Base: model.Base{ID: "pss-1"}, Name: "PSS 1", IDTokenSignedResponseAlg: "PS256"},
+		{Base: model.Base{ID: "pss-2"}, Name: "PSS 2", IDTokenSignedResponseAlg: "PS256"},
 	}).Error)
 	// Pocket ID verifies the tokens of its own API itself, so its algorithm stays unpublished
 	for i, api := range []struct {

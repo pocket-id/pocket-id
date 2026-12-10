@@ -101,7 +101,7 @@ func (s *Service) authorizationsQuery(ctx context.Context, tx *gorm.DB) *gorm.DB
 	return tx.
 		WithContext(ctx).
 		Model(&model.UserAuthorizedClient{}).
-		Select("user_authorized_clients.user_id", "user_authorized_clients.client_id", "clients.backchannel_logout_url AS logout_url", "COALESCE(clients.id_token_signed_response_alg, '') AS signing_alg").
+		Select("user_authorized_clients.user_id", "user_authorized_clients.client_id", "clients.backchannel_logout_url AS logout_url", "clients.id_token_signed_response_alg AS signing_alg").
 		Joins("JOIN clients ON clients.id = user_authorized_clients.client_id").
 		Where("clients.backchannel_logout_url <> ''")
 }
@@ -278,7 +278,7 @@ func (s *Service) SessionsEnded(ctx context.Context, userID string, sessionIDs [
 		err = s.db.
 			WithContext(ctx).
 			Model(&model.Client{}).
-			Select("id AS client_id", "backchannel_logout_url AS logout_url", "COALESCE(id_token_signed_response_alg, '') AS signing_alg").
+			Select("id AS client_id", "backchannel_logout_url AS logout_url", "id_token_signed_response_alg AS signing_alg").
 			Where("id IN ? AND backchannel_logout_url <> ''", clientIDs).
 			Scan(&targets).
 			Error

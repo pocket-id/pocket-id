@@ -764,19 +764,17 @@ func TestClientService_UpdateClient_idTokenSignedResponseAlg(t *testing.T) {
 		IDTokenSignedResponseAlg: "ML-DSA-65",
 	}}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
-	require.NotNil(t, created.IDTokenSignedResponseAlg)
-	assert.Equal(t, "ML-DSA-65", *created.IDTokenSignedResponseAlg)
+	assert.Equal(t, "ML-DSA-65", created.IDTokenSignedResponseAlg)
 
 	// Updates that leave the algorithm out keep it
 	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
 	require.NoError(t, err)
-	require.NotNil(t, updated.IDTokenSignedResponseAlg)
-	assert.Equal(t, "ML-DSA-65", *updated.IDTokenSignedResponseAlg)
+	assert.Equal(t, "ML-DSA-65", updated.IDTokenSignedResponseAlg)
 
 	// An empty algorithm returns the client to the default key
 	updated, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"idTokenSignedResponseAlg": ""}), auditlogs.Origin{})
 	require.NoError(t, err)
-	assert.Nil(t, updated.IDTokenSignedResponseAlg)
+	assert.Empty(t, updated.IDTokenSignedResponseAlg)
 }
 
 // Every PATCH merges onto the client it locked, so concurrent PATCHes of different fields keep each other's changes

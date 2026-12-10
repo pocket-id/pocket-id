@@ -198,8 +198,8 @@ func (s *ClaimsService) applyTokenClaims(session *Session, client Client, scopes
 	// The algorithm on the ID token header picks the key fosite signs with, and the digest of at_hash and c_hash (e.g. RS384 -> SHA-384, ES512 -> SHA-512)
 	// A client without its own algorithm gets the default key's, which also keeps the digest right when that key is not a 256-bit algorithm
 	// The signer is always wired in production: it is only nil in unit tests that do not assert hash correctness
-	if client.IDTokenSignedResponseAlg != nil {
-		session.IDTokenHeaders().Add("alg", *client.IDTokenSignedResponseAlg)
+	if client.IDTokenSignedResponseAlg != "" {
+		session.IDTokenHeaders().Add("alg", client.IDTokenSignedResponseAlg)
 	} else if s.signer != nil {
 		alg, err := s.signer.GetKeyAlg()
 		if err != nil {
