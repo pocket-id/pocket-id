@@ -1,5 +1,5 @@
 import type { Jwk } from '#lib/utils/jwk-util.ts';
-import type { UserGroup, UserGroupMinimal } from './user-group.type';
+import type { UserGroupMinimal } from './user-group.type';
 
 export type ClientType = 'standard' | 'cimd';
 
@@ -83,7 +83,7 @@ export type ClientTokenLifetimes = Pick<
 >;
 
 export type ClientWithAllowedUserGroups = Client & {
-	allowedUserGroups: UserGroup[];
+	allowedUserGroups: UserGroupMinimal[];
 };
 
 export type ClientWithAllowedGroups = Client & {

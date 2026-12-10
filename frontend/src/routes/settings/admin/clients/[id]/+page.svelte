@@ -45,10 +45,7 @@
 	import WhoCanSignInSection from './who-can-sign-in-section.svelte';
 
 	let { data } = $props();
-	let client = $state({
-		...data.client,
-		allowedUserGroupIds: data.client.allowedUserGroups.map((g) => g.id)
-	});
+	let client = $state(data.client);
 	// Secrets are managed by their own endpoints, so they are kept out of the client object that the forms below submit
 	let clientSecrets = $state<ClientSecret[]>(data.client.credentials?.secrets ?? []);
 	let apiGrants = $state(data.apiGrants);
@@ -66,7 +63,7 @@
 	const federatedCount = $derived(client.credentials?.federatedIdentities?.length ?? 0);
 	const credentialCount = $derived(clientSecrets.length + federatedCount);
 	const noOneCanSignIn = $derived(
-		client.isGroupRestricted && client.allowedUserGroupIds.length === 0
+		client.isGroupRestricted && client.allowedUserGroups.length === 0
 	);
 
 	// The secret that was generated together with the client is only known until the page is left
@@ -95,10 +92,7 @@
 		unsavedChanges.discardAll();
 		await invalidateAll();
 
-		client = {
-			...data.client,
-			allowedUserGroupIds: data.client.allowedUserGroups.map((g) => g.id)
-		};
+		client = data.client;
 		clientSecrets = data.client.credentials?.secrets ?? [];
 		scimServiceProvider = data.scimServiceProvider;
 		apiGrants = data.apiGrants;
@@ -176,7 +170,7 @@
 			<Badge variant="warning">{m.no_one_can_sign_in()}</Badge>
 		{:else if client.isGroupRestricted}
 			<Badge variant="muted">
-				{m.limited_to_count_groups({ count: client.allowedUserGroupIds.length })}
+				{m.limited_to_count_groups({ count: client.allowedUserGroups.length })}
 			</Badge>
 		{/if}
 	{/snippet}

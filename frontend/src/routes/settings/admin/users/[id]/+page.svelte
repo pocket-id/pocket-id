@@ -1,6 +1,7 @@
 <script lang="ts">
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
+	import GroupList from '#lib/components/group-list.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -14,7 +15,7 @@
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
-	import type { UserGroup, UserGroupMinimal } from '#lib/types/user-group.type.ts';
+	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
@@ -24,7 +25,6 @@
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
 	import UserCheckIcon from '~icons/solar/user-check-rounded-bold';
-	import UserMinusIcon from '~icons/solar/user-minus-rounded-bold';
 	import UserXIcon from '~icons/solar/user-block-rounded-bold';
 	import { toast } from 'svelte-sonner';
 	import PickerDialog, { groupsConfirmLabel } from '../../user-groups/picker-dialog.svelte';
@@ -73,7 +73,7 @@
 		toast.success(m.group_memberships_updated());
 	}
 
-	async function removeFromGroup(group: UserGroup) {
+	async function removeFromGroup(group: UserGroupMinimal) {
 		const before = user.userGroups.map((g) => g.id);
 		try {
 			await setGroups(before.filter((id) => id !== group.id));
@@ -89,9 +89,6 @@
 		await navigator.clipboard.writeText(user.id);
 		toast.success(m.user_id_copied());
 	}
-
-	const groupSlug = (group: UserGroup) =>
-		group.name !== group.friendlyName.toLowerCase() ? group.name : undefined;
 </script>
 
 <svelte:head>
@@ -226,46 +223,17 @@
 						{m.group_memberships_come_from_ldap()}
 					</p>
 				{/if}
-				<ul class="border-t">
-					{#each user.userGroups as group (group.id)}
-						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
-							<span class="flex min-w-0 flex-1 items-center gap-2">
-								<a
-									href="/settings/admin/user-groups/{group.id}"
-									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-									>{group.friendlyName}</a
-								>
-								{#if groupSlug(group)}
-									<span
-										class="text-mono-s text-fg-muted max-w-fit min-w-[6ch] flex-1 truncate font-mono max-sm:hidden"
-										>{groupSlug(group)}</span
-									>
-								{/if}
-								{#if group.ldapId && $appConfigStore.ldapEnabled}<Badge>{m.ldap()}</Badge>{/if}
-							</span>
-
-							{#if !readOnly}
-								<Button
-									variant="ghost"
-									size="icon-xs"
-									aria-label={m.remove_name_from_group({
-										name: firstName,
-										group: group.friendlyName
-									})}
-									onclick={() => removeFromGroup(group)}
-								>
-									<UserMinusIcon />
-								</Button>
-							{/if}
-						</li>
-					{:else}
-						<li
-							class="text-control text-fg-muted flex min-h-(--row-2line) items-center border-b px-4"
-						>
-							{m.not_in_any_group()}
-						</li>
-					{/each}
-				</ul>
+				<GroupList
+					groups={user.userGroups}
+					empty={m.not_in_any_group()}
+					remove={readOnly
+						? undefined
+						: {
+								label: (group) =>
+									m.remove_name_from_group({ name: firstName, group: group.friendlyName }),
+								action: removeFromGroup
+							}}
+				/>
 			</SettingsSection>
 		</Tabs.Content>
 

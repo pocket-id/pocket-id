@@ -148,13 +148,12 @@ test.describe('SCIM Sync', () => {
 
 		await page.getByRole('tab', { name: 'Access', exact: true }).click();
 
-		const developersCheckbox = page
-			.getByRole('row', { name: userGroups.developers.name })
-			.getByRole('checkbox');
-		await developersCheckbox.click();
-		await expect(developersCheckbox).toHaveAttribute('data-state', 'unchecked');
-
-		await saveUnsavedChanges(page);
+		await page
+			.getByRole('button', { name: `Remove ${userGroups.developers.friendlyName} from` })
+			.click();
+		await expect(page.locator('[data-type="success"]').last()).toContainText(
+			`${userGroups.developers.friendlyName} removed from`
+		);
 
 		await syncScimServiceProvider(page);
 

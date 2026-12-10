@@ -943,17 +943,21 @@ test('Update client allowed user groups', async ({ page }) => {
 
 	await page.getByRole('radio', { name: 'Selected groups' }).click();
 
-	await page.getByRole('row', { name: userGroups.designers.name }).getByRole('checkbox').click();
-	await page.getByRole('row', { name: userGroups.developers.name }).getByRole('checkbox').click();
+	await page.getByRole('button', { name: 'Allow groups…' }).click();
+	const picker = page.getByRole('dialog');
+	await picker.getByRole('checkbox', { name: userGroups.designers.friendlyName }).click();
+	await picker.getByRole('checkbox', { name: userGroups.developers.friendlyName }).click();
+	await picker.getByRole('button', { name: 'Allow 2 groups' }).click();
+	await expect(page.locator('[data-type="success"]').last()).toHaveText('Allowed groups updated');
+	await expect(page.getByRole('link', { name: userGroups.designers.friendlyName })).toBeVisible();
 
-	await saveUnsavedChanges(page);
+	await page
+		.getByRole('button', { name: `Remove ${userGroups.designers.friendlyName} from` })
+		.click();
+	await expect(page.getByRole('link', { name: userGroups.designers.friendlyName })).toHaveCount(0);
 
 	await page.reload();
 
-	await expect(
-		page.getByRole('row', { name: userGroups.designers.name }).getByRole('checkbox')
-	).toHaveAttribute('data-state', 'checked');
-	await expect(
-		page.getByRole('row', { name: userGroups.developers.name }).getByRole('checkbox')
-	).toHaveAttribute('data-state', 'checked');
+	await expect(page.getByRole('link', { name: userGroups.designers.friendlyName })).toHaveCount(0);
+	await expect(page.getByRole('link', { name: userGroups.developers.friendlyName })).toBeVisible();
 });
