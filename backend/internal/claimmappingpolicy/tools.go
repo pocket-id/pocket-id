@@ -12,7 +12,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
-// RegisterTools registers the MCP tools for managing claim mapping policies
+// RegisterTools registers the MCP tools for managing claim mapping policies and custom scopes
 func (m *Module) RegisterTools(t *mcp.Tools) {
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "search_claim_mapping_policies",
@@ -49,6 +49,27 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 		Description: "Remove claim mappings from a claim mapping policy by claim name. The clients on the policy stop getting those claims, and may no longer request a custom scope that no remaining mapping uses. The built-in policy can't be changed.",
 		Effect:      mcp.Write,
 	}, authz.ClaimMappingPoliciesWrite, m.handler.removeClaimMappingsTool)
+
+	mcp.AddTool(t, mcp.Tool{
+		Name:        "search_custom_scopes",
+		Description: "Search custom scopes by key or name. Without a query, lists all custom scopes. A custom scope is an OIDC scope claim mappings can be released with besides the built-in openid, profile, email, groups and offline_access, and policies lists the claim mapping policies that release claims with it. A client may only request a custom scope its claim mapping policy releases at least one claim with.",
+		Effect:      mcp.ReadOnly,
+	}, authz.ClaimMappingPoliciesRead, m.handler.searchCustomScopesTool)
+	mcp.AddTool(t, mcp.Tool{
+		Name:        "create_custom_scope",
+		Description: "Create a custom scope. It releases nothing on its own: add claim mappings with it as scope to a claim mapping policy with add_claim_mappings, which also lets the clients on that policy request it.",
+		Effect:      mcp.Write,
+	}, authz.ClaimMappingPoliciesWrite, m.handler.createCustomScopeTool)
+	mcp.AddTool(t, mcp.Tool{
+		Name:        "update_custom_scope",
+		Description: "Change the name or description of a custom scope that users see on the consent screen. Only the given fields change, and the key can't be changed.",
+		Effect:      mcp.Write,
+	}, authz.ClaimMappingPoliciesWrite, m.handler.updateCustomScopeTool)
+	mcp.AddTool(t, mcp.Tool{
+		Name:        "delete_custom_scope",
+		Description: "Delete a custom scope permanently. A scope that a claim mapping is still released with can't be deleted, so remove those mappings first.",
+		Effect:      mcp.Destructive,
+	}, authz.ClaimMappingPoliciesWrite, m.handler.deleteCustomScopeTool)
 }
 
 type searchPoliciesInput struct {
@@ -65,7 +86,7 @@ type claimMappingInput struct {
 	ClaimName   string   `json:"claimName" jsonschema:"Name of the claim, such as preferred_username, or * together with sourceType custom_claim and sourceValue * to pass every custom claim through under its own name. Claims Pocket ID sets itself can't be mapped: sub, iss, aud, exp, iat, nbf, jti, auth_time, nonce, acr, amr, azp, at_hash, c_hash, rat, sid, scope, scp, client_id and type"`
 	SourceType  string   `json:"sourceType" jsonschema:"Where the value comes from: user_field, custom_claim or static"`
 	SourceValue string   `json:"sourceValue" jsonschema:"For user_field one of id, email, email_verified, first_name, last_name, display_name, full_name, username, locale, picture (URL of the profile picture) or groups (list of the names of the user's groups). For custom_claim the key of a custom claim of the user or of one of their groups, or * for all of them. For static the value itself, which is parsed as JSON when it is valid JSON, such as true, 42 or [\"a\"], and sent as a string otherwise"`
-	Scope       []string `json:"scope" jsonschema:"Scopes that release the claim, at least one, where the claim is sent when the client requested any of them. Built-in scopes are openid, profile, email, groups and offline_access, and any other must be the key of an existing custom scope"`
+	Scope       []string `json:"scope" jsonschema:"Scopes that release the claim, at least one, where the claim is sent when the client requested any of them. Built-in scopes are openid, profile, email, groups and offline_access, and any other must be the key of an existing custom scope, see search_custom_scopes and create_custom_scope"`
 	AccessToken bool     `json:"accessToken,omitempty" jsonschema:"Whether the claim goes into the access token. At least one of accessToken, idToken and userInfo must be true"`
 	IDToken     bool     `json:"idToken,omitempty" jsonschema:"Whether the claim goes into the ID token"`
 	UserInfo    bool     `json:"userInfo,omitempty" jsonschema:"Whether the claim is returned by the userinfo endpoint"`

@@ -79,3 +79,17 @@ func TestUpdatePolicyToolKeepsMappings(t *testing.T) {
 	require.False(t, result.IsDefault)
 	require.Equal(t, []string{"email", "nickname"}, claimNames(result))
 }
+
+func TestUpdateCustomScopeToolKeepsOtherFields(t *testing.T) {
+	h := newHandler(newTestService(t))
+	scope, err := h.service.CreateCustomScope(t.Context(), CustomScopeDto{Key: "kuber", Name: "Kubernetes role", Description: "Your Kubernetes role", Icon: "server"})
+	require.NoError(t, err)
+
+	output, err := h.updateCustomScopeTool(t.Context(), mcp.Call{}, updateCustomScopeInput{ID: scope.ID, Name: new("Cluster role")})
+	require.NoError(t, err)
+	result := output.(CustomScopeDto)
+	require.Equal(t, "Cluster role", result.Name)
+	require.Equal(t, "kuber", result.Key)
+	require.Equal(t, "Your Kubernetes role", result.Description)
+	require.Equal(t, "server", result.Icon)
+}
