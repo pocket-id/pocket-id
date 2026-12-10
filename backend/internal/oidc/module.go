@@ -13,6 +13,7 @@ import (
 	"github.com/go-fuego/fuego/param"
 	francishost "github.com/italypaleale/francis/host"
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"gorm.io/gorm"
@@ -35,9 +36,10 @@ type Config struct {
 }
 
 type TokenSigner interface {
-	GetPrivateKey() any
+	// GetPrivateKey returns the key that signs the tokens, which names its algorithm and key ID
+	// fosite signs with the algorithm the key names, and puts the key ID in the "kid" header of the tokens
+	GetPrivateKey() jwk.Key
 	GetKeyAlg() (jwa.KeyAlgorithm, error)
-	GetKeyID() (string, bool)
 }
 
 // Signer is the instance key, which signs tokens and is published for the discovery endpoints

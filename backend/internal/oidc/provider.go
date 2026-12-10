@@ -68,8 +68,8 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		ClientSecretsHasher:                     clientSecretHasher{},
 	}
 
-	keyGetter := func(context.Context) (interface{}, error) {
-		return SigningKeyFromSigner(signer)
+	keyGetter := func(context.Context) (any, error) {
+		return signer.GetPrivateKey(), nil
 	}
 	sig := &jwt.DefaultSigner{GetPrivateKey: keyGetter}
 	deviceStrategy := &deviceStrategy{DefaultDeviceStrategy: compose.NewDeviceStrategy(fositeConfig)}

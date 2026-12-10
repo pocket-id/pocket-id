@@ -970,8 +970,8 @@ func (s *Service) SignAccessToken(ctx context.Context, userID, clientID string, 
 		AccessTokenLifespan: accessTokenDuration,
 		AccessTokenIssuer:   common.EnvConfig.AppURL,
 	}
-	keyGetter := func(context.Context) (interface{}, error) {
-		return oidc.SigningKeyFromSigner(s.signingKey)
+	keyGetter := func(context.Context) (any, error) {
+		return s.signingKey.GetPrivateKey(), nil
 	}
 	strategy := oidc.NewAccessTokenStrategy(compose.NewOAuth2RFC9068JWTStrategy(keyGetter, fositeConfig), common.EnvConfig.AppURL)
 
