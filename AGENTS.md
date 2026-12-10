@@ -91,6 +91,9 @@ cd ../../.. && pnpm test                         # = playwright test in packages
   A list that fills a tab (members, groups, passkeys, devices, clients, permissions, custom claims) goes in `settings-section.svelte`, as open rows with hairlines like the index tables and My account.
   Never mix both on one tab, and never put a card in a dialog or sheet.
   Inside a card every block brings its own `py-4`, like `setting-row.svelte` does, and a list inside a card has no border of its own.
+- **Sheets create or edit, dialogs pick or confirm.** A form that creates or edits something (a user, client, API, claim, permissions) opens in a sheet (`@pocket-id/ui/sheet`) with its Save in the footer.
+  A short single-purpose step opens in a dialog: picking items to add (`user-groups/picker-dialog.svelte`, which new pickers reuse), renaming, renewing and confirming.
+  Dialogs already turn into bottom sheets on phones, so never make a sheet just for the phone layout.
 
 ## Coding Style Guidelines
 
