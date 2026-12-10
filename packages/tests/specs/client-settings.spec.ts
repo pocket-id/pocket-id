@@ -516,13 +516,13 @@ test('Change the signing algorithm of a client', async ({ page }) => {
 	await page.reload();
 	await expect(algorithm).toHaveText('ML-DSA-65');
 	let client = await (await page.request.get(`/api/admin/clients/${oidcClient.id}`)).json();
-	expect(client.idTokenSignedResponseAlg).toBe('ML-DSA-65');
+	expect(client.tokenSigningAlg).toBe('ML-DSA-65');
 
 	await page.getByRole('button', { name: 'Reset Signing algorithm to default' }).click();
 	await expect(algorithm).toHaveText('Default (RS256)');
 	await saveUnsavedChanges(page);
 	client = await (await page.request.get(`/api/admin/clients/${oidcClient.id}`)).json();
-	expect(client.idTokenSignedResponseAlg).toBe('');
+	expect(client.tokenSigningAlg).toBe('');
 });
 
 test('Save client details and token lifetimes together', async ({ page }) => {

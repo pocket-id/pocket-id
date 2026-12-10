@@ -134,7 +134,7 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAudience(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			request := newScopeTestRequester("client-1", tc.scopes, tc.audience)
-			request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}, IDTokenSignedResponseAlg: tc.clientAlg}}
+			request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}, TokenSigningAlg: tc.clientAlg}}
 			request.Session = session
 
 			token, _, err := strategy.GenerateAccessToken(t.Context(), request)

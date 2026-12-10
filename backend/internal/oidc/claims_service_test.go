@@ -296,7 +296,7 @@ func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 	// A client's own algorithm replaces the default key's, so fosite signs with the key for it
 	service := newClaimsService(db, nil, "", algTestSigner{alg: jwa.RS256()}, appconfig.StaticResolver{})
 	session := NewEmptySession()
-	client := Client{Client: model.Client{IDTokenSignedResponseAlg: "ML-DSA-65"}}
+	client := Client{Client: model.Client{TokenSigningAlg: "ML-DSA-65"}}
 	require.NoError(t, service.applyTokenClaims(session, client, fosite.Arguments{"openid"}, &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}))
 	require.Equal(t, "ML-DSA-65", session.IDTokenHeaders().Get("alg"))
 }

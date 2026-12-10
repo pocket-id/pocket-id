@@ -32,7 +32,7 @@ func (h *discoveryHandler) jwksHandler(c *gin.Context) error {
 	// Only Pocket ID verifies the tokens of its own API, so its algorithm needs no published key
 	var algs []string
 	err := h.db.WithContext(c.Request.Context()).
-		Raw(`SELECT id_token_signed_response_alg FROM clients WHERE id_token_signed_response_alg <> ''
+		Raw(`SELECT token_signing_alg FROM clients WHERE token_signing_alg <> ''
 			UNION SELECT access_token_signing_alg FROM apis WHERE access_token_signing_alg <> '' AND audience <> ?`,
 			authz.ResourceURI(common.EnvConfig.AppURL)).
 		Scan(&algs).

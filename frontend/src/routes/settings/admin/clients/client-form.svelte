@@ -81,7 +81,7 @@
 		requiresPushedAuthorizationRequests: z.boolean(),
 		skipConsent: z.boolean(),
 		deviceCodeEnabled: z.boolean(),
-		idTokenSignedResponseAlg: z.string(),
+		tokenSigningAlg: z.string(),
 		launchURL: optionalUrl,
 		logoUrl: optionalUrl,
 		darkLogoUrl: optionalUrl,
@@ -103,7 +103,7 @@
 		requiresPushedAuthorizationRequests: existingClient.requiresPushedAuthorizationRequests,
 		skipConsent: existingClient.skipConsent,
 		deviceCodeEnabled: existingClient.deviceCodeEnabled,
-		idTokenSignedResponseAlg: existingClient.idTokenSignedResponseAlg || '',
+		tokenSigningAlg: existingClient.tokenSigningAlg || '',
 		launchURL: existingClient.launchURL || '',
 		logoUrl: '',
 		darkLogoUrl: '',
@@ -119,7 +119,7 @@
 		consent: $inputs.skipConsent.value,
 		par: $inputs.requiresPushedAuthorizationRequests.value,
 		deviceCode: !$inputs.deviceCodeEnabled.value,
-		signing: !!$inputs.idTokenSignedResponseAlg.value,
+		signing: !!$inputs.tokenSigningAlg.value,
 		access: $inputs.accessTokenDurationMinutes.value !== defaultAccessTokenMinutes,
 		refresh: $inputs.refreshTokenDurationMinutes.value !== defaultRefreshTokenMinutes,
 		claims: !!$inputs.claimMappingPolicyId.value
@@ -494,18 +494,18 @@
 				<SettingRow
 					title={m.signing_algorithm()}
 					description={m.signing_algorithm_description({ name: existingClient.name })}
-					consequence={$inputs.idTokenSignedResponseAlg.value.startsWith('ML-DSA')
+					consequence={$inputs.tokenSigningAlg.value.startsWith('ML-DSA')
 						? m.signing_algorithm_ml_dsa_consequence()
 						: undefined}
 					changed={changed.signing}
-					onReset={() => ($inputs.idTokenSignedResponseAlg.value = '')}
+					onReset={() => ($inputs.tokenSigningAlg.value = '')}
 				>
 					{#snippet control(props)}
 						<OptionSelect
 							{...props}
 							options={signingAlgorithms}
-							value={$inputs.idTokenSignedResponseAlg.value}
-							onValueChange={(alg) => ($inputs.idTokenSignedResponseAlg.value = alg)}
+							value={$inputs.tokenSigningAlg.value}
+							onValueChange={(alg) => ($inputs.tokenSigningAlg.value = alg)}
 						/>
 					{/snippet}
 				</SettingRow>

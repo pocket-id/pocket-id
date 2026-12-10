@@ -62,7 +62,7 @@ export type Client = ClientMetaData & {
 	requiresPushedAuthorizationRequests: boolean;
 	skipConsent: boolean;
 	deviceCodeEnabled: boolean;
-	idTokenSignedResponseAlg?: string;
+	tokenSigningAlg?: string;
 	credentials?: ClientCredentials;
 	launchURL?: string;
 	isGroupRestricted: boolean;

@@ -297,7 +297,7 @@ func TestService_SessionsEnded(t *testing.T) {
 	createGrant(t, db, "restricted", "user-1", "client-restricted", "ended-session", "offline_access")
 	createGrant(t, db, "silent", "user-1", "client-silent", "ended-session")
 	createGrant(t, db, "other-session", "user-1", "client-open", "other-session")
-	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-open").Update("id_token_signed_response_alg", "ES256").Error)
+	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-open").Update("token_signing_alg", "ES256").Error)
 
 	s.SessionsEnded(t.Context(), "user-1", []string{"ended-session"})
 

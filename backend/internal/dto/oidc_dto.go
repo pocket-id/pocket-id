@@ -27,7 +27,7 @@ type ClientDto struct {
 	RequiresPushedAuthorizationRequests bool                 `json:"requiresPushedAuthorizationRequests"`
 	SkipConsent                         bool                 `json:"skipConsent"`
 	DeviceCodeEnabled                   bool                 `json:"deviceCodeEnabled"`
-	IDTokenSignedResponseAlg            string               `json:"idTokenSignedResponseAlg"`
+	TokenSigningAlg                     string               `json:"tokenSigningAlg"`
 	Credentials                         ClientCredentialsDto `json:"credentials"`
 	IsGroupRestricted                   bool                 `json:"isGroupRestricted"`
 	PkceSupported                       bool                 `json:"pkceSupported,omitempty"`
@@ -65,7 +65,7 @@ type ClientUpdateDto struct {
 	RequiresPushedAuthorizationRequests bool                 `json:"requiresPushedAuthorizationRequests"`
 	SkipConsent                         bool                 `json:"skipConsent"`
 	DeviceCodeEnabled                   *bool                `json:"deviceCodeEnabled"`
-	IDTokenSignedResponseAlg            string               `json:"idTokenSignedResponseAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
+	TokenSigningAlg                     string               `json:"tokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
 	Credentials                         ClientCredentialsDto `json:"credentials"`
 	LaunchURL                           *string              `json:"launchURL" binding:"omitempty,url"`
 	HasLogo                             bool                 `json:"hasLogo"`

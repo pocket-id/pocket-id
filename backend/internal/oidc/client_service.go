@@ -237,7 +237,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 				"RequiresPushedAuthorizationRequests",
 				"SkipConsent",
 				"DeviceCodeDisabled",
-				"IDTokenSignedResponseAlg",
+				"TokenSigningAlg",
 				"LaunchURL",
 				"IsGroupRestricted",
 				"AccessTokenDurationMinutes",
@@ -312,7 +312,7 @@ func clientChanges(before, after model.Client) string {
 		"requiresPushedAuthorizationRequests": before.RequiresPushedAuthorizationRequests != after.RequiresPushedAuthorizationRequests,
 		"skipConsent":                         before.SkipConsent != after.SkipConsent,
 		"deviceCodeEnabled":                   before.DeviceCodeDisabled != after.DeviceCodeDisabled,
-		"idTokenSignedResponseAlg":            before.IDTokenSignedResponseAlg != after.IDTokenSignedResponseAlg,
+		"tokenSigningAlg":                     before.TokenSigningAlg != after.TokenSigningAlg,
 		"disabled":                            before.Disabled != after.Disabled,
 		"isGroupRestricted":                   before.IsGroupRestricted != after.IsGroupRestricted,
 		"accessTokenDurationMinutes":          before.AccessTokenDurationMinutes != after.AccessTokenDurationMinutes,
@@ -363,7 +363,7 @@ func updateClientModelFromDto(client *model.Client, input *dto.ClientUpdateDto) 
 	if input.DeviceCodeEnabled != nil {
 		client.DeviceCodeDisabled = !*input.DeviceCodeEnabled
 	}
-	client.IDTokenSignedResponseAlg = input.IDTokenSignedResponseAlg
+	client.TokenSigningAlg = input.TokenSigningAlg
 	client.LaunchURL = input.LaunchURL
 	client.IsGroupRestricted = input.IsGroupRestricted
 	client.Disabled = input.Disabled

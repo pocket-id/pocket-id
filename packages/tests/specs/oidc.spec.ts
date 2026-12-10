@@ -196,7 +196,7 @@ test('Tokens use the signing algorithm of the client', async ({ page }) => {
 	expect((await jwks()).keys.map((key) => key.alg)).toEqual(['RS256']);
 
 	await page.request.patch(`/api/admin/clients/${oidcClient.id}`, {
-		data: { idTokenSignedResponseAlg: 'ML-DSA-65' }
+		data: { tokenSigningAlg: 'ML-DSA-65' }
 	});
 	const discovery = await page.request
 		.get('/.well-known/openid-configuration')

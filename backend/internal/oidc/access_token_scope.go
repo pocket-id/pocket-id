@@ -99,7 +99,7 @@ func (s identityAudienceAccessTokenStrategy) signingAlg(ctx context.Context, req
 	// A sign-in token is for the client alone, so it uses the algorithm the client chose, whose key the JWKS publishes for it
 	client, ok := requester.GetClient().(Client)
 	if ok && len(audience) == 1 && audience[0] == client.GetID() {
-		return client.IDTokenSignedResponseAlg, nil
+		return client.TokenSigningAlg, nil
 	}
 
 	// A token for APIs uses the algorithm they all ask for, and any other audience or APIs that disagree fall back to the default key, which every verifier knows from the JWKS

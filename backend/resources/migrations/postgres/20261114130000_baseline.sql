@@ -142,7 +142,7 @@ CREATE TABLE clients (
     claim_mapping_policy_id uuid,
     disabled boolean DEFAULT false NOT NULL,
     device_code_disabled boolean DEFAULT false NOT NULL,
-    id_token_signed_response_alg text DEFAULT ''::text NOT NULL
+    token_signing_alg text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE clients_allowed_api_permissions (
