@@ -19,6 +19,9 @@
 		{ id: '90d', label: m.last_n_days({ count: 90 }), ms: 90 * DAY }
 	];
 
+	// iOS WebKit (Safari and Chrome) sizes native date inputs to their content and ignores w-full, so they overflow the popover
+	const dateInputClass = 'appearance-none [&::-webkit-date-and-time-value]:text-start';
+
 	let open = $state(false);
 	let selected = $state('any');
 	let label = $state<string>(m.any());
@@ -93,11 +96,11 @@
 			<div class="flex flex-col gap-2">
 				<label class="text-caption text-fg-muted flex flex-col gap-1">
 					{m.date_from()}
-					<Input type="date" bind:value={from} aria-invalid={invalid} />
+					<Input type="date" class={dateInputClass} bind:value={from} aria-invalid={invalid} />
 				</label>
 				<label class="text-caption text-fg-muted flex flex-col gap-1">
 					{m.date_to()}
-					<Input type="date" bind:value={to} aria-invalid={invalid} />
+					<Input type="date" class={dateInputClass} bind:value={to} aria-invalid={invalid} />
 				</label>
 			</div>
 			{#if invalid}<p class="text-caption text-danger-fg">{m.date_range_order()}</p>{/if}
