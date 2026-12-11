@@ -358,7 +358,7 @@
 											<ClientAvatar id={log.actorID} name={log.actorName} hasLogo size={20} />
 										{:else if ActorIcon}
 											<span
-												class="bg-fill-muted text-fg-muted inset-ring-border inline-grid size-5 shrink-0 place-items-center rounded-[5px] inset-ring"
+												class="bg-fill-muted text-fg-muted inset-ring-border rounded-tile-5 inline-grid size-5 shrink-0 place-items-center inset-ring"
 											>
 												<ActorIcon class="size-3.5" />
 											</span>

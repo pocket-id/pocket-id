@@ -578,6 +578,9 @@ function typeVars(a: Appearance, base: ThemeBase, full: boolean) {
 		for (const { token, value } of base.radii) vars[token] = `calc(${value} * ${a.radius})`;
 	if (full) vars['appearance-radius'] = String(a.radius);
 
+	// Small tiles are drawn at the default radius, so they scale relative to it
+	vars['tile-radius-scale'] = String(a.radius / defaultAppearance.radius);
+
 	// A custom font replaces the theme's Young Serif, and a preview goes back to it when the draft has none
 	if (a.font.kind === 'custom')
 		vars['font-display'] = full ? fonts[1].family : "'Appearance Custom', 'Young Serif', serif";

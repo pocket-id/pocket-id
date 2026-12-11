@@ -19,6 +19,11 @@ html.theme-switching *::after {
 	transition: none !important;
 }
 
+/* A small tile's own radius in px, because the control radii would round it into a circle, and circles are people */
+@utility rounded-tile-* {
+	border-radius: calc(--value(integer) * 1px * var(--tile-radius-scale, 1));
+}
+
 /* A key in a shortcut hint, in the palette footer and on its trigger */
 @utility keycap {
 	display: inline-flex;

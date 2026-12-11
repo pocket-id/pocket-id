@@ -9,13 +9,12 @@
 		return initials.slice(0, 2).join('') || '?';
 	}
 
-	// Small tiles keep their own radius steps, because the control radii would round them into circles, and circles are people
 	const sizeClasses = {
-		20: 'size-5 rounded-[5px] text-[10px]',
-		24: 'size-6 rounded-[6px] text-[11px]',
-		32: 'size-8 rounded-[8px] text-[13px]',
-		40: 'size-10 rounded-[8px] text-[17px]',
-		56: 'size-14 rounded-[12px] text-[22px]'
+		20: 'size-5 rounded-tile-5 text-[10px]',
+		24: 'size-6 rounded-tile-6 text-[11px]',
+		32: 'size-8 rounded-tile-8 text-[13px]',
+		40: 'size-10 rounded-tile-8 text-[17px]',
+		56: 'size-14 rounded-md text-[22px]'
 	};
 </script>
 

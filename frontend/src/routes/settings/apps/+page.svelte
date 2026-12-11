@@ -385,7 +385,7 @@
 				<div
 					class="bg-surface flex min-h-[140px] flex-col gap-2 rounded-md p-4 shadow-[inset_0_0_0_1px_var(--border)]"
 				>
-					<div class="bg-fill-selected mb-1 size-10 rounded-[8px]"></div>
+					<div class="bg-fill-selected rounded-tile-8 mb-1 size-10"></div>
 					<div class="bg-fill-selected h-2 max-w-full rounded-xs {name}"></div>
 					<div class="bg-fill-selected h-1.5 w-16 rounded-xs"></div>
 				</div>

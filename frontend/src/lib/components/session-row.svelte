@@ -41,7 +41,9 @@
 		class="focus-visible:outline-ring flex min-w-0 flex-1 items-center gap-3 rounded-xs text-start focus-visible:outline-2 focus-visible:outline-offset-2"
 		onclick={onSelect}
 	>
-		<span class="bg-fill-muted text-fg-muted grid size-8 shrink-0 place-items-center rounded-[8px]">
+		<span
+			class="bg-fill-muted text-fg-muted rounded-tile-8 grid size-8 shrink-0 place-items-center"
+		>
 			<DeviceIcon class="size-4" />
 		</span>
 		<span class="flex min-w-0 flex-1 flex-col gap-0.5">

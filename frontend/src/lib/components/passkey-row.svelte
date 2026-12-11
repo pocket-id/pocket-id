@@ -45,12 +45,14 @@
 <div class="flex min-h-(--row-2line) items-center gap-3 px-4 py-2.5">
 	{#if iconUrl && !iconFailed}
 		<span
-			class="bg-surface-raised inset-ring-border grid size-8 shrink-0 place-items-center rounded-[8px] inset-ring"
+			class="bg-surface-raised inset-ring-border rounded-tile-8 grid size-8 shrink-0 place-items-center inset-ring"
 		>
 			<img src={iconUrl} alt="" class="size-5 object-contain" onerror={() => (iconFailed = true)} />
 		</span>
 	{:else}
-		<span class="bg-fill-muted text-fg-muted grid size-8 shrink-0 place-items-center rounded-[8px]">
+		<span
+			class="bg-fill-muted text-fg-muted rounded-tile-8 grid size-8 shrink-0 place-items-center"
+		>
 			<KeyRoundIcon class="size-[18px]" />
 		</span>
 	{/if}

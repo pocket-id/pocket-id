@@ -67,7 +67,7 @@
 					href={method.href + page.url.search}
 					class="group/method before:bg-fill-row-hover transition-motion focus-visible:outline-ring relative isolate flex min-h-16 items-center gap-3 rounded-md p-3 before:absolute before:inset-0 before:-z-1 before:rounded-[inherit] before:opacity-0 before:transition-opacity before:duration-(--dur-fast) hover:before:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-(--press-scale)"
 				>
-					<span class="bg-fill-muted grid size-8 shrink-0 place-items-center rounded-[8px]">
+					<span class="bg-fill-muted rounded-tile-8 grid size-8 shrink-0 place-items-center">
 						<method.icon class="size-4" />
 					</span>
 					<span class="flex min-w-0 flex-1 flex-col gap-0.5">
