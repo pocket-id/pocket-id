@@ -10,6 +10,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -41,7 +42,7 @@ func TestGetCustomClaimsForUserWithUserGroupsKeepsEveryGroupValue(t *testing.T) 
 		group := model.UserGroup{Name: name, FriendlyName: name}
 		require.NoError(t, db.Create(&group).Error)
 		require.NoError(t, db.Model(&user).Association("UserGroups").Append(&group))
-		_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "roles", Value: name + "Admin"}})
+		_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []dto.CustomClaimDto{{Key: "roles", Value: name + "Admin"}})
 		require.NoError(t, err)
 	}
 
@@ -51,7 +52,7 @@ func TestGetCustomClaimsForUserWithUserGroupsKeepsEveryGroupValue(t *testing.T) 
 	require.Equal(t, []string{"ocisAdmin", "opencloudAdmin"}, claimValues(claims))
 
 	// A claim set on the user shadows the key in every group
-	_, err = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "roles", Value: "viewer"}})
+	_, err = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []dto.CustomClaimDto{{Key: "roles", Value: "viewer"}})
 	require.NoError(t, err)
 	claims, err = service.GetCustomClaimsForUserWithUserGroups(t.Context(), user.ID, db)
 	require.NoError(t, err)
@@ -77,7 +78,7 @@ func TestCustomClaimConcurrentUpdates(t *testing.T) {
 		errs := make([]error, 10)
 		for i := range errs {
 			wg.Go(func() {
-				_, errs[i] = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "dept", Value: strconv.Itoa(i)}})
+				_, errs[i] = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []dto.CustomClaimDto{{Key: "dept", Value: strconv.Itoa(i)}})
 			})
 		}
 		wg.Wait()

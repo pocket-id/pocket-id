@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
@@ -50,7 +51,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 
 // UpdateCustomClaimsForUserInternal replaces a user's custom claims within an existing transaction
 // It is consumed by the users module, which applies the default custom claims to new users
-func (m *Module) UpdateCustomClaimsForUserInternal(ctx context.Context, userID string, claims []CustomClaimCreateDto, tx *gorm.DB) ([]model.CustomClaim, error) {
+func (m *Module) UpdateCustomClaimsForUserInternal(ctx context.Context, userID string, claims []dto.CustomClaimDto, tx *gorm.DB) ([]model.CustomClaim, error) {
 	return m.service.updateCustomClaimsInternal(ctx, ownerUser, userID, claims, tx)
 }
 

@@ -498,6 +498,96 @@ func TestCreateUserReturnsDefaultCustomClaims(t *testing.T) {
 	require.Equal(t, "office", user.CustomClaims[0].Key)
 }
 
+func TestCreateUserAppliesGivenCustomClaimsInsteadOfTheDefaults(t *testing.T) {
+	userService := newTestUserService(t)
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false", SignupDefaultCustomClaims: `[{"key":"office","value":"Zurich"}]`}
+	claims := []dto.CustomClaimDto{{Key: "department", Value: "sales"}}
+
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "newcomer", FirstName: "New", CustomClaims: &claims}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	require.Len(t, user.CustomClaims, 1)
+	require.Equal(t, "department", user.CustomClaims[0].Key)
+	require.Equal(t, "sales", user.CustomClaims[0].Value)
+}
+
+func TestCreateUserWithEmptyCustomClaimsSkipsTheDefaults(t *testing.T) {
+	userService := newTestUserService(t)
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false", SignupDefaultCustomClaims: `[{"key":"office","value":"Zurich"}]`}
+	claims := []dto.CustomClaimDto{}
+
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "newcomer", FirstName: "New", CustomClaims: &claims}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	require.Empty(t, user.CustomClaims)
+}
+
+func TestUserCreateDtoValidatesCustomClaims(t *testing.T) {
+	valid := []dto.CustomClaimDto{{Key: "department", Value: "sales"}}
+	require.NoError(t, dto.UserCreateDto{Username: "newcomer", CustomClaims: &valid}.Validate())
+
+	empty := []dto.CustomClaimDto{}
+	require.NoError(t, dto.UserCreateDto{Username: "newcomer", CustomClaims: &empty}.Validate())
+
+	// An omitted field skips the validation of the entries, which a PATCH relies on to leave the stored claims alone
+	require.NoError(t, dto.UserCreateDto{Username: "newcomer"}.Validate())
+
+	missingKey := []dto.CustomClaimDto{{Value: "sales"}}
+	require.Error(t, dto.UserCreateDto{Username: "newcomer", CustomClaims: &missingKey}.Validate())
+
+	missingValue := []dto.CustomClaimDto{{Key: "department"}}
+	require.Error(t, dto.UserCreateDto{Username: "newcomer", CustomClaims: &missingValue}.Validate())
+}
+
+func TestUpdateUserReplacesCustomClaims(t *testing.T) {
+	userService := newTestUserService(t)
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false"}
+	initial := []dto.CustomClaimDto{{Key: "office", Value: "Zurich"}}
+
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "member", FirstName: "New", CustomClaims: &initial}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	replacement := []dto.CustomClaimDto{{Key: "department", Value: "sales"}}
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", FirstName: "New", CustomClaims: &replacement}), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	require.Len(t, updated.CustomClaims, 1)
+	require.Equal(t, "department", updated.CustomClaims[0].Key)
+}
+
+func TestUpdateUserKeepsCustomClaimsItIsNotGiven(t *testing.T) {
+	userService := newTestUserService(t)
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false"}
+	initial := []dto.CustomClaimDto{{Key: "office", Value: "Zurich"}}
+
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "member", FirstName: "New", CustomClaims: &initial}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", FirstName: "Renamed"}), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	require.Equal(t, "Renamed", updated.FirstName)
+	require.Len(t, updated.CustomClaims, 1)
+	require.Equal(t, "office", updated.CustomClaims[0].Key)
+}
+
+func TestUpdateOwnUserKeepsCustomClaims(t *testing.T) {
+	userService := newTestUserService(t)
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false", AllowOwnAccountEdit: "true"}
+	initial := []dto.CustomClaimDto{{Key: "office", Value: "Zurich"}}
+
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "member", FirstName: "New", CustomClaims: &initial}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	escalation := []dto.CustomClaimDto{{Key: "role", Value: "admin"}}
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", FirstName: "Renamed", CustomClaims: &escalation}), true, false, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	require.Equal(t, "Renamed", updated.FirstName)
+	require.Len(t, updated.CustomClaims, 1)
+	require.Equal(t, "office", updated.CustomClaims[0].Key)
+}
+
 func TestAccessChangesAreRecorded(t *testing.T) {
 	config := &appconfig.AppConfigModel{RequireUserEmail: "false"}
 	userService := newTestUserService(t)

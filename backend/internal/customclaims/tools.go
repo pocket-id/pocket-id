@@ -42,8 +42,8 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 }
 
 type setUserCustomClaimsInput struct {
-	UserID string                 `json:"userId" jsonschema:"ID of the user"`
-	Claims []CustomClaimCreateDto `json:"claims" jsonschema:"Claims to add or overwrite"`
+	UserID string               `json:"userId" jsonschema:"ID of the user"`
+	Claims []dto.CustomClaimDto `json:"claims" jsonschema:"Claims to add or overwrite"`
 }
 
 type removeUserCustomClaimsInput struct {
@@ -52,8 +52,8 @@ type removeUserCustomClaimsInput struct {
 }
 
 type setGroupCustomClaimsInput struct {
-	GroupID string                 `json:"groupId" jsonschema:"ID of the group"`
-	Claims  []CustomClaimCreateDto `json:"claims" jsonschema:"Claims to add or overwrite"`
+	GroupID string               `json:"groupId" jsonschema:"ID of the group"`
+	Claims  []dto.CustomClaimDto `json:"claims" jsonschema:"Claims to add or overwrite"`
 }
 
 type removeGroupCustomClaimsInput struct {
@@ -82,16 +82,16 @@ func (h *handler) removeGroupCustomClaimsTool(ctx context.Context, _ mcp.Call, i
 }
 
 // setCustomClaims adds the given claims to the owner's current ones, replacing claims with the same key
-func (h *handler) setCustomClaims(ctx context.Context, ownerType idType, ownerID string, claims []CustomClaimCreateDto) (customClaimsResult, error) {
+func (h *handler) setCustomClaims(ctx context.Context, ownerType idType, ownerID string, claims []dto.CustomClaimDto) (customClaimsResult, error) {
 	// Normalize the keys before comparing them with the saved ones, which were normalized the same way
 	if err := httpserver.Validate(&claims); err != nil {
 		return customClaimsResult{}, err
 	}
 
 	// Duplicate keys in the input stay in the new set, so the service rejects them instead of one silently winning
-	return h.changeCustomClaims(ctx, ownerType, ownerID, func(current []CustomClaimCreateDto) ([]CustomClaimCreateDto, error) {
-		kept := slices.DeleteFunc(current, func(claim CustomClaimCreateDto) bool {
-			return slices.ContainsFunc(claims, func(newClaim CustomClaimCreateDto) bool { return newClaim.Key == claim.Key })
+	return h.changeCustomClaims(ctx, ownerType, ownerID, func(current []dto.CustomClaimDto) ([]dto.CustomClaimDto, error) {
+		kept := slices.DeleteFunc(current, func(claim dto.CustomClaimDto) bool {
+			return slices.ContainsFunc(claims, func(newClaim dto.CustomClaimDto) bool { return newClaim.Key == claim.Key })
 		})
 		return append(kept, claims...), nil
 	})
@@ -103,11 +103,11 @@ func (h *handler) removeCustomClaims(ctx context.Context, ownerType idType, owne
 		keys[i] = norm.NFC.String(key)
 	}
 
-	return h.changeCustomClaims(ctx, ownerType, ownerID, func(current []CustomClaimCreateDto) ([]CustomClaimCreateDto, error) {
+	return h.changeCustomClaims(ctx, ownerType, ownerID, func(current []dto.CustomClaimDto) ([]dto.CustomClaimDto, error) {
 		// Report every unknown key at once, so the model can correct them in one retry
 		var unknownKeys []string
 		for _, key := range keys {
-			if !slices.ContainsFunc(current, func(claim CustomClaimCreateDto) bool { return claim.Key == key }) {
+			if !slices.ContainsFunc(current, func(claim dto.CustomClaimDto) bool { return claim.Key == key }) {
 				unknownKeys = append(unknownKeys, key)
 			}
 		}
@@ -115,11 +115,11 @@ func (h *handler) removeCustomClaims(ctx context.Context, ownerType idType, owne
 			return nil, apperror.InvalidField("keys", "not_found", "contains keys without a custom claim: "+strings.Join(unknownKeys, ", "))
 		}
 
-		return slices.DeleteFunc(current, func(claim CustomClaimCreateDto) bool { return slices.Contains(keys, claim.Key) }), nil
+		return slices.DeleteFunc(current, func(claim dto.CustomClaimDto) bool { return slices.Contains(keys, claim.Key) }), nil
 	})
 }
 
-func (h *handler) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(current []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) (customClaimsResult, error) {
+func (h *handler) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(current []dto.CustomClaimDto) ([]dto.CustomClaimDto, error)) (customClaimsResult, error) {
 	claims, err := h.service.changeCustomClaims(ctx, ownerType, ownerID, change)
 	if err != nil {
 		return customClaimsResult{}, err

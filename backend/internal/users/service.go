@@ -23,7 +23,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/backchannellogout"
 	"github.com/pocket-id/pocket-id/backend/internal/background"
-	"github.com/pocket-id/pocket-id/backend/internal/customclaims"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -396,7 +395,7 @@ func (s *Service) createUserInternal(ctx context.Context, input dto.UserCreateDt
 		s.auditLog.Record(ctx, auditlogs.EventAccountCreated, auditlogs.LDAPSync, user.ID, nil, tx)
 	}
 
-	// Apply default groups and claims for new non-LDAP users
+	// Apply the groups and claims of a new non-LDAP user, where the ones the caller set replace the defaults
 	if !isLdapSync {
 		if len(input.UserGroupIds) == 0 {
 			err = s.applyDefaultGroups(ctx, &user, tx, cfg)
@@ -405,9 +404,17 @@ func (s *Service) createUserInternal(ctx context.Context, input dto.UserCreateDt
 			}
 		}
 
-		err = s.applyDefaultCustomClaims(ctx, &user, tx, cfg)
-		if err != nil {
-			return model.User{}, err
+		// A caller that sets claims decides them completely, which keeps this in line with the claim update that replaces them later
+		if input.CustomClaims != nil {
+			user.CustomClaims, err = s.customClaims.UpdateCustomClaimsForUserInternal(ctx, user.ID, *input.CustomClaims, tx)
+			if err != nil {
+				return model.User{}, fmt.Errorf("failed to apply the custom claims: %w", err)
+			}
+		} else {
+			err = s.applyDefaultCustomClaims(ctx, &user, tx, cfg)
+			if err != nil {
+				return model.User{}, err
+			}
 		}
 	}
 
@@ -449,7 +456,7 @@ func (s *Service) applyDefaultGroups(ctx context.Context, user *model.User, tx *
 }
 
 func (s *Service) applyDefaultCustomClaims(ctx context.Context, user *model.User, tx *gorm.DB, cfg *appconfig.AppConfigModel) error {
-	var claims []customclaims.CustomClaimCreateDto
+	var claims []dto.CustomClaimDto
 	v := cfg.SignupDefaultCustomClaims
 	if v != "" && v != "[]" {
 		err := json.Unmarshal([]byte(v), &claims)
@@ -754,6 +761,15 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		return user, err
 	} else if err != nil {
 		return user, err
+	}
+
+	// Claims decide what every client receives about the user, so only an admin updating someone else replaces them
+	// A caller that leaves the field out keeps the stored claims, and the LDAP sync never changes them
+	if !updateOwnUser && !isLdapSync && updatedUser.CustomClaims != nil {
+		user.CustomClaims, err = s.customClaims.UpdateCustomClaimsForUserInternal(ctx, user.ID, *updatedUser.CustomClaims, tx)
+		if err != nil {
+			return model.User{}, fmt.Errorf("failed to apply the custom claims: %w", err)
+		}
 	}
 
 	if emailChange != nil {

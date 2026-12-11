@@ -14,7 +14,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/backchannellogout"
-	"github.com/pocket-id/pocket-id/backend/internal/customclaims"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -25,7 +24,7 @@ import (
 
 // CustomClaimUpdater applies the default custom claims to new users
 type CustomClaimUpdater interface {
-	UpdateCustomClaimsForUserInternal(ctx context.Context, userID string, claims []customclaims.CustomClaimCreateDto, tx *gorm.DB) ([]model.CustomClaim, error)
+	UpdateCustomClaimsForUserInternal(ctx context.Context, userID string, claims []dto.CustomClaimDto, tx *gorm.DB) ([]model.CustomClaim, error)
 }
 
 // AppAssetProvider serves the default profile picture an admin may have uploaded
@@ -119,12 +118,12 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.Han
 	)
 	admin.POST("/users", authz.UsersWrite, httpserver.BodyJSON(http.StatusCreated, m.handler.createUserHandler),
 		option.Summary("Create user"),
-		option.Description("Create a new user"),
+		option.Description("Create a new user, where the custom claims replace the sign-up defaults when they are given"),
 		option.Tags("Users"),
 	)
 	updateUserDocs := option.Group(
 		option.Summary("Update user"),
-		option.Description("Update an existing user by ID, where PATCH changes only the fields in the body"),
+		option.Description("Update an existing user by ID, where PATCH changes only the fields in the body and an omitted customClaims field keeps the stored claims"),
 		option.Tags("Users"),
 		option.Path("id", "User ID"),
 	)
@@ -144,7 +143,7 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.Han
 	)
 	updateCurrentUserDocs := option.Group(
 		option.Summary("Update current user"),
-		option.Description("Update the currently authenticated user's information, where PATCH changes only the fields in the body"),
+		option.Description("Update the currently authenticated user's information, where PATCH changes only the fields in the body and the custom claims stay as an admin set them"),
 		option.Tags("Users"),
 	)
 	r.PUT("/users/me", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserHandler), updateCurrentUserDocs)

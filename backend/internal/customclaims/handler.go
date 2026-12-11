@@ -14,7 +14,7 @@ func (h *handler) getSuggestions(c *gin.Context) ([]string, error) {
 	return h.service.GetSuggestions(c.Request.Context())
 }
 
-func (h *handler) updateForUser(c *gin.Context, input []CustomClaimCreateDto) ([]dto.CustomClaimDto, error) {
+func (h *handler) updateForUser(c *gin.Context, input []dto.CustomClaimDto) ([]dto.CustomClaimDto, error) {
 	claims, err := h.service.UpdateCustomClaimsForUser(c.Request.Context(), c.Param("userId"), input)
 	if err != nil {
 		return nil, err
@@ -28,7 +28,7 @@ func (h *handler) updateForUser(c *gin.Context, input []CustomClaimCreateDto) ([
 	return customClaimsDto, nil
 }
 
-func (h *handler) updateForUserGroup(c *gin.Context, input []CustomClaimCreateDto) ([]dto.CustomClaimDto, error) {
+func (h *handler) updateForUserGroup(c *gin.Context, input []dto.CustomClaimDto) ([]dto.CustomClaimDto, error) {
 	claims, err := h.service.UpdateCustomClaimsForUserGroup(c.Request.Context(), c.Param("userGroupId"), input)
 	if err != nil {
 		return nil, err

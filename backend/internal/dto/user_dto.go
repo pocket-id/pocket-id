@@ -51,6 +51,8 @@ type UserCreateDto struct {
 	Disabled      bool     `json:"disabled"`
 	UserGroupIds  []string `json:"userGroupIds"`
 	LdapID        string   `json:"-"`
+	// CustomClaims replaces the sign-up defaults when it is given, where an empty list leaves the new user without claims
+	CustomClaims *[]CustomClaimDto `json:"customClaims" binding:"omitempty,dive"`
 }
 
 func (u UserCreateDto) Validate() error {

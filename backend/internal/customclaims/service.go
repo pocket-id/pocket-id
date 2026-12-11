@@ -10,6 +10,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
@@ -32,17 +33,17 @@ const (
 )
 
 // UpdateCustomClaimsForUser replaces the custom claims of a user
-func (s *Service) UpdateCustomClaimsForUser(ctx context.Context, userID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
-	return s.changeCustomClaims(ctx, ownerUser, userID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
+func (s *Service) UpdateCustomClaimsForUser(ctx context.Context, userID string, claims []dto.CustomClaimDto) ([]model.CustomClaim, error) {
+	return s.changeCustomClaims(ctx, ownerUser, userID, func([]dto.CustomClaimDto) ([]dto.CustomClaimDto, error) { return claims, nil })
 }
 
 // UpdateCustomClaimsForUserGroup replaces the custom claims of a user group
-func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
-	return s.changeCustomClaims(ctx, ownerUserGroup, userGroupID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
+func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupID string, claims []dto.CustomClaimDto) ([]model.CustomClaim, error) {
+	return s.changeCustomClaims(ctx, ownerUserGroup, userGroupID, func([]dto.CustomClaimDto) ([]dto.CustomClaimDto, error) { return claims, nil })
 }
 
 // changeCustomClaims applies a change to the current custom claims of a user or user group in the transaction that saves them, so concurrent changes can't undo each other
-func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) ([]model.CustomClaim, error) {
+func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(claims []dto.CustomClaimDto) ([]dto.CustomClaimDto, error)) ([]model.CustomClaim, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -63,9 +64,9 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 	if err != nil {
 		return nil, err
 	}
-	claims := make([]CustomClaimCreateDto, len(currentClaims))
+	claims := make([]dto.CustomClaimDto, len(currentClaims))
 	for i, claim := range currentClaims {
-		claims[i] = CustomClaimCreateDto{Key: claim.Key, Value: claim.Value}
+		claims[i] = dto.CustomClaimDto{Key: claim.Key, Value: claim.Value}
 	}
 	claims, err = change(claims)
 	if err != nil {
@@ -118,7 +119,7 @@ func lockCustomClaimOwner(ctx context.Context, tx *gorm.DB, ownerType idType, ow
 }
 
 // updateCustomClaimsInternal keeps claim replacements within the caller's transaction
-func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType, value string, claims []CustomClaimCreateDto, tx *gorm.DB) ([]model.CustomClaim, error) {
+func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType, value string, claims []dto.CustomClaimDto, tx *gorm.DB) ([]model.CustomClaim, error) {
 	// Reject duplicate keys before changing persisted claims
 	seenKeys := make(map[string]struct{})
 	for _, claim := range claims {

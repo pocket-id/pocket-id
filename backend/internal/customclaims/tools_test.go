@@ -22,15 +22,15 @@ func TestSetCustomClaimsToolKeepsOtherClaims(t *testing.T) {
 	h := &handler{service: &Service{db: db}}
 	user := model.User{Username: "anna"}
 	require.NoError(t, db.Create(&user).Error)
-	_, err := h.service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "department", Value: "sales"}, {Key: "role", Value: "viewer"}})
+	_, err := h.service.UpdateCustomClaimsForUser(t.Context(), user.ID, []dto.CustomClaimDto{{Key: "department", Value: "sales"}, {Key: "role", Value: "viewer"}})
 	require.NoError(t, err)
 
 	// The key arrives decomposed and must still overwrite the composed key that was saved
-	_, err = h.service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "café", Value: "espresso"}, {Key: "role", Value: "viewer"}})
+	_, err = h.service.UpdateCustomClaimsForUser(t.Context(), user.ID, []dto.CustomClaimDto{{Key: "café", Value: "espresso"}, {Key: "role", Value: "viewer"}})
 	require.NoError(t, err)
 	output, err := h.setUserCustomClaimsTool(t.Context(), mcp.Call{}, setUserCustomClaimsInput{
 		UserID: user.ID,
-		Claims: []CustomClaimCreateDto{{Key: "café", Value: "latte"}, {Key: "team", Value: "platform"}},
+		Claims: []dto.CustomClaimDto{{Key: "café", Value: "latte"}, {Key: "team", Value: "platform"}},
 	})
 	require.NoError(t, err)
 	require.ElementsMatch(t, []dto.CustomClaimDto{
@@ -46,13 +46,13 @@ func TestSetCustomClaimsToolRejectsInvalidClaims(t *testing.T) {
 	group := model.UserGroup{Name: "developers", FriendlyName: "Developers"}
 	require.NoError(t, db.Create(&group).Error)
 
-	_, err := h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []CustomClaimCreateDto{{Key: "role", Value: ""}}})
+	_, err := h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []dto.CustomClaimDto{{Key: "role", Value: ""}}})
 	require.Equal(t, apperror.CodeValidationFailed, httpserver.ClassifyError(err).Code)
 
-	_, err = h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []CustomClaimCreateDto{{Key: "role", Value: "a"}, {Key: "role", Value: "b"}}})
+	_, err = h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []dto.CustomClaimDto{{Key: "role", Value: "a"}, {Key: "role", Value: "b"}}})
 	require.Error(t, err)
 
-	_, err = h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []CustomClaimCreateDto{{Key: "email", Value: "a@example.com"}}})
+	_, err = h.setGroupCustomClaimsTool(t.Context(), mcp.Call{}, setGroupCustomClaimsInput{GroupID: group.ID, Claims: []dto.CustomClaimDto{{Key: "email", Value: "a@example.com"}}})
 	require.Error(t, err)
 
 	var count int64
@@ -65,7 +65,7 @@ func TestRemoveCustomClaimsToolRejectsUnknownKeys(t *testing.T) {
 	h := &handler{service: &Service{db: db}}
 	group := model.UserGroup{Name: "developers", FriendlyName: "Developers"}
 	require.NoError(t, db.Create(&group).Error)
-	_, err := h.service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "department", Value: "engineering"}, {Key: "role", Value: "editor"}})
+	_, err := h.service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []dto.CustomClaimDto{{Key: "department", Value: "engineering"}, {Key: "role", Value: "editor"}})
 	require.NoError(t, err)
 
 	// A single unknown key fails the whole call, so no claim is removed
@@ -94,7 +94,7 @@ func TestSetCustomClaimsToolKeepsConcurrentChanges(t *testing.T) {
 			wg.Go(func() {
 				_, err := h.setUserCustomClaimsTool(t.Context(), mcp.Call{}, setUserCustomClaimsInput{
 					UserID: user.ID,
-					Claims: []CustomClaimCreateDto{{Key: "key" + strconv.Itoa(i), Value: "value"}},
+					Claims: []dto.CustomClaimDto{{Key: "key" + strconv.Itoa(i), Value: "value"}},
 				})
 				assert.NoError(t, err)
 			})
