@@ -83,6 +83,11 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 		slog.InfoContext(ctx, "The database was last used by an earlier major version of Pocket ID, using the tool that upgrades it from next to the Pocket ID binary", slog.String("path", localPath))
 		err = verifyChecksum(compressed, checksum)
 		if err != nil {
+			// Browsers sometimes unpack a downloaded .gz file but keep its name, so we check if it's zipped
+			if !bytes.HasPrefix(compressed, []byte{0x1f, 0x8b}) {
+				return fmt.Errorf("the Pocket ID upgrade tool at %s is not gzip-compressed, so it was likely unpacked after the download, for example by the browser; download %s with a tool such as curl, put it there unchanged and start Pocket ID again", localPath, url)
+			}
+
 			// The file was put there on purpose, so it is reported instead of being replaced by a download
 			return fmt.Errorf("the Pocket ID upgrade tool at %s is not version %s: %w", localPath, upgradeToolVersion, err)
 		}
