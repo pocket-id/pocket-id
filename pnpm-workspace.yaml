@@ -7,5 +7,5 @@ allowBuilds:
   sharp: true
 
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
   vite-plus: 1.9.0
