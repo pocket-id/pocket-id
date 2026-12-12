@@ -7,7 +7,9 @@ export type AppConfig = {
 	homePageUrl: string;
 	allowOwnAccountEdit: boolean;
 	allowUserSignups: 'disabled' | 'withToken' | 'open';
-	emailOneTimeAccessAsUnauthenticatedEnabled: boolean;
+	emailLoginCodes: 'disabled' | 'enabled' | 'optIn';
+	emailLoginCodesForAdmins: boolean;
+	deviceLoginEnabled: boolean;
 	emailVerification: 'disabled' | 'optional' | 'required';
 	ldapEnabled: boolean;
 	ldapAllowProfilePictureOverride: boolean;
@@ -61,7 +63,7 @@ export type AllAppConfig = AppConfig & {
 	webauthnAttestation: 'none' | 'verified' | 'l1' | 'l2' | 'l3';
 	// OIDC
 	cimdUrlAllowlist: string[];
-	autoCreateOidcClientSecret: boolean;
+	autoCreateClientSecret: boolean;
 	// Features
 	enabledFeatures: Feature[];
 };

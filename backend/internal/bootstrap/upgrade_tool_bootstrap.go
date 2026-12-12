@@ -27,7 +27,7 @@ import (
 // This file is the only upgrade code in Pocket ID: when it finds such a database it takes that program from a file next to the Pocket ID binary or downloads it, and runs it only if it is the exact file pinned below
 
 const (
-	upgradeToolVersion = "v3.9.0"
+	upgradeToolVersion = "v3.12.0"
 
 	// upgradeToolMaxSize is far above the size of a released file, and a download cut off by it fails the checksum
 	upgradeToolMaxSize = 128 << 20
@@ -38,16 +38,16 @@ const (
 
 // upgradeToolChecksums holds the SHA-256 checksum of each released gzipped binary of upgradeToolVersion, keyed by GOOS/GOARCH
 var upgradeToolChecksums = map[string]string{
-	"darwin/amd64":  "a948f5deccb84d7f9e4cbfa729b142f3b4e9c640ccc93b9de93ad309dd3e1a53",
-	"darwin/arm64":  "0e27f2ae53b1c146a2545d5b7957841fc0746359e54847e0d91072e5e9652f96",
-	"freebsd/amd64": "422eac47e597c63a2a3756389dbca7ccb26213b7a53692f32d198a3344d6f568",
-	"freebsd/arm64": "f6de73877dbf5098dfa26a089f4bbb4958573413d85ceb75a20e212ba4255c8d",
-	"linux/amd64":   "2700a495f26171f1ce6ea38b717a1a686310bc52c5d9c75942e04e41c8779330",
-	"linux/arm64":   "8f2add3cc2f1814a2e8b2926dfad51d527201e5f3e68ad37191fb107a6526c81",
-	"openbsd/amd64": "f54777d49a210a5343df4efde758169576b2d03c74eefed5103de8765d5549a1",
-	"openbsd/arm64": "03380f355b3fbe88449975726b9bfa5c60a46cf57689b89734f725f4701d9ebe",
-	"windows/amd64": "9a58ec634c3804892f0b8c58895a2528dd522624d06536fe4574e071f886b730",
-	"windows/arm64": "5e363be8e105cdf1bb0fe7cac36c44029e6ee24165301e69083aaabc107730b2",
+	"darwin/amd64":  "990fa9a77065660dae1d41fa2fd1452c3c9033a63c25e52a98f938696dd29c97",
+	"darwin/arm64":  "dca10a3df0dcd775c1b23c2363aa98ac4a6485289f9c72c9e2efe4c8f2731370",
+	"freebsd/amd64": "26336d83496d2f496aa76516f3e0f440f71296fcd3f96fb5b179b45a4f31079a",
+	"freebsd/arm64": "6835a8a55c5749d45961c05a7adfefa33508e889d5b4729b7019e5d707c141a5",
+	"linux/amd64":   "ed5e6235364678566ac49930de890c99119a6681ca762f550915ba1345cb0864",
+	"linux/arm64":   "f660f649fb98888badd2670aa31b156510a8b40cc8a3a8ecefb3100ade855488",
+	"openbsd/amd64": "4fd7ed04d2f604f6aa4cf635d6cd742646523b119252d818a1e8e0f0238866a3",
+	"openbsd/arm64": "04da300a2426f04f07099854835f22de413d61ca1758f05fabbb406f2c4859df",
+	"windows/amd64": "d1f607744152c858887f24149ffdf80e8d21af674d15cb441806d08bb9322139",
+	"windows/arm64": "9c1161a0ebc6bfbec6a1994815b34603d1669278d7ff2d1f3f98e7c708e85300",
 }
 
 // upgradeLegacyDatabase runs the upgrade tool if the database was last used by Pocket ID v1 or v2
@@ -107,7 +107,12 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 	}
 
 	// Write the verified binary to a directory only this user can access, so what runs is what was verified
-	dir, err := os.MkdirTemp("", "pocket-id-upgrade-")
+	// It goes in the cache folder rather than /tmp because hardened containers often mount /tmp as a noexec tmpfs
+	err = os.MkdirAll(common.EnvConfig.CachePath, 0o700)
+	if err != nil {
+		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+	}
+	dir, err := os.MkdirTemp(common.EnvConfig.CachePath, "pocket-id-upgrade-")
 	if err != nil {
 		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
 	}

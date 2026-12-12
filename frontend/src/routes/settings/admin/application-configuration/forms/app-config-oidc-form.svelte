@@ -43,8 +43,8 @@
 		copyLabel: m.config_copy_endpoint({ name: endpoint.label })
 	}));
 
-	const formStore = createForm(z.object({ autoCreateOidcClientSecret: z.boolean() }), {
-		autoCreateOidcClientSecret: appConfig.autoCreateOidcClientSecret
+	const formStore = createForm(z.object({ autoCreateClientSecret: z.boolean() }), {
+		autoCreateClientSecret: appConfig.autoCreateClientSecret
 	});
 	const inputs = formStore.inputs;
 	trackFormChanges(() => formStore, callback);
@@ -75,10 +75,10 @@
 				title={m.config_auto_secret()}
 				description={m.config_auto_secret_description()}
 				icon={KeyIcon}
-				envOverride={envOverrides.has('autoCreateOidcClientSecret')}
+				envOverride={envOverrides.has('autoCreateClientSecret')}
 			>
 				{#snippet control(props)}
-					<Switch {...props} bind:checked={$inputs.autoCreateOidcClientSecret.value} />
+					<Switch {...props} bind:checked={$inputs.autoCreateClientSecret.value} />
 				{/snippet}
 			</SettingRow>
 		</SettingsCard>

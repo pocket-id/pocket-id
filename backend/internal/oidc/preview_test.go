@@ -23,9 +23,10 @@ func TestClientPreviewBuilderUsesFositeTokenStrategies(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -42,13 +43,13 @@ func TestClientPreviewBuilderUsesFositeTokenStrategies(t *testing.T) {
 		Email:         &email,
 		EmailVerified: true,
 	}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                       model.Base{ID: clientID},
 		Name:                       "Test Client",
 		AccessTokenDurationMinutes: 2 * 60,
 	}).Error)
 
-	preview, err := builder.BuildClientPreview(t.Context(), model.OidcClient{
+	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
 		Base:                       model.Base{ID: clientID},
 		Name:                       "Test Client",
 		AccessTokenDurationMinutes: 2 * 60,
@@ -85,9 +86,10 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -95,7 +97,7 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 		Base:     model.Base{ID: "test-user"},
 		Username: "test-user",
 	}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: "test-client"},
 		Name: "Test Client",
 	}).Error)
@@ -103,7 +105,7 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 	// The preview mirrors the authorize endpoint: unknown scopes are dropped
 	// from the previewed tokens instead of failing the preview.
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
-	preview, err := builder.BuildClientPreview(t.Context(), model.OidcClient{
+	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
 		Base: model.Base{ID: "test-client"},
 		Name: "Test Client",
 	}, "test-user", []string{"openid", "unknown"}, "")
@@ -119,22 +121,23 @@ func TestClientPreviewBuilderReleasesCustomScopeClaims(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&claimmappingpolicy.CustomScope{Key: "kuber", Name: "Kubernetes", Description: "Your cluster"}).Error)
-	policy := claimmappingpolicy.OidcClaimMappingPolicy{
+	policy := claimmappingpolicy.ClaimMappingPolicy{
 		Base: model.Base{ID: "kubernetes-policy"},
 		Name: "Kubernetes",
-		ClaimMappings: claimmappingpolicy.OidcClaimMappings{
+		ClaimMappings: claimmappingpolicy.ClaimMappings{
 			{ClaimName: "cluster", SourceType: claimmappingpolicy.MappingSourceStatic, SourceValue: "prod", Scope: []string{"kuber"}, IDToken: true},
 		},
 	}
 	require.NoError(t, db.Create(&policy).Error)
-	client := model.OidcClient{Base: model.Base{ID: "test-client"}, Name: "Test Client", ClaimMappingPolicyId: &policy.ID}
+	client := model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client", ClaimMappingPolicyId: &policy.ID}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "test-user"}, Username: "test-user"}).Error)
 
@@ -152,9 +155,10 @@ func TestClientPreviewBuilderWithoutOpenIDScope(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -162,13 +166,13 @@ func TestClientPreviewBuilderWithoutOpenIDScope(t *testing.T) {
 		Base:     model.Base{ID: "test-user"},
 		Username: "test-user",
 	}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: "test-client"},
 		Name: "Test Client",
 	}).Error)
 
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
-	preview, err := builder.BuildClientPreview(t.Context(), model.OidcClient{
+	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
 		Base: model.Base{ID: "test-client"},
 		Name: "Test Client",
 	}, "test-user", []string{"email"}, "")

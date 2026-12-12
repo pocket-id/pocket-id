@@ -17,6 +17,8 @@ type API struct {
 	Audience         string `sortable:"case-insensitive"`
 	UpdatedAt        *datatype.DateTime
 	AllowCIMDClients bool `gorm:"column:allow_cimd_clients"`
+	// AccessTokenSigningAlg signs the access tokens issued for the API, where an empty one follows the default key
+	AccessTokenSigningAlg string
 
 	Permissions []Permission `gorm:"foreignKey:APIID;references:ID;constraint:OnDelete:CASCADE"`
 }
@@ -34,22 +36,22 @@ type Permission struct {
 
 func (Permission) TableName() string { return "api_permissions" }
 
-type OidcClientAllowedAPI struct {
-	OidcClientID string
-	APIID        string `gorm:"column:api_id"`
-	SubjectType  oidc.SubjectType
+type ClientAllowedAPI struct {
+	ClientID    string
+	APIID       string `gorm:"column:api_id"`
+	SubjectType oidc.SubjectType
 }
 
-func (OidcClientAllowedAPI) TableName() string {
-	return "oidc_clients_allowed_apis"
+func (ClientAllowedAPI) TableName() string {
+	return "clients_allowed_apis"
 }
 
-type OidcClientAllowedAPIPermission struct {
-	OidcClientID    string
+type ClientAllowedAPIPermission struct {
+	ClientID        string
 	APIPermissionID string
 	SubjectType     oidc.SubjectType
 }
 
-func (OidcClientAllowedAPIPermission) TableName() string {
-	return "oidc_clients_allowed_api_permissions"
+func (ClientAllowedAPIPermission) TableName() string {
+	return "clients_allowed_api_permissions"
 }

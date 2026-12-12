@@ -14,8 +14,8 @@ import (
 const builtInClaimMappingPolicyName = "Built-in Policy"
 
 // builtInClaimMappings returns the standard OIDC claims released by the built-in policy
-func builtInClaimMappings() OidcClaimMappings {
-	return OidcClaimMappings{
+func builtInClaimMappings() ClaimMappings {
+	return ClaimMappings{
 		{ClaimName: "email", SourceType: MappingSourceUserField, SourceValue: string(UserFieldEmail), Scope: datatype.StringList{"email"}, IDToken: true, UserInfo: true},
 		{ClaimName: "email_verified", SourceType: MappingSourceUserField, SourceValue: string(UserFieldEmailVerified), Scope: datatype.StringList{"email"}, IDToken: true, UserInfo: true},
 		{ClaimName: "given_name", SourceType: MappingSourceUserField, SourceValue: string(UserFieldFirstName), Scope: datatype.StringList{"profile"}, IDToken: true, UserInfo: true},
@@ -36,7 +36,7 @@ func Bootstrap(ctx context.Context, db *gorm.DB) error {
 	err := db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
 		// Check whether a default policy exists, which only fails on a fresh database or when the default flag was lost
 		var defaultCount int64
-		err := tx.Model(&OidcClaimMappingPolicy{}).Where("is_default = ?", true).Count(&defaultCount).Error
+		err := tx.Model(&ClaimMappingPolicy{}).Where("is_default = ?", true).Count(&defaultCount).Error
 		if err != nil {
 			return err
 		}
@@ -49,7 +49,7 @@ func Bootstrap(ctx context.Context, db *gorm.DB) error {
 		}
 
 		// Upsert on the fixed ID so concurrent instances booting at the same time converge on a single row
-		policy := OidcClaimMappingPolicy{
+		policy := ClaimMappingPolicy{
 			Base:          model.Base{ID: BuiltInClaimMappingPolicyID},
 			Name:          builtInClaimMappingPolicyName,
 			IsDefault:     noDefault,

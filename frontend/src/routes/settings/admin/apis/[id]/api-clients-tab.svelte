@@ -2,7 +2,7 @@
 	import ActionsMenu from '#lib/components/actions-menu.svelte';
 	import ApiPermissionsSheet from '#lib/components/api-permissions-sheet.svelte';
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
@@ -126,7 +126,7 @@
 	<ul class="border-t">
 		{#each clients as entry (entry.client.id)}
 			<li class="flex min-h-15 items-center gap-3 border-b py-2.5 ps-4 pe-2">
-				<OidcClientAvatar
+				<ClientAvatar
 					id={entry.client.id}
 					name={entry.client.name}
 					hasLogo={entry.client.hasLogo || entry.client.hasDarkLogo}
@@ -135,7 +135,7 @@
 				<span class="flex min-w-0 flex-1 flex-col gap-0.5">
 					<span class="flex min-w-0 items-center gap-2">
 						<a
-							href="/settings/admin/oidc-clients/{encodeClientIdParam(entry.client.id)}"
+							href="/settings/admin/clients/{encodeClientIdParam(entry.client.id)}"
 							class="text-control text-fg truncate font-medium hover:underline"
 						>
 							{entry.client.name}
@@ -193,7 +193,7 @@
 					class="hover:bg-fill-row-hover focus-visible:bg-fill-row-hover flex min-h-(--row-2line) w-full items-center gap-3 border-b px-4 py-2 text-start last:border-b-0 focus-visible:outline-2 focus-visible:-outline-offset-2"
 					onclick={() => pick(client)}
 				>
-					<OidcClientAvatar
+					<ClientAvatar
 						id={client.id}
 						name={client.name}
 						hasLogo={client.hasLogo || client.hasDarkLogo}

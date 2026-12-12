@@ -6,12 +6,12 @@ import (
 
 type UserGroup struct {
 	Base
-	FriendlyName       string `sortable:"case-insensitive"`
-	Name               string `sortable:"case-insensitive"`
-	Notes              string
-	LdapID             *string
-	UpdatedAt          *datatype.DateTime
-	Users              []User `gorm:"many2many:user_groups_users;"`
-	CustomClaims       []CustomClaim
-	AllowedOidcClients []OidcClient `gorm:"many2many:oidc_clients_allowed_user_groups;"`
+	FriendlyName   string `sortable:"case-insensitive"`
+	Name           string `sortable:"case-insensitive"`
+	Notes          string
+	LdapID         *string
+	UpdatedAt      *datatype.DateTime
+	Users          []User `gorm:"many2many:user_groups_users;"`
+	CustomClaims   []CustomClaim
+	AllowedClients []Client `gorm:"many2many:clients_allowed_user_groups;"`
 }

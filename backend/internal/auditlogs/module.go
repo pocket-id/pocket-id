@@ -17,6 +17,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
@@ -36,27 +37,38 @@ type Dependencies struct {
 	InstanceID  string
 	AppURL      string
 
+	// InternalTokenKeys signs the known-browser cookie
+	InternalTokenKeys *internaltoken.Keys
+
 	// RetentionDays is how long audit logs are kept before the cleanup job deletes them
 	RetentionDays int
 
-	// CleanupDisabled skips registering cleanup cron jobs, for example in tests
+	// CleanupDisabled skips registering the cleanup cron jobs, for example in tests
 	CleanupDisabled bool
 }
 
 type Module struct {
-	service       *service
-	handler       *handler
-	browserTokens *browserTokens
+	service *service
+	handler *handler
 }
 
 func New(ctx context.Context, deps Dependencies) (*Module, error) {
-	// Register audit retention cleanup before the actor host starts
-	if !deps.CleanupDisabled {
-		if deps.Actors == nil {
-			return nil, errors.New("actor host is required for the audit log cleanup cron job")
+	// Set up the audit log stream when a collector is configured
+	var auditStream *stream
+	if deps.EnvConfig.AuditLogStreamURL != "" {
+		var err error
+		auditStream, err = newStream(&streamStore{db: deps.DB}, deps.EnvConfig, deps.InstanceID)
+		if err != nil {
+			return nil, err
 		}
+	}
 
-		jobs, err := newCleanupJobs(deps.DB, deps.RetentionDays)
+	// Register audit retention cleanup and the stream actor before the actor host starts
+	if deps.Actors == nil {
+		return nil, errors.New("actor host is required for the audit log stream and cleanup actors")
+	}
+	if !deps.CleanupDisabled {
+		jobs, err := newCleanupJobs(deps.DB, deps.RetentionDays, auditStream != nil)
 		if err != nil {
 			return nil, err
 		}
@@ -68,19 +80,28 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		}
 	}
 
-	browserTokens := &browserTokens{db: deps.DB, envConfig: deps.EnvConfig, appURL: deps.AppURL}
-	err := browserTokens.loadKey(ctx, deps.InstanceID)
+	// The stream actor is registered even when the stream is off, so this replica's bootstrap can delete the alarm an earlier run with the stream on left behind
+	err := deps.Actors.RegisterSingletonActor(StreamActorType, newStreamActor(auditStream),
+		francishost.WithIdleTimeout(-1),
+		francishost.WithBootstrapData(streamBootstrap{Enabled: auditStream != nil}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
+	}
+
+	browserTokens, err := newBrowserTokens(deps.InternalTokenKeys, deps.AppURL)
 	if err != nil {
 		return nil, err
 	}
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
-	return &Module{service: service, handler: newHandler(service), browserTokens: browserTokens}, nil
-}
+	service.stream = auditStream
 
-// ReloadBrowserKey replaces the known-browser key with the one stored for the instance, which the E2E reset needs after switching to a fixed instance ID
-func (m *Module) ReloadBrowserKey(ctx context.Context, instanceID string) error {
-	return m.browserTokens.loadKey(ctx, instanceID)
+	m := &Module{
+		service: service,
+		handler: newHandler(service),
+	}
+	return m, nil
 }
 
 // RegisterRoutes mounts the audit-log queries for the caller's own events and for all events
@@ -94,7 +115,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Query("from", "Only entries created at or after this RFC 3339 time"),
 		option.Query("to", "Only entries created before this RFC 3339 time"),
 		option.Query("filters[userID]", "Only entries of this user, including the actions they took"),
-		option.QueryArray("filters[clientName]", "Only entries of the OIDC clients with these names", reflect.String),
+		option.QueryArray("filters[clientName]", "Only entries of the clients with these names", reflect.String),
 		option.QueryArray("filters[location]", "Only entries from the internal or external network", reflect.String),
 	)
 	r.GET("/audit-logs", authz.AccountAuditLogs, httpserver.JSON(http.StatusOK, m.handler.listAuditLogsForUserHandler),

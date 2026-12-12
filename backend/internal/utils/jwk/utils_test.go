@@ -91,6 +91,18 @@ func TestGenerateKey(t *testing.T) {
 			expectedAlg: jwa.EdDSA(),
 		},
 		{
+			name:        "ML-DSA-65",
+			alg:         jwa.MLDSA65().String(),
+			expectError: false,
+			expectedAlg: jwa.MLDSA65(),
+		},
+		{
+			name:        "ML-DSA-87",
+			alg:         jwa.MLDSA87().String(),
+			expectError: false,
+			expectedAlg: jwa.MLDSA87(),
+		},
+		{
 			name:        "EdDSA with unsupported curve",
 			alg:         jwa.EdDSA().String(),
 			crv:         "unsupported",
@@ -144,6 +156,8 @@ func TestGenerateKey(t *testing.T) {
 				_ = assert.NotNil(t, crv) &&
 					assert.True(t, ok) &&
 					assert.Equal(t, tt.crv, eca.String())
+			case jwa.MLDSA65(), jwa.MLDSA87():
+				assert.Equal(t, jwa.AKP(), key.KeyType())
 			case jwa.EdDSA():
 				assert.Equal(t, jwa.OKP(), key.KeyType())
 				eca, ok := crv.(jwa.EllipticCurveAlgorithm)

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/italypaleale/francis/actor"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -57,13 +58,22 @@ func TestEncryptionKeyRotate(t *testing.T) {
 	err = oldSessionKeyProvider.SaveKey(t.Context(), sessionKey)
 	require.NoError(t, err)
 
+	// The signing keys for the other algorithms live in a key set of their own
+	oldKeySetProvider := &jwkutils.KeyProviderDatabase{}
+	require.NoError(t, oldKeySetProvider.Init(jwkutils.KeyProviderOpts{DB: db, Kek: oldKek, DBKey: jwkutils.PrivateKeysDBKey}))
+	otherKey, err := jwkutils.GenerateKey("ES384", "")
+	require.NoError(t, err)
+	keySet := jwk.NewSet()
+	require.NoError(t, keySet.AddKey(otherKey))
+	require.NoError(t, oldKeySetProvider.ReplaceKeySet(t.Context(), keySet))
+
 	oldEncKey, err := datatype.DeriveEncryptedStringKey(oldKey)
 	require.NoError(t, err)
 	encToken, err := datatype.EncryptEncryptedStringWithKey(oldEncKey, []byte("scim-token-123"))
 	require.NoError(t, err)
 
 	err = db.Exec(
-		`INSERT INTO scim_service_providers (id, created_at, endpoint, token, oidc_client_id) VALUES (?, ?, ?, ?, ?)`,
+		`INSERT INTO scim_service_providers (id, created_at, endpoint, token, client_id) VALUES (?, ?, ?, ?, ?)`,
 		"scim-1",
 		time.Now(),
 		"https://example.com/scim",
@@ -112,6 +122,12 @@ func TestEncryptionKeyRotate(t *testing.T) {
 	rotatedSessionKey, err := newSessionKeyProvider.LoadKey(t.Context())
 	require.NoError(t, err)
 	require.NotNil(t, rotatedSessionKey)
+
+	newKeySetProvider := &jwkutils.KeyProviderDatabase{}
+	require.NoError(t, newKeySetProvider.Init(jwkutils.KeyProviderOpts{DB: db, Kek: newKek, DBKey: jwkutils.PrivateKeysDBKey}))
+	rotatedKeySet, err := newKeySetProvider.LoadKeySet(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 1, rotatedKeySet.Len())
 
 	sessionKeyID, _ := sessionKey.KeyID()
 	rotatedSessionKeyID, _ := rotatedSessionKey.KeyID()

@@ -145,7 +145,7 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 		return API{}, err
 	}
 	if api.ID == BuiltInAPIID {
-		return API{}, apperror.BuiltInAPIReadOnly("The built-in Pocket ID API can't be renamed")
+		return API{}, apperror.BuiltInAPIReadOnly("The built-in Pocket ID API can't be changed")
 	}
 
 	// Compute the update from the locked API, so a PATCH merges onto the state it saves over
@@ -155,6 +155,7 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 	}
 
 	api.Name = input.Name
+	api.AccessTokenSigningAlg = input.AccessTokenSigningAlg
 	api.UpdatedAt = new(datatype.DateTime(time.Now()))
 
 	err = tx.WithContext(ctx).Save(&api).Error
@@ -195,8 +196,15 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 }
 
 // UpdatePermissions replaces the full permission set of an API, matching existing permissions by key
+func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPermissionsUpdateDto) (API, error) {
+	return s.ChangePermissions(ctx, id, func([]apiPermissionInputDto) ([]apiPermissionInputDto, error) {
+		return input.Permissions, nil
+	})
+}
+
+// ChangePermissions computes the permission set of an API from its current permissions on the locked row, so concurrent changes can't drop each other's permissions
 // Unchanged keys keep their grants, removed keys and their client grants are deleted, and new keys are inserted
-func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPermissionsUpdateDto) (api API, err error) {
+func (s *Service) ChangePermissions(ctx context.Context, id string, change func(current []apiPermissionInputDto) ([]apiPermissionInputDto, error)) (api API, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -209,6 +217,17 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 	if api.ID == BuiltInAPIID {
 		return API{}, apperror.BuiltInAPIReadOnly("The permissions of the built-in Pocket ID API follow Pocket ID's scopes and can't be changed")
 	}
+
+	// Compute the new permission set from the locked permissions
+	current := make([]apiPermissionInputDto, len(api.Permissions))
+	for i, permission := range api.Permissions {
+		current[i] = apiPermissionInputDto{Key: permission.Key, Name: permission.Name, Description: permission.Description, Icon: permission.Icon}
+	}
+	permissions, err := change(current)
+	if err != nil {
+		return API{}, err
+	}
+	input := apiPermissionsUpdateDto{Permissions: permissions}
 
 	// Collect all permission keys from the input for validation against custom scopes and reserved keys
 	keys := make([]string, len(input.Permissions))
@@ -311,14 +330,25 @@ func (s *Service) UpdatePermissions(ctx context.Context, id string, input apiPer
 }
 
 // SetCIMDAccess toggles whether an API is open to CIMD clients and stores which permissions they may request
+func (s *Service) SetCIMDAccess(ctx context.Context, id string, input apiCimdAccessUpdateDto) (API, error) {
+	return s.ChangeCIMDAccess(ctx, id, func(API) (apiCimdAccessUpdateDto, error) {
+		return input, nil
+	})
+}
+
+// ChangeCIMDAccess computes whether an API is open to CIMD clients and which permissions they may request from the locked API
 // The selection is kept while access is off, so re-enabling restores the previous choice
-func (s *Service) SetCIMDAccess(ctx context.Context, id string, input apiCimdAccessUpdateDto) (api API, err error) {
+func (s *Service) ChangeCIMDAccess(ctx context.Context, id string, change func(current API) (apiCimdAccessUpdateDto, error)) (api API, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
 	}()
 
 	api, err = s.Get(ctx, tx, id)
+	if err != nil {
+		return API{}, err
+	}
+	input, err := change(api)
 	if err != nil {
 		return API{}, err
 	}
@@ -396,7 +426,7 @@ func (s *Service) ListClientAPIs(ctx context.Context, clientID string) ([]Client
 		tx.Rollback()
 	}()
 
-	if err := ensureOIDCClientExists(ctx, tx, clientID); err != nil {
+	if err := ensureClientExists(ctx, tx, clientID); err != nil {
 		return nil, err
 	}
 
@@ -411,9 +441,9 @@ func (s *Service) ListClientAPIs(ctx context.Context, clientID string) ([]Client
 	}
 
 	// Get the APIs the client may reach
-	var apiRows []OidcClientAllowedAPI
+	var apiRows []ClientAllowedAPI
 	err := tx.WithContext(ctx).
-		Where("oidc_client_id = ?", clientID).
+		Where("client_id = ?", clientID).
 		Find(&apiRows).
 		Error
 	if err != nil {
@@ -438,10 +468,10 @@ func (s *Service) ListClientAPIs(ctx context.Context, clientID string) ([]Client
 
 	// Get the permissions the client may request
 	err = tx.WithContext(ctx).
-		Table("oidc_clients_allowed_api_permissions AS g").
+		Table("clients_allowed_api_permissions AS g").
 		Select("api_permissions.api_id AS api_id, g.api_permission_id AS api_permission_id, g.subject_type AS subject_type").
 		Joins("JOIN api_permissions ON api_permissions.id = g.api_permission_id").
-		Where("g.oidc_client_id = ?", clientID).
+		Where("g.client_id = ?", clientID).
 		Scan(&permissionRows).
 		Error
 	if err != nil {
@@ -506,12 +536,12 @@ func (s *Service) ListClientAPIs(ctx context.Context, clientID string) ([]Client
 
 // insertClientGrants writes the API and permission grants of one client for both subject types
 func insertClientGrants(ctx context.Context, tx *gorm.DB, clientID string, access ClientAPIAccess) error {
-	apiRows := make([]OidcClientAllowedAPI, 0, len(access.UserDelegatedAPIIDs)+len(access.ClientAPIIDs))
+	apiRows := make([]ClientAllowedAPI, 0, len(access.UserDelegatedAPIIDs)+len(access.ClientAPIIDs))
 	for _, apiID := range access.UserDelegatedAPIIDs {
-		apiRows = append(apiRows, OidcClientAllowedAPI{OidcClientID: clientID, APIID: apiID, SubjectType: oidc.SubjectTypeUser})
+		apiRows = append(apiRows, ClientAllowedAPI{ClientID: clientID, APIID: apiID, SubjectType: oidc.SubjectTypeUser})
 	}
 	for _, apiID := range access.ClientAPIIDs {
-		apiRows = append(apiRows, OidcClientAllowedAPI{OidcClientID: clientID, APIID: apiID, SubjectType: oidc.SubjectTypeClient})
+		apiRows = append(apiRows, ClientAllowedAPI{ClientID: clientID, APIID: apiID, SubjectType: oidc.SubjectTypeClient})
 	}
 	if len(apiRows) > 0 {
 		if err := tx.WithContext(ctx).Create(&apiRows).Error; err != nil {
@@ -519,12 +549,12 @@ func insertClientGrants(ctx context.Context, tx *gorm.DB, clientID string, acces
 		}
 	}
 
-	permissionRows := make([]OidcClientAllowedAPIPermission, 0, len(access.UserDelegatedPermissionIDs)+len(access.ClientPermissionIDs))
+	permissionRows := make([]ClientAllowedAPIPermission, 0, len(access.UserDelegatedPermissionIDs)+len(access.ClientPermissionIDs))
 	for _, permissionID := range access.UserDelegatedPermissionIDs {
-		permissionRows = append(permissionRows, OidcClientAllowedAPIPermission{OidcClientID: clientID, APIPermissionID: permissionID, SubjectType: oidc.SubjectTypeUser})
+		permissionRows = append(permissionRows, ClientAllowedAPIPermission{ClientID: clientID, APIPermissionID: permissionID, SubjectType: oidc.SubjectTypeUser})
 	}
 	for _, permissionID := range access.ClientPermissionIDs {
-		permissionRows = append(permissionRows, OidcClientAllowedAPIPermission{OidcClientID: clientID, APIPermissionID: permissionID, SubjectType: oidc.SubjectTypeClient})
+		permissionRows = append(permissionRows, ClientAllowedAPIPermission{ClientID: clientID, APIPermissionID: permissionID, SubjectType: oidc.SubjectTypeClient})
 	}
 	if len(permissionRows) > 0 {
 		if err := tx.WithContext(ctx).Create(&permissionRows).Error; err != nil {
@@ -547,7 +577,7 @@ type APIClientGrant struct {
 // APIClientAccess is a single client's grants on one API, as shown on the API's detail page
 // The CIMD fields are read-only here: that access is managed on the API, not per client
 type APIClientAccess struct {
-	Client model.OidcClient
+	Client model.Client
 	APIClientGrant
 	CIMDGrantedAccess        bool
 	CIMDGrantedPermissionIDs []string
@@ -572,7 +602,7 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 	}
 
 	// Access rows drive the list: a client with access but no permission still belongs in it
-	var apiRows []OidcClientAllowedAPI
+	var apiRows []ClientAllowedAPI
 	err = s.db.WithContext(ctx).
 		Where("api_id = ?", api.ID).
 		Find(&apiRows).
@@ -583,20 +613,20 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 	for _, row := range apiRows {
 		switch row.SubjectType {
 		case oidc.SubjectTypeClient:
-			grantFor(row.OidcClientID).ClientAccess = true
+			grantFor(row.ClientID).ClientAccess = true
 		case oidc.SubjectTypeUser:
-			grantFor(row.OidcClientID).UserDelegatedAccess = true
+			grantFor(row.ClientID).UserDelegatedAccess = true
 		}
 	}
 
 	var permissionRows []struct {
-		OidcClientID    string
+		ClientID        string
 		APIPermissionID string
 		SubjectType     oidc.SubjectType
 	}
 	err = s.db.WithContext(ctx).
-		Table("oidc_clients_allowed_api_permissions AS g").
-		Select("g.oidc_client_id AS oidc_client_id, g.api_permission_id AS api_permission_id, g.subject_type AS subject_type").
+		Table("clients_allowed_api_permissions AS g").
+		Select("g.client_id AS client_id, g.api_permission_id AS api_permission_id, g.subject_type AS subject_type").
 		Joins("JOIN api_permissions ON api_permissions.id = g.api_permission_id").
 		Where("api_permissions.api_id = ?", api.ID).
 		Scan(&permissionRows).
@@ -605,7 +635,7 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 		return nil, utils.PaginationResponse{}, err
 	}
 	for _, row := range permissionRows {
-		entry := grantFor(row.OidcClientID)
+		entry := grantFor(row.ClientID)
 		switch row.SubjectType {
 		case oidc.SubjectTypeClient:
 			entry.ClientPermissionIDs = append(entry.ClientPermissionIDs, row.APIPermissionID)
@@ -629,12 +659,12 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 
 	// Load the matching clients one page at a time: those with an explicit grant, plus every CIMD client when the API opted in
 	explicitIDs := slices.Collect(maps.Keys(access))
-	query := s.db.WithContext(ctx).Model(&model.OidcClient{})
+	query := s.db.WithContext(ctx).Model(&model.Client{})
 	switch {
 	case api.AllowCIMDClients && len(explicitIDs) > 0:
-		query = query.Where("id IN ? OR client_type = ?", explicitIDs, model.OidcClientTypeCIMD)
+		query = query.Where("id IN ? OR client_type = ?", explicitIDs, model.ClientTypeCIMD)
 	case api.AllowCIMDClients:
-		query = query.Where("client_type = ?", model.OidcClientTypeCIMD)
+		query = query.Where("client_type = ?", model.ClientTypeCIMD)
 	case len(explicitIDs) > 0:
 		query = query.Where("id IN ?", explicitIDs)
 	default:
@@ -651,7 +681,7 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 		listRequestOptions.Sort.Direction = "asc"
 	}
 
-	var clients []model.OidcClient
+	var clients []model.Client
 	response, err = utils.PaginateFilterAndSort(listRequestOptions, query, &clients)
 	if err != nil {
 		return nil, utils.PaginationResponse{}, err
@@ -667,7 +697,7 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 		grant.ClientPermissionIDs = orEmptyIDs(grant.ClientPermissionIDs)
 
 		entry := APIClientAccess{Client: client, APIClientGrant: grant, CIMDGrantedPermissionIDs: []string{}}
-		if api.AllowCIMDClients && client.ClientType == model.OidcClientTypeCIMD {
+		if api.AllowCIMDClients && client.ClientType == model.ClientTypeCIMD {
 			entry.CIMDGrantedAccess = true
 			entry.CIMDGrantedPermissionIDs = cimdPermissionIDs
 		}
@@ -678,25 +708,25 @@ func (s *Service) ListAPIClients(ctx context.Context, apiID, search string, list
 }
 
 // ListAssignableClients returns the clients that hold no grant on the API yet, so only what can still be added is offered
-func (s *Service) ListAssignableClients(ctx context.Context, apiID, search string, listRequestOptions utils.ListRequestOptions) (clients []model.OidcClient, response utils.PaginationResponse, err error) {
+func (s *Service) ListAssignableClients(ctx context.Context, apiID, search string, listRequestOptions utils.ListRequestOptions) (clients []model.Client, response utils.PaginationResponse, err error) {
 	api, err := s.Get(ctx, nil, apiID)
 	if err != nil {
 		return nil, utils.PaginationResponse{}, err
 	}
 
 	granted := s.db.
-		Model(&OidcClientAllowedAPI{}).
-		Select("oidc_client_id").
+		Model(&ClientAllowedAPI{}).
+		Select("client_id").
 		Where("api_id = ?", api.ID)
 
 	query := s.db.
 		WithContext(ctx).
-		Model(&model.OidcClient{}).
+		Model(&model.Client{}).
 		Where("id NOT IN (?)", granted)
 
 	// CIMD clients already reach an opted-in API and are listed for it, so don't offer them again
 	if api.AllowCIMDClients {
-		query = query.Where("client_type <> ?", model.OidcClientTypeCIMD)
+		query = query.Where("client_type <> ?", model.ClientTypeCIMD)
 	}
 
 	if search != "" {
@@ -709,14 +739,14 @@ func (s *Service) ListAssignableClients(ctx context.Context, apiID, search strin
 
 // ListAssignableAPIs returns the APIs the client cannot already reach, which are the ones missing from its access list
 func (s *Service) ListAssignableAPIs(ctx context.Context, clientID, search string, listRequestOptions utils.ListRequestOptions) (apis []API, response utils.PaginationResponse, err error) {
-	if err = ensureOIDCClientExists(ctx, s.db, clientID); err != nil {
+	if err = ensureClientExists(ctx, s.db, clientID); err != nil {
 		return nil, utils.PaginationResponse{}, err
 	}
 
 	granted := s.db.
-		Model(&OidcClientAllowedAPI{}).
+		Model(&ClientAllowedAPI{}).
 		Select("api_id").
-		Where("oidc_client_id = ?", clientID)
+		Where("client_id = ?", clientID)
 
 	query := s.db.
 		WithContext(ctx).
@@ -747,8 +777,15 @@ func (s *Service) ListAssignableAPIs(ctx context.Context, clientID, search strin
 }
 
 // SetAPIClientAccess replaces a single client's grants on one API, leaving whatever it was granted on other APIs untouched
+func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string, grant APIClientGrant) (APIClientGrant, error) {
+	return s.ChangeAPIClientAccess(ctx, apiID, clientID, func(API, APIClientGrant) (APIClientGrant, error) {
+		return grant, nil
+	})
+}
+
+// ChangeAPIClientAccess computes a single client's grants on one API from its current grants on the locked API, leaving whatever it was granted on other APIs untouched
 // Permission IDs that do not belong to this API are ignored, and a permission implies access for its subject type
-func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string, grant APIClientGrant) (applied APIClientGrant, err error) {
+func (s *Service) ChangeAPIClientAccess(ctx context.Context, apiID, clientID string, change func(api API, current APIClientGrant) (APIClientGrant, error)) (applied APIClientGrant, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -758,12 +795,22 @@ func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string
 	if err != nil {
 		return APIClientGrant{}, err
 	}
-	client, err := loadOIDCClient(ctx, tx, clientID)
+	client, err := loadClient(ctx, tx, clientID)
 	if err != nil {
 		return APIClientGrant{}, err
 	}
 
+	// Compute the grant from the client's current grant on the locked API
 	permissionIDs := collectIDs(api.Permissions)
+	current, err := loadAPIClientGrant(ctx, tx, api.ID, permissionIDs, clientID)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	grant, err := change(api, current)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+
 	applied.UserDelegatedPermissionIDs = intersectIDs(permissionIDs, grant.UserDelegatedPermissionIDs)
 	// A client acting as itself has no account, so on Pocket ID's own API it can only be granted admin scopes
 	clientPermissionIDs := permissionIDs
@@ -821,7 +868,7 @@ func (s *Service) RemoveAPIClientAccess(ctx context.Context, apiID, clientID str
 		return err
 	}
 	// Reject an unknown client id so it can't delete nothing and still report success
-	if err = ensureOIDCClientExists(ctx, tx, clientID); err != nil {
+	if err = ensureClientExists(ctx, tx, clientID); err != nil {
 		return err
 	}
 
@@ -832,19 +879,55 @@ func (s *Service) RemoveAPIClientAccess(ctx context.Context, apiID, clientID str
 	return tx.Commit().Error
 }
 
+// loadAPIClientGrant reads a single client's grant on one API, given the IDs of the API's permissions
+func loadAPIClientGrant(ctx context.Context, tx *gorm.DB, apiID string, permissionIDs []string, clientID string) (grant APIClientGrant, err error) {
+	var subjectTypes []oidc.SubjectType
+	err = tx.WithContext(ctx).
+		Model(&ClientAllowedAPI{}).
+		Where("client_id = ? AND api_id = ?", clientID, apiID).
+		Pluck("subject_type", &subjectTypes).
+		Error
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	grant.UserDelegatedAccess = slices.Contains(subjectTypes, oidc.SubjectTypeUser)
+	grant.ClientAccess = slices.Contains(subjectTypes, oidc.SubjectTypeClient)
+	if len(permissionIDs) == 0 {
+		return grant, nil
+	}
+
+	var rows []ClientAllowedAPIPermission
+	err = tx.WithContext(ctx).
+		Where("client_id = ? AND api_permission_id IN ?", clientID, permissionIDs).
+		Find(&rows).
+		Error
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	for _, row := range rows {
+		switch row.SubjectType {
+		case oidc.SubjectTypeClient:
+			grant.ClientPermissionIDs = append(grant.ClientPermissionIDs, row.APIPermissionID)
+		case oidc.SubjectTypeUser:
+			grant.UserDelegatedPermissionIDs = append(grant.UserDelegatedPermissionIDs, row.APIPermissionID)
+		}
+	}
+	return grant, nil
+}
+
 // deleteAPIClientGrants removes a client's access and permission grants for one API, leaving its grants on other APIs untouched
 func deleteAPIClientGrants(ctx context.Context, tx *gorm.DB, apiID string, permissionIDs []string, clientID string) error {
 	err := tx.WithContext(ctx).
-		Where("oidc_client_id = ? AND api_id = ?", clientID, apiID).
-		Delete(&OidcClientAllowedAPI{}).
+		Where("client_id = ? AND api_id = ?", clientID, apiID).
+		Delete(&ClientAllowedAPI{}).
 		Error
 	if err != nil || len(permissionIDs) == 0 {
 		return err
 	}
 
 	return tx.WithContext(ctx).
-		Where("oidc_client_id = ? AND api_permission_id IN ?", clientID, permissionIDs).
-		Delete(&OidcClientAllowedAPIPermission{}).
+		Where("client_id = ? AND api_permission_id IN ?", clientID, permissionIDs).
+		Delete(&ClientAllowedAPIPermission{}).
 		Error
 }
 
@@ -871,21 +954,21 @@ func intersectIDs(available, requested []string) []string {
 	return result
 }
 
-func ensureOIDCClientExists(ctx context.Context, db *gorm.DB, clientID string) error {
-	_, err := loadOIDCClient(ctx, db, clientID)
+func ensureClientExists(ctx context.Context, db *gorm.DB, clientID string) error {
+	_, err := loadClient(ctx, db, clientID)
 	return err
 }
 
-// loadOIDCClient reads the few client fields the grant paths need to decide what a client may be granted
-func loadOIDCClient(ctx context.Context, db *gorm.DB, clientID string) (model.OidcClient, error) {
-	var client model.OidcClient
+// loadClient reads the few client fields the grant paths need to decide what a client may be granted
+func loadClient(ctx context.Context, db *gorm.DB, clientID string) (model.Client, error) {
+	var client model.Client
 	err := db.WithContext(ctx).
 		Select("id", "is_public", "client_type").
 		Where("id = ?", clientID).
 		First(&client).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return model.OidcClient{}, apperror.NotFound("OIDC client")
+		return model.Client{}, apperror.NotFound("Client")
 	}
 
 	return client, err
@@ -901,9 +984,9 @@ func (s *Service) ClientAPIScopesAndAudiences(ctx context.Context, tx *gorm.DB, 
 
 	var audienceRows []string
 	err = tx.WithContext(ctx).
-		Table("oidc_clients_allowed_apis AS g").
+		Table("clients_allowed_apis AS g").
 		Joins("JOIN apis ON apis.id = g.api_id").
-		Where("g.oidc_client_id = ?", clientID).
+		Where("g.client_id = ?", clientID).
 		Pluck("apis.audience", &audienceRows).
 		Error
 	if err != nil {
@@ -912,9 +995,9 @@ func (s *Service) ClientAPIScopesAndAudiences(ctx context.Context, tx *gorm.DB, 
 
 	var scopeRows []string
 	err = tx.WithContext(ctx).
-		Table("oidc_clients_allowed_api_permissions AS g").
+		Table("clients_allowed_api_permissions AS g").
 		Joins("JOIN api_permissions ON api_permissions.id = g.api_permission_id").
-		Where("g.oidc_client_id = ?", clientID).
+		Where("g.client_id = ?", clientID).
 		Pluck("api_permissions.key", &scopeRows).
 		Error
 	if err != nil {
@@ -955,8 +1038,8 @@ func (s *Service) AllowedScopesForAudience(ctx context.Context, tx *gorm.DB, cli
 
 	var grantCount int64
 	err = tx.WithContext(ctx).
-		Model(&OidcClientAllowedAPI{}).
-		Where("oidc_client_id = ? AND api_id = ? AND subject_type = ?", clientID, api.ID, subjectType).
+		Model(&ClientAllowedAPI{}).
+		Where("client_id = ? AND api_id = ? AND subject_type = ?", clientID, api.ID, subjectType).
 		Count(&grantCount).
 		Error
 	if err != nil {
@@ -967,7 +1050,7 @@ func (s *Service) AllowedScopesForAudience(ctx context.Context, tx *gorm.DB, cli
 	err = tx.WithContext(ctx).
 		Table("api_permissions").
 		Select("api_permissions.key").
-		Joins("JOIN oidc_clients_allowed_api_permissions g ON g.api_permission_id = api_permissions.id AND g.oidc_client_id = ? AND g.subject_type = ?", clientID, subjectType).
+		Joins("JOIN clients_allowed_api_permissions g ON g.api_permission_id = api_permissions.id AND g.client_id = ? AND g.subject_type = ?", clientID, subjectType).
 		Where("api_permissions.api_id = ?", api.ID).
 		Pluck("api_permissions.key", &scopes).
 		Error
@@ -1057,7 +1140,7 @@ func (s *Service) cimdGrantedAccess(ctx context.Context, tx *gorm.DB, clientID, 
 	apiQuery := tx.WithContext(ctx).
 		Table("apis").
 		Select("apis.id AS id, apis.audience AS audience").
-		Joins("JOIN oidc_clients ON oidc_clients.id = ? AND oidc_clients.client_type = ?", clientID, model.OidcClientTypeCIMD).
+		Joins("JOIN clients ON clients.id = ? AND clients.client_type = ?", clientID, model.ClientTypeCIMD).
 		Where("apis.allow_cimd_clients = ?", true)
 	if apiID != "" {
 		apiQuery = apiQuery.Where("apis.id = ?", apiID)
@@ -1127,7 +1210,7 @@ func (s *Service) HeldScopes(ctx context.Context, tx *gorm.DB, userID, audience 
 	}), nil
 }
 
-// deletePermissions removes permissions by ID; deleting them cascades to any client permission grants that reference them (oidc_clients_allowed_api_permissions.api_permission_id ON DELETE CASCADE)
+// deletePermissions removes permissions by ID; deleting them cascades to any client permission grants that reference them (clients_allowed_api_permissions.api_permission_id ON DELETE CASCADE)
 // A client's access to an API is dropped together with the last permission it held there, so removing a permission never leaves a client with lingering scopeless access it never asked for; access granted without any permission is untouched because such a client holds none of the deleted permissions
 func deletePermissions(ctx context.Context, tx *gorm.DB, permissionIDs []string) error {
 	if len(permissionIDs) == 0 {
@@ -1136,13 +1219,13 @@ func deletePermissions(ctx context.Context, tx *gorm.DB, permissionIDs []string)
 
 	// Record which clients held these permissions, and on which API and subject type, before the grants are gone
 	var affected []struct {
-		OidcClientID string
-		APIID        string `gorm:"column:api_id"`
-		SubjectType  oidc.SubjectType
+		ClientID    string
+		APIID       string `gorm:"column:api_id"`
+		SubjectType oidc.SubjectType
 	}
 	err := tx.WithContext(ctx).
-		Table("oidc_clients_allowed_api_permissions AS g").
-		Select("DISTINCT g.oidc_client_id AS oidc_client_id, api_permissions.api_id AS api_id, g.subject_type AS subject_type").
+		Table("clients_allowed_api_permissions AS g").
+		Select("DISTINCT g.client_id AS client_id, api_permissions.api_id AS api_id, g.subject_type AS subject_type").
 		Joins("JOIN api_permissions ON api_permissions.id = g.api_permission_id").
 		Where("g.api_permission_id IN ?", permissionIDs).
 		Scan(&affected).
@@ -1162,9 +1245,9 @@ func deletePermissions(ctx context.Context, tx *gorm.DB, permissionIDs []string)
 	for _, row := range affected {
 		var remaining int64
 		err = tx.WithContext(ctx).
-			Table("oidc_clients_allowed_api_permissions AS g").
+			Table("clients_allowed_api_permissions AS g").
 			Joins("JOIN api_permissions ON api_permissions.id = g.api_permission_id").
-			Where("g.oidc_client_id = ? AND api_permissions.api_id = ? AND g.subject_type = ?", row.OidcClientID, row.APIID, row.SubjectType).
+			Where("g.client_id = ? AND api_permissions.api_id = ? AND g.subject_type = ?", row.ClientID, row.APIID, row.SubjectType).
 			Count(&remaining).
 			Error
 		if err != nil {
@@ -1175,8 +1258,8 @@ func deletePermissions(ctx context.Context, tx *gorm.DB, permissionIDs []string)
 		}
 
 		err = tx.WithContext(ctx).
-			Where("oidc_client_id = ? AND api_id = ? AND subject_type = ?", row.OidcClientID, row.APIID, row.SubjectType).
-			Delete(&OidcClientAllowedAPI{}).
+			Where("client_id = ? AND api_id = ? AND subject_type = ?", row.ClientID, row.APIID, row.SubjectType).
+			Delete(&ClientAllowedAPI{}).
 			Error
 		if err != nil {
 			return err

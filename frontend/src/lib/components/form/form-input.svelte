@@ -1,6 +1,5 @@
 <script lang="ts">
 	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
-	import DatePicker from '#lib/components/form/date-picker.svelte';
 	import * as Field from '@pocket-id/ui/field';
 	import { Input, type FormInputEvent } from '@pocket-id/ui/input';
 	import { m } from '#lib/paraglide/messages.js';
@@ -10,7 +9,7 @@
 
 	type WithoutChildren = {
 		children?: undefined;
-		input?: FormInput<string | boolean | number | Date | undefined>;
+		input?: FormInput<string | boolean | number | undefined>;
 		labelFor?: never;
 	};
 	type WithChildren = {
@@ -45,7 +44,7 @@
 			autocomplete?: HTMLInputAttributes['autocomplete'];
 			disabled?: boolean;
 			inputClass?: string;
-			type?: 'text' | 'password' | 'email' | 'number' | 'checkbox' | 'date' | 'url';
+			type?: 'text' | 'password' | 'email' | 'number' | 'checkbox' | 'url';
 			readonly?: boolean;
 			changed?: boolean;
 			optional?: boolean;
@@ -75,37 +74,24 @@
 		{#if children}
 			{@render children()}
 		{:else if input}
-			{#if type === 'date'}
-				<DatePicker
-					{id}
-					bind:value={
-						() => input.value as Date | undefined,
-						(value) => {
-							input.value = value;
-							input.error = null;
-						}
+			<Input
+				aria-invalid={!!input.error}
+				class={inputClass}
+				{id}
+				{placeholder}
+				{type}
+				{autocomplete}
+				bind:value={
+					() => input.value as string | number | undefined,
+					(value) => {
+						input.value = value;
+						input.error = null;
 					}
-				/>
-			{:else}
-				<Input
-					aria-invalid={!!input.error}
-					class={inputClass}
-					{id}
-					{placeholder}
-					{type}
-					{autocomplete}
-					bind:value={
-						() => input.value as string | number | undefined,
-						(value) => {
-							input.value = value;
-							input.error = null;
-						}
-					}
-					disabled={disabled || envOverride}
-					oninput={(e) => onInput?.(e)}
-					{readonly}
-				/>
-			{/if}
+				}
+				disabled={disabled || envOverride}
+				oninput={(e) => onInput?.(e)}
+				{readonly}
+			/>
 		{/if}
 		{#if input?.error}
 			<Field.Error class="text-start">{input.error}</Field.Error>

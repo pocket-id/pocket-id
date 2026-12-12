@@ -1,6 +1,8 @@
 package api
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
@@ -195,17 +197,21 @@ func (h *handler) listClientApis(c *gin.Context) ([]clientApiGrantDto, error) {
 
 // protectBuiltInAPI rejects a principal without admin access on routes that change which clients may use the API in the path, when that is Pocket ID's own API
 func (h *handler) protectBuiltInAPI(c *gin.Context) {
-	principal := authz.PrincipalFrom(c)
-
-	// The loaded ID is compared, since Postgres also matches other spellings of the built-in API's ID
-	api, err := h.service.Get(c.Request.Context(), nil, c.Param("id"))
-	if err == nil && api.ID == BuiltInAPIID {
-		err = principal.RequireAdminAccess()
-	}
+	err := h.requireAdminAccessForBuiltInAPI(c.Request.Context(), authz.PrincipalFrom(c), c.Param("id"))
 	if err != nil {
 		c.Abort()
 		_ = c.Error(err)
 		return
 	}
 	c.Next()
+}
+
+// requireAdminAccessForBuiltInAPI rejects a principal without admin access when the API is Pocket ID's own, since access to it carries admin scopes
+func (h *handler) requireAdminAccessForBuiltInAPI(ctx context.Context, principal authz.Principal, apiID string) error {
+	// The loaded ID is compared, since Postgres also matches other spellings of the built-in API's ID
+	api, err := h.service.Get(ctx, nil, apiID)
+	if err != nil || api.ID != BuiltInAPIID {
+		return err
+	}
+	return principal.RequireAdminAccess()
 }

@@ -29,9 +29,9 @@ import (
 var tags = openapi3.Tags{
 	{Name: "Users", Description: "Users, their passkeys and profile pictures, login codes and signup tokens."},
 	{Name: "User Groups", Description: "Groups and their members."},
-	{Name: "OIDC", Description: "OIDC clients with their secrets, logos and allowed groups, plus the clients each user has authorized."},
-	{Name: "OIDC Custom Scopes", Description: "Scopes of your own that clients can request besides the built-in ones."},
-	{Name: "OIDC Claim Mapping Policies", Description: "Policies that decide which claims the tokens of a scope carry and who may request it."},
+	{Name: "Clients", Description: "Clients with their secrets, logos and allowed groups, plus the clients each user has authorized."},
+	{Name: "Custom Scopes", Description: "Scopes of your own that clients can request besides the built-in ones."},
+	{Name: "Claim Mapping Policies", Description: "Policies that decide which claims the tokens of a scope carry and who may request it."},
 	{Name: "APIs", Description: "Your own APIs, their permissions and the clients that may request them."},
 	{Name: "Custom Claims", Description: "Extra claims that Pocket ID adds to the tokens of a user or of every member of a group."},
 	{Name: "API Keys", Description: "Keys for this REST API."},
@@ -40,8 +40,9 @@ var tags = openapi3.Tags{
 	{Name: "Application Assets", Description: "The logo, favicon, background, font, email logo and default profile picture."},
 	{Name: "Features", Description: "The optional features and whether they are on."},
 	{Name: "Audit Logs", Description: "Sign-ins and other security events, of the current user or of everyone."},
-	{Name: "SCIM", Description: "SCIM provisioning of an OIDC client."},
+	{Name: "SCIM", Description: "SCIM provisioning of a client."},
 	{Name: "Device Login", Description: "The requests behind sign-in with another device."},
+	{Name: "OIDC", Description: "The userinfo and token introspection endpoints, which clients call with their tokens."},
 	{Name: "Well Known", Description: "Discovery documents and signing keys, which clients read without authentication."},
 	{Name: "Version", Description: "The running version and the latest release."},
 	{Name: "Health", Description: "A health check for container orchestrators and load balancers."},
@@ -84,8 +85,8 @@ func Spec(routes []Route, securitySchemes openapi3.SecuritySchemes) ([]byte, err
 
 	engine.OpenAPI.Description().Components.SecuritySchemes = securitySchemes
 
-	// Every error has the shape of ErrorDto, so each operation documents it once as its default response
-	errorResponse := option.DefaultResponse("Error", fuego.Response{Type: dto.ErrorDto{}, ContentTypes: []string{"application/json"}})
+	// Every error is a ProblemDto, so each operation documents it once as its default response
+	errorResponse := option.DefaultResponse("Error", fuego.Response{Type: dto.ProblemDto{}, ContentTypes: []string{"application/problem+json"}})
 
 	// openapi3gen replaces a component schema whenever another type nests it, so a stable order keeps the output stable
 	slices.SortFunc(routes, func(a, b Route) int {

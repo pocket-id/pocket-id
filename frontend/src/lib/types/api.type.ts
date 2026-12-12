@@ -17,6 +17,8 @@ export type Api = {
 	createdAt: string;
 	permissions: ApiPermission[];
 	allowCimdClients: boolean;
+	// Empty while the default key signs the API's access tokens
+	accessTokenSigningAlg: string;
 };
 
 export type ApiCreate = {
@@ -26,6 +28,7 @@ export type ApiCreate = {
 
 export type ApiUpdate = {
 	name: string;
+	accessTokenSigningAlg: string;
 };
 
 export type ApiPermissionInput = {

@@ -3,6 +3,7 @@ package jwk
 import (
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"time"
@@ -19,8 +20,11 @@ const (
 	// PrivateKeyDBKey is the row in the "kv" table containing the key used to sign tokens that are consumed externally
 	PrivateKeyDBKey = "jwt_private_key.json"
 
-	// SessionKeyDBKey is the row in the "kv" table containing the symmetric key used to sign session tokens
+	// SessionKeyDBKey is the row in the "kv" table containing the secret that the keys of internal tokens are derived from
 	SessionKeyDBKey = "session_key.json"
+
+	// PrivateKeysDBKey is the row in the "kv" table containing the key set with the signing keys for the algorithms other than the default key's, followed by the keys the last rotation replaced
+	PrivateKeysDBKey = "jwt_private_keys.json"
 )
 
 // ErrRetryKeyStorage signals that the caller should reload the key before trying to store it again
@@ -49,80 +53,162 @@ func (f *KeyProviderDatabase) Init(opts KeyProviderOpts) error {
 	return nil
 }
 
-func (f *KeyProviderDatabase) LoadKey(ctx context.Context) (key jwk.Key, err error) {
+func (f *KeyProviderDatabase) LoadKey(ctx context.Context) (jwk.Key, error) {
+	_, data, err := f.loadRow(ctx)
+	if err != nil || data == nil {
+		return nil, err
+	}
+
+	key, err := jwk.ParseKey(data)
+	if err != nil {
+		return nil, fmt.Errorf("failed to parse encrypted key: %w", err)
+	}
+	return key, nil
+}
+
+// LoadKeySet loads the stored key set, which is empty when none is stored yet
+func (f *KeyProviderDatabase) LoadKeySet(ctx context.Context) (jwk.Set, error) {
+	_, set, err := f.loadKeySet(ctx)
+	return set, err
+}
+
+func (f *KeyProviderDatabase) loadKeySet(ctx context.Context) (*string, jwk.Set, error) {
+	stored, data, err := f.loadRow(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	if data == nil {
+		return nil, jwk.NewSet(), nil
+	}
+
+	set, err := jwk.Parse(data)
+	if err != nil {
+		return nil, nil, fmt.Errorf("failed to parse encrypted key set: %w", err)
+	}
+	return stored, set, nil
+}
+
+// UpdateKeySet lets update change the stored key set and stores the result, starting over when another writer changed the set first
+// The update reports whether it changed the set, so an unchanged set is never written
+func (f *KeyProviderDatabase) UpdateKeySet(ctx context.Context, update func(set jwk.Set) (bool, error)) (jwk.Set, error) {
+	var set jwk.Set
+	err := retryKeyStorage(ctx, func() error {
+		stored, loaded, err := f.loadKeySet(ctx)
+		if err != nil {
+			return err
+		}
+		set = loaded
+		changed, err := update(set)
+		if err != nil || !changed {
+			return err
+		}
+
+		data, err := json.Marshal(set)
+		if err != nil {
+			return fmt.Errorf("failed to encode key set to JSON: %w", err)
+		}
+		return f.storeRow(ctx, stored, data)
+	})
+	return set, err
+}
+
+// ReplaceKeySet stores the key set, replacing any stored one
+func (f *KeyProviderDatabase) ReplaceKeySet(ctx context.Context, set jwk.Set) error {
+	data, err := json.Marshal(set)
+	if err != nil {
+		return fmt.Errorf("failed to encode key set to JSON: %w", err)
+	}
+	return f.replaceRow(ctx, data)
+}
+
+// loadRow returns the stored value and the data it decrypts to, or nil for both when nothing is stored
+func (f *KeyProviderDatabase) loadRow(ctx context.Context) (*string, []byte, error) {
 	row := model.KV{
 		Key: f.dbKey,
 	}
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	err = f.db.WithContext(ctx).First(&row).Error
+	err := f.db.WithContext(ctx).First(&row).Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		// Key not present in the database - return nil so a new one can be generated
-		return nil, nil
+		return nil, nil, nil
 	} else if err != nil {
-		return nil, fmt.Errorf("failed to retrieve key from the database: %w", err)
+		return nil, nil, fmt.Errorf("failed to retrieve key from the database: %w", err)
 	}
-
 	if row.Value == nil || *row.Value == "" {
-		// Key not present in the database - return nil so a new one can be generated
-		return nil, nil
+		return nil, nil, nil
 	}
 
 	// Decode from base64
 	enc, err := base64.StdEncoding.DecodeString(*row.Value)
 	if err != nil {
-		return nil, fmt.Errorf("failed to read encrypted key: not a valid base64-encoded value: %w", err)
+		return nil, nil, fmt.Errorf("failed to read encrypted key: not a valid base64-encoded value: %w", err)
 	}
 
 	// Decrypt the data
 	data, err := cryptoutils.Decrypt(f.kek, enc, nil)
 	if err != nil {
-		return nil, fmt.Errorf("failed to decrypt key: %w", err)
+		return nil, nil, fmt.Errorf("failed to decrypt key: %w", err)
 	}
 
-	// Parse the key
-	key, err = jwk.ParseKey(data)
-	if err != nil {
-		return nil, fmt.Errorf("failed to parse encrypted key: %w", err)
-	}
-
-	return key, nil
+	return row.Value, data, nil
 }
 
 func (f *KeyProviderDatabase) SaveKey(ctx context.Context, key jwk.Key) error {
-	// Prepare the encrypted database value before attempting the insert
-	row, err := f.prepareKeyRow(key)
+	data, err := EncodeJWKBytes(key)
+	if err != nil {
+		return fmt.Errorf("failed to encode key to JSON: %w", err)
+	}
+	return f.storeRow(ctx, nil, data)
+}
+
+// storeRow stores the data only if the row still holds the previously loaded value, or doesn't exist yet when there was none
+// It returns ErrRetryKeyStorage when another writer changed the row first, so the caller can reload the winner's data
+func (f *KeyProviderDatabase) storeRow(ctx context.Context, previous *string, data []byte) error {
+	value, err := f.encrypt(data)
 	if err != nil {
 		return err
 	}
 
-	// Insert only if the key doesn't exist yet
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	result := f.db.
-		WithContext(ctx).
-		Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "key"}},
-			DoNothing: true,
-		}).
-		Create(&row)
+	var result *gorm.DB
+	if previous == nil {
+		result = f.db.
+			WithContext(ctx).
+			Clauses(clause.OnConflict{
+				Columns:   []clause.Column{{Name: "key"}},
+				DoNothing: true,
+			}).
+			Create(&model.KV{Key: f.dbKey, Value: &value})
+	} else {
+		result = f.db.
+			WithContext(ctx).
+			Model(&model.KV{}).
+			Where("key = ? AND value = ?", f.dbKey, *previous).
+			Update("value", value)
+	}
 	if result.Error != nil {
-		// Preserve ordinary database failures because only an existing row can be resolved by reloading
+		// Preserve ordinary database failures because only a changed row can be resolved by reloading
 		return fmt.Errorf("failed to store key in database: %w", result.Error)
 	}
 
-	// Ask the caller to reload the winning key when another writer created the row first
 	if result.RowsAffected == 0 {
 		return ErrRetryKeyStorage
 	}
-
 	return nil
 }
 
 func (f *KeyProviderDatabase) ReplaceKey(ctx context.Context, key jwk.Key) error {
-	// Prepare the encrypted database value before attempting the replacement
-	row, err := f.prepareKeyRow(key)
+	data, err := EncodeJWKBytes(key)
+	if err != nil {
+		return fmt.Errorf("failed to encode key to JSON: %w", err)
+	}
+	return f.replaceRow(ctx, data)
+}
+
+func (f *KeyProviderDatabase) replaceRow(ctx context.Context, data []byte) error {
+	value, err := f.encrypt(data)
 	if err != nil {
 		return err
 	}
@@ -136,7 +222,7 @@ func (f *KeyProviderDatabase) ReplaceKey(ctx context.Context, key jwk.Key) error
 			Columns:   []clause.Column{{Name: "key"}},
 			DoUpdates: clause.AssignmentColumns([]string{"value"}),
 		}).
-		Create(&row).
+		Create(&model.KV{Key: f.dbKey, Value: &value}).
 		Error
 	if err != nil {
 		return fmt.Errorf("failed to replace key in database: %w", err)
@@ -145,24 +231,25 @@ func (f *KeyProviderDatabase) ReplaceKey(ctx context.Context, key jwk.Key) error
 	return nil
 }
 
-func (f *KeyProviderDatabase) prepareKeyRow(key jwk.Key) (model.KV, error) {
-	// Encode the key to JSON
-	data, err := EncodeJWKBytes(key)
-	if err != nil {
-		return model.KV{}, fmt.Errorf("failed to encode key to JSON: %w", err)
-	}
-
-	// Encrypt the key then encode to Base64
+// encrypt encrypts the data with the key encryption key and encodes it as the row value
+func (f *KeyProviderDatabase) encrypt(data []byte) (string, error) {
 	enc, err := cryptoutils.Encrypt(f.kek, data, nil)
 	if err != nil {
-		return model.KV{}, fmt.Errorf("failed to encrypt key: %w", err)
+		return "", fmt.Errorf("failed to encrypt key: %w", err)
+	}
+	return base64.StdEncoding.EncodeToString(enc), nil
+}
+
+// ReencryptKeyRow re-encrypts the key or key set stored in the row with a new key encryption key
+func ReencryptKeyRow(ctx context.Context, db *gorm.DB, oldKek []byte, newKek []byte, dbKey string) error {
+	old := &KeyProviderDatabase{db: db, kek: oldKek, dbKey: dbKey}
+	_, data, err := old.loadRow(ctx)
+	if err != nil || data == nil {
+		return err
 	}
 
-	// Build the row once so inserts and explicit replacements encode keys identically
-	return model.KV{
-		Key:   f.dbKey,
-		Value: new(base64.StdEncoding.EncodeToString(enc)),
-	}, nil
+	updated := &KeyProviderDatabase{db: db, kek: newKek, dbKey: dbKey}
+	return updated.replaceRow(ctx, data)
 }
 
 // Compile-time interface check

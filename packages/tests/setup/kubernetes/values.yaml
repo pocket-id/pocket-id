@@ -9,7 +9,9 @@ env:
   OUTBOUND_ALLOWED_HOSTS_BACKCHANNEL_LOGOUT: private,loopback,host.docker.internal
   OUTBOUND_ALLOWED_HOSTS_SCIM: private,loopback,host.docker.internal
   OUTBOUND_ALLOWED_HOSTS_FEDERATED_JWKS: private,loopback,host.docker.internal
+  AUDIT_LOG_STREAM_URL: http://siem:8080/ingest
 
 secretEnv:
   ENCRYPTION_KEY: test-encryption-key
+  AUDIT_LOG_STREAM_KEY: Bearer e2e-siem-key
   DB_CONNECTION_STRING: postgres://postgres:postgres@postgres:5432/pocket-id

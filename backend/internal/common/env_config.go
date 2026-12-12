@@ -80,6 +80,12 @@ type EnvConfigSchema struct {
 	VersionCheckDisabled      bool             `env:"VERSION_CHECK_DISABLED"`
 	StaticApiKey              string           `env:"STATIC_API_KEY" options:"file"`
 
+	// AuditLogStreamURL is the HTTP collector, such as a SIEM, that audit events are shipped to, and leaving it empty turns the stream off
+	AuditLogStreamURL        string `env:"AUDIT_LOG_STREAM_URL"`
+	AuditLogStreamKey        string `env:"AUDIT_LOG_STREAM_KEY" options:"file"`
+	AuditLogStreamAuthHeader string `env:"AUDIT_LOG_STREAM_AUTH_HEADER"`
+	AuditLogStreamFormat     string `env:"AUDIT_LOG_STREAM_FORMAT" options:"toLower"`
+
 	// AllowedFrameAncestors lists the origins that may embed Pocket ID in an iframe and sign in with a passkey there
 	// Signing in only sticks when they are on the same site as Pocket ID, because its cookies are SameSite=Lax
 	AllowedFrameAncestors FrameAncestorsConfig `env:"ALLOWED_FRAME_ANCESTORS"`
@@ -127,7 +133,7 @@ type EnvConfigSchema struct {
 	// CloudflareLocationHeaders trusts location headers supplied by a Cloudflare proxy instead of using GeoLite
 	CloudflareLocationHeaders bool `env:"CLOUDFLARE_LOCATION_HEADERS"`
 
-	// IconLibraryURL is the base URL of the icon collection admins can pick OIDC client logos from
+	// IconLibraryURL is the base URL of the icon collection admins can pick client logos from
 	// It must serve index.json and the svg and png directories in the same layout as the selfh.st/icons repository
 	// Setting it to "disabled" turns the icon library off, so Pocket ID never contacts it
 	IconLibraryURL string `env:"ICON_LIBRARY_URL" options:"trimTrailingSlash"`
@@ -199,7 +205,6 @@ func defaultConfig() EnvConfigSchema {
 		FileBackend:                "filesystem",
 		CachePath:                  "cache",
 		AuditLogRetentionDays:      90,
-		AllowInsecureCallbackURLs:  true, // TODO: Default to false in major v3
 		AppURL:                     AppUrl,
 		Port:                       "1411",
 		Host:                       "0.0.0.0",
@@ -269,6 +274,12 @@ func ValidateEnvConfig(config *EnvConfigSchema) error {
 
 	if config.StaticApiKey != "" && len(config.StaticApiKey) < 16 {
 		return errors.New("when set, STATIC_API_KEY must be at least 16 characters long")
+	}
+
+	// Without a URL the stream is off, so its other settings would be ignored without anyone noticing that no events are shipped
+	// The audit log module validates the values themselves when it sets up the stream
+	if config.AuditLogStreamURL == "" && (config.AuditLogStreamKey != "" || config.AuditLogStreamAuthHeader != "" || config.AuditLogStreamFormat != "") {
+		return errors.New("AUDIT_LOG_STREAM_KEY, AUDIT_LOG_STREAM_AUTH_HEADER and AUDIT_LOG_STREAM_FORMAT require AUDIT_LOG_STREAM_URL")
 	}
 
 	// Prepare the DB config
@@ -581,7 +592,7 @@ func validateURLOrDisabled(key string, value *string, defaultURL string) error {
 	return nil
 }
 
-// IconLibraryEnabled reports whether admins can pick OIDC client logos from the icon library
+// IconLibraryEnabled reports whether admins can pick client logos from the icon library
 func (c *EnvConfigSchema) IconLibraryEnabled() bool {
 	return c.IconLibraryURL != URLDisabled
 }

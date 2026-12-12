@@ -106,7 +106,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 	} else if err != nil {
 		return err
 	}
-	if !IsUserGroupAllowedToAuthorize(claimsSource.user, client.OidcClient) {
+	if !IsUserGroupAllowedToAuthorize(claimsSource.user, client.Client) {
 		return apperror.OidcAccessDenied()
 	}
 
@@ -155,7 +155,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 		// Keep the lifetimes of the pending device authorization, so its codes and the OpenID Connect session created below still expire
 		copyDeviceCodeExpiry(request.GetSession(), session)
 
-		err = s.claimsService.applyTokenClaims(session, request.GetGrantedScopes(), claimsSource)
+		err = s.claimsService.applyTokenClaims(session, client, request.GetGrantedScopes(), claimsSource)
 		if err != nil {
 			return err
 		}
@@ -172,13 +172,13 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 		}
 		s.auditLog.Create(ctx, event, meta.IPAddress, meta.UserAgent, userID, auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, dbFromContext(ctx, s.db))
 
-		deviceCodeSignature, err := s.store.AcceptDeviceCodeSessionByUserCodeSignature(ctx, userCodeSignature, request)
+		deviceCodeKey, err := s.store.AcceptDeviceCodeSessionByUserCodeSignature(ctx, userCodeSignature, request)
 		if err != nil {
 			return err
 		}
 
 		if request.GetGrantedScopes().Has("openid") {
-			if err := s.store.CreateOpenIDConnectSession(ctx, deviceCodeSignature, request); err != nil {
+			if err := s.store.createOpenIDConnectSession(ctx, deviceCodeKey, request); err != nil {
 				return err
 			}
 		}
@@ -264,7 +264,7 @@ func (s *deviceService) getDeviceCodeInfo(ctx context.Context, userCode, userID 
 
 	return &dto.DeviceCodeInfoDto{
 		API: api,
-		Client: dto.OidcClientMetaDataDto{
+		Client: dto.ClientMetaDataDto{
 			ID:                       client.ID,
 			Name:                     client.Name,
 			HasLogo:                  client.HasLogo(),

@@ -205,8 +205,8 @@ func OidcInteractionNotFound() *Error {
 		WithDetail("resource", "OIDC interaction")
 }
 
-func OidcClientIDNotMatching() *Error {
-	return New(CodeOidcClientIDNotMatching, http.StatusBadRequest, "Client ID in request doesn't match client ID in token")
+func ClientIDNotMatching() *Error {
+	return New(CodeClientIDNotMatching, http.StatusBadRequest, "Client ID in request doesn't match client ID in token")
 }
 
 func ShuttingDown() *Error {
@@ -235,6 +235,10 @@ func DeviceLoginRequestInvalidOrExpired() *Error {
 
 func DeviceLoginDenied() *Error {
 	return New(CodeDeviceLoginDenied, http.StatusForbidden, "Device login request was denied")
+}
+
+func DeviceLoginDisabled() *Error {
+	return New(CodeDeviceLoginDisabled, http.StatusForbidden, "Sign-in with another device is disabled")
 }
 
 func InvalidAPIKey() *Error {
@@ -366,8 +370,8 @@ func OidcPARRequired() *Error {
 	return New(CodeOidcPARRequired, http.StatusBadRequest, "This client requires pushed authorization requests")
 }
 
-func OidcClientDisabled() *Error {
-	return New(CodeOidcClientDisabled, http.StatusForbidden, "This app has been disabled by an administrator")
+func ClientDisabled() *Error {
+	return New(CodeClientDisabled, http.StatusForbidden, "This app has been disabled by an administrator")
 }
 
 func InvalidEmailVerificationToken() *Error {

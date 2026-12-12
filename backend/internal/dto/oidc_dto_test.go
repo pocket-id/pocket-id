@@ -13,7 +13,7 @@ import (
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 )
 
-func TestOidcClientUpdateDto_tokenLifetimes(t *testing.T) {
+func TestClientUpdateDto_tokenLifetimes(t *testing.T) {
 	const baseFields = `"name":"Test Client","callbackURLs":["https://example.com/callback"]`
 
 	for _, test := range []struct {
@@ -58,7 +58,7 @@ func TestOidcClientUpdateDto_tokenLifetimes(t *testing.T) {
 		},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			var input OidcClientUpdateDto
+			var input ClientUpdateDto
 			require.NoError(t, json.Unmarshal([]byte(test.body), &input))
 
 			err := binding.Validator.ValidateStruct(input)
@@ -75,22 +75,22 @@ func TestOidcClientUpdateDto_tokenLifetimes(t *testing.T) {
 	}
 }
 
-func TestOidcClientDto_secrets(t *testing.T) {
+func TestClientDto_secrets(t *testing.T) {
 	expired := datatype.DateTime(time.Now().Add(-time.Hour))
 	valid := datatype.DateTime(time.Now().Add(time.Hour))
-	client := model.OidcClient{
+	client := model.Client{
 		ID:   "client-id",
 		Name: "Test Client",
-		Credentials: model.OidcClientCredentials{
-			Secrets: []model.OidcClientSecret{
-				{ID: "active", Algorithm: model.OidcClientSecretHashSHA256, Hash: "hash-1", Prefix: "abcd"},
-				{ID: "expiring", Algorithm: model.OidcClientSecretHashSHA256, Hash: "hash-2", Prefix: "efgh", ExpiresAt: &valid},
-				{ID: "expired", Algorithm: model.OidcClientSecretHashSHA256, Hash: "hash-3", Prefix: "ijkl", ExpiresAt: &expired},
+		Credentials: model.ClientCredentials{
+			Secrets: []model.ClientSecret{
+				{ID: "active", Algorithm: model.ClientSecretHashSHA256, Hash: "hash-1", Prefix: "abcd"},
+				{ID: "expiring", Algorithm: model.ClientSecretHashSHA256, Hash: "hash-2", Prefix: "efgh", ExpiresAt: &valid},
+				{ID: "expired", Algorithm: model.ClientSecretHashSHA256, Hash: "hash-3", Prefix: "ijkl", ExpiresAt: &expired},
 			},
 		},
 	}
 
-	var clientDto OidcClientDto
+	var clientDto ClientDto
 	require.NoError(t, MapStruct(client, &clientDto))
 	require.Len(t, clientDto.Credentials.Secrets, 3)
 
@@ -107,13 +107,13 @@ func TestOidcClientDto_secrets(t *testing.T) {
 	assert.Contains(t, string(serialized), `"isActive":true`)
 }
 
-func TestOidcClientDto_secretsAlwaysSerialized(t *testing.T) {
-	client := model.OidcClient{
+func TestClientDto_secretsAlwaysSerialized(t *testing.T) {
+	client := model.Client{
 		ID:   "client-id",
 		Name: "Test Client",
 	}
 
-	var clientDto OidcClientDto
+	var clientDto ClientDto
 	require.NoError(t, MapStruct(client, &clientDto))
 	assert.Empty(t, clientDto.Credentials.Secrets)
 

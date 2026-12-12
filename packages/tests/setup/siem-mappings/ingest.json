@@ -1,0 +1,4 @@
+{
+	"request": { "method": "POST", "url": "/ingest" },
+	"response": { "status": 200 }
+}

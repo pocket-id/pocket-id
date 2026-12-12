@@ -67,7 +67,7 @@ func (s *Service) getInternal(ctx context.Context, id string, tx *gorm.DB) (grou
 		Where("id = ?", id).
 		Preload("CustomClaims").
 		Preload("Users").
-		Preload("AllowedOidcClients").
+		Preload("AllowedClients").
 		First(&group).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -155,6 +155,21 @@ func (s *Service) memberIDs(ctx context.Context, tx *gorm.DB, groupID string) ([
 		return nil, err
 	}
 	return userIDs, nil
+}
+
+// unknownUserIDs returns the given IDs that belong to no user
+func (s *Service) unknownUserIDs(ctx context.Context, userIDs []string) ([]string, error) {
+	var knownIDs []string
+	err := s.db.
+		WithContext(ctx).
+		Model(&model.User{}).
+		Where("id IN ?", userIDs).
+		Pluck("id", &knownIDs).
+		Error
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(slices.Clone(userIDs), func(userID string) bool { return slices.Contains(knownIDs, userID) }), nil
 }
 
 func (s *Service) Create(ctx context.Context, input dto.UserGroupCreateDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
@@ -279,11 +294,11 @@ func (s *Service) updateInternal(ctx context.Context, id string, input dto.UserG
 }
 
 func (s *Service) UpdateUsers(ctx context.Context, id string, userIds []string, origin auditlogs.Origin) (model.UserGroup, error) {
-	return s.ChangeUsers(ctx, id, func([]string) []string { return userIds }, origin)
+	return s.ChangeUsers(ctx, id, func([]string) ([]string, error) { return userIds, nil }, origin)
 }
 
 // ChangeUsers applies a change to the current members of a group in the transaction that saves them, so concurrent changes can't undo each other
-func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) []string, origin auditlogs.Origin) (group model.UserGroup, err error) {
+func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) ([]string, error), origin auditlogs.Origin) (group model.UserGroup, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -307,7 +322,10 @@ func (s *Service) ChangeUsers(ctx context.Context, id string, change func(member
 	if err != nil {
 		return model.UserGroup{}, err
 	}
-	userIds := change(slices.Clone(previousMemberIDs))
+	userIds, err := change(slices.Clone(previousMemberIDs))
+	if err != nil {
+		return model.UserGroup{}, err
+	}
 
 	group, err = s.updateUsersInternal(ctx, id, userIds, origin, tx)
 	if err != nil {
@@ -398,34 +416,45 @@ func (s *Service) updateUsersInternal(ctx context.Context, id string, userIds []
 	return group, nil
 }
 
-func (s *Service) GetUserCountOfGroup(ctx context.Context, id string) (int64, error) {
-	// We only perform select queries here, so we can rollback in all cases
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
+// FillMemberCounts sets the member count of each group with one query
+func (s *Service) FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error {
+	if len(groups) == 0 {
+		return nil
+	}
 
-	var group model.UserGroup
-	err := tx.
+	ids := make([]string, len(groups))
+	for i, group := range groups {
+		ids[i] = group.ID
+	}
+
+	var rows []struct {
+		UserGroupID string
+		Count       int64
+	}
+	err := s.db.
 		WithContext(ctx).
-		Where("id = ?", id).
-		First(&group).
+		Table("user_groups_users").
+		Select("user_group_id, COUNT(*) AS count").
+		Where("user_group_id IN ?", ids).
+		Group("user_group_id").
+		Scan(&rows).
 		Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return 0, apperror.NotFound("User group")
-	}
 	if err != nil {
-		return 0, err
+		return err
 	}
-	count := tx.
-		WithContext(ctx).
-		Model(&group).
-		Association("Users").
-		Count()
-	return count, nil
+
+	// Groups without members have no row and keep a count of zero
+	counts := make(map[string]int64, len(rows))
+	for _, row := range rows {
+		counts[row.UserGroupID] = row.Count
+	}
+	for i := range groups {
+		groups[i].UserCount = counts[groups[i].ID]
+	}
+	return nil
 }
 
-func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input dto.UserGroupUpdateAllowedOidcClientsDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
+func (s *Service) UpdateAllowedClient(ctx context.Context, id string, input dto.UserGroupUpdateAllowedClientsDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -440,19 +469,19 @@ func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input 
 	// Clients that are not group restricted are reachable either way, so they are left out
 	var removedClientIDs []string
 	if s.backchannelLogout != nil {
-		for _, client := range group.AllowedOidcClients {
-			if client.IsGroupRestricted && !slices.Contains(input.OidcClientIDs, client.ID) {
+		for _, client := range group.AllowedClients {
+			if client.IsGroupRestricted && !slices.Contains(input.ClientIDs, client.ID) {
 				removedClientIDs = append(removedClientIDs, client.ID)
 			}
 		}
 	}
 
 	// Fetch the clients based on the client IDs
-	var clients []model.OidcClient
-	if len(input.OidcClientIDs) > 0 {
+	var clients []model.Client
+	if len(input.ClientIDs) > 0 {
 		err = tx.
 			WithContext(ctx).
-			Where("id IN (?)", input.OidcClientIDs).
+			Where("id IN (?)", input.ClientIDs).
 			Find(&clients).
 			Error
 		if err != nil {
@@ -461,18 +490,18 @@ func (s *Service) UpdateAllowedOidcClient(ctx context.Context, id string, input 
 	}
 
 	// Replace the current clients with the new set of clients
-	previousClients := group.AllowedOidcClients
+	previousClients := group.AllowedClients
 	err = tx.
 		WithContext(ctx).
 		Model(&group).
-		Omit("AllowedOidcClients.*").
-		Association("AllowedOidcClients").
+		Omit("AllowedClients.*").
+		Association("AllowedClients").
 		Replace(clients)
 	if err != nil {
 		return model.UserGroup{}, err
 	}
 
-	added, removed := utils.Changes(previousClients, clients, func(client model.OidcClient) string { return client.ID })
+	added, removed := utils.Changes(previousClients, clients, func(client model.Client) string { return client.ID })
 
 	// Changing which groups may use a client is a change to that client, which needs admin access when it may use Pocket ID's own API
 	changedClientIDs := make([]string, 0, len(added)+len(removed))

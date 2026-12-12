@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import EmptyList from '#lib/components/empty-list.svelte';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
@@ -74,7 +74,7 @@
 
 {#snippet GroupCell({ item }: { item: UserGroupMinimal })}
 	<div class="flex max-w-(--table-id-max) min-w-0 items-center gap-3">
-		<OidcClientAvatar id={item.id} name={item.friendlyName} hasLogo={false} size={24} />
+		<ClientAvatar id={item.id} name={item.friendlyName} hasLogo={false} size={24} />
 		<a
 			href={href(item)}
 			class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"

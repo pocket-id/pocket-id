@@ -56,7 +56,7 @@
 				aria-expanded={open}
 				class={cn(
 					filledFieldClass,
-					'text-control aria-expanded:bg-fill-selected dark:aria-expanded:bg-fill-selected flex h-(--h-md) w-full items-center justify-between gap-1.5 rounded-sm pr-2.5 pl-3.5 text-left',
+					'text-control aria-expanded:bg-fill-selected dark:aria-expanded:bg-fill-selected flex h-(--h-md) w-full items-center justify-between gap-1.5 rounded-sm ps-3.5 pe-2.5 text-start',
 					className
 				)}
 			>

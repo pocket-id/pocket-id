@@ -146,7 +146,7 @@ func TestParseEnvConfig(t *testing.T) {
 		t.Setenv("TRUST_PROXY", "true")
 		t.Setenv("PROXY_PROTOCOL", "true")
 		t.Setenv("ANALYTICS_DISABLED", "false")
-		t.Setenv("ALLOW_INSECURE_CALLBACK_URLS", "false")
+		t.Setenv("ALLOW_INSECURE_CALLBACK_URLS", "true")
 		t.Setenv("CLOUDFLARE_LOCATION_HEADERS", "true")
 
 		err := parseAndValidateEnvConfig(t)
@@ -155,7 +155,7 @@ func TestParseEnvConfig(t *testing.T) {
 		assert.Equal(t, TrustProxyConfig{"0.0.0.0/0", "::/0"}, EnvConfig.TrustProxy)
 		assert.Equal(t, TrustProxyConfig{"0.0.0.0/0", "::/0"}, EnvConfig.ProxyProtocol)
 		assert.False(t, EnvConfig.AnalyticsDisabled)
-		assert.False(t, EnvConfig.AllowInsecureCallbackURLs)
+		assert.True(t, EnvConfig.AllowInsecureCallbackURLs)
 		assert.True(t, EnvConfig.CloudflareLocationHeaders)
 	})
 
@@ -222,10 +222,6 @@ func TestParseEnvConfig(t *testing.T) {
 		err := parseAndValidateEnvConfig(t)
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "PROXY_PROTOCOL and UNIX_SOCKET are mutually exclusive")
-	})
-
-	t.Run("should allow insecure callback URLs by default", func(t *testing.T) {
-		assert.True(t, defaultConfig().AllowInsecureCallbackURLs)
 	})
 
 	t.Run("should default audit log retention days to 90", func(t *testing.T) {

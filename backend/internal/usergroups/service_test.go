@@ -76,8 +76,8 @@ func TestChangeUsersKeepsConcurrentChanges(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, userID := range userIDs {
 			wg.Go(func() {
-				_, err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) []string {
-					return append(memberIDs, userID)
+				_, err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) ([]string, error) {
+					return append(memberIDs, userID), nil
 				}, auditlogs.Origin{})
 				assert.NoError(t, err)
 			})
@@ -115,14 +115,14 @@ func TestMembershipAndClientChangesAreRecorded(t *testing.T) {
 	joiner := model.User{Username: "joiner"}
 	require.NoError(t, db.Create(&leaver).Error)
 	require.NoError(t, db.Create(&joiner).Error)
-	client := model.OidcClient{Name: "Photos"}
+	client := model.Client{Name: "Photos"}
 	require.NoError(t, db.Create(&client).Error)
 	group := model.UserGroup{Name: "family", FriendlyName: "Family", Users: []model.User{leaver}}
 	require.NoError(t, db.Create(&group).Error)
 
 	_, err := groupService.UpdateUsers(t.Context(), group.ID, []string{joiner.ID}, auditlogs.Origin{})
 	require.NoError(t, err)
-	_, err = groupService.UpdateAllowedOidcClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedOidcClientsDto{OidcClientIDs: []string{client.ID}}, auditlogs.Origin{})
+	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{ClientIDs: []string{client.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
 
 	assert.Equal(t, []recordedEntry{
@@ -162,7 +162,7 @@ func TestUpdatesGroupWithThousandsOfMembers(t *testing.T) {
 	require.NoError(t, err)
 	_, err = groupService.Update(t.Context(), &appconfig.AppConfigModel{}, group.ID, dto.Replace(dto.UserGroupCreateDto{Name: "staff", FriendlyName: "All staff"}), auditlogs.Origin{})
 	require.NoError(t, err)
-	_, err = groupService.UpdateAllowedOidcClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedOidcClientsDto{}, auditlogs.Origin{})
+	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{}, auditlogs.Origin{})
 	require.NoError(t, err)
 
 	memberIDs, err := groupService.memberIDs(t.Context(), db, group.ID)
@@ -195,7 +195,7 @@ func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	groupService := newService(db, nil, nil, &fakeAuditLogger{}, noPocketIDClients{})
 	user := model.User{Username: "member"}
 	require.NoError(t, db.Create(&user).Error)
-	client := model.OidcClient{Name: "Photos"}
+	client := model.Client{Name: "Photos"}
 	require.NoError(t, db.Create(&client).Error)
 	group := model.UserGroup{Name: "family", FriendlyName: "Family"}
 	require.NoError(t, db.Create(&group).Error)
@@ -206,7 +206,25 @@ func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	assert.Equal(t, []string{"create user_groups_users", "update user_groups"}, *writes)
 
 	*writes = nil
-	_, err = groupService.UpdateAllowedOidcClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedOidcClientsDto{OidcClientIDs: []string{client.ID}}, auditlogs.Origin{})
+	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{ClientIDs: []string{client.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"create oidc_clients_allowed_user_groups"}, *writes)
+	assert.Equal(t, []string{"create clients_allowed_user_groups"}, *writes)
+}
+
+func TestFillMemberCounts(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	groupService := newService(db, nil, nil, &fakeAuditLogger{}, noPocketIDClients{})
+	alice := model.User{Username: "alice"}
+	bob := model.User{Username: "bob"}
+	require.NoError(t, db.Create(&alice).Error)
+	require.NoError(t, db.Create(&bob).Error)
+	family := model.UserGroup{Name: "family", FriendlyName: "Family", Users: []model.User{alice, bob}}
+	friends := model.UserGroup{Name: "friends", FriendlyName: "Friends"}
+	require.NoError(t, db.Create(&family).Error)
+	require.NoError(t, db.Create(&friends).Error)
+
+	groups := []dto.UserGroupMinimalDto{{ID: family.ID}, {ID: friends.ID}}
+	require.NoError(t, groupService.FillMemberCounts(t.Context(), groups))
+	assert.Equal(t, int64(2), groups[0].UserCount)
+	assert.Equal(t, int64(0), groups[1].UserCount)
 }

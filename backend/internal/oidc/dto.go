@@ -61,9 +61,9 @@ type endSessionConfirmationDto struct {
 }
 
 type claimMappingsPreviewInput struct {
-	UserID        string                                   `json:"userId" binding:"required"`
-	Scopes        []string                                 `json:"scopes"`
-	ClaimMappings []claimmappingpolicy.OidcClaimMappingDto `json:"claimMappings" binding:"dive"`
+	UserID        string                               `json:"userId" binding:"required"`
+	Scopes        []string                             `json:"scopes"`
+	ClaimMappings []claimmappingpolicy.ClaimMappingDto `json:"claimMappings" binding:"dive"`
 }
 
 func newInteractionSessionForUser(interactionSession InteractionSession) (interactionSessionForUser, error) {

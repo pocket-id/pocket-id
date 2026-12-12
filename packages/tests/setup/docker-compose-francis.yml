@@ -9,6 +9,10 @@ services:
     extends:
       file: docker-compose.yml
       service: scim-test-server
+  siem:
+    extends:
+      file: docker-compose.yml
+      service: siem
   francis-runtime:
     # The version comes from the Francis dependency in backend/go.mod, so the runtime always matches the client Pocket ID is built with
     # Set it with: echo "FRANCIS_VERSION=$(./francis-version.sh)" > .env

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	whatwgurl "github.com/nlnwa/whatwg-url/url"
+	whatwgurl "github.com/nationallibraryofnorway/whatwg-url/url"
 	"github.com/pocket-id/fosite"
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -36,7 +36,7 @@ var _ fosite.CIMDClientPolicy = cimdPolicy{}
 
 func newCIMDClientResolver(store *Store, config cimdResolverConfig) *cimdClientResolver {
 	options := []fosite.CIMDFetcherOption{
-		fosite.WithCIMDUserAgent("pocket-id/oidc-client-metadata-fetcher"),
+		fosite.WithCIMDUserAgent("pocket-id/client-metadata-fetcher"),
 		// A document that forbids caching is still kept briefly, because clients are persisted and must not be able to force a fetch on every request
 		fosite.WithCIMDMinCacheTTL(time.Minute),
 	}
@@ -113,29 +113,29 @@ func (r *cimdClientResolver) revokeOnClientIDMismatch(ctx context.Context, clien
 }
 
 // RefreshMetadataClient forces a re-fetch of the metadata document for an already-cached CIMD client, bypassing the cache TTL
-func (r *cimdClientResolver) RefreshMetadataClient(ctx context.Context, id string) (model.OidcClient, error) {
+func (r *cimdClientResolver) RefreshMetadataClient(ctx context.Context, id string) (model.Client, error) {
 	if !fosite.LooksLikeCIMDURL(id) {
-		return model.OidcClient{}, errors.New("client is not a client ID metadata document client")
+		return model.Client{}, errors.New("client is not a client ID metadata document client")
 	}
 	if err := r.policy.AllowCIMDClient(ctx, id); err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	existing, err := r.store.firstClientByID(ctx, id)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	if !existing.IsMetadataDocument() {
-		return model.OidcClient{}, errors.New("client is not a client ID metadata document client")
+		return model.Client{}, errors.New("client is not a client ID metadata document client")
 	}
 	client, err := r.resolver.RefreshClient(ctx, id)
 	if err != nil {
-		return model.OidcClient{}, r.revokeOnClientIDMismatch(ctx, id, err)
+		return model.Client{}, r.revokeOnClientIDMismatch(ctx, id, err)
 	}
 	pocketIDClient, ok := client.(Client)
 	if !ok {
-		return model.OidcClient{}, errors.New("metadata resolver returned an incompatible client")
+		return model.Client{}, errors.New("metadata resolver returned an incompatible client")
 	}
-	return pocketIDClient.OidcClient, nil
+	return pocketIDClient.Client, nil
 }
 
 type cimdPolicy struct {
@@ -257,30 +257,30 @@ func validateMetadataRedirectURIs(field string, uris []string, issuerHost string
 }
 
 // buildClientFromMetadata applies Pocket ID's persisted-client projection to validated generic metadata
-func buildClientFromMetadata(doc *fosite.ClientMetadataDocument, rawURL, issuer string) (model.OidcClient, error) {
+func buildClientFromMetadata(doc *fosite.ClientMetadataDocument, rawURL, issuer string) (model.Client, error) {
 	var issuerHost string
 	if issuerURL, err := whatwgurl.Parse(issuer); err == nil {
 		issuerHost = issuerURL.Hostname()
 	}
 	if err := validateMetadataRedirectURIs("redirect_uris", doc.RedirectURIs, issuerHost); err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	if err := validateMetadataRedirectURIs("post_logout_redirect_uris", doc.PostLogoutRedirectURIs, issuerHost); err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
 	// Record the supported grant types the document declares, so the client is neither silently granted capabilities it never declared nor persisted with grants Pocket ID cannot honor
 	grantTypes := supportedMetadataGrantTypes(doc.GrantTypes)
 	if !hasInitiatingGrantType(grantTypes) {
-		return model.OidcClient{}, errInitiatingGrantRequired
+		return model.Client{}, errInitiatingGrantRequired
 	}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Base:                        model.Base{ID: rawURL},
 		Name:                        doc.ClientName,
 		CallbackURLs:                datatype.StringList(doc.RedirectURIs),
 		LogoutCallbackURLs:          datatype.StringList(doc.PostLogoutRedirectURIs),
-		ClientType:                  model.OidcClientTypeCIMD,
+		ClientType:                  model.ClientTypeCIMD,
 		IsPublic:                    true,
 		PkceEnabled:                 true,
 		MetadataGrantTypes:          datatype.StringList(grantTypes),
@@ -303,5 +303,5 @@ func (s *Store) MaterializeCIMDClient(_ context.Context, doc *fosite.ClientMetad
 	if err != nil {
 		return nil, err
 	}
-	return Client{OidcClient: client}, nil
+	return Client{Client: client}, nil
 }

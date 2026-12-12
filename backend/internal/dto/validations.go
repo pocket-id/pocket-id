@@ -105,7 +105,7 @@ func init() {
 				(parent.FieldByName("SmtpHost").String() != "" && parent.FieldByName("SmtpFrom").String() != "")
 		},
 		"needs_smtp": func(fl validator.FieldLevel) bool {
-			return fl.Field().String() != "true" || fl.Parent().FieldByName("SmtpEnabled").String() == "true"
+			return fl.Field().String() == "disabled" || fl.Parent().FieldByName("SmtpEnabled").String() == "true"
 		},
 		"email_verification": func(fl validator.FieldLevel) bool {
 			// Verification links go out by email, and required verification also needs emails that aren't trusted by default

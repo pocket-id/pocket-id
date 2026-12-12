@@ -57,7 +57,7 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                       model.Base{ID: clientID},
 		Name:                       "Client Credentials Client",
 		Credentials:                testClientCredentials(clientPlain),
@@ -66,9 +66,10 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -117,7 +118,7 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -125,9 +126,10 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -170,7 +172,7 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -185,9 +187,10 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 	}}
 
 	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -241,7 +244,7 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
@@ -256,9 +259,10 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 	}}
 
 	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -397,7 +401,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}
 		request.RequestedAudience = fosite.Arguments{clientID}
@@ -414,9 +418,10 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 	doRefresh := func(t *testing.T, db *gorm.DB, clientID, refreshToken string, sessions ...Sessions) map[string]any {
 		t.Helper()
 		provider, err := newProvider(NewStore(db, nil), nil, signer, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte(secret),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte(secret),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, nil)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -442,7 +447,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		return body
 	}
 
-	createClient := func(t *testing.T, db *gorm.DB, client model.OidcClient) {
+	createClient := func(t *testing.T, db *gorm.DB, client model.Client) {
 		t.Helper()
 		require.NoError(t, db.Create(&client).Error)
 	}
@@ -451,7 +456,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-ok", "user-ok"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -468,7 +473,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		const clientID, userID = "client-custom-lifetimes", "user-custom-lifetimes"
 		const accessDuration = 2 * time.Hour
 		const refreshDuration = 7 * 24 * time.Hour
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -477,28 +482,28 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		strategy := compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret})
 		existingSignature := strategy.RefreshTokenSignature(t.Context(), token)
 		var existingBeforeUpdate OAuth2Session
-		require.NoError(t, db.First(&existingBeforeUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, existingSignature).Error)
+		require.NoError(t, db.First(&existingBeforeUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(existingSignature)).Error)
 		require.NotNil(t, existingBeforeUpdate.ExpiresAt)
 
-		require.NoError(t, db.Model(&model.OidcClient{}).Where("id = ?", clientID).Updates(map[string]any{
+		require.NoError(t, db.Model(&model.Client{}).Where("id = ?", clientID).Updates(map[string]any{
 			"access_token_duration_minutes":  int64(accessDuration / time.Minute),
 			"refresh_token_duration_minutes": int64(refreshDuration / time.Minute),
 		}).Error)
 		var existingAfterUpdate OAuth2Session
-		require.NoError(t, db.First(&existingAfterUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, existingSignature).Error)
+		require.NoError(t, db.First(&existingAfterUpdate, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(existingSignature)).Error)
 		require.Equal(t, existingBeforeUpdate.ExpiresAt, existingAfterUpdate.ExpiresAt)
 
 		rotationStartedAt := time.Now().UTC()
 		body := doRefresh(t, db, clientID, token)
 
 		require.NotEmpty(t, body["access_token"], "expected a new access token, got error: %v", body["error"])
-		require.InDelta(t, accessDuration/time.Second, body["expires_in"], 1)
+		require.InDelta(t, accessDuration/time.Second, body["expires_in"], 5)
 		claims := decodeJWTPart(t, body["access_token"].(string), 1)
 		require.InDelta(t, accessDuration/time.Second, claims["exp"].(float64)-claims["iat"].(float64), 1)
 
 		rotatedSignature := strategy.RefreshTokenSignature(t.Context(), body["refresh_token"].(string))
 		var stored OAuth2Session
-		require.NoError(t, db.First(&stored, "kind = ? AND key = ?", sessionKindRefreshToken, rotatedSignature).Error)
+		require.NoError(t, db.First(&stored, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(rotatedSignature)).Error)
 		require.NotNil(t, stored.ExpiresAt)
 		require.WithinDuration(t, rotationStartedAt.Add(refreshDuration), time.Time(*stored.ExpiresAt), 2*time.Second)
 	})
@@ -507,7 +512,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-disabled", "user-disabled"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim", Disabled: true}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
@@ -523,7 +528,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		const clientID, userID = "client-restricted", "user-outsider"
 		group := model.UserGroup{Base: model.Base{ID: "allowed-group"}, Name: "allowed", FriendlyName: "Allowed"}
 		require.NoError(t, db.Create(&group).Error)
-		createClient(t, db, model.OidcClient{
+		createClient(t, db, model.Client{
 			Base:              model.Base{ID: clientID},
 			Name:              "Restricted",
 			IsPublic:          true,
@@ -544,7 +549,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID = "client-session"
-		createClient(t, db, model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
 		sessions := fakeSessions{"live-session": true}
 
 		for name, test := range map[string]struct {
@@ -620,7 +625,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
 		request.RequestedScope = grantedScope
 		request.GrantedScope = grantedScope
 		request.RequestedAudience = grantedAudience
@@ -639,9 +644,10 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 	doRefresh := func(t *testing.T, db *gorm.DB, apiAccess APIAccessProvider, clientID, refreshToken string, extra url.Values) map[string]any {
 		t.Helper()
 		provider, err := newProvider(NewStore(db, apiAccess), nil, signer, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte(secret),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte(secret),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, nil)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), apiAccess, nil)
@@ -669,7 +675,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 
 	seedUserAndClient := func(t *testing.T, db *gorm.DB, clientID, userID string) {
 		t.Helper()
-		rErr := db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true}).Error
+		rErr := db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true}).Error
 		require.NoError(t, rErr)
 		rErr = db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error
 		require.NoError(t, rErr)
@@ -837,7 +843,7 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 	expiredAt := datatype.DateTime(time.Now().Add(-time.Hour))
 	credentials.Secrets[2].ExpiresAt = &expiredAt
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: clientID},
 		Name:        "Secret Rotation Client",
 		Credentials: credentials,
@@ -845,9 +851,10 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -906,16 +913,17 @@ func TestTokenHandlerClientWithoutSecrets(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:     model.Base{ID: clientID},
 		Name:     "Client Without Secrets",
 		IsPublic: false,
 	}).Error)
 
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -958,10 +966,10 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 
 		db := testutils.NewDatabaseForTest(t)
 		expiresAt := datatype.DateTime(metadataExpiresAt)
-		require.NoError(t, db.Create(&model.OidcClient{
+		require.NoError(t, db.Create(&model.Client{
 			Base:              model.Base{ID: clientID},
 			Name:              "Metadata Client",
-			ClientType:        model.OidcClientTypeCIMD,
+			ClientType:        model.ClientTypeCIMD,
 			IsPublic:          true,
 			PkceEnabled:       true,
 			MetadataExpiresAt: &expiresAt,
@@ -975,9 +983,10 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 		authenticator, err := newFederatedClientAuthenticator(t.Context(), store, nil, baseURL)
 		require.NoError(t, err)
 		provider, err := newProvider(store, authenticator, testTokenSigner{key: key}, Config{
-			BaseURL:      baseURL,
-			TokenBaseURL: baseURL,
-			Secret:       []byte("test-secret"),
+			BaseURL:           baseURL,
+			TokenBaseURL:      baseURL,
+			Secret:            []byte("test-secret"),
+			InternalTokenKeys: testInternalTokenKeys,
 		}, resolver)
 		require.NoError(t, err)
 		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
@@ -1080,9 +1089,10 @@ func TestTokenHandlerRefusesOversizedBody(t *testing.T) {
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte(secret),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte(secret),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)

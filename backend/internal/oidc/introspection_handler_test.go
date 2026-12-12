@@ -35,8 +35,8 @@ func TestIntrospectionHandlerBindsTokenToCallerClient(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-a"}, Name: "Client A"}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-b"}, Name: "Client B"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "Client A"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-b"}, Name: "Client B"}).Error)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-a"}, Username: "user-a"}).Error)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-b"}, Username: "user-b"}).Error)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-disabled"}, Username: "user-disabled", Disabled: true}).Error)
@@ -46,9 +46,10 @@ func TestIntrospectionHandlerBindsTokenToCallerClient(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -60,7 +61,7 @@ func TestIntrospectionHandlerBindsTokenToCallerClient(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = requestID
-		request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}}}
+		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}
@@ -141,11 +142,11 @@ func TestIntrospectionHandlerAllowsReusedFederatedClientAssertion(t *testing.T) 
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-a"}, Username: "user-a"}).Error)
 	replayProtection := false
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: clientID},
 		Name: "Federated Client",
-		Credentials: model.OidcClientCredentials{
-			FederatedIdentities: []model.OidcClientFederatedIdentity{{
+		Credentials: model.ClientCredentials{
+			FederatedIdentities: []model.ClientFederatedIdentity{{
 				Issuer:           issuer,
 				Subject:          subject,
 				Audience:         audience,
@@ -162,9 +163,10 @@ func TestIntrospectionHandlerAllowsReusedFederatedClientAssertion(t *testing.T) 
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	provider, err := newProvider(store, authenticator, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      baseURL,
-		TokenBaseURL: baseURL,
-		Secret:       []byte("test-secret"),
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -174,7 +176,7 @@ func TestIntrospectionHandlerAllowsReusedFederatedClientAssertion(t *testing.T) 
 
 	accessRequest := fosite.NewAccessRequest(session)
 	accessRequest.ID = "replay-test-request"
-	accessRequest.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}}}
+	accessRequest.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
 	accessRequest.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 	accessRequest.RequestedScope = fosite.Arguments{"openid"}
 	accessRequest.GrantedScope = fosite.Arguments{"openid"}

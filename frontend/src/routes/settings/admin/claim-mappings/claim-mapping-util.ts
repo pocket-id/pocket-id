@@ -1,5 +1,5 @@
 import { m } from '#lib/paraglide/messages.js';
-import type { OidcUserField } from '#lib/types/oidc-claim-mapping-policy.type.ts';
+import type { UserField } from '#lib/types/claim-mapping-policy.type.ts';
 
 export const claimsCount = (count: number) => m.claims_count({ count });
 
@@ -7,8 +7,8 @@ export const clientsCount = (count: number) => m.clients_count({ count });
 
 export const policyHref = (id: string) => `/settings/admin/claim-mappings/${id}`;
 
-export function userFieldLabel(field: OidcUserField) {
-	const labels: Record<OidcUserField, () => string> = {
+export function userFieldLabel(field: UserField) {
+	const labels: Record<UserField, () => string> = {
 		id: m.user_id,
 		email: m.email,
 		email_verified: m.email_verified,

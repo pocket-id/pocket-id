@@ -7,5 +7,5 @@
 
 <a {href} target="_blank" rel="noreferrer" class="inline-link inline-flex items-center gap-1">
 	{m.docs()}
-	<ArrowUpRightIcon class="size-3" />
+	<ArrowUpRightIcon class="size-3 rtl:-scale-x-100" />
 </a>

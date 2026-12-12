@@ -1,4 +1,5 @@
 import test, { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import { oidcClients, oneTimeAccessTokens, refreshTokens, users } from '../data';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { generateIdToken } from '../utils/jwt.util';
@@ -186,6 +187,52 @@ test('Authorize new client with a deselected scope', async ({ page }) => {
 	expect(userinfo.email).toBeUndefined();
 });
 
+test('Tokens use the signing algorithm of the client', async ({ page }) => {
+	const oidcClient = oidcClients.nextcloud;
+	const jwks = () =>
+		page.request.get('/.well-known/jwks.json').then((r) => r.json() as Promise<JSONWebKeySet>);
+
+	// Only the default key is published while no client uses another algorithm
+	expect((await jwks()).keys.map((key) => key.alg)).toEqual(['RS256']);
+
+	await page.request.patch(`/api/admin/clients/${oidcClient.id}`, {
+		data: { tokenSigningAlg: 'ML-DSA-65' }
+	});
+	const discovery = await page.request
+		.get('/.well-known/openid-configuration')
+		.then((r) => r.json());
+	expect(discovery.id_token_signing_alg_values_supported).toContain('ML-DSA-65');
+
+	const callbackUrl = await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
+		page.goto(`/authorize?${createUrlParams(oidcClient).toString()}`)
+	);
+	const token = (await oidcUtil.exchangeCode(page, {
+		grant_type: 'authorization_code',
+		code: callbackUrl.searchParams.get('code')!,
+		redirect_uri: oidcClient.callbackUrl,
+		client_id: oidcClient.id,
+		client_secret: oidcClient.secret
+	})) as { access_token: string; id_token: string };
+
+	// The ID token and the access token for the client itself both verify against the published ML-DSA key
+	const keySet = createLocalJWKSet(await jwks());
+	const verifyOptions = {
+		issuer: discovery.issuer,
+		audience: oidcClient.id,
+		algorithms: ['ML-DSA-65']
+	};
+	const { protectedHeader, payload } = await jwtVerify(token.id_token, keySet, verifyOptions);
+	expect(protectedHeader.alg).toBe('ML-DSA-65');
+	expect(payload.sub).toBe(users.tim.id);
+	await jwtVerify(token.access_token, keySet, verifyOptions);
+
+	// Pocket ID accepts the ML-DSA access token at the userinfo endpoint
+	const userinfo = await page.request.get('/api/oidc/userinfo', {
+		headers: { Authorization: `Bearer ${token.access_token}` }
+	});
+	expect(userinfo.status()).toBe(200);
+});
+
 test('Authorize existing client without scopes', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const urlParams = new URLSearchParams({
@@ -262,7 +309,7 @@ test('Unknown authorize interaction shows the interaction error page', async ({
 	await page.goto(`/interaction?interaction=${crypto.randomUUID()}`, { referer: relyingPartyUrl });
 
 	await expect(page).toHaveURL(/\/interaction\/error\?error=/);
-	await expect(page.getByRole('heading', { name: 'We couldn’t sign you in' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Sign-in failed' })).toBeVisible();
 	await expect(page.getByText('OIDC interaction not found or expired')).toBeVisible();
 	await expect(page.getByRole('link', { name: 'Go back' })).toHaveAttribute(
 		'href',
@@ -295,7 +342,7 @@ test('End session without id token hint shows confirmation page', async ({ page 
 
 	await expect(page).toHaveURL('/logout');
 	await page.getByRole('button', { name: 'Sign out' }).click();
-	await expect(page.getByRole('heading', { name: 'You’re signed out' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
 	await page.getByRole('link', { name: 'Sign in again' }).click();
 
 	await expect(page).toHaveURL('/login');
@@ -738,7 +785,7 @@ test('Authorize new client with device authorization flow', async ({ page }) => 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 test('Authorize new client with device authorization flow and a deselected scope', async ({
@@ -761,7 +808,7 @@ test('Authorize new client with device authorization flow and a deselected scope
 	await expect(page.getByRole('checkbox', { name: 'Profile' })).toBeChecked();
 
 	await page.getByRole('button', { name: 'Approve' }).click();
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 
 	// The deselected scope must be missing from the token the device receives and therefore from the userinfo claims
 	await page.waitForTimeout(device.interval * 1000 + 100);
@@ -796,7 +843,7 @@ test('Authorize new client with device authorization flow while not signed in', 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 // Whoever started the device request gets the tokens, so the consent screen shows even for a client the user approved before or one that skips consent
@@ -814,7 +861,7 @@ for (const scenario of [
 			test.setTimeout(30000);
 			const client = scenario.client;
 			if (scenario.isPublic) {
-				const response = await request.put(`/api/admin/oidc/clients/${client.id}`, {
+				const response = await request.put(`/api/admin/clients/${client.id}`, {
 					data: {
 						name: client.name,
 						callbackURLs: [client.callbackUrl],
@@ -862,7 +909,7 @@ for (const scenario of [
 				await expectScopes(page, ['Email', 'Profile']);
 				expect(approvals).toHaveLength(0);
 				await page.getByRole('button', { name: 'Approve', exact: true }).click();
-				await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+				await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 			}
 
 			// Respect the device polling interval before checking the result of the user's decision
@@ -900,7 +947,7 @@ test('Authorize existing client with device authorization flow while not signed 
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 test('Device authorization submits manually entered codes with Enter', async ({ page }) => {
@@ -918,7 +965,7 @@ test('Device authorization submits manually entered codes with Enter', async ({ 
 	await expectScopes(page, ['Email', 'Profile']);
 	expect(approvals).toHaveLength(0);
 	await page.getByRole('button', { name: 'Approve' }).click();
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 	expect(approvals).toHaveLength(1);
 });
 
@@ -927,7 +974,7 @@ test('Device authorization flow forces reauthentication when client requires it'
 	request
 }) => {
 	const client = oidcClients.nextcloud;
-	await request.put(`/api/admin/oidc/clients/${client.id}`, {
+	await request.put(`/api/admin/clients/${client.id}`, {
 		data: {
 			name: client.name,
 			callbackURLs: [client.callbackUrl],
@@ -965,13 +1012,13 @@ test('Device authorization flow forces reauthentication when client requires it'
 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
-	await expect(page.getByRole('heading', { name: 'Authorized' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 	expect(reauthCalled).toBe(true);
 });
 
 test('Device authorization is rejected after the client turns it off', async ({ page }) => {
 	const client = oidcClients.immich;
-	await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+	await page.goto(`/settings/admin/clients/${client.id}`);
 	await page.getByRole('button', { name: /^Advanced/ }).click();
 	const deviceCode = page.getByRole('switch', { name: 'Allow device code sign-in' });
 	await expect(deviceCode).toBeChecked();
@@ -1072,7 +1119,7 @@ test('Forces reauthentication when client requires it', async ({ page, request }
 		await route.continue();
 	});
 
-	await request.put(`/api/admin/oidc/clients/${oidcClients.nextcloud.id}`, {
+	await request.put(`/api/admin/clients/${oidcClients.nextcloud.id}`, {
 		data: {
 			name: oidcClients.nextcloud.name,
 			callbackURLs: [oidcClients.nextcloud.callbackUrl],
@@ -1624,7 +1671,7 @@ test.describe('Pushed Authorization Requests (PAR)', () => {
 
 	test('PAR endpoint accepts public client with PKCE', async ({ page }) => {
 		// The PAR test client is confidential by default, so make it public first.
-		await page.request.put(`/api/admin/oidc/clients/${client.id}`, {
+		await page.request.put(`/api/admin/clients/${client.id}`, {
 			headers: { 'Content-Type': 'application/json' },
 			data: {
 				name: client.name,
@@ -1667,7 +1714,7 @@ test.describe('Pushed Authorization Requests (PAR)', () => {
 		request
 	}) => {
 		// Enable the PAR requirement on the client
-		await request.put(`/api/admin/oidc/clients/${client.id}`, {
+		await request.put(`/api/admin/clients/${client.id}`, {
 			headers: { 'Content-Type': 'application/json' },
 			data: {
 				name: client.name,
@@ -1693,7 +1740,7 @@ test.describe('Pushed Authorization Requests (PAR)', () => {
 	});
 
 	test('Admin UI: PAR toggle persists after save', async ({ page }) => {
-		await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+		await page.goto(`/settings/admin/clients/${client.id}`);
 		const advanced = page.getByRole('button', { name: /^Advanced/ });
 		if ((await advanced.getAttribute('aria-expanded')) !== 'true') await advanced.click();
 
@@ -1742,7 +1789,7 @@ test.describe('OIDC skip consent', () => {
 	});
 
 	test('Admin UI: skip consent toggle reflects the seeded value and persists', async ({ page }) => {
-		await page.goto(`/settings/admin/oidc-clients/${client.id}`);
+		await page.goto(`/settings/admin/clients/${client.id}`);
 
 		// The seeded client has skip-consent enabled, so the toggle loads checked
 		const toggle = page.getByRole('switch', { name: 'Skip consent screen' });

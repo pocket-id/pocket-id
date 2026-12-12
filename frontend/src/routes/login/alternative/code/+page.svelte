@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		authPrimaryClass,
 		authQuietClass,
 		emailedLoginCode,
+		goToRedirect,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
@@ -67,7 +67,7 @@
 			await userStore.setUser(user);
 			success = true;
 			await successHold();
-			await goto(data.redirect).catch(() => {
+			await goToRedirect(data.redirect).catch(() => {
 				success = false;
 				error = { message: m.invalid_redirect_url(), invalid: false };
 			});
@@ -100,17 +100,13 @@
 </script>
 
 <svelte:head>
-	<title>{m.auth_enter_your_login_code()}</title>
+	<title>{m.auth_enter_code()}</title>
 </svelte:head>
 
-<SignInWrapper back={(sentTo ? '/login/alternative/email' : '/login/alternative') + redirectQuery}>
+<SignInWrapper>
 	<AuthTile {success} />
 	<AuthHeading
-		title={success
-			? m.auth_signed_in()
-			: sentTo
-				? m.auth_check_your_email()
-				: m.auth_enter_your_login_code()}
+		title={success ? m.auth_signed_in() : sentTo ? m.auth_check_your_email() : m.auth_enter_code()}
 	>
 		{#if success}
 			{takingYouMessage(data.redirect)}
@@ -184,6 +180,13 @@
 						</Button>
 					{/if}
 				{/if}
+				<Button
+					variant="link"
+					class={authQuietClass}
+					href={(sentTo ? '/login/alternative/email' : '/login/alternative') + redirectQuery}
+				>
+					{m.back()}
+				</Button>
 			</div>
 		</form>
 	{/if}

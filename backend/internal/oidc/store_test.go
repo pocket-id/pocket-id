@@ -2,6 +2,8 @@ package oidc
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/base64"
 	"net/url"
 	"testing"
 	"time"
@@ -22,10 +24,10 @@ import (
 func TestStoreGetClientRefusesDisabledClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "disabled-client"}, Name: "Disabled", Disabled: true}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "disabled-client"}, Name: "Disabled", Disabled: true}).Error)
 
 	_, err := store.GetClient(t.Context(), "disabled-client")
-	require.True(t, apperror.IsCode(err, apperror.CodeOidcClientDisabled), "expected a disabled client error, got %v", err)
+	require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled), "expected a disabled client error, got %v", err)
 }
 
 // TestStoreGetPARSessionIsSingleUse verifies that a pushed-authorization request_uri can be
@@ -40,7 +42,7 @@ func TestStoreGetPARSessionIsSingleUse(t *testing.T) {
 		clientID   = "par-client"
 		requestURI = "urn:ietf:params:oauth:request_uri:single-use-test"
 	)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: "PAR Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "PAR Client"}).Error)
 
 	session := NewEmptySession()
 	session.SetExpiresAt(fosite.PushedAuthorizeRequestContext, time.Now().UTC().Add(time.Minute))
@@ -51,7 +53,7 @@ func TestStoreGetPARSessionIsSingleUse(t *testing.T) {
 		Request: fosite.Request{
 			ID:             "par-request",
 			RequestedAt:    time.Now().UTC(),
-			Client:         Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}}},
+			Client:         Client{Client: model.Client{Base: model.Base{ID: clientID}}},
 			RequestedScope: fosite.Arguments{"openid"},
 			Form:           url.Values{},
 			Session:        session,
@@ -86,14 +88,14 @@ func TestStoreInvalidateAuthorizeCodeSessionIsAtomic(t *testing.T) {
 		code      = "auth-code-single-use"
 		signature = "auth-code-single-use-signature"
 	)
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: "Code Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Code Client"}).Error)
 
 	session := NewEmptySession()
 	session.SetExpiresAt(fosite.AuthorizeCode, time.Now().UTC().Add(time.Minute))
 	request := &fosite.Request{
 		ID:             "code-request",
 		RequestedAt:    time.Now().UTC(),
-		Client:         Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}}},
+		Client:         Client{Client: model.Client{Base: model.Base{ID: clientID}}},
 		RequestedScope: fosite.Arguments{"openid"},
 		Form:           url.Values{},
 		Session:        session,
@@ -124,11 +126,11 @@ func TestStoreRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testin
 		otherIDTokenJTI = "other-id-token-jti"
 	)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: clientID},
 		Name: "Test Client",
 	}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: otherClientID},
 		Name: "Other Client",
 	}).Error)
@@ -166,14 +168,14 @@ func TestStoreRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testin
 		}
 	}
 
-	assert.False(t, activeRefreshByKey["matching-refresh"])
-	assert.True(t, activeRefreshByKey["same-client-different-session"])
-	assert.True(t, activeRefreshByKey["other-client-same-jti"])
-	assert.False(t, accessKeys["matching-access"])
-	assert.True(t, accessKeys["same-client-different-access"])
-	assert.True(t, accessKeys["other-client-access"])
-	assert.False(t, accessKeys["matching-access-only"])
-	assert.True(t, accessKeys["other-access-only"])
+	assert.False(t, activeRefreshByKey[sessionKey("matching-refresh")])
+	assert.True(t, activeRefreshByKey[sessionKey("same-client-different-session")])
+	assert.True(t, activeRefreshByKey[sessionKey("other-client-same-jti")])
+	assert.False(t, accessKeys[sessionKey("matching-access")])
+	assert.True(t, accessKeys[sessionKey("same-client-different-access")])
+	assert.True(t, accessKeys[sessionKey("other-client-access")])
+	assert.False(t, accessKeys[sessionKey("matching-access-only")])
+	assert.True(t, accessKeys[sessionKey("other-access-only")])
 }
 
 func TestStoreRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *testing.T) {
@@ -186,11 +188,11 @@ func TestStoreRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *test
 		otherClientID = "other-client-789"
 	)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: clientID},
 		Name: "Test Client",
 	}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: otherClientID},
 		Name: "Other Client",
 	}).Error)
@@ -216,10 +218,10 @@ func TestStoreRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *test
 		}
 	}
 
-	assert.True(t, activeRefreshByKey["same-client-refresh"])
-	assert.True(t, activeRefreshByKey["other-client-refresh"])
-	assert.True(t, accessKeys["same-client-access"])
-	assert.True(t, accessKeys["other-client-access"])
+	assert.True(t, activeRefreshByKey[sessionKey("same-client-refresh")])
+	assert.True(t, activeRefreshByKey[sessionKey("other-client-refresh")])
+	assert.True(t, accessKeys[sessionKey("same-client-access")])
+	assert.True(t, accessKeys[sessionKey("other-client-access")])
 }
 
 func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
@@ -231,7 +233,7 @@ func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			store := NewStore(db, nil)
-			require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
 
 			// The grant has a token rotated before the grace period, one rotated within it and the active one
 			request := newTestRequester("grant", "client", "user", "jti")
@@ -239,26 +241,43 @@ func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
 				require.NoError(t, store.CreateRefreshTokenSession(t.Context(), signature, "", request))
 			}
 			spentAt := datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod - time.Second))
-			require.NoError(t, db.Model(&OAuth2Session{}).Where("key = ?", "spent").Updates(map[string]any{"active": false, "rotated_at": spentAt}).Error)
+			require.NoError(t, db.Model(&OAuth2Session{}).Where("key = ?", sessionKey("spent")).Updates(map[string]any{"active": false, "rotated_at": spentAt}).Error)
 			require.NoError(t, store.RotateRefreshToken(t.Context(), "grant", "in-grace"))
 
 			require.NoError(t, revoke(store))
 
 			// Usable tokens are revoked without a grace period, while the spent one is left untouched
 			for _, signature := range []string{"in-grace", "active"} {
-				session, err := store.getSession(t.Context(), sessionKindRefreshToken, signature)
+				session, err := store.getSession(t.Context(), sessionKindRefreshToken, sessionKey(signature))
 				require.NoError(t, err)
 				assert.False(t, session.Active)
 				assert.Nil(t, session.RotatedAt)
 				_, err = store.GetRefreshTokenSession(t.Context(), signature, nil)
 				require.ErrorIs(t, err, fosite.ErrInactiveToken)
 			}
-			spent, err := store.getSession(t.Context(), sessionKindRefreshToken, "spent")
+			spent, err := store.getSession(t.Context(), sessionKindRefreshToken, sessionKey("spent"))
 			require.NoError(t, err)
 			require.NotNil(t, spent.RotatedAt)
 			assert.Equal(t, spentAt.ToTime().Unix(), spent.RotatedAt.ToTime().Unix())
 		})
 	}
+}
+
+func TestStoreSignsIDTokensWithTheAlgorithmOfTheTokenRequest(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	store := NewStore(db, nil)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+
+	// The code was approved while the client used ES384 and is redeemed after it switched to RS256
+	approved := newTestRequester("grant", "client", "user", "jti")
+	approved.GetSession().(*Session).IDTokenHeaders().Add("alg", "ES384")
+	require.NoError(t, store.CreateOpenIDConnectSession(t.Context(), "code", approved))
+	redeeming := newTestRequester("grant", "client", "user", "jti")
+	redeeming.GetSession().(*Session).IDTokenHeaders().Add("alg", "RS256")
+
+	request, err := store.GetOpenIDConnectSession(t.Context(), "code", redeeming)
+	require.NoError(t, err)
+	assert.Equal(t, "RS256", request.GetSession().(*Session).IDTokenHeaders().Get("alg"))
 }
 
 func newTestRequester(requestID, clientID, subject, idTokenJTI string) fosite.Requester {
@@ -274,7 +293,7 @@ func newTestRequester(requestID, clientID, subject, idTokenJTI string) fosite.Re
 		ID:          requestID,
 		RequestedAt: time.Now().UTC(),
 		Client: Client{
-			OidcClient: model.OidcClient{
+			Client: model.Client{
 				Base: model.Base{ID: clientID},
 			},
 		},
@@ -304,7 +323,7 @@ func TestRevokeRefreshTokenCatchesConcurrentRefresh(t *testing.T) {
 	})
 
 	const clientID = "test-client"
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
 	grant := newBrowserSessionRequester("grant", clientID, "test-user", "")
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "rotated", "", grant))
 
@@ -356,7 +375,7 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 		sessionID = "ended-session"
 	)
 	for _, clientID := range []string{"client-a", "client-b", "client-c", "client-d"} {
-		require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
 	}
 
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-refresh", "a-access", newBrowserSessionRequester("a", "client-a", userID, sessionID)))
@@ -381,12 +400,12 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 		activeByKey[session.Key] = session.Active
 	}
 	assert.Equal(t, map[string]bool{
-		"a-refresh":             false,
-		"b-refresh":             true,
-		"c-code":                false,
-		"f-code":                true,
-		"other-session-refresh": true,
-		"other-user-refresh":    true,
+		sessionKey("a-refresh"):             false,
+		sessionKey("b-refresh"):             true,
+		sessionKey("c-code"):                false,
+		sessionKey("f-code"):                true,
+		sessionKey("other-session-refresh"): true,
+		sessionKey("other-user-refresh"):    true,
 	}, activeByKey, "the access token of the revoked grant is deleted and the offline_access grant is kept")
 
 	kept, err := store.GetRefreshTokenSession(t.Context(), "b-refresh", nil)
@@ -405,7 +424,7 @@ func TestGrantSessions(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		store := NewStore(db, nil)
 		for _, clientID := range []string{"client-a", "client-b"} {
-			require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
 		}
 
 		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-1", "", newBrowserSessionRequester("a-1", "client-a", "user-1", "session-1")))
@@ -427,7 +446,7 @@ func TestRevokeUserGrants(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
 	for _, clientID := range []string{"client-a", "client-b"} {
-		require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
 	}
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-refresh", "", newBrowserSessionRequester("a", "client-a", "user-1", "session-1")))
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "b-offline", "", newBrowserSessionRequester("b", "client-b", "user-1", "", "offline_access")))
@@ -442,5 +461,28 @@ func TestRevokeUserGrants(t *testing.T) {
 	for _, session := range sessions {
 		activeByKey[session.Key] = session.Active
 	}
-	assert.Equal(t, map[string]bool{"a-refresh": false, "b-offline": false, "other-user": true, "unexchanged-code": false}, activeByKey)
+	assert.Equal(t, map[string]bool{sessionKey("a-refresh"): false, sessionKey("b-offline"): false, sessionKey("other-user"): true, sessionKey("unexchanged-code"): false}, activeByKey)
+}
+
+// An ML-DSA signature is longer than a Postgres index entry may be, so the store must still keep and find its access token
+func TestStoreKeepsAccessTokensWithLongSignatures(t *testing.T) {
+	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
+		store := NewStore(db, nil)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client"}).Error)
+
+		// The signature is random like a real one, because Postgres compresses a repetitive value below the limit
+		raw := make([]byte, 4627)
+		_, err := rand.Read(raw)
+		require.NoError(t, err)
+		signature := base64.RawURLEncoding.EncodeToString(raw)
+		require.NoError(t, store.CreateAccessTokenSession(t.Context(), signature, newTestRequester("request-1", "client-1", "user-1", "")))
+		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "refresh-1", signature, newTestRequester("request-1", "client-1", "user-1", "")))
+		_, err = store.GetAccessTokenSession(t.Context(), signature, nil)
+		require.NoError(t, err)
+
+		// Rotating the refresh token revokes the access token issued with it
+		require.NoError(t, store.RotateRefreshToken(t.Context(), "request-1", "refresh-1"))
+		_, err = store.GetAccessTokenSession(t.Context(), signature, nil)
+		require.ErrorIs(t, err, fosite.ErrNotFound)
+	})
 }

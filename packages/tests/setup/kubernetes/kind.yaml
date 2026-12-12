@@ -3,7 +3,7 @@ kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 nodes:
   - role: control-plane
-    # The proxy and the SCIM test server of each stack listen on a port of the node, which these mappings publish on the host
+    # The proxy, the SCIM test server and the SIEM stand-in of each stack listen on a port of the node, which these mappings publish on the host
     extraPortMappings:
       - { containerPort: 1511, hostPort: 1511 }
       - { containerPort: 1512, hostPort: 1512 }
@@ -14,3 +14,8 @@ nodes:
       - { containerPort: 18202, hostPort: 18202 }
       - { containerPort: 18203, hostPort: 18203 }
       - { containerPort: 18204, hostPort: 18204 }
+      - { containerPort: 18125, hostPort: 18125 }
+      - { containerPort: 18301, hostPort: 18301 }
+      - { containerPort: 18302, hostPort: 18302 }
+      - { containerPort: 18303, hostPort: 18303 }
+      - { containerPort: 18304, hostPort: 18304 }

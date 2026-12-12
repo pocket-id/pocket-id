@@ -4,7 +4,7 @@
 	import PagedBanner, { type BannerItem } from '#lib/components/paged-banner.svelte';
 	import CommandPalette from '#lib/components/shell/command-palette.svelte';
 	import { navGroups } from '#lib/components/shell/nav-items.ts';
-	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
+	import { appearance, reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 	import { shells } from '#lib/components/shell/variants/registry.ts';
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
@@ -61,7 +61,7 @@
 		[
 			'/settings/admin/users',
 			'/settings/admin/user-groups',
-			'/settings/admin/oidc-clients',
+			'/settings/admin/clients',
 			'/settings/admin/claim-mappings',
 			'/settings/admin/apis',
 			'/settings/account/api-keys',
@@ -81,7 +81,7 @@
 		if (
 			navigation.shallow ||
 			!document.startViewTransition ||
-			window.matchMedia('(prefers-reduced-motion: reduce)').matches ||
+			reducedMotion.current ||
 			!navigation.to?.url.pathname.startsWith('/settings/') ||
 			navigation.from?.url.pathname === navigation.to.url.pathname ||
 			// Configuration tabs are routes, but switching them swaps only the tab content

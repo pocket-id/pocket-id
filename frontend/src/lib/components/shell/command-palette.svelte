@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import * as Avatar from '@pocket-id/ui/avatar';
 	import * as Command from '@pocket-id/ui/command';
 	import * as Dialog from '@pocket-id/ui/dialog';
@@ -162,7 +162,7 @@
 			? [
 					create(m.add_user(), 'users'),
 					create(m.add_group(), 'user-groups'),
-					create(m.add_oidc_client(), 'oidc-clients'),
+					create(m.add_client(), 'clients'),
 					...(features?.claimMappings.enabled ? [create(m.add_policy(), 'claim-mappings')] : []),
 					...(features?.apis.enabled ? [create(m.add_api(), 'apis')] : [])
 				]
@@ -262,12 +262,12 @@
 					)
 				},
 				{
-					label: m.oidc_clients(),
+					label: m.clients(),
 					items: (clients?.data ?? []).map((c) =>
 						link(
 							`client:${c.id}`,
 							c.name,
-							`/settings/admin/oidc-clients/${encodeClientIdParam(c.id)}`,
+							`/settings/admin/clients/${encodeClientIdParam(c.id)}`,
 							{ kind: 'client', id: c.id, name: c.name, hasLogo: c.hasLogo },
 							c.id,
 							true
@@ -400,7 +400,7 @@
 										<Avatar.Fallback class="text-[9px]">{item.lead.initials}</Avatar.Fallback>
 									</Avatar.Root>
 								{:else if item.lead.kind === 'client'}
-									<OidcClientAvatar
+									<ClientAvatar
 										id={item.lead.id}
 										name={item.lead.name}
 										hasLogo={item.lead.hasLogo}
@@ -418,7 +418,7 @@
 										]}>{item.context}</span
 									>
 								{/if}
-								{#if item.external}<ArrowUpRight class="ml-auto size-3" />{/if}
+								{#if item.external}<ArrowUpRight class="ms-auto size-3 rtl:-scale-x-100" />{/if}
 							</Command.Item>
 						{/each}
 					</Command.Group>

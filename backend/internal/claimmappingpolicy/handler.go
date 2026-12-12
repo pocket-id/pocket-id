@@ -1,6 +1,8 @@
 package claimmappingpolicy
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -14,23 +16,24 @@ func newHandler(service *Service) *handler {
 	return &handler{service: service}
 }
 
-func (h *handler) list(c *gin.Context) (dto.Paginated[OidcClaimMappingPolicyMetadataDto], error) {
-	searchTerm := c.Query("search")
-	listRequestOptions := utils.ParseListRequestOptions(c)
+func (h *handler) list(c *gin.Context) (dto.Paginated[ClaimMappingPolicyMetadataDto], error) {
+	return h.listPolicies(c.Request.Context(), c.Query("search"), utils.ParseListRequestOptions(c))
+}
 
-	claimMappingPolicies, pagination, err := h.service.ListClaimMappingPolicy(c.Request.Context(), searchTerm, listRequestOptions)
+func (h *handler) listPolicies(ctx context.Context, searchTerm string, listRequestOptions utils.ListRequestOptions) (dto.Paginated[ClaimMappingPolicyMetadataDto], error) {
+	claimMappingPolicies, pagination, err := h.service.ListClaimMappingPolicy(ctx, searchTerm, listRequestOptions)
 	if err != nil {
-		return dto.Paginated[OidcClaimMappingPolicyMetadataDto]{}, err
+		return dto.Paginated[ClaimMappingPolicyMetadataDto]{}, err
 	}
 
-	clientCounts, err := h.service.ClientCounts(c.Request.Context(), claimMappingPolicies)
+	clientCounts, err := h.service.ClientCounts(ctx, claimMappingPolicies)
 	if err != nil {
-		return dto.Paginated[OidcClaimMappingPolicyMetadataDto]{}, err
+		return dto.Paginated[ClaimMappingPolicyMetadataDto]{}, err
 	}
 
-	dtos := make([]OidcClaimMappingPolicyMetadataDto, len(claimMappingPolicies))
+	dtos := make([]ClaimMappingPolicyMetadataDto, len(claimMappingPolicies))
 	for i, claimMappingPolicy := range claimMappingPolicies {
-		dtos[i] = OidcClaimMappingPolicyMetadataDto{
+		dtos[i] = ClaimMappingPolicyMetadataDto{
 			ID:          claimMappingPolicy.ID,
 			Name:        claimMappingPolicy.Name,
 			IsDefault:   claimMappingPolicy.IsDefault,
@@ -39,40 +42,40 @@ func (h *handler) list(c *gin.Context) (dto.Paginated[OidcClaimMappingPolicyMeta
 			ClientCount: clientCounts[claimMappingPolicy.ID],
 		}
 	}
-	return dto.Paginated[OidcClaimMappingPolicyMetadataDto]{
+	return dto.Paginated[ClaimMappingPolicyMetadataDto]{
 		Data:       dtos,
 		Pagination: pagination,
 	}, nil
 }
 
-func (h *handler) create(c *gin.Context, input OidcClaimMappingPolicyDto) (OidcClaimMappingPolicyDto, error) {
+func (h *handler) create(c *gin.Context, input ClaimMappingPolicyDto) (ClaimMappingPolicyDto, error) {
 	claimMappingPolicy, err := h.service.CreateClaimMappingPolicy(c.Request.Context(), input)
 	if err != nil {
-		return OidcClaimMappingPolicyDto{}, err
+		return ClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
-func (h *handler) get(c *gin.Context) (OidcClaimMappingPolicyDto, error) {
+func (h *handler) get(c *gin.Context) (ClaimMappingPolicyDto, error) {
 	claimMappingPolicy, err := h.service.GetClaimMappingPolicy(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		return OidcClaimMappingPolicyDto{}, err
+		return ClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
-func (h *handler) toDto(c *gin.Context, claimMappingPolicy OidcClaimMappingPolicy) (OidcClaimMappingPolicyDto, error) {
-	clientCounts, err := h.service.ClientCounts(c.Request.Context(), []OidcClaimMappingPolicy{claimMappingPolicy})
+func (h *handler) toDto(ctx context.Context, claimMappingPolicy ClaimMappingPolicy) (ClaimMappingPolicyDto, error) {
+	clientCounts, err := h.service.ClientCounts(ctx, []ClaimMappingPolicy{claimMappingPolicy})
 	if err != nil {
-		return OidcClaimMappingPolicyDto{}, err
+		return ClaimMappingPolicyDto{}, err
 	}
 
-	var claimMappingPolicyDto OidcClaimMappingPolicyDto
+	var claimMappingPolicyDto ClaimMappingPolicyDto
 	err = dto.MapStruct(claimMappingPolicy, &claimMappingPolicyDto)
 	if err != nil {
-		return OidcClaimMappingPolicyDto{}, err
+		return ClaimMappingPolicyDto{}, err
 	}
 	claimMappingPolicyDto.ClaimCount = len(claimMappingPolicy.ClaimMappings)
 	claimMappingPolicyDto.ClientCount = clientCounts[claimMappingPolicy.ID]
@@ -83,16 +86,16 @@ func (h *handler) delete(c *gin.Context) error {
 	return h.service.DeleteClaimMappingPolicy(c.Request.Context(), c.Param("id"))
 }
 
-func (h *handler) update(c *gin.Context, update dto.Update[OidcClaimMappingPolicyDto]) (OidcClaimMappingPolicyDto, error) {
+func (h *handler) update(c *gin.Context, update dto.Update[ClaimMappingPolicyDto]) (ClaimMappingPolicyDto, error) {
 	claimMappingPolicy, err := h.service.UpdateClaimMappingPolicy(c.Request.Context(), c.Param("id"), update)
 	if err != nil {
-		return OidcClaimMappingPolicyDto{}, err
+		return ClaimMappingPolicyDto{}, err
 	}
 
-	return h.toDto(c, claimMappingPolicy)
+	return h.toDto(c.Request.Context(), claimMappingPolicy)
 }
 
-func (h *handler) listClients(c *gin.Context) (dto.Paginated[dto.OidcClientMetaDataDto], error) {
+func (h *handler) listClients(c *gin.Context) (dto.Paginated[dto.ClientMetaDataDto], error) {
 	searchTerm := c.Query("search")
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
@@ -100,22 +103,22 @@ func (h *handler) listClients(c *gin.Context) (dto.Paginated[dto.OidcClientMetaD
 		c.Request.Context(), c.Param("id"), searchTerm, listRequestOptions,
 	)
 	if err != nil {
-		return dto.Paginated[dto.OidcClientMetaDataDto]{}, err
+		return dto.Paginated[dto.ClientMetaDataDto]{}, err
 	}
 
-	var dtos []dto.OidcClientMetaDataDto
+	var dtos []dto.ClientMetaDataDto
 	err = dto.MapStructList(clients, &dtos)
 	if err != nil {
-		return dto.Paginated[dto.OidcClientMetaDataDto]{}, err
+		return dto.Paginated[dto.ClientMetaDataDto]{}, err
 	}
 
-	return dto.Paginated[dto.OidcClientMetaDataDto]{
+	return dto.Paginated[dto.ClientMetaDataDto]{
 		Data:       dtos,
 		Pagination: pagination,
 	}, nil
 }
 
-func (h *handler) listAssignableClients(c *gin.Context) (dto.Paginated[dto.OidcClientMetaDataDto], error) {
+func (h *handler) listAssignableClients(c *gin.Context) (dto.Paginated[dto.ClientMetaDataDto], error) {
 	searchTerm := c.Query("search")
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
@@ -123,16 +126,16 @@ func (h *handler) listAssignableClients(c *gin.Context) (dto.Paginated[dto.OidcC
 		c.Request.Context(), c.Param("id"), searchTerm, listRequestOptions,
 	)
 	if err != nil {
-		return dto.Paginated[dto.OidcClientMetaDataDto]{}, err
+		return dto.Paginated[dto.ClientMetaDataDto]{}, err
 	}
 
-	var dtos []dto.OidcClientMetaDataDto
+	var dtos []dto.ClientMetaDataDto
 	err = dto.MapStructList(clients, &dtos)
 	if err != nil {
-		return dto.Paginated[dto.OidcClientMetaDataDto]{}, err
+		return dto.Paginated[dto.ClientMetaDataDto]{}, err
 	}
 
-	return dto.Paginated[dto.OidcClientMetaDataDto]{
+	return dto.Paginated[dto.ClientMetaDataDto]{
 		Data:       dtos,
 		Pagination: pagination,
 	}, nil

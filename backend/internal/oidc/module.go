@@ -13,6 +13,7 @@ import (
 	"github.com/go-fuego/fuego/param"
 	francishost "github.com/italypaleale/francis/host"
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 	"gorm.io/gorm"
@@ -22,6 +23,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
@@ -32,12 +34,13 @@ type Config struct {
 	TokenBaseURL              string
 	Secret                    []byte
 	AllowInsecureCallbackURLs bool
+	InternalTokenKeys         *internaltoken.Keys
 }
 
 type TokenSigner interface {
-	GetPrivateKey() any
 	GetKeyAlg() (jwa.KeyAlgorithm, error)
-	GetKeyID() (string, bool)
+	SigningKeys() jwk.Set
+	VerificationKeys() jwk.Set
 }
 
 // Signer is the instance key, which signs tokens and is published for the discovery endpoints
@@ -70,6 +73,11 @@ type ScimSyncScheduler interface {
 	ScheduleSync(ctx context.Context)
 }
 
+// GroupMemberCounter is implemented by the user groups module
+type GroupMemberCounter interface {
+	FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error
+}
+
 // BackchannelLogout tells clients to end the sessions of users who lost access to them
 type BackchannelLogout interface {
 	PrepareAuthorizationNotification(ctx context.Context, tx *gorm.DB, userID string, clientID string) (func(), error)
@@ -99,6 +107,7 @@ type Dependencies struct {
 	AppConfig         appconfig.AppConfigResolver
 	ScimSync          ScimSyncScheduler
 	BackchannelLogout BackchannelLogout
+	GroupMembers      GroupMemberCounter
 
 	// CleanupDisabled skips registering the cron jobs that delete expired rows from the database, for example in tests
 	CleanupDisabled bool
@@ -188,9 +197,10 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		claimMappingsPreviewHandler: &claimMappingsPreviewHandler{claimsService: claimsService},
 		discoveryHandler:            &discoveryHandler{db: deps.DB, keys: deps.Signer, getCIMDURLAllowlist: deps.GetCIMDURLAllowlist},
 		clientHandler: &clientHandler{
-			service:   newClientService(deps.DB, previewBuilder, cimdResolver, deps.ScimSync, deps.BackchannelLogout, deps.AuditLog, deps.LogoHTTPClient, deps.FileStorage),
-			appConfig: deps.AppConfig,
-			apiAccess: deps.APIAccess,
+			service:      newClientService(deps.DB, previewBuilder, cimdResolver, deps.ScimSync, deps.BackchannelLogout, deps.AuditLog, deps.LogoHTTPClient, deps.FileStorage),
+			appConfig:    deps.AppConfig,
+			apiAccess:    deps.APIAccess,
+			groupMembers: deps.GroupMembers,
 		},
 	}, nil
 }
@@ -281,145 +291,145 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 	protected := admin.With(protectPocketIDClients)
 
 	// The preview renders a user's claims, so it is guarded by the user scope like the client preview
-	admin.POST("/oidc/claim-mapping-policies/preview", authz.UsersRead, httpserver.BodyJSON(http.StatusOK, m.claimMappingsPreviewHandler.previewClaimMappings),
+	admin.POST("/claim-mapping-policies/preview", authz.UsersRead, httpserver.BodyJSON(http.StatusOK, m.claimMappingsPreviewHandler.previewClaimMappings),
 		option.Summary("Preview claim mappings"),
 		option.Description("Get the claims that claim mappings, saved or not, release for a user and set of scopes"),
-		option.Tags("OIDC Claim Mapping Policies"),
+		option.Tags("Claim Mapping Policies"),
 	)
 
-	admin.GET("/oidc/clients", authz.OidcClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.listClientsHandler),
-		option.Summary("List OIDC clients"),
-		option.Description("Get a paginated list of OIDC clients with optional search and sorting"),
-		option.Tags("OIDC"),
+	admin.GET("/clients", authz.ClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.listClientsHandler),
+		option.Summary("List clients"),
+		option.Description("Get a paginated list of clients with optional search and sorting"),
+		option.Tags("Clients"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.OidcClient]("allowedUserGroups"),
+		openapi.List[model.Client]("allowedUserGroups"),
 	)
-	admin.POST("/oidc/clients", authz.OidcClientsWrite, httpserver.BodyJSON(http.StatusCreated, m.clientHandler.createClientHandler),
-		option.Summary("Create OIDC client"),
-		option.Description("Create a new OIDC client"),
-		option.Tags("OIDC"),
+	admin.POST("/clients", authz.ClientsWrite, httpserver.BodyJSON(http.StatusCreated, m.clientHandler.createClientHandler),
+		option.Summary("Create client"),
+		option.Description("Create a new client"),
+		option.Tags("Clients"),
 	)
-	admin.GET("/oidc/clients/:id", authz.OidcClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.getClientHandler),
-		option.Summary("Get OIDC client"),
-		option.Description("Get detailed information about an OIDC client"),
-		option.Tags("OIDC"),
+	admin.GET("/clients/:id", authz.ClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.getClientHandler),
+		option.Summary("Get client"),
+		option.Description("Get detailed information about a client"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
 	updateClientDocs := option.Group(
-		option.Summary("Update OIDC client"),
-		option.Description("Update an existing OIDC client, where PATCH changes only the fields in the body"),
-		option.Tags("OIDC"),
+		option.Summary("Update client"),
+		option.Description("Update an existing client, where PATCH changes only the fields in the body"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.PUT("/oidc/clients/:id", authz.OidcClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
-	protected.PATCH("/oidc/clients/:id", authz.OidcClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
-	protected.POST("/oidc/clients/:id/refresh", authz.OidcClientsWrite, httpserver.JSON(http.StatusOK, m.clientHandler.refreshClientMetadataHandler),
+	protected.PUT("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
+	protected.PATCH("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
+	protected.POST("/clients/:id/refresh", authz.ClientsWrite, httpserver.JSON(http.StatusOK, m.clientHandler.refreshClientMetadataHandler),
 		option.Summary("Refresh client metadata document"),
 		option.Description("Force a re-fetch of the OAuth Client ID Metadata Document for a CIMD client"),
-		option.Tags("OIDC"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.DELETE("/oidc/clients/:id", authz.OidcClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientHandler),
-		option.Summary("Delete OIDC client"),
-		option.Description("Delete an OIDC client by ID"),
-		option.Tags("OIDC"),
+	protected.DELETE("/clients/:id", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientHandler),
+		option.Summary("Delete client"),
+		option.Description("Delete a client by ID"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
 
-	protected.PUT("/oidc/clients/:id/allowed-user-groups", authz.OidcClientsWrite, httpserver.BodyJSON(http.StatusOK, m.clientHandler.updateAllowedUserGroupsHandler),
+	protected.PUT("/clients/:id/allowed-user-groups", authz.ClientsWrite, httpserver.BodyJSON(http.StatusOK, m.clientHandler.updateAllowedUserGroupsHandler),
 		option.Summary("Update allowed user groups"),
-		option.Description("Update the user groups allowed to access an OIDC client"),
-		option.Tags("OIDC"),
+		option.Description("Update the user groups allowed to access a client"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	admin.GET("/oidc/clients/:id/secrets", authz.OidcClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.listClientSecretsHandler),
+	admin.GET("/clients/:id/secrets", authz.ClientsRead, httpserver.JSON(http.StatusOK, m.clientHandler.listClientSecretsHandler),
 		option.Summary("List client secrets"),
-		option.Description("List the secrets of an OIDC client, without disclosing their values"),
-		option.Tags("OIDC"),
+		option.Description("List the secrets of a client, without disclosing their values"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.POST("/oidc/clients/:id/secrets", authz.OidcClientsWrite, httpserver.JSON(http.StatusCreated, m.clientHandler.createClientSecretHandler),
+	protected.POST("/clients/:id/secrets", authz.ClientsWrite, httpserver.JSON(http.StatusCreated, m.clientHandler.createClientSecretHandler),
 		option.Summary("Create client secret"),
-		option.Description("Add a new secret to an OIDC client, leaving the existing ones usable. The value is only returned by this endpoint and cannot be retrieved later."),
-		option.Tags("OIDC"),
+		option.Description("Add a new secret to a client, leaving the existing ones usable. The value is only returned by this endpoint and cannot be retrieved later."),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
-		openapi.Body[dto.OidcClientSecretCreateDto](),
+		openapi.Body[dto.ClientSecretCreateDto](),
 		// Without a body the secret gets the default expiration
 		func(r *fuego.BaseRoute) { r.Operation.RequestBody.Value.Required = false },
 	)
-	protected.DELETE("/oidc/clients/:id/secrets/:secretId", authz.OidcClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientSecretHandler),
+	protected.DELETE("/clients/:id/secrets/:secretId", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientSecretHandler),
 		option.Summary("Delete client secret"),
-		option.Description("Delete a single secret of an OIDC client, making it immediately unusable"),
-		option.Tags("OIDC"),
+		option.Description("Delete a single secret of a client, making it immediately unusable"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 		option.Path("secretId", "Client secret ID"),
 	)
 
-	api.GET("/oidc/clients/:id/logo", authz.Public, httpserver.Handle(m.clientHandler.getClientLogoHandler),
+	api.GET("/clients/:id/logo", authz.Public, httpserver.Handle(m.clientHandler.getClientLogoHandler),
 		option.Summary("Get client logo"),
-		option.Description("Get the logo image for an OIDC client"),
-		option.Tags("OIDC"),
+		option.Description("Get the logo image for a client"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
 		openapi.File("Logo image", "image/png", "image/jpeg", "image/svg+xml"),
 	)
-	admin.DELETE("/oidc/clients/:id/logo", authz.OidcClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientLogoHandler),
+	admin.DELETE("/clients/:id/logo", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientLogoHandler),
 		option.Summary("Delete client logo"),
-		option.Description("Delete the logo for an OIDC client"),
-		option.Tags("OIDC"),
+		option.Description("Delete the logo for a client"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
 	)
-	admin.With(logoSizeLimit).POST("/oidc/clients/:id/logo", authz.OidcClientsWrite, httpserver.NoContent(m.clientHandler.updateClientLogoHandler),
+	admin.With(logoSizeLimit).POST("/clients/:id/logo", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.updateClientLogoHandler),
 		option.Summary("Update client logo"),
-		option.Description("Upload or update the logo for an OIDC client"),
-		option.Tags("OIDC"),
+		option.Description("Upload or update the logo for a client"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 		openapi.Upload("Logo image file (PNG, JPG, or SVG)"),
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
 	)
 
 	// The preview renders a user's claims, so it is guarded by the user scope rather than the client scope
-	admin.GET("/oidc/clients/:id/preview/:userId", authz.UsersRead, httpserver.JSON(http.StatusOK, m.clientHandler.getClientPreviewHandler),
-		option.Summary("Preview OIDC client data for user"),
+	admin.GET("/clients/:id/preview/:userId", authz.UsersRead, httpserver.JSON(http.StatusOK, m.clientHandler.getClientPreviewHandler),
+		option.Summary("Preview client data for user"),
 		option.Description("Get a preview of the OIDC data (ID token, access token, userinfo) that would be sent to the client for a specific user"),
-		option.Tags("OIDC"),
+		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 		option.Path("userId", "User ID to preview data for"),
 		option.Query("scopes", "Scopes to include in the preview (space-separated)"),
 	)
 
-	api.GET("/oidc/users/me/authorized-clients", authz.AccountApps, httpserver.JSON(http.StatusOK, m.clientHandler.listOwnAuthorizedClientsHandler),
+	api.GET("/users/me/authorized-clients", authz.AccountApps, httpserver.JSON(http.StatusOK, m.clientHandler.listOwnAuthorizedClientsHandler),
 		option.Summary("List authorized clients for current user"),
-		option.Description("Get a paginated list of OIDC clients that the current user has authorized"),
-		option.Tags("OIDC"),
+		option.Description("Get a paginated list of clients that the current user has authorized"),
+		option.Tags("Clients"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.UserAuthorizedOidcClient]("name"),
+		openapi.List[model.UserAuthorizedClient]("name"),
 		option.QueryBool("filters[hasLaunchURL]", "Filter clients by whether a launch URL is configured"),
 	)
-	admin.GET("/oidc/users/:id/authorized-clients", authz.UsersRead, httpserver.JSON(http.StatusOK, m.clientHandler.listAuthorizedClientsHandler),
+	admin.GET("/users/:id/authorized-clients", authz.UsersRead, httpserver.JSON(http.StatusOK, m.clientHandler.listAuthorizedClientsHandler),
 		option.Summary("List authorized clients for a user"),
-		option.Description("Get a paginated list of OIDC clients that a specific user has authorized"),
-		option.Tags("OIDC"),
+		option.Description("Get a paginated list of clients that a specific user has authorized"),
+		option.Tags("Clients"),
 		option.Path("id", "User ID"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.UserAuthorizedOidcClient]("name"),
+		openapi.List[model.UserAuthorizedClient]("name"),
 		option.QueryBool("filters[hasLaunchURL]", "Filter clients by whether a launch URL is configured"),
 	)
 
-	api.DELETE("/oidc/users/me/authorized-clients/:clientId", authz.AccountApps, httpserver.NoContent(m.clientHandler.revokeOwnClientAuthorizationHandler),
-		option.Summary("Revoke authorization for an OIDC client"),
-		option.Description("Revoke the authorization for a specific OIDC client for the current user"),
-		option.Tags("OIDC"),
+	api.DELETE("/users/me/authorized-clients/:clientId", authz.AccountApps, httpserver.NoContent(m.clientHandler.revokeOwnClientAuthorizationHandler),
+		option.Summary("Revoke authorization for a client"),
+		option.Description("Revoke the authorization for a specific client for the current user"),
+		option.Tags("Clients"),
 		option.Path("clientId", "Client ID to revoke authorization for"),
 	)
 
-	api.GET("/oidc/users/me/clients", authz.AccountApps, httpserver.JSON(http.StatusOK, m.clientHandler.listOwnAccessibleClientsHandler),
-		option.Summary("List accessible OIDC clients for current user"),
-		option.Description("Get a list of OIDC clients that the current user can access"),
-		option.Tags("OIDC"),
+	api.GET("/users/me/clients", authz.AccountApps, httpserver.JSON(http.StatusOK, m.clientHandler.listOwnAccessibleClientsHandler),
+		option.Summary("List accessible clients for current user"),
+		option.Description("Get a list of clients that the current user can access"),
+		option.Tags("Clients"),
 		option.Query("search", "Search term to filter clients by name"),
-		openapi.List[model.OidcClient]("lastUsedAt"),
+		openapi.List[model.Client]("lastUsedAt"),
 		option.QueryBool("filters[hasLaunchURL]", "Filter clients by whether a launch URL is configured"),
 	)
 }

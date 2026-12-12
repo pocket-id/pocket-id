@@ -1,7 +1,7 @@
 <script lang="ts" module>
 	import { cn, type WithElementRef } from '#lib/utils/style.js';
 	import type { HTMLAnchorAttributes, HTMLButtonAttributes } from 'svelte/elements';
-	import { type VariantProps, tv } from 'tailwind-variants';
+	import { type VariantProps, tv } from 'tailwind-variants/lite';
 
 	const accentWash = 'bg-primary/12 text-fg before:bg-primary/6';
 

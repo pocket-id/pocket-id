@@ -4,12 +4,12 @@ import (
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
-	"crypto/rsa"
 	"net/url"
 	"testing"
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/lestrrat-go/jwx/v4/jwt"
 	"github.com/pocket-id/fosite"
 	"github.com/stretchr/testify/require"
@@ -27,8 +27,8 @@ import (
 // only be honored when it exactly matches one the client registered, otherwise logout
 // would be an open redirect.
 func TestLogoutCallbackURL(t *testing.T) {
-	noURLs := &model.OidcClient{Base: model.Base{ID: "c"}}
-	withURLs := &model.OidcClient{Base: model.Base{ID: "c"}, LogoutCallbackURLs: datatype.StringList{
+	noURLs := &model.Client{Base: model.Base{ID: "c"}}
+	withURLs := &model.Client{Base: model.Base{ID: "c"}, LogoutCallbackURLs: datatype.StringList{
 		"https://app.example/logout",
 		"https://app.example/logout2",
 		"https://*.example/logout",
@@ -121,7 +121,10 @@ func TestEndSessionService(t *testing.T) {
 		}
 		token, err := builder.Build()
 		require.NoError(t, err)
-		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), key))
+		// ID tokens carry the key ID, which selects the verification key
+		headers := jws.NewHeaders()
+		require.NoError(t, headers.Set(jws.KeyIDKey, "test-key-id"))
+		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), key, jws.WithProtectedHeaders(headers)))
 		require.NoError(t, err)
 		return string(signed)
 	}
@@ -129,13 +132,13 @@ func TestEndSessionService(t *testing.T) {
 	newService := func(t *testing.T) (*endSessionService, *Store) {
 		t.Helper()
 		db := testutils.NewDatabaseForTest(t)
-		require.NoError(t, db.Create(&model.OidcClient{
+		require.NoError(t, db.Create(&model.Client{
 			Base:               model.Base{ID: clientID},
 			Name:               "Test Client",
 			LogoutCallbackURLs: datatype.StringList{"https://app.example/logout"},
 		}).Error)
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: userID, ClientID: clientID}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		store := NewStore(db, nil)
 		return newEndSessionService(db, store, signer, baseURL), store
 	}
@@ -156,12 +159,15 @@ func TestEndSessionService(t *testing.T) {
 
 	t.Run("token signed by a foreign key is rejected", func(t *testing.T) {
 		service, _ := newService(t)
-		otherKey, err := rsa.GenerateKey(rand.Reader, 2048)
+		otherKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		require.NoError(t, err)
 		token, err := jwt.NewBuilder().
 			Issuer(baseURL).Subject(userID).Audience([]string{clientID}).JwtID(jti).IssuedAt(time.Now()).Build()
 		require.NoError(t, err)
-		signed, err := jwt.Sign(token, jwt.WithKey(jwa.RS256(), otherKey))
+		// The token names the instance's key ID, so only the signature tells it apart
+		headers := jws.NewHeaders()
+		require.NoError(t, headers.Set(jws.KeyIDKey, "test-key-id"))
+		signed, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), otherKey, jws.WithProtectedHeaders(headers)))
 		require.NoError(t, err)
 
 		_, err = service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: string(signed)}, userID)
@@ -188,7 +194,7 @@ func TestEndSessionService(t *testing.T) {
 		service, _ := newService(t)
 		token := signToken(t, validToken)
 		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token, ClientId: "different-client"}, userID)
-		require.True(t, apperror.IsCode(err, apperror.CodeOidcClientIDNotMatching))
+		require.True(t, apperror.IsCode(err, apperror.CodeClientIDNotMatching))
 	})
 
 	t.Run("user that never authorized the client is rejected", func(t *testing.T) {
@@ -201,10 +207,10 @@ func TestEndSessionService(t *testing.T) {
 
 	t.Run("a disabled client is rejected", func(t *testing.T) {
 		service, _ := newService(t)
-		require.NoError(t, service.db.Model(&model.OidcClient{}).Where("id = ?", clientID).Update("disabled", true).Error)
+		require.NoError(t, service.db.Model(&model.Client{}).Where("id = ?", clientID).Update("disabled", true).Error)
 		token := signToken(t, validToken)
 		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
-		require.True(t, apperror.IsCode(err, apperror.CodeOidcClientDisabled))
+		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled))
 	})
 
 	t.Run("unregistered post_logout_redirect_uri is rejected", func(t *testing.T) {
@@ -232,12 +238,12 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-sig").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-sig")).Error)
 		require.False(t, refresh.Active, "refresh token must be revoked on logout")
 
 		var accessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-sig").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-sig")).
 			Count(&accessCount).Error)
 		require.Zero(t, accessCount, "access token must be deleted on logout")
 	})
@@ -258,22 +264,22 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var matchingRefresh OAuth2Session
-		require.NoError(t, service.db.First(&matchingRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-matching").Error)
+		require.NoError(t, service.db.First(&matchingRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-matching")).Error)
 		require.False(t, matchingRefresh.Active, "refresh token matching id_token_hint must be revoked on logout")
 
 		var otherRefresh OAuth2Session
-		require.NoError(t, service.db.First(&otherRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-other").Error)
+		require.NoError(t, service.db.First(&otherRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-other")).Error)
 		require.True(t, otherRefresh.Active, "unrelated refresh token for the same user/client must remain active")
 
 		var matchingAccessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-matching").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-matching")).
 			Count(&matchingAccessCount).Error)
 		require.Zero(t, matchingAccessCount, "access token matching id_token_hint must be deleted on logout")
 
 		var otherAccessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-other").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-other")).
 			Count(&otherAccessCount).Error)
 		require.Equal(t, int64(1), otherAccessCount, "unrelated access token for the same user/client must remain active")
 	})
@@ -294,12 +300,12 @@ func TestEndSessionService(t *testing.T) {
 		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-no-session").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-no-session")).Error)
 		require.False(t, refresh.Active, "refresh token must be revoked on logout")
 
 		var accessCount int64
 		require.NoError(t, service.db.Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ?", sessionKindAccessToken, "at-no-session").
+			Where("kind = ? AND key = ?", sessionKindAccessToken, sessionKey("at-no-session")).
 			Count(&accessCount).Error)
 		require.Zero(t, accessCount, "access token must be deleted on logout")
 	})
@@ -326,7 +332,7 @@ func TestEndSessionService(t *testing.T) {
 		require.NoError(t, service.revokeClientGrant(t.Context(), req))
 
 		var refresh OAuth2Session
-		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, "rt-offline").Error)
+		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-offline")).Error)
 		require.True(t, refresh.Active)
 	})
 }

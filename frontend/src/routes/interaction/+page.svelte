@@ -25,7 +25,7 @@
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { startAuthentication } from '@simplewebauthn/browser';
+	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 	import { onMount } from 'svelte';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 	import type { PageProps } from './$types';
@@ -64,6 +64,8 @@
 					? 'verify'
 					: (currentStep ?? 'authenticate')
 	);
+	// A browser without WebAuthn can never finish a passkey sign-in, so the sign-in step points to the other ways right away
+	const passkeysUnsupported = $derived(view === 'sign-in' && !browserSupportsWebAuthn());
 	const showScopes = $derived(hasScopes && (view === 'consent' || (view === 'success' && granted)));
 
 	// Someone who signed in another way, like with a login code, comes back here already signed in, so the sign-in step continues without a second click
@@ -166,8 +168,13 @@
 	<title>{m.sign_in_to({ name: client.name })}</title>
 </svelte:head>
 
-<SignInWrapper wide={showScopes}>
-	<AuthorizeTiles {client} success={!!redirectUrl} error={!!failure} onsuccessshown={redirect} />
+<SignInWrapper wide={showScopes} done={view === 'success'}>
+	<AuthorizeTiles
+		{client}
+		success={!!redirectUrl}
+		error={!!failure || passkeysUnsupported}
+		onsuccessshown={redirect}
+	/>
 
 	{#if view === 'success'}
 		<AuthHeading title={m.auth_signed_in()}>
@@ -180,7 +187,7 @@
 		>
 			<Button variant="link" class="text-body h-(--h-xl) max-w-full gap-1" href={redirectUrl}>
 				<span class="truncate">{m.auth_continue_to({ name: clientName })}</span>
-				<ChevronRightIcon />
+				<ChevronRightIcon class="rtl:-scale-x-100" />
 			</Button>
 		</div>
 	{:else}
@@ -189,16 +196,25 @@
 				? m.auth_choose_an_account()
 				: view === 'reauthenticate'
 					? m.auth_confirm_its_you()
-					: client.name}
+					: view === 'consent'
+						? m.auth_allow_access()
+						: m.auth_sign_in_to_client({ name: clientName })}
 		>
-			{#if failure}
+			{#if passkeysUnsupported}
+				{m.auth_passkeys_not_supported()}
+			{:else if failure}
 				{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
 			{:else if view === 'select_account'}
 				{m.auth_continue_with_chosen_account({ name: clientName })}
 			{:else if view === 'reauthenticate'}
 				{m.auth_confirm_with_passkey({ name: clientName })}
+			{:else if view === 'consent'}
+				{m.auth_client_wants_your_account({ name: clientName })}
 			{:else}
-				{m.auth_sign_in_with_your_account({ appName: $appConfigStore.appName })}
+				{m.auth_sign_in_to_client_question({
+					name: clientName,
+					appName: $appConfigStore.appName
+				})}
 			{/if}
 		</AuthHeading>
 
@@ -221,7 +237,7 @@
 								<Spinner class="size-4" />
 							{:else}
 								<ChevronRightIcon
-									class="size-4 transition-transform duration-(--dur-fast) group-hover/account:translate-x-(--nudge)"
+									class="size-4 transition-transform duration-(--dur-fast) group-hover/account:translate-x-(--nudge) rtl:-scale-x-100 rtl:group-hover/account:-translate-x-(--nudge)"
 								/>
 							{/if}
 						</span>
@@ -245,23 +261,29 @@
 					api={interactionSession.api}
 				/>
 			</div>
-		{:else if view !== 'success'}
-			{#if showScopes}
-				<div class="mb-6">
-					<ScopeList
-						scopes={interactionSession.scopes || []}
-						scopeInfo={interactionSession.scopeInfo ?? []}
-						api={interactionSession.api}
-						bind:selectedScopes
-					/>
-				</div>
-			{/if}
+		{:else if showScopes}
+			<div class="mb-6">
+				<ScopeList
+					scopes={interactionSession.scopes || []}
+					scopeInfo={interactionSession.scopeInfo ?? []}
+					api={interactionSession.api}
+					bind:selectedScopes
+				/>
+			</div>
+		{/if}
+	{/snippet}
 
+	{#snippet actions()}
+		{#if view !== 'success'}
 			<ActionPanel>
 				<div class="flex flex-col items-center gap-3">
 					{#if view === 'verify'}
 						<Button class={authPrimaryClass} href="/settings/account">
 							{m.verify_email_address()}
+						</Button>
+					{:else if passkeysUnsupported}
+						<Button class={authPrimaryClass} href={alternativeSignInHref()}>
+							{m.auth_other_ways_to_sign_in()}
 						</Button>
 					{:else if view === 'sign-in'}
 						<Button class={authPrimaryClass} {isLoading} onclick={handlePipeline}>

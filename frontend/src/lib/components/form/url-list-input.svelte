@@ -67,13 +67,13 @@
 		{/each}
 	</div>
 	<Button
-		class="text-fg-muted mt-1 -ml-2.5"
+		class="text-fg-muted -ms-2.5 mt-1"
 		variant="ghost"
 		size="sm"
 		onclick={() => (urls = [...urls, ''])}
 		{disabled}
 	>
-		<PlusIcon class="mr-1 size-4" />
+		<PlusIcon class="me-1 size-4" />
 		{addLabel ?? (urls.length === 0 ? m.add() : m.add_another())}
 	</Button>
 </div>

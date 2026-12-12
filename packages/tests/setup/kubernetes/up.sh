@@ -17,12 +17,13 @@ install_stack() {
   namespace=$1
   app_port=$2
   scim_port=$3
+  siem_port=$4
 
-  # Start the services Pocket ID depends on and wait for the database, since Pocket ID exits without it
+  # Start the services Pocket ID depends on and wait for the database, since Pocket ID exits without it, and for the SIEM stand-in, since the audit log stream backs off while it is down
   kubectl create namespace "$namespace" --dry-run=client -o yaml | kubectl apply -f -
   kubectl -n "$namespace" create secret tls test-tls --cert=../tls/cert.pem --key=../tls/key.pem --dry-run=client -o yaml | kubectl apply -f -
-  sed -e "s/\${APP_PORT}/$app_port/" -e "s/\${SCIM_PORT}/$scim_port/" services.yaml | kubectl -n "$namespace" apply -f -
-  kubectl -n "$namespace" wait --for=condition=Ready pod/postgres --timeout=180s
+  sed -e "s/\${APP_PORT}/$app_port/" -e "s/\${SCIM_PORT}/$scim_port/" -e "s/\${SIEM_PORT}/$siem_port/" services.yaml | kubectl -n "$namespace" apply -f -
+  kubectl -n "$namespace" wait --for=condition=Ready pod/postgres pod/siem --timeout=180s
 
   helm upgrade --install pocket-id ../../../../charts/pocket-id --namespace "$namespace" --values values.yaml \
     --set "appUrl=https://localhost:$app_port" --set-string "podAnnotations.image=$image_id" \
@@ -31,7 +32,7 @@ install_stack() {
 }
 
 if [ $# -eq 0 ]; then
-  install_stack e2e 1511 18123
+  install_stack e2e 1511 18123 18125
   exit
 fi
 
@@ -39,7 +40,7 @@ fi
 logs=$(mktemp -d)
 pids=""
 for shard in $(seq "$1"); do
-  install_stack "e2e-$shard" $((1510 + shard)) $((18200 + shard)) > "$logs/$shard.log" 2>&1 &
+  install_stack "e2e-$shard" $((1510 + shard)) $((18200 + shard)) $((18300 + shard)) > "$logs/$shard.log" 2>&1 &
   pids="$pids $!"
 done
 status=0

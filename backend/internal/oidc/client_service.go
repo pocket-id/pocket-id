@@ -36,7 +36,7 @@ import (
 	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 )
 
-// clientService manages the OIDC clients admins set up and the clients users have authorized
+// clientService manages the clients admins set up and the clients users have authorized
 type clientService struct {
 	db                *gorm.DB
 	previewBuilder    *ClientPreviewBuilder
@@ -62,25 +62,25 @@ func newClientService(db *gorm.DB, previewBuilder *ClientPreviewBuilder, cimdRes
 	}
 }
 
-func (s *clientService) GetClient(ctx context.Context, clientID string) (model.OidcClient, error) {
+func (s *clientService) GetClient(ctx context.Context, clientID string) (model.Client, error) {
 	return s.getClientInternal(ctx, clientID, s.db, false)
 }
 
 // RefreshClientMetadata forces a re-fetch of the OAuth Client ID Metadata Document
 // for a CIMD client, bypassing the cache TTL, and returns the refreshed client.
-func (s *clientService) RefreshClientMetadata(ctx context.Context, clientID string) (model.OidcClient, error) {
+func (s *clientService) RefreshClientMetadata(ctx context.Context, clientID string) (model.Client, error) {
 	client, err := s.cimdResolver.RefreshMetadataClient(ctx, clientID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return model.OidcClient{}, apperror.NotFound("OIDC client")
+			return model.Client{}, apperror.NotFound("Client")
 		}
-		return model.OidcClient{}, apperror.ValidationMessage(err.Error())
+		return model.Client{}, apperror.ValidationMessage(err.Error())
 	}
 	return client, nil
 }
 
-func (s *clientService) getClientInternal(ctx context.Context, clientID string, tx *gorm.DB, forUpdate bool) (model.OidcClient, error) {
-	var client model.OidcClient
+func (s *clientService) getClientInternal(ctx context.Context, clientID string, tx *gorm.DB, forUpdate bool) (model.Client, error) {
+	var client model.Client
 	q := tx.
 		WithContext(ctx).
 		Preload("CreatedBy").
@@ -90,33 +90,33 @@ func (s *clientService) getClientInternal(ctx context.Context, clientID string, 
 	}
 	q = q.First(&client, "id = ?", clientID)
 	if errors.Is(q.Error, gorm.ErrRecordNotFound) {
-		return model.OidcClient{}, apperror.NotFound("OIDC client")
+		return model.Client{}, apperror.NotFound("Client")
 	}
 	if q.Error != nil {
-		return model.OidcClient{}, q.Error
+		return model.Client{}, q.Error
 	}
 	return client, nil
 }
 
-func (s *clientService) ListClients(ctx context.Context, name string, listRequestOptions utils.ListRequestOptions) ([]model.OidcClient, utils.PaginationResponse, error) {
-	var clients []model.OidcClient
+func (s *clientService) ListClients(ctx context.Context, name string, listRequestOptions utils.ListRequestOptions) ([]model.Client, utils.PaginationResponse, error) {
+	var clients []model.Client
 
 	query := s.db.
 		WithContext(ctx).
 		Preload("CreatedBy").
 		Preload("AllowedUserGroups").
-		Model(&model.OidcClient{})
+		Model(&model.Client{})
 
 	if name != "" {
 		query = query.Where("name LIKE ?", "%"+name+"%")
 	}
 
-	// Sort the allowed user groups relation by its row count because it is not an OIDC client column
+	// Sort the allowed user groups relation by its row count because it is not a client column
 	if listRequestOptions.Sort.Column == "allowedUserGroups" {
-		query = query.Select("oidc_clients.*, COUNT(oidc_clients_allowed_user_groups.oidc_client_id)").
-			Joins("LEFT JOIN oidc_clients_allowed_user_groups ON oidc_clients.id = oidc_clients_allowed_user_groups.oidc_client_id").
-			Group("oidc_clients.id").
-			Order("COUNT(oidc_clients_allowed_user_groups.oidc_client_id) " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction))
+		query = query.Select("clients.*, COUNT(clients_allowed_user_groups.client_id)").
+			Joins("LEFT JOIN clients_allowed_user_groups ON clients.id = clients_allowed_user_groups.client_id").
+			Group("clients.id").
+			Order("COUNT(clients_allowed_user_groups.client_id) " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction))
 
 		response, err := utils.Paginate(listRequestOptions.Pagination.Page, listRequestOptions.Pagination.Limit, query, &clients)
 		return clients, response, err
@@ -126,8 +126,8 @@ func (s *clientService) ListClients(ctx context.Context, name string, listReques
 	return clients, response, err
 }
 
-func (s *clientService) CreateClient(ctx context.Context, input dto.OidcClientCreateDto, origin auditlogs.Origin, autoCreateSecret bool) (model.OidcClient, string, error) {
-	client := model.OidcClient{
+func (s *clientService) CreateClient(ctx context.Context, input dto.ClientCreateDto, origin auditlogs.Origin, autoCreateSecret bool) (model.Client, string, error) {
+	client := model.Client{
 		Base: model.Base{
 			ID: input.ID,
 		},
@@ -137,22 +137,22 @@ func (s *clientService) CreateClient(ctx context.Context, input dto.OidcClientCr
 	if userID != "" {
 		client.CreatedByID = &userID
 	}
-	err := updateOIDCClientModelFromDto(&client, &input.OidcClientUpdateDto)
+	err := updateClientModelFromDto(&client, &input.ClientUpdateDto)
 	if err != nil {
-		return model.OidcClient{}, "", err
+		return model.Client{}, "", err
 	}
 
 	err = checkClaimMappingPolicyExists(ctx, s.db, input.ClaimMappingPolicyId)
 	if err != nil {
-		return model.OidcClient{}, "", err
+		return model.Client{}, "", err
 	}
 
 	// Generate the initial credential before saving so a failed generation cannot leave a client without its expected secret
 	var createdSecret string
 	if autoCreateSecret && !client.IsPublic {
-		secret, value, err := newOIDCClientSecret(dto.OidcClientSecretCreateDto{})
+		secret, value, err := newClientSecret(dto.ClientSecretCreateDto{})
 		if err != nil {
-			return model.OidcClient{}, "", err
+			return model.Client{}, "", err
 		}
 		client.Credentials.Secrets = append(client.Credentials.Secrets, secret)
 		createdSecret = value
@@ -164,9 +164,9 @@ func (s *clientService) CreateClient(ctx context.Context, input dto.OidcClientCr
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return model.OidcClient{}, "", apperror.ClientIDAlreadyExists()
+			return model.Client{}, "", apperror.ClientIDAlreadyExists()
 		}
-		return model.OidcClient{}, "", err
+		return model.Client{}, "", err
 	}
 	s.auditLog.Record(ctx, auditlogs.EventClientCreated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, nil)
 	if createdSecret != "" {
@@ -177,21 +177,21 @@ func (s *clientService) CreateClient(ctx context.Context, input dto.OidcClientCr
 	if input.LogoURL != nil {
 		err = s.downloadAndSaveLogoFromURL(ctx, client.ID, *input.LogoURL, true)
 		if err != nil {
-			return model.OidcClient{}, "", fmt.Errorf("failed to download logo: %w", err)
+			return model.Client{}, "", fmt.Errorf("failed to download logo: %w", err)
 		}
 	}
 
 	if input.DarkLogoURL != nil {
 		err = s.downloadAndSaveLogoFromURL(ctx, client.ID, *input.DarkLogoURL, false)
 		if err != nil {
-			return model.OidcClient{}, "", fmt.Errorf("failed to download dark logo: %w", err)
+			return model.Client{}, "", fmt.Errorf("failed to download dark logo: %w", err)
 		}
 	}
 
 	return client, createdSecret, nil
 }
 
-func (s *clientService) UpdateClient(ctx context.Context, clientID string, update dto.Update[dto.OidcClientUpdateDto], origin auditlogs.Origin) (model.OidcClient, error) {
+func (s *clientService) UpdateClient(ctx context.Context, clientID string, update dto.Update[dto.ClientUpdateDto], origin auditlogs.Origin) (model.Client, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -199,31 +199,31 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 
 	client, err := s.getClientInternal(ctx, clientID, tx, true)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	before := client
 
 	// Compute the update from the locked client, so a PATCH merges onto the state it saves over
 	input, err := update(client)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
-	err = updateOIDCClientModelFromDto(&client, &input)
+	err = updateClientModelFromDto(&client, &input)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
 	err = checkClaimMappingPolicyExists(ctx, tx, input.ClaimMappingPolicyId)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
 	if !input.IsGroupRestricted {
 		// Clear allowed user groups if the restriction is removed
 		err = tx.Model(&client).Association("AllowedUserGroups").Clear()
 		if err != nil {
-			return model.OidcClient{}, err
+			return model.Client{}, err
 		}
 	}
 
@@ -237,6 +237,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 				"RequiresPushedAuthorizationRequests",
 				"SkipConsent",
 				"DeviceCodeDisabled",
+				"TokenSigningAlg",
 				"LaunchURL",
 				"IsGroupRestricted",
 				"AccessTokenDurationMinutes",
@@ -249,7 +250,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 		err = tx.WithContext(ctx).Omit(clause.Associations).Save(&client).Error
 	}
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	if changes := clientChanges(before, client); changes != "" {
 		s.auditLog.Record(ctx, auditlogs.EventClientUpdated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "changes": changes}, tx)
@@ -268,7 +269,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 
 	err = tx.Commit().Error
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
 	notifyLogout()
@@ -282,14 +283,14 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 	if input.LogoURL != nil {
 		err = s.downloadAndSaveLogoFromURL(ctx, client.ID, *input.LogoURL, true)
 		if err != nil {
-			return model.OidcClient{}, fmt.Errorf("failed to download logo: %w", err)
+			return model.Client{}, fmt.Errorf("failed to download logo: %w", err)
 		}
 	}
 
 	if input.DarkLogoURL != nil {
 		err = s.downloadAndSaveLogoFromURL(ctx, client.ID, *input.DarkLogoURL, false)
 		if err != nil {
-			return model.OidcClient{}, fmt.Errorf("failed to download dark logo: %w", err)
+			return model.Client{}, fmt.Errorf("failed to download dark logo: %w", err)
 		}
 	}
 
@@ -297,7 +298,7 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 }
 
 // clientChanges names the settings an update changed, so the audit log shows what was touched
-func clientChanges(before, after model.OidcClient) string {
+func clientChanges(before, after model.Client) string {
 	changed := map[string]bool{
 		"name":                                before.Name != after.Name,
 		"notes":                               before.Notes != after.Notes,
@@ -311,6 +312,7 @@ func clientChanges(before, after model.OidcClient) string {
 		"requiresPushedAuthorizationRequests": before.RequiresPushedAuthorizationRequests != after.RequiresPushedAuthorizationRequests,
 		"skipConsent":                         before.SkipConsent != after.SkipConsent,
 		"deviceCodeEnabled":                   before.DeviceCodeDisabled != after.DeviceCodeDisabled,
+		"tokenSigningAlg":                     before.TokenSigningAlg != after.TokenSigningAlg,
 		"disabled":                            before.Disabled != after.Disabled,
 		"isGroupRestricted":                   before.IsGroupRestricted != after.IsGroupRestricted,
 		"accessTokenDurationMinutes":          before.AccessTokenDurationMinutes != after.AccessTokenDurationMinutes,
@@ -329,9 +331,9 @@ func clientChanges(before, after model.OidcClient) string {
 }
 
 // federatedIdentitiesChanged compares the identities the way they are stored, where an empty list and a missing one are the same
-func federatedIdentitiesChanged(before, after model.OidcClient) bool {
-	beforeJSON, beforeErr := json.Marshal(model.OidcClientCredentials{FederatedIdentities: before.Credentials.FederatedIdentities})
-	afterJSON, afterErr := json.Marshal(model.OidcClientCredentials{FederatedIdentities: after.Credentials.FederatedIdentities})
+func federatedIdentitiesChanged(before, after model.Client) bool {
+	beforeJSON, beforeErr := json.Marshal(model.ClientCredentials{FederatedIdentities: before.Credentials.FederatedIdentities})
+	afterJSON, afterErr := json.Marshal(model.ClientCredentials{FederatedIdentities: after.Credentials.FederatedIdentities})
 	return beforeErr != nil || afterErr != nil || !bytes.Equal(beforeJSON, afterJSON)
 }
 
@@ -342,7 +344,7 @@ func checkClaimMappingPolicyExists(ctx context.Context, db *gorm.DB, policyID st
 	}
 
 	var count int64
-	err := db.WithContext(ctx).Model(&claimmappingpolicy.OidcClaimMappingPolicy{}).Where("id = ?", policyID).Count(&count).Error
+	err := db.WithContext(ctx).Model(&claimmappingpolicy.ClaimMappingPolicy{}).Where("id = ?", policyID).Count(&count).Error
 	if err != nil {
 		return err
 	}
@@ -352,7 +354,7 @@ func checkClaimMappingPolicyExists(ctx context.Context, db *gorm.DB, policyID st
 	return nil
 }
 
-func updateOIDCClientModelFromDto(client *model.OidcClient, input *dto.OidcClientUpdateDto) error {
+func updateClientModelFromDto(client *model.Client, input *dto.ClientUpdateDto) error {
 	// Update fields that remain locally managed for every client type
 	client.Notes = input.Notes
 	client.RequiresReauthentication = input.RequiresReauthentication
@@ -361,6 +363,7 @@ func updateOIDCClientModelFromDto(client *model.OidcClient, input *dto.OidcClien
 	if input.DeviceCodeEnabled != nil {
 		client.DeviceCodeDisabled = !*input.DeviceCodeEnabled
 	}
+	client.TokenSigningAlg = input.TokenSigningAlg
 	client.LaunchURL = input.LaunchURL
 	client.IsGroupRestricted = input.IsGroupRestricted
 	client.Disabled = input.Disabled
@@ -395,7 +398,7 @@ func updateOIDCClientModelFromDto(client *model.OidcClient, input *dto.OidcClien
 	}
 
 	// Replace the federated credentials with the submitted configuration
-	federatedIdentities := make([]model.OidcClientFederatedIdentity, len(input.Credentials.FederatedIdentities))
+	federatedIdentities := make([]model.ClientFederatedIdentity, len(input.Credentials.FederatedIdentities))
 	for i, fi := range input.Credentials.FederatedIdentities {
 		// Validate the public keys before storing them
 		publicKeys, err := jwkutils.NormalizePublicKeys(fi.PublicKeys)
@@ -410,7 +413,7 @@ func updateOIDCClientModelFromDto(client *model.OidcClient, input *dto.OidcClien
 			return apperror.ValidationMessage(fmt.Sprintf("Federated client credential %d must use either a JWKS URL or public keys, but not both", i+1))
 		}
 
-		federatedIdentities[i] = model.OidcClientFederatedIdentity{
+		federatedIdentities[i] = model.ClientFederatedIdentity{
 			Issuer:           fi.Issuer,
 			Audience:         fi.Audience,
 			Subject:          fi.Subject,
@@ -441,7 +444,7 @@ func (s *clientService) DeleteClient(ctx context.Context, clientID string, origi
 		}
 	}
 
-	var client model.OidcClient
+	var client model.Client
 	result := tx.
 		WithContext(ctx).
 		Where("id = ?", clientID).
@@ -451,7 +454,7 @@ func (s *clientService) DeleteClient(ctx context.Context, clientID string, origi
 		return result.Error
 	}
 	if result.RowsAffected == 0 {
-		return apperror.NotFound("OIDC client")
+		return apperror.NotFound("Client")
 	}
 	s.auditLog.Record(ctx, auditlogs.EventClientDeleted, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, tx)
 
@@ -478,7 +481,7 @@ func (s *clientService) DeleteClient(ctx context.Context, clientID string, origi
 }
 
 // ListClientSecrets returns all secrets configured for a client, including the expired ones
-func (s *clientService) ListClientSecrets(ctx context.Context, clientID string) ([]model.OidcClientSecret, error) {
+func (s *clientService) ListClientSecrets(ctx context.Context, clientID string) ([]model.ClientSecret, error) {
 	client, err := s.getClientInternal(ctx, clientID, s.db, false)
 	if err != nil {
 		return nil, err
@@ -488,10 +491,10 @@ func (s *clientService) ListClientSecrets(ctx context.Context, clientID string) 
 }
 
 // CreateClientSecret adds a new secret to a client and returns both the stored record and the secret's value, which is not recoverable afterwards
-func (s *clientService) CreateClientSecret(ctx context.Context, clientID string, input dto.OidcClientSecretCreateDto, origin auditlogs.Origin) (model.OidcClientSecret, string, error) {
+func (s *clientService) CreateClientSecret(ctx context.Context, clientID string, input dto.ClientSecretCreateDto, origin auditlogs.Origin) (model.ClientSecret, string, error) {
 	// An expiration date in the past would create a secret that can never be used
 	if input.ExpiresAt != nil && !input.ExpiresAt.ToTime().After(time.Now()) {
-		return model.OidcClientSecret{}, "", apperror.ValidationMessage("The expiration date of a client secret must be in the future")
+		return model.ClientSecret{}, "", apperror.ValidationMessage("The expiration date of a client secret must be in the future")
 	}
 
 	tx := s.db.Begin()
@@ -501,20 +504,20 @@ func (s *clientService) CreateClientSecret(ctx context.Context, clientID string,
 
 	client, err := s.getClientInternal(ctx, clientID, tx, true)
 	if err != nil {
-		return model.OidcClientSecret{}, "", fmt.Errorf("error retrieving OIDC client: %w", err)
+		return model.ClientSecret{}, "", fmt.Errorf("error retrieving client: %w", err)
 	}
 
 	if client.IsPublic {
-		return model.OidcClientSecret{}, "", apperror.ValidationMessage("Cannot create a secret for a public client")
+		return model.ClientSecret{}, "", apperror.ValidationMessage("Cannot create a secret for a public client")
 	}
 
-	if len(client.Credentials.Secrets) >= model.MaxOidcClientSecrets {
-		return model.OidcClientSecret{}, "", apperror.ValidationMessage(fmt.Sprintf("A client cannot have more than %d secrets", model.MaxOidcClientSecrets))
+	if len(client.Credentials.Secrets) >= model.MaxClientSecrets {
+		return model.ClientSecret{}, "", apperror.ValidationMessage(fmt.Sprintf("A client cannot have more than %d secrets", model.MaxClientSecrets))
 	}
 
-	secret, clientSecret, err := newOIDCClientSecret(input)
+	secret, clientSecret, err := newClientSecret(input)
 	if err != nil {
-		return model.OidcClientSecret{}, "", err
+		return model.ClientSecret{}, "", err
 	}
 	client.Credentials.Secrets = append(client.Credentials.Secrets, secret)
 
@@ -525,32 +528,32 @@ func (s *clientService) CreateClientSecret(ctx context.Context, clientID string,
 		Updates(&client).
 		Error
 	if err != nil {
-		return model.OidcClientSecret{}, "", fmt.Errorf("failed to update OIDC client: %w", err)
+		return model.ClientSecret{}, "", fmt.Errorf("failed to update client: %w", err)
 	}
 	s.auditLog.Record(ctx, auditlogs.EventClientSecretCreated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, tx)
 
 	err = tx.Commit().Error
 	if err != nil {
-		return model.OidcClientSecret{}, "", fmt.Errorf("failed to commit transaction: %w", err)
+		return model.ClientSecret{}, "", fmt.Errorf("failed to commit transaction: %w", err)
 	}
 
 	return secret, clientSecret, nil
 }
 
-// newOIDCClientSecret keeps the generated value transient while persisting only its hash and prefix
-func newOIDCClientSecret(input dto.OidcClientSecretCreateDto) (model.OidcClientSecret, string, error) {
+// newClientSecret keeps the generated value transient while persisting only its hash and prefix
+func newClientSecret(input dto.ClientSecretCreateDto) (model.ClientSecret, string, error) {
 	clientSecret := input.Secret
 	if clientSecret == "" {
 		var err error
 		clientSecret, err = utils.GenerateRandomAlphanumericString(32)
 		if err != nil {
-			return model.OidcClientSecret{}, "", fmt.Errorf("failed to generate client secret: %w", err)
+			return model.ClientSecret{}, "", fmt.Errorf("failed to generate client secret: %w", err)
 		}
 	}
 
-	secret := model.OidcClientSecret{
+	secret := model.ClientSecret{
 		ID:        uuid.NewV4().String(),
-		Algorithm: model.OidcClientSecretHashSHA256,
+		Algorithm: model.ClientSecretHashSHA256,
 		Hash:      utils.CreateSha256Hash(clientSecret),
 		Prefix:    clientSecretPrefix(clientSecret),
 		CreatedAt: datatype.DateTime(time.Now()),
@@ -568,11 +571,11 @@ func (s *clientService) DeleteClientSecret(ctx context.Context, clientID string,
 
 	client, err := s.getClientInternal(ctx, clientID, tx, true)
 	if err != nil {
-		return fmt.Errorf("error retrieving OIDC client: %w", err)
+		return fmt.Errorf("error retrieving client: %w", err)
 	}
 
 	countBefore := len(client.Credentials.Secrets)
-	client.Credentials.Secrets = slices.DeleteFunc(client.Credentials.Secrets, func(secret model.OidcClientSecret) bool {
+	client.Credentials.Secrets = slices.DeleteFunc(client.Credentials.Secrets, func(secret model.ClientSecret) bool {
 		return secret.ID == secretID
 	})
 	if len(client.Credentials.Secrets) == countBefore {
@@ -586,7 +589,7 @@ func (s *clientService) DeleteClientSecret(ctx context.Context, clientID string,
 		Updates(&client).
 		Error
 	if err != nil {
-		return fmt.Errorf("failed to update OIDC client: %w", err)
+		return fmt.Errorf("failed to update client: %w", err)
 	}
 	s.auditLog.Record(ctx, auditlogs.EventClientSecretDeleted, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, tx)
 
@@ -600,11 +603,11 @@ func (s *clientService) DeleteClientSecret(ctx context.Context, clientID string,
 
 // clientSecretPrefix returns the leading characters of a secret that are stored in clear text to help admins tell secrets apart
 func clientSecretPrefix(clientSecret string) string {
-	if len(clientSecret) <= model.OidcClientSecretPrefixLength {
+	if len(clientSecret) <= model.ClientSecretPrefixLength {
 		return ""
 	}
 
-	return clientSecret[:model.OidcClientSecretPrefixLength]
+	return clientSecret[:model.ClientSecretPrefixLength]
 }
 
 func (s *clientService) GetClientLogo(ctx context.Context, clientID string, light bool) (io.ReadCloser, int64, string, error) {
@@ -681,7 +684,7 @@ func (s *clientService) UpdateClientLogo(ctx context.Context, clientID string, f
 }
 
 func (s *clientService) DeleteClientLogo(ctx context.Context, clientID string) error {
-	return s.deleteClientLogoInternal(ctx, clientID, "", func(client *model.OidcClient) (string, error) {
+	return s.deleteClientLogoInternal(ctx, clientID, "", func(client *model.Client) (string, error) {
 		if client.ImageType == nil {
 			return "", apperror.ImageNotFound()
 		}
@@ -693,7 +696,7 @@ func (s *clientService) DeleteClientLogo(ctx context.Context, clientID string) e
 }
 
 func (s *clientService) DeleteClientDarkLogo(ctx context.Context, clientID string) error {
-	return s.deleteClientLogoInternal(ctx, clientID, "-dark", func(client *model.OidcClient) (string, error) {
+	return s.deleteClientLogoInternal(ctx, clientID, "-dark", func(client *model.Client) (string, error) {
 		if client.DarkImageType == nil {
 			return "", apperror.ImageNotFound()
 		}
@@ -704,7 +707,7 @@ func (s *clientService) DeleteClientDarkLogo(ctx context.Context, clientID strin
 	})
 }
 
-func (s *clientService) deleteClientLogoInternal(ctx context.Context, clientID string, imagePathSuffix string, setClientImage func(*model.OidcClient) (string, error)) error {
+func (s *clientService) deleteClientLogoInternal(ctx context.Context, clientID string, imagePathSuffix string, setClientImage func(*model.Client) (string, error)) error {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -744,7 +747,7 @@ func (s *clientService) deleteClientLogoInternal(ctx context.Context, clientID s
 	return nil
 }
 
-func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, input dto.OidcUpdateAllowedUserGroupsDto, origin auditlogs.Origin) (client model.OidcClient, err error) {
+func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, input dto.ClientUpdateAllowedUserGroupsDto, origin auditlogs.Origin) (client model.Client, err error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -752,7 +755,7 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 
 	client, err = s.getClientInternal(ctx, id, tx, true)
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 
 	// Fetch the user groups based on UserGroupIDs in input
@@ -764,20 +767,107 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 			Find(&groups).
 			Error
 		if err != nil {
-			return model.OidcClient{}, err
+			return model.Client{}, err
 		}
 	}
 
-	// Replace the current user groups with the new set of user groups
+	err = s.replaceAllowedUserGroups(ctx, tx, &client, groups, origin)
+	if err != nil {
+		return model.Client{}, err
+	}
+
+	err = tx.Commit().Error
+	if err != nil {
+		return model.Client{}, err
+	}
+	s.notifyAllowedUserGroupsChanged(ctx, client)
+
+	return client, nil
+}
+
+// ChangeAllowedUserGroups computes the allowed groups of a client from its current ones while the client is locked, so concurrent changes can't overwrite each other
+// It refuses unknown group IDs, and restricts a client that isn't group restricted yet as soon as it has allowed groups
+func (s *clientService) ChangeAllowedUserGroups(ctx context.Context, id string, change func(groupIDs []string) ([]string, error), origin auditlogs.Origin) (client model.Client, err error) {
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
+
+	client, err = s.getClientInternal(ctx, id, tx, true)
+	if err != nil {
+		return model.Client{}, err
+	}
+
+	// Compute the new groups from the current ones
+	currentIDs := make([]string, len(client.AllowedUserGroups))
+	for i, group := range client.AllowedUserGroups {
+		currentIDs[i] = group.ID
+	}
+	groupIDs, err := change(currentIDs)
+	if err != nil {
+		return model.Client{}, err
+	}
+
+	groups, err := findUserGroups(ctx, tx, groupIDs)
+	if err != nil {
+		return model.Client{}, err
+	}
+	err = s.replaceAllowedUserGroups(ctx, tx, &client, groups, origin)
+	if err != nil {
+		return model.Client{}, err
+	}
+
+	// Turn the restriction on in the same transaction, so members of the new groups never lose access in between
+	if len(groups) > 0 && !client.IsGroupRestricted {
+		err = tx.WithContext(ctx).Model(&client).Update("IsGroupRestricted", true).Error
+		if err != nil {
+			return model.Client{}, err
+		}
+		s.auditLog.Record(ctx, auditlogs.EventClientUpdated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "changes": "isGroupRestricted"}, tx)
+	}
+
+	err = tx.Commit().Error
+	if err != nil {
+		return model.Client{}, err
+	}
+	s.notifyAllowedUserGroupsChanged(ctx, client)
+
+	return client, nil
+}
+
+// findUserGroups loads the groups with the given IDs and reports the IDs of groups that don't exist
+func findUserGroups(ctx context.Context, db *gorm.DB, groupIDs []string) ([]model.UserGroup, error) {
+	groupIDs = slices.Compact(slices.Sorted(slices.Values(groupIDs)))
+	if len(groupIDs) == 0 {
+		return nil, nil
+	}
+
+	var groups []model.UserGroup
+	err := db.WithContext(ctx).Where("id IN (?)", groupIDs).Find(&groups).Error
+	if err != nil {
+		return nil, err
+	}
+	if len(groups) == len(groupIDs) {
+		return groups, nil
+	}
+
+	unknownIDs := slices.DeleteFunc(groupIDs, func(groupID string) bool {
+		return slices.ContainsFunc(groups, func(group model.UserGroup) bool { return group.ID == groupID })
+	})
+	return nil, apperror.ValidationMessage("Unknown user group IDs: " + strings.Join(unknownIDs, ", "))
+}
+
+// replaceAllowedUserGroups replaces the allowed groups of a locked client and records each added and removed group
+func (s *clientService) replaceAllowedUserGroups(ctx context.Context, tx *gorm.DB, client *model.Client, groups []model.UserGroup, origin auditlogs.Origin) error {
 	previousGroups := client.AllowedUserGroups
-	err = tx.
+	err := tx.
 		WithContext(ctx).
-		Model(&client).
+		Model(client).
 		Omit("AllowedUserGroups.*").
 		Association("AllowedUserGroups").
 		Replace(groups)
 	if err != nil {
-		return model.OidcClient{}, err
+		return err
 	}
 
 	added, removed := utils.Changes(previousGroups, groups, func(group model.UserGroup) string { return group.ID })
@@ -787,12 +877,11 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 	for _, group := range removed {
 		s.auditLog.Record(ctx, auditlogs.EventClientGroupRemoved, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "groupID": group.ID, "groupName": group.FriendlyName}, tx)
 	}
+	return nil
+}
 
-	err = tx.Commit().Error
-	if err != nil {
-		return model.OidcClient{}, err
-	}
-
+// notifyAllowedUserGroupsChanged brings the client's SCIM provider and signed-in users in line with committed group changes
+func (s *clientService) notifyAllowedUserGroupsChanged(ctx context.Context, client model.Client) {
 	if s.scimSyncScheduler != nil {
 		s.scimSyncScheduler.ScheduleSync(ctx)
 	}
@@ -801,11 +890,9 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 	if s.backchannelLogout != nil && client.IsGroupRestricted {
 		s.backchannelLogout.NotifyLostGroupAccess(ctx, nil, client.ID)
 	}
-
-	return client, nil
 }
 
-func (s *clientService) ListAuthorizedClients(ctx context.Context, userID string, search string, listRequestOptions utils.ListRequestOptions) ([]model.UserAuthorizedOidcClient, utils.PaginationResponse, error) {
+func (s *clientService) ListAuthorizedClients(ctx context.Context, userID string, search string, listRequestOptions utils.ListRequestOptions) ([]model.UserAuthorizedClient, utils.PaginationResponse, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -827,30 +914,30 @@ func (s *clientService) ListAuthorizedClients(ctx context.Context, userID string
 	// Join the clients so the search, the launch URL filter and the name sort can use their columns
 	query := tx.
 		WithContext(ctx).
-		Model(&model.UserAuthorizedOidcClient{}).
+		Model(&model.UserAuthorizedClient{}).
 		Preload("Client").
-		Joins("JOIN oidc_clients ON oidc_clients.id = user_authorized_oidc_clients.client_id").
-		Where("user_authorized_oidc_clients.user_id = ?", userID)
+		Joins("JOIN clients ON clients.id = user_authorized_clients.client_id").
+		Where("user_authorized_clients.user_id = ?", userID)
 
 	if search != "" {
-		query = query.Where("LOWER(oidc_clients.name) LIKE ?", "%"+strings.ToLower(search)+"%")
+		query = query.Where("LOWER(clients.name) LIKE ?", "%"+strings.ToLower(search)+"%")
 	}
 
 	// Apply the launch URL filter before pagination so hidden authorizations have their own page count
 	if hasLaunchURL, ok := getHasLaunchURLFilter(listRequestOptions); ok {
 		if hasLaunchURL {
-			query = query.Where("oidc_clients.launch_url IS NOT NULL AND oidc_clients.launch_url <> ''")
+			query = query.Where("clients.launch_url IS NOT NULL AND clients.launch_url <> ''")
 		} else {
-			query = query.Where("oidc_clients.launch_url IS NULL OR oidc_clients.launch_url = ''")
+			query = query.Where("clients.launch_url IS NULL OR clients.launch_url = ''")
 		}
 	}
 
 	// The name lives on the joined client, so the generic sorting of the authorization model cannot handle it
 	if listRequestOptions.Sort.Column == "name" {
-		query = query.Order("LOWER(oidc_clients.name) " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction))
+		query = query.Order("LOWER(clients.name) " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction))
 	}
 
-	var authorizedClients []model.UserAuthorizedOidcClient
+	var authorizedClients []model.UserAuthorizedClient
 	response, err := utils.PaginateFilterAndSort(listRequestOptions, query, &authorizedClients)
 
 	return authorizedClients, response, err
@@ -862,7 +949,7 @@ func (s *clientService) RevokeAuthorizedClient(ctx context.Context, userID strin
 		tx.Rollback()
 	}()
 
-	var authorizedClient model.UserAuthorizedOidcClient
+	var authorizedClient model.UserAuthorizedClient
 	err := tx.
 		WithContext(ctx).
 		Preload("Client").
@@ -907,7 +994,7 @@ func (s *clientService) RevokeAuthorizedClient(ctx context.Context, userID strin
 	return nil
 }
 
-func (s *clientService) ListAccessibleOidcClients(ctx context.Context, userID string, search string, listRequestOptions utils.ListRequestOptions) ([]dto.AccessibleOidcClientDto, utils.PaginationResponse, error) {
+func (s *clientService) ListAccessibleClients(ctx context.Context, userID string, search string, listRequestOptions utils.ListRequestOptions) ([]dto.AccessibleClientDto, utils.PaginationResponse, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -934,37 +1021,37 @@ func (s *clientService) ListAccessibleOidcClients(ctx context.Context, userID st
 	// Build the query for accessible clients
 	query := tx.
 		WithContext(ctx).
-		Model(&model.OidcClient{}).
-		Preload("UserAuthorizedOidcClients", "user_id = ?", userID).
-		Where(`oidc_clients.is_group_restricted = ? OR EXISTS (
-			SELECT 1 FROM oidc_clients_allowed_user_groups
-			WHERE oidc_clients_allowed_user_groups.oidc_client_id = oidc_clients.id
-			AND oidc_clients_allowed_user_groups.user_group_id IN (?))`, false, userGroupIDs).
-		Where("oidc_clients.disabled = ?", false)
+		Model(&model.Client{}).
+		Preload("UserAuthorizedClients", "user_id = ?", userID).
+		Where(`clients.is_group_restricted = ? OR EXISTS (
+			SELECT 1 FROM clients_allowed_user_groups
+			WHERE clients_allowed_user_groups.client_id = clients.id
+			AND clients_allowed_user_groups.user_group_id IN (?))`, false, userGroupIDs).
+		Where("clients.disabled = ?", false)
 
 	if search != "" {
-		query = query.Where("LOWER(oidc_clients.name) LIKE ?", "%"+strings.ToLower(search)+"%")
+		query = query.Where("LOWER(clients.name) LIKE ?", "%"+strings.ToLower(search)+"%")
 	}
 
 	// Apply the launch URL filter before pagination so the app launcher never contains empty pages
 	if hasLaunchURL, ok := getHasLaunchURLFilter(listRequestOptions); ok {
 		if hasLaunchURL {
-			query = query.Where("oidc_clients.launch_url IS NOT NULL AND oidc_clients.launch_url <> ''")
+			query = query.Where("clients.launch_url IS NOT NULL AND clients.launch_url <> ''")
 		} else {
-			query = query.Where("oidc_clients.launch_url IS NULL OR oidc_clients.launch_url = ''")
+			query = query.Where("clients.launch_url IS NULL OR clients.launch_url = ''")
 		}
 	}
 
-	var clients []model.OidcClient
+	var clients []model.Client
 
 	// Handle custom sorting for lastUsedAt column
 	var response utils.PaginationResponse
 	if listRequestOptions.Sort.Column == "lastUsedAt" {
 		// Never used clients share a NULL timestamp, so they are ordered by name to keep pages stable
 		query = query.
-			Joins("LEFT JOIN user_authorized_oidc_clients ON oidc_clients.id = user_authorized_oidc_clients.client_id AND user_authorized_oidc_clients.user_id = ?", userID).
-			Order("user_authorized_oidc_clients.last_used_at " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction) + " NULLS LAST").
-			Order("LOWER(oidc_clients.name) ASC")
+			Joins("LEFT JOIN user_authorized_clients ON clients.id = user_authorized_clients.client_id AND user_authorized_clients.user_id = ?", userID).
+			Order("user_authorized_clients.last_used_at " + utils.NormalizeSortDirection(listRequestOptions.Sort.Direction) + " NULLS LAST").
+			Order("LOWER(clients.name) ASC")
 	}
 
 	response, err = utils.PaginateFilterAndSort(listRequestOptions, query, &clients)
@@ -972,14 +1059,14 @@ func (s *clientService) ListAccessibleOidcClients(ctx context.Context, userID st
 		return nil, utils.PaginationResponse{}, err
 	}
 
-	dtos := make([]dto.AccessibleOidcClientDto, len(clients))
+	dtos := make([]dto.AccessibleClientDto, len(clients))
 	for i, client := range clients {
 		var lastUsedAt *datatype.DateTime
-		if len(client.UserAuthorizedOidcClients) > 0 {
-			lastUsedAt = &client.UserAuthorizedOidcClients[0].LastUsedAt
+		if len(client.UserAuthorizedClients) > 0 {
+			lastUsedAt = &client.UserAuthorizedClients[0].LastUsedAt
 		}
-		dtos[i] = dto.AccessibleOidcClientDto{
-			OidcClientMetaDataDto: dto.OidcClientMetaDataDto{
+		dtos[i] = dto.AccessibleClientDto{
+			ClientMetaDataDto: dto.ClientMetaDataDto{
 				ID:          client.ID,
 				Name:        client.Name,
 				LaunchURL:   client.LaunchURL,
@@ -1004,7 +1091,7 @@ func getHasLaunchURLFilter(listRequestOptions utils.ListRequestOptions) (bool, b
 	return hasLaunchURL, ok
 }
 
-func (s *clientService) GetClientPreview(ctx context.Context, clientID string, userID string, scopes []string, authenticationMethod string) (*dto.OidcClientPreviewDto, error) {
+func (s *clientService) GetClientPreview(ctx context.Context, clientID string, userID string, scopes []string, authenticationMethod string) (*dto.ClientPreviewDto, error) {
 	client, err := s.getClientInternal(ctx, clientID, s.db, false)
 	if err != nil {
 		return nil, err
@@ -1031,7 +1118,7 @@ func (s *clientService) GetClientPreview(ctx context.Context, clientID string, u
 	if err != nil {
 		return nil, err
 	}
-	return &dto.OidcClientPreviewDto{
+	return &dto.ClientPreviewDto{
 		IdToken:     preview.IDToken,
 		AccessToken: preview.AccessToken,
 		UserInfo:    preview.UserInfo,
@@ -1153,7 +1240,7 @@ func (s *clientService) updateClientLogoType(ctx context.Context, clientID strin
 	}()
 
 	// We need to acquire an update lock for the row to be locked, since we'll update it later
-	var client model.OidcClient
+	var client model.Client
 	err := tx.
 		WithContext(ctx).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
@@ -1161,7 +1248,7 @@ func (s *clientService) updateClientLogoType(ctx context.Context, clientID strin
 		Error
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
-			return apperror.NotFound("OIDC client")
+			return apperror.NotFound("Client")
 		}
 		return fmt.Errorf("failed to look up client: %w", err)
 	}
@@ -1201,5 +1288,5 @@ func (s *clientService) updateClientLogoType(ctx context.Context, clientID strin
 // ClientImagePath returns the storage path of a client logo
 // The client ID is hashed because it may contain characters that are unsafe in file names
 func ClientImagePath(clientID string, suffix string, extension string) string {
-	return path.Join("oidc-client-images", utils.CreateSha256Hash(clientID)+suffix+"."+extension)
+	return path.Join("client-images", utils.CreateSha256Hash(clientID)+suffix+"."+extension)
 }

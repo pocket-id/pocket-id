@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"context"
 	"net/http"
 	"strconv"
 	"strings"
@@ -14,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -21,70 +23,79 @@ type clientHandler struct {
 	service   *clientService
 	appConfig appconfig.AppConfigResolver
 	apiAccess APIAccessProvider
+	// Fills the member counts of the allowed groups, which the client's Access tab lists
+	groupMembers GroupMemberCounter
 }
 
-func (h *clientHandler) getClientHandler(c *gin.Context) (dto.OidcClientWithAllowedUserGroupsDto, error) {
+func (h *clientHandler) getClientHandler(c *gin.Context) (dto.ClientWithAllowedUserGroupsDto, error) {
 	clientId := c.Param("id")
 	client, err := h.service.GetClient(c.Request.Context(), clientId)
 	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
+		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	clientDto := dto.OidcClientWithAllowedUserGroupsDto{}
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
-	}
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
+}
 
+func (h *clientHandler) toClientWithAllowedUserGroupsDto(ctx context.Context, client model.Client) (dto.ClientWithAllowedUserGroupsDto, error) {
+	var clientDto dto.ClientWithAllowedUserGroupsDto
+	if err := dto.MapStruct(client, &clientDto); err != nil {
+		return dto.ClientWithAllowedUserGroupsDto{}, err
+	}
+	clientDto.HasDarkLogo = client.HasDarkLogo()
+
+	if err := h.groupMembers.FillMemberCounts(ctx, clientDto.AllowedUserGroups); err != nil {
+		return dto.ClientWithAllowedUserGroupsDto{}, err
+	}
 	return clientDto, nil
 }
 
-func (h *clientHandler) listClientsHandler(c *gin.Context) (dto.Paginated[dto.OidcClientWithAllowedGroupsDto], error) {
+func (h *clientHandler) listClientsHandler(c *gin.Context) (dto.Paginated[dto.ClientWithAllowedGroupsDto], error) {
 	searchTerm := c.Query("search")
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
 	clients, pagination, err := h.service.ListClients(c.Request.Context(), searchTerm, listRequestOptions)
 	if err != nil {
-		return dto.Paginated[dto.OidcClientWithAllowedGroupsDto]{}, err
+		return dto.Paginated[dto.ClientWithAllowedGroupsDto]{}, err
 	}
 
 	// Map the user groups to DTOs
-	var clientsDto = make([]dto.OidcClientWithAllowedGroupsDto, len(clients))
+	var clientsDto = make([]dto.ClientWithAllowedGroupsDto, len(clients))
 	for i, client := range clients {
-		var clientDto dto.OidcClientWithAllowedGroupsDto
+		var clientDto dto.ClientWithAllowedGroupsDto
 		if err := dto.MapStruct(client, &clientDto); err != nil {
-			return dto.Paginated[dto.OidcClientWithAllowedGroupsDto]{}, err
+			return dto.Paginated[dto.ClientWithAllowedGroupsDto]{}, err
 		}
 		clientDto.HasDarkLogo = client.HasDarkLogo()
 		clientsDto[i] = clientDto
 	}
 
-	return dto.Paginated[dto.OidcClientWithAllowedGroupsDto]{
+	return dto.Paginated[dto.ClientWithAllowedGroupsDto]{
 		Data:       clientsDto,
 		Pagination: pagination,
 	}, nil
 }
 
-func (h *clientHandler) createClientHandler(c *gin.Context, input dto.OidcClientCreateDto) (dto.OidcClientCreatedDto, error) {
+func (h *clientHandler) createClientHandler(c *gin.Context, input dto.ClientCreateDto) (dto.ClientCreatedDto, error) {
 	config, err := h.appConfig.GetConfig(c.Request.Context())
 	if err != nil {
-		return dto.OidcClientCreatedDto{}, err
+		return dto.ClientCreatedDto{}, err
 	}
 
-	client, createdSecret, err := h.service.CreateClient(c.Request.Context(), input, auditlogs.OriginFrom(c), config.AutoCreateOIDCClientSecret.IsTrue())
+	client, createdSecret, err := h.service.CreateClient(c.Request.Context(), input, auditlogs.OriginFrom(c), config.AutoCreateClientSecret.IsTrue())
 	if err != nil {
-		return dto.OidcClientCreatedDto{}, err
+		return dto.ClientCreatedDto{}, err
 	}
 
-	var clientDto dto.OidcClientCreatedDto
+	var clientDto dto.ClientCreatedDto
 	err = dto.MapStruct(client, &clientDto)
 	if err != nil {
-		return dto.OidcClientCreatedDto{}, err
+		return dto.ClientCreatedDto{}, err
 	}
 	if createdSecret != "" {
-		var secretDto dto.OidcClientSecretCreatedDto
+		var secretDto dto.ClientSecretCreatedDto
 		if err := dto.MapStruct(client.Credentials.Secrets[0], &secretDto); err != nil {
-			return dto.OidcClientCreatedDto{}, err
+			return dto.ClientCreatedDto{}, err
 		}
 		secretDto.Secret = createdSecret
 		clientDto.CreatedSecret = &secretDto
@@ -97,44 +108,31 @@ func (h *clientHandler) deleteClientHandler(c *gin.Context) error {
 	return h.service.DeleteClient(c.Request.Context(), c.Param("id"), auditlogs.OriginFrom(c))
 }
 
-func (h *clientHandler) updateClientHandler(c *gin.Context, update dto.Update[dto.OidcClientUpdateDto]) (dto.OidcClientWithAllowedUserGroupsDto, error) {
+func (h *clientHandler) updateClientHandler(c *gin.Context, update dto.Update[dto.ClientUpdateDto]) (dto.ClientWithAllowedUserGroupsDto, error) {
 	client, err := h.service.UpdateClient(c.Request.Context(), c.Param("id"), update, auditlogs.OriginFrom(c))
 	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
+		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var clientDto dto.OidcClientWithAllowedUserGroupsDto
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
-	}
-
-	return clientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
-func (h *clientHandler) refreshClientMetadataHandler(c *gin.Context) (dto.OidcClientWithAllowedUserGroupsDto, error) {
+func (h *clientHandler) refreshClientMetadataHandler(c *gin.Context) (dto.ClientWithAllowedUserGroupsDto, error) {
 	client, err := h.service.RefreshClientMetadata(c.Request.Context(), c.Param("id"))
 	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
+		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var clientDto dto.OidcClientWithAllowedUserGroupsDto
-	err = dto.MapStruct(client, &clientDto)
-	if err != nil {
-		return dto.OidcClientWithAllowedUserGroupsDto{}, err
-	}
-
-	clientDto.HasDarkLogo = client.HasDarkLogo()
-	return clientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
-func (h *clientHandler) listClientSecretsHandler(c *gin.Context) ([]dto.OidcClientSecretDto, error) {
+func (h *clientHandler) listClientSecretsHandler(c *gin.Context) ([]dto.ClientSecretDto, error) {
 	secrets, err := h.service.ListClientSecrets(c.Request.Context(), c.Param("id"))
 	if err != nil {
 		return nil, err
 	}
 
-	var secretsDto []dto.OidcClientSecretDto
+	var secretsDto []dto.ClientSecretDto
 	err = dto.MapStructList(secrets, &secretsDto)
 	if err != nil {
 		return nil, err
@@ -143,20 +141,20 @@ func (h *clientHandler) listClientSecretsHandler(c *gin.Context) ([]dto.OidcClie
 	return secretsDto, nil
 }
 
-func (h *clientHandler) createClientSecretHandler(c *gin.Context) (dto.OidcClientSecretCreatedDto, error) {
+func (h *clientHandler) createClientSecretHandler(c *gin.Context) (dto.ClientSecretCreatedDto, error) {
 	// The body is optional, so it is bound here instead of by the endpoint
-	var input dto.OidcClientSecretCreateDto
+	var input dto.ClientSecretCreateDto
 	err := httpserver.BindOptionalJSON(c, &input)
 	if err != nil {
-		return dto.OidcClientSecretCreatedDto{}, err
+		return dto.ClientSecretCreatedDto{}, err
 	}
 
 	created, secret, err := h.service.CreateClientSecret(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
 	if err != nil {
-		return dto.OidcClientSecretCreatedDto{}, err
+		return dto.ClientSecretCreatedDto{}, err
 	}
 
-	var secretDto dto.OidcClientSecretCreatedDto
+	var secretDto dto.ClientSecretCreatedDto
 	err = dto.MapStruct(created, &secretDto)
 	secretDto.Secret = secret
 	return secretDto, err
@@ -212,45 +210,39 @@ func (h *clientHandler) deleteClientLogoHandler(c *gin.Context) error {
 	return nil
 }
 
-func (h *clientHandler) updateAllowedUserGroupsHandler(c *gin.Context, input dto.OidcUpdateAllowedUserGroupsDto) (dto.OidcClientDto, error) {
-	oidcClient, err := h.service.UpdateAllowedUserGroups(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
+func (h *clientHandler) updateAllowedUserGroupsHandler(c *gin.Context, input dto.ClientUpdateAllowedUserGroupsDto) (dto.ClientWithAllowedUserGroupsDto, error) {
+	client, err := h.service.UpdateAllowedUserGroups(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
 	if err != nil {
-		return dto.OidcClientDto{}, err
+		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}
 
-	var oidcClientDto dto.OidcClientDto
-	if err := dto.MapStruct(oidcClient, &oidcClientDto); err != nil {
-		return dto.OidcClientDto{}, err
-	}
-	oidcClientDto.HasDarkLogo = oidcClient.HasDarkLogo()
-
-	return oidcClientDto, nil
+	return h.toClientWithAllowedUserGroupsDto(c.Request.Context(), client)
 }
 
-func (h *clientHandler) listOwnAuthorizedClientsHandler(c *gin.Context) (dto.Paginated[dto.AuthorizedOidcClientDto], error) {
+func (h *clientHandler) listOwnAuthorizedClientsHandler(c *gin.Context) (dto.Paginated[dto.AuthorizedClientDto], error) {
 	return h.listAuthorizedClients(c, authz.PrincipalFrom(c).UserID)
 }
 
-func (h *clientHandler) listAuthorizedClientsHandler(c *gin.Context) (dto.Paginated[dto.AuthorizedOidcClientDto], error) {
+func (h *clientHandler) listAuthorizedClientsHandler(c *gin.Context) (dto.Paginated[dto.AuthorizedClientDto], error) {
 	return h.listAuthorizedClients(c, c.Param("id"))
 }
 
-func (h *clientHandler) listAuthorizedClients(c *gin.Context, userID string) (dto.Paginated[dto.AuthorizedOidcClientDto], error) {
+func (h *clientHandler) listAuthorizedClients(c *gin.Context, userID string) (dto.Paginated[dto.AuthorizedClientDto], error) {
 	searchTerm := c.Query("search")
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
 	authorizedClients, pagination, err := h.service.ListAuthorizedClients(c.Request.Context(), userID, searchTerm, listRequestOptions)
 	if err != nil {
-		return dto.Paginated[dto.AuthorizedOidcClientDto]{}, err
+		return dto.Paginated[dto.AuthorizedClientDto]{}, err
 	}
 
 	// Map the clients to DTOs
-	var authorizedClientsDto []dto.AuthorizedOidcClientDto
+	var authorizedClientsDto []dto.AuthorizedClientDto
 	if err := dto.MapStructList(authorizedClients, &authorizedClientsDto); err != nil {
-		return dto.Paginated[dto.AuthorizedOidcClientDto]{}, err
+		return dto.Paginated[dto.AuthorizedClientDto]{}, err
 	}
 
-	return dto.Paginated[dto.AuthorizedOidcClientDto]{Data: authorizedClientsDto, Pagination: pagination}, nil
+	return dto.Paginated[dto.AuthorizedClientDto]{Data: authorizedClientsDto, Pagination: pagination}, nil
 }
 
 func (h *clientHandler) revokeOwnClientAuthorizationHandler(c *gin.Context) error {
@@ -258,34 +250,34 @@ func (h *clientHandler) revokeOwnClientAuthorizationHandler(c *gin.Context) erro
 	return h.service.RevokeAuthorizedClient(c.Request.Context(), origin.Principal.UserID, c.Param("clientId"), origin)
 }
 
-func (h *clientHandler) listOwnAccessibleClientsHandler(c *gin.Context) (dto.Paginated[dto.AccessibleOidcClientDto], error) {
+func (h *clientHandler) listOwnAccessibleClientsHandler(c *gin.Context) (dto.Paginated[dto.AccessibleClientDto], error) {
 	searchTerm := c.Query("search")
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
 	userID := authz.PrincipalFrom(c).UserID
 
-	clients, pagination, err := h.service.ListAccessibleOidcClients(c.Request.Context(), userID, searchTerm, listRequestOptions)
+	clients, pagination, err := h.service.ListAccessibleClients(c.Request.Context(), userID, searchTerm, listRequestOptions)
 	if err != nil {
-		return dto.Paginated[dto.AccessibleOidcClientDto]{}, err
+		return dto.Paginated[dto.AccessibleClientDto]{}, err
 	}
 
-	return dto.Paginated[dto.AccessibleOidcClientDto]{
+	return dto.Paginated[dto.AccessibleClientDto]{
 		Data:       clients,
 		Pagination: pagination,
 	}, nil
 }
 
-func (h *clientHandler) getClientPreviewHandler(c *gin.Context) (dto.OidcClientPreviewDto, error) {
+func (h *clientHandler) getClientPreviewHandler(c *gin.Context) (dto.ClientPreviewDto, error) {
 	clientID := c.Param("id")
 	userID := c.Param("userId")
 	scopes := c.Query("scopes")
 
 	if clientID == "" {
-		return dto.OidcClientPreviewDto{}, apperror.MissingField("clientId")
+		return dto.ClientPreviewDto{}, apperror.MissingField("clientId")
 	}
 
 	if userID == "" {
-		return dto.OidcClientPreviewDto{}, apperror.MissingField("userId")
+		return dto.ClientPreviewDto{}, apperror.MissingField("userId")
 	}
 
 	preview, err := h.service.GetClientPreview(
@@ -296,7 +288,7 @@ func (h *clientHandler) getClientPreviewHandler(c *gin.Context) (dto.OidcClientP
 		authz.PrincipalFrom(c).AuthenticationMethod)
 
 	if err != nil {
-		return dto.OidcClientPreviewDto{}, err
+		return dto.ClientPreviewDto{}, err
 	}
 
 	return *preview, nil

@@ -1,6 +1,6 @@
 import type { Locale } from '#lib/paraglide/runtime.js';
 import type { CustomClaim } from './custom-claim.type';
-import type { UserGroup } from './user-group.type';
+import type { UserGroupMinimal } from './user-group.type';
 
 export type User = {
 	id: string;
@@ -11,7 +11,7 @@ export type User = {
 	lastName?: string;
 	displayName: string;
 	isAdmin: boolean;
-	userGroups: UserGroup[];
+	userGroups: UserGroupMinimal[];
 	customClaims: CustomClaim[];
 	locale?: Locale;
 	ldapId?: string;
@@ -22,7 +22,8 @@ export type User = {
 export type UserPreferences = {
 	signInNotifications: 'disabled' | 'always' | 'unrecognizedBrowser';
 	apiKeyExpiryEmails: boolean;
-	emailLoginCodes: boolean;
+	// null until the user chooses, which leaves it to the admin's default
+	emailLoginCodes: boolean | null;
 	pinnedApps: string[];
 };
 

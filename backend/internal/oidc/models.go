@@ -14,15 +14,15 @@ import (
 type OAuth2Session struct {
 	model.Base
 
-	Kind                 string
-	Key                  string
-	RequestID            string
-	ClientID             string
-	AccessTokenSignature string
-	Active               bool
-	RequestData          string
-	ExpiresAt            *datatype.DateTime
-	RotatedAt            *datatype.DateTime
+	Kind           string
+	Key            string
+	RequestID      string
+	ClientID       string
+	AccessTokenKey string
+	Active         bool
+	RequestData    string
+	ExpiresAt      *datatype.DateTime
+	RotatedAt      *datatype.DateTime
 }
 
 func (OAuth2Session) TableName() string {
@@ -50,7 +50,7 @@ type InteractionSession struct {
 	Scopes datatype.StringList
 
 	ClientID string
-	Client   model.OidcClient
+	Client   model.Client
 
 	// SessionID is the sign-in session the interaction belongs to, whose completed steps count for no other session
 	SessionID *string

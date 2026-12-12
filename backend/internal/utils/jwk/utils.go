@@ -5,6 +5,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"crypto/sha256"
@@ -26,9 +27,9 @@ const (
 	KeyUsageSigning = "sig"
 )
 
-// SessionKeyAlg returns the algorithm used to sign session tokens
+// SessionKeyAlg returns the algorithm of the session key, which the keys of internal tokens are derived from
 func SessionKeyAlg() jwa.SignatureAlgorithm {
-	// Session tokens are only consumed by Pocket ID itself, so use a faster symmetric key that's kept private
+	// Internal tokens are only consumed by Pocket ID itself, so they use faster symmetric keys that are kept private
 	return jwa.HS256()
 }
 
@@ -141,9 +142,7 @@ func EnsureAlgInKey(key jwk.Key, alg string, crv string) {
 func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 	var rawKey any
 	switch alg {
-	case jwa.RS256().String():
-		rawKey, err = rsa.GenerateKey(rand.Reader, 2048)
-	case jwa.RS384().String():
+	case jwa.RS256().String(), jwa.PS256().String(), jwa.RS384().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 3072)
 	case jwa.RS512().String():
 		rawKey, err = rsa.GenerateKey(rand.Reader, 4096)
@@ -153,6 +152,10 @@ func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 		rawKey, err = ecdsa.GenerateKey(elliptic.P384(), rand.Reader)
 	case jwa.ES512().String():
 		rawKey, err = ecdsa.GenerateKey(elliptic.P521(), rand.Reader)
+	case jwa.MLDSA65().String():
+		rawKey, err = mldsa.GenerateKey(mldsa.MLDSA65())
+	case jwa.MLDSA87().String():
+		rawKey, err = mldsa.GenerateKey(mldsa.MLDSA87())
 	case jwa.EdDSA().String():
 		switch crv {
 		case jwa.Ed25519().String():
@@ -171,7 +174,7 @@ func GenerateKey(alg string, crv string) (key jwk.Key, err error) {
 	return ImportRawKey(rawKey, alg, crv)
 }
 
-// GenerateSessionKey generates a new symmetric key used to sign session tokens
+// GenerateSessionKey generates a new session key, the secret that the keys of internal tokens are derived from
 func GenerateSessionKey() (jwk.Key, error) {
 	// Use HS256, which is based on SHA256
 	rawKey := make([]byte, sha256.Size)

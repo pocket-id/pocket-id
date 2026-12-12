@@ -42,8 +42,8 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
 
-	client := model.OidcClient{Base: model.Base{ID: "deleted-client"}, Name: "Deleted Client"}
-	otherClient := model.OidcClient{Base: model.Base{ID: "other-client"}, Name: "Other Client"}
+	client := model.Client{Base: model.Base{ID: "deleted-client"}, Name: "Deleted Client"}
+	otherClient := model.Client{Base: model.Base{ID: "other-client"}, Name: "Other Client"}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, db.Create(&otherClient).Error)
 
@@ -84,10 +84,10 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 func TestClientService_RevokeAuthorizedClientRevokesAccessTokenWithoutRefreshToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	const clientID = "client-without-refresh-token"
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: clientID}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Client"}).Error)
 	for _, userID := range []string{"revoking-user", "other-user"} {
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: userID}).Error)
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: userID, ClientID: clientID}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 	}
 	store := NewStore(db, nil)
 	require.NoError(t, store.CreateAccessTokenSession(t.Context(), "revoked-access", newTestRequester("revoked-request", clientID, "revoking-user", "")))
@@ -125,7 +125,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 	}
 
 	// Create a test client
-	client := model.OidcClient{
+	client := model.Client{
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://example.com/callback"},
 	}
@@ -152,7 +152,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.ImageType)
@@ -165,7 +165,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.DarkImageType)
@@ -183,7 +183,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.ImageType)
@@ -204,7 +204,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.DarkImageType)
@@ -225,7 +225,7 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		require.NoError(t, err)
 
 		// Verify the client still has WEBP
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.ImageType)
@@ -253,7 +253,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 	require.NoError(t, err)
 
 	// Create a test client
-	client := model.OidcClient{
+	client := model.Client{
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://example.com/callback"},
 	}
@@ -318,7 +318,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 		assert.Equal(t, pngContent, savedContent)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.ImageType)
@@ -362,7 +362,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 		assert.Equal(t, webpContent, savedContent)
 
 		// Verify the client was updated
-		var updatedClient model.OidcClient
+		var updatedClient model.Client
 		err = db.First(&updatedClient, "id = ?", client.ID).Error
 		require.NoError(t, err)
 		require.NotNil(t, updatedClient.DarkImageType)
@@ -583,11 +583,11 @@ func TestClientService_CreateClient_byClientActingForItself(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	input := dto.OidcClientCreateDto{OidcClientUpdateDto: dto.OidcClientUpdateDto{Name: "Provisioned Client"}}
+	input := dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{Name: "Provisioned Client"}}
 	client, _, err := s.CreateClient(t.Context(), input, auditlogs.Origin{}, true)
 	require.NoError(t, err)
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	assert.Nil(t, fetched.CreatedByID)
 }
@@ -606,8 +606,8 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
-			input := dto.OidcClientCreateDto{
-				OidcClientUpdateDto: dto.OidcClientUpdateDto{
+			input := dto.ClientCreateDto{
+				ClientUpdateDto: dto.ClientUpdateDto{
 					Name:     "Test Client",
 					IsPublic: test.isPublic,
 				},
@@ -616,7 +616,7 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 			client, value, err := s.CreateClient(t.Context(), input, auditlogs.Origin{Principal: authz.Principal{UserID: "user-id"}}, test.autoCreateSecret)
 			require.NoError(t, err)
 
-			var fetched model.OidcClient
+			var fetched model.Client
 			require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 			if !test.wantSecret {
 				assert.Empty(t, value)
@@ -628,7 +628,7 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 			require.Len(t, client.Credentials.Secrets, 1)
 			assert.Len(t, value, 32)
 			assert.Equal(t, utils.CreateSha256Hash(value), fetched.Credentials.Secrets[0].Hash)
-			assert.Equal(t, value[:model.OidcClientSecretPrefixLength], fetched.Credentials.Secrets[0].Prefix)
+			assert.Equal(t, value[:model.ClientSecretPrefixLength], fetched.Credentials.Secrets[0].Prefix)
 			assert.Nil(t, fetched.Credentials.Secrets[0].ExpiresAt)
 		})
 	}
@@ -666,8 +666,8 @@ func TestClientService_CreateClient_tokenLifetimes(t *testing.T) {
 
 			s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-			input := dto.OidcClientCreateDto{
-				OidcClientUpdateDto: dto.OidcClientUpdateDto{
+			input := dto.ClientCreateDto{
+				ClientUpdateDto: dto.ClientUpdateDto{
 					Name:                        "Test Client",
 					CallbackURLs:                []string{"https://example.com/callback"},
 					AccessTokenDurationMinutes:  test.access,
@@ -678,7 +678,7 @@ func TestClientService_CreateClient_tokenLifetimes(t *testing.T) {
 			client, _, err := s.CreateClient(t.Context(), input, auditlogs.Origin{Principal: authz.Principal{UserID: "user-id"}}, true)
 			require.NoError(t, err)
 
-			var fetched model.OidcClient
+			var fetched model.Client
 			err = db.First(&fetched, "id = ?", client.ID).Error
 			require.NoError(t, err)
 			assert.Equal(t, test.wantAccess, fetched.AccessTokenDurationMinutes)
@@ -692,7 +692,7 @@ func TestClientService_UpdateClient_tokenLifetimes(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Name:                        "Test Client",
 		CallbackURLs:                datatype.StringList{"https://example.com/callback"},
 		AccessTokenDurationMinutes:  2 * 60,
@@ -701,14 +701,14 @@ func TestClientService_UpdateClient_tokenLifetimes(t *testing.T) {
 	require.NoError(t, db.Create(&client).Error)
 
 	// A request that predates the token lifetime fields must be accepted, and resets them to the defaults
-	input := dto.OidcClientUpdateDto{
+	input := dto.ClientUpdateDto{
 		Name:         "Test Client",
 		CallbackURLs: []string{"https://example.com/callback"},
 	}
 	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(input), auditlogs.Origin{})
 	require.NoError(t, err)
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	assert.Equal(t, model.DefaultAccessTokenDurationMinutes, fetched.AccessTokenDurationMinutes)
 	assert.Equal(t, model.DefaultRefreshTokenDurationMinutes, fetched.RefreshTokenDurationMinutes)
@@ -728,37 +728,60 @@ func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
 	// A client created without the setting may use the device authorization grant
-	created, _, err := s.CreateClient(t.Context(), dto.OidcClientCreateDto{OidcClientUpdateDto: dto.OidcClientUpdateDto{
+	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
 		Name:         "Test Client",
 		CallbackURLs: []string{"https://example.com/callback"},
 	}}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
-	assert.Contains(t, Client{OidcClient: created}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
+	assert.Contains(t, Client{Client: created}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
 
 	// Turning it off removes the grant
-	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"deviceCodeEnabled": false}), auditlogs.Origin{})
+	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"deviceCodeEnabled": false}), auditlogs.Origin{})
 	require.NoError(t, err)
-	assert.NotContains(t, Client{OidcClient: updated}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
+	assert.NotContains(t, Client{Client: updated}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
 
 	// Updates that leave the setting out keep it off
-	_, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
+	_, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
 	require.NoError(t, err)
-	updated, err = s.UpdateClient(t.Context(), created.ID, dto.Replace(dto.OidcClientUpdateDto{
+	updated, err = s.UpdateClient(t.Context(), created.ID, dto.Replace(dto.ClientUpdateDto{
 		Name:         "Test Client",
 		CallbackURLs: []string{"https://example.com/callback"},
 	}), auditlogs.Origin{})
 	require.NoError(t, err)
 
-	var clientDto dto.OidcClientDto
+	var clientDto dto.ClientDto
 	require.NoError(t, dto.MapStruct(updated, &clientDto))
 	assert.False(t, clientDto.DeviceCodeEnabled)
+}
+
+func TestClientService_UpdateClient_tokenSigningAlg(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+
+	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
+		Name:            "Test Client",
+		CallbackURLs:    []string{"https://example.com/callback"},
+		TokenSigningAlg: "ML-DSA-65",
+	}}, auditlogs.Origin{}, false)
+	require.NoError(t, err)
+	assert.Equal(t, "ML-DSA-65", created.TokenSigningAlg)
+
+	// Updates that leave the algorithm out keep it
+	updated, err := s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"notes": "changed"}), auditlogs.Origin{})
+	require.NoError(t, err)
+	assert.Equal(t, "ML-DSA-65", updated.TokenSigningAlg)
+
+	// An empty algorithm returns the client to the default key
+	updated, err = s.UpdateClient(t.Context(), created.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"tokenSigningAlg": ""}), auditlogs.Origin{})
+	require.NoError(t, err)
+	assert.Empty(t, updated.TokenSigningAlg)
 }
 
 // Every PATCH merges onto the client it locked, so concurrent PATCHes of different fields keep each other's changes
 func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
 		s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
-		client := model.OidcClient{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
+		client := model.Client{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
 		require.NoError(t, db.Create(&client).Error)
 
 		patches := []string{
@@ -774,7 +797,7 @@ func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 				var patch any
 				err := dto.DecodeJSON(strings.NewReader(body), &patch)
 				if err == nil {
-					_, err = s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.OidcClientUpdateDto](patch), auditlogs.Origin{})
+					_, err = s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.ClientUpdateDto](patch), auditlogs.Origin{})
 				}
 				if err != nil {
 					t.Error(err)
@@ -783,7 +806,7 @@ func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 		}
 		wg.Wait()
 
-		var fetched model.OidcClient
+		var fetched model.Client
 		require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 		assert.Equal(t, "changed", fetched.Notes)
 		assert.True(t, fetched.SkipConsent)
@@ -799,12 +822,12 @@ func TestClientService_CreateClientSecret_withCustomSecret(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{Name: "Test Client"}
+	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
 	require.NoError(t, err)
 
 	customSecret := "custom-client-secret-with-a-minimum-length"
-	input := dto.OidcClientSecretCreateDto{Secret: customSecret}
+	input := dto.ClientSecretCreateDto{Secret: customSecret}
 
 	created, secret, err := s.CreateClientSecret(t.Context(), client.ID, input, auditlogs.Origin{})
 	require.NoError(t, err)
@@ -813,12 +836,12 @@ func TestClientService_CreateClientSecret_withCustomSecret(t *testing.T) {
 	assert.Nil(t, created.ExpiresAt)
 	assert.True(t, created.IsActive())
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	err = db.First(&fetched, "id = ?", client.ID).Error
 	require.NoError(t, err)
 	require.Len(t, fetched.Credentials.Secrets, 1)
 	assert.Equal(t, created.ID, fetched.Credentials.Secrets[0].ID)
-	assert.Equal(t, model.OidcClientSecretHashSHA256, fetched.Credentials.Secrets[0].Algorithm)
+	assert.Equal(t, model.ClientSecretHashSHA256, fetched.Credentials.Secrets[0].Algorithm)
 	assert.Equal(t, utils.CreateSha256Hash(customSecret), fetched.Credentials.Secrets[0].Hash)
 }
 
@@ -827,15 +850,15 @@ func TestClientService_CreateClientSecret_multipleSecrets(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{Name: "Test Client"}
+	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
 	require.NoError(t, err)
 
 	// Adding a second secret leaves the first one in place
-	first, _, err := s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{}, auditlogs.Origin{})
+	first, _, err := s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{}, auditlogs.Origin{})
 	require.NoError(t, err)
 	expiresAt := datatype.DateTime(time.Now().Add(24 * time.Hour))
-	second, _, err := s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{ExpiresAt: &expiresAt}, auditlogs.Origin{})
+	second, _, err := s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{ExpiresAt: &expiresAt}, auditlogs.Origin{})
 	require.NoError(t, err)
 
 	secrets, err := s.ListClientSecrets(t.Context(), client.ID)
@@ -864,12 +887,12 @@ func TestClientService_CreateClientSecret_expirationInThePast(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{Name: "Test Client"}
+	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
 	require.NoError(t, err)
 
 	expiresAt := datatype.DateTime(time.Now().Add(-time.Minute))
-	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{ExpiresAt: &expiresAt}, auditlogs.Origin{})
+	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{ExpiresAt: &expiresAt}, auditlogs.Origin{})
 	require.Error(t, err)
 }
 
@@ -878,16 +901,16 @@ func TestClientService_CreateClientSecret_limit(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{Name: "Test Client"}
+	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
 	require.NoError(t, err)
 
-	for range model.MaxOidcClientSecrets {
-		_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{}, auditlogs.Origin{})
+	for range model.MaxClientSecrets {
+		_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{}, auditlogs.Origin{})
 		require.NoError(t, err)
 	}
 
-	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{}, auditlogs.Origin{})
+	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{}, auditlogs.Origin{})
 	require.Error(t, err)
 }
 
@@ -896,31 +919,31 @@ func TestClientService_CreateClientSecret_preservesFederatedIdentities(t *testin
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://example.com/callback"},
-		Credentials: model.OidcClientCredentials{
-			FederatedIdentities: []model.OidcClientFederatedIdentity{{Issuer: "https://issuer.example.com"}},
+		Credentials: model.ClientCredentials{
+			FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://issuer.example.com"}},
 		},
 	}
 	err := db.Create(&client).Error
 	require.NoError(t, err)
 
-	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.OidcClientSecretCreateDto{}, auditlogs.Origin{})
+	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{}, auditlogs.Origin{})
 	require.NoError(t, err)
 
 	// Updating the client must not drop the secrets managed by the dedicated endpoints
-	_, err = s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.OidcClientUpdateDto{
+	_, err = s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.ClientUpdateDto{
 		Name:         "Test Client",
 		CallbackURLs: []string{"https://example.com/callback"},
-		Credentials: dto.OidcClientCredentialsDto{
-			FederatedIdentities: []dto.OidcClientFederatedIdentityDto{{Issuer: "https://other.example.com"}},
+		Credentials: dto.ClientCredentialsDto{
+			FederatedIdentities: []dto.ClientFederatedIdentityDto{{Issuer: "https://other.example.com"}},
 		},
 	}), auditlogs.Origin{})
 
 	require.NoError(t, err)
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	require.Len(t, fetched.Credentials.Secrets, 1)
 	require.Len(t, fetched.Credentials.FederatedIdentities, 1)
@@ -932,16 +955,16 @@ func TestClientService_UpdateClient_CIMDWithValuesTheRulesRefuse(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Name:         strings.Repeat("n", 51),
 		CallbackURLs: datatype.StringList{"myapp:callback"},
 		IsPublic:     true,
-		ClientType:   model.OidcClientTypeCIMD,
+		ClientType:   model.ClientTypeCIMD,
 	}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 
-	updated, err := s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"disabled": true}), auditlogs.Origin{})
+	updated, err := s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"disabled": true}), auditlogs.Origin{})
 	require.NoError(t, err)
 	require.True(t, updated.Disabled)
 	require.Equal(t, client.Name, updated.Name)
@@ -953,20 +976,20 @@ func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Name:               "Metadata Client",
 		CallbackURLs:       datatype.StringList{"https://metadata.example.com/callback"},
 		LogoutCallbackURLs: datatype.StringList{"https://metadata.example.com/logout"},
 		IsPublic:           true,
 		PkceEnabled:        true,
-		Credentials: model.OidcClientCredentials{
-			FederatedIdentities: []model.OidcClientFederatedIdentity{{
+		Credentials: model.ClientCredentials{
+			FederatedIdentities: []model.ClientFederatedIdentity{{
 				Issuer:  "https://metadata.example.com/client.json",
 				Subject: "https://metadata.example.com/client.json",
 				JWKS:    "https://metadata.example.com/jwks.json",
 			}},
 		},
-		ClientType: model.OidcClientTypeCIMD,
+		ClientType: model.ClientTypeCIMD,
 	}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
@@ -974,7 +997,7 @@ func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 	launchURL := "https://app.example.com"
 	accessDuration := int64(2 * 60)
 	refreshDuration := int64(7 * 24 * 60)
-	input := dto.OidcClientUpdateDto{
+	input := dto.ClientUpdateDto{
 		Name:                                "Overridden Client",
 		Notes:                               "Locally managed notes",
 		CallbackURLs:                        []string{"https://override.example.com/callback"},
@@ -990,8 +1013,8 @@ func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 		RefreshTokenDurationMinutes:         refreshDuration,
 		ClaimMappingPolicyId:                claimmappingpolicy.BuiltInClaimMappingPolicyID,
 		Disabled:                            true,
-		Credentials: dto.OidcClientCredentialsDto{
-			FederatedIdentities: []dto.OidcClientFederatedIdentityDto{{
+		Credentials: dto.ClientCredentialsDto{
+			FederatedIdentities: []dto.ClientFederatedIdentityDto{{
 				Issuer: "https://override.example.com",
 				JWKS:   "https://override.example.com/jwks.json",
 			}},
@@ -1001,7 +1024,7 @@ func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(input), auditlogs.Origin{})
 	require.NoError(t, err)
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	assert.Equal(t, client.Name, fetched.Name)
 	assert.Equal(t, client.CallbackURLs, fetched.CallbackURLs)
@@ -1026,35 +1049,35 @@ func TestClientService_UpdateClient_CIMDDoesNotOverwriteConcurrentMetadataRefres
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{
+	client := model.Client{
 		Name:         "Original metadata name",
 		CallbackURLs: datatype.StringList{"https://metadata.example.com/callback"},
-		ClientType:   model.OidcClientTypeCIMD,
+		ClientType:   model.ClientTypeCIMD,
 	}
 	require.NoError(t, db.Create(&client).Error)
 
 	// Simulate metadata refresh changing a document-owned column after the admin request read its snapshot
 	require.NoError(t, db.Exec(`
 		CREATE TRIGGER refresh_metadata_before_admin_update
-		BEFORE UPDATE OF notes ON oidc_clients
+		BEFORE UPDATE OF notes ON clients
 		BEGIN
-			UPDATE oidc_clients SET name = 'Refreshed metadata name' WHERE id = OLD.id;
+			UPDATE clients SET name = 'Refreshed metadata name' WHERE id = OLD.id;
 		END;
 	`).Error)
 
-	input := dto.OidcClientUpdateDto{
+	input := dto.ClientUpdateDto{
 		Notes: "Locally managed notes",
 	}
 	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(input), auditlogs.Origin{})
 	require.NoError(t, err)
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	assert.Equal(t, "Refreshed metadata name", fetched.Name)
 	assert.Equal(t, input.Notes, fetched.Notes)
 }
 
-func TestClientService_ListAccessibleOidcClients_requiresExplicitGroupPermission(t *testing.T) {
+func TestClientService_ListAccessibleClients_requiresExplicitGroupPermission(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
@@ -1068,7 +1091,7 @@ func TestClientService_ListAccessibleOidcClients_requiresExplicitGroupPermission
 	require.NoError(t, db.Create(&userWithGroup).Error)
 	require.NoError(t, db.Create(&userWithoutGroup).Error)
 
-	clients := []model.OidcClient{
+	clients := []model.Client{
 		{Name: "Unrestricted", CallbackURLs: datatype.StringList{"https://unrestricted.example.com/callback"}},
 		{Name: "Restricted without groups", CallbackURLs: datatype.StringList{"https://empty.example.com/callback"}, IsGroupRestricted: true},
 		{Name: "Restricted to user group", CallbackURLs: datatype.StringList{"https://allowed.example.com/callback"}, IsGroupRestricted: true, AllowedUserGroups: []model.UserGroup{allowedGroup}},
@@ -1080,11 +1103,11 @@ func TestClientService_ListAccessibleOidcClients_requiresExplicitGroupPermission
 		require.NoError(t, db.Create(&clients[i]).Error)
 	}
 
-	groupClients, _, err := s.ListAccessibleOidcClients(t.Context(), userWithGroup.ID, "", utils.ListRequestOptions{})
+	groupClients, _, err := s.ListAccessibleClients(t.Context(), userWithGroup.ID, "", utils.ListRequestOptions{})
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"Unrestricted", "Restricted to user group"}, accessibleClientNames(groupClients))
 
-	noGroupClients, _, err := s.ListAccessibleOidcClients(t.Context(), userWithoutGroup.ID, "", utils.ListRequestOptions{})
+	noGroupClients, _, err := s.ListAccessibleClients(t.Context(), userWithoutGroup.ID, "", utils.ListRequestOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"Unrestricted"}, accessibleClientNames(noGroupClients))
 }
@@ -1098,14 +1121,14 @@ func TestClientService_ListClientViewsFilterByLaunchURLPresence(t *testing.T) {
 
 	launchURL := "https://launchable.example.com"
 	emptyLaunchURL := ""
-	clients := []model.OidcClient{
+	clients := []model.Client{
 		{Name: "Launchable", LaunchURL: &launchURL},
 		{Name: "Missing launch URL"},
 		{Name: "Empty launch URL", LaunchURL: &emptyLaunchURL},
 	}
 	for i := range clients {
 		require.NoError(t, db.Create(&clients[i]).Error)
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{
 			UserID:   user.ID,
 			ClientID: clients[i].ID,
 		}).Error)
@@ -1118,12 +1141,12 @@ func TestClientService_ListClientViewsFilterByLaunchURLPresence(t *testing.T) {
 		Filters: map[string][]any{"hasLaunchURL": {false}},
 	}
 
-	allClients, allClientsPagination, err := s.ListAccessibleOidcClients(t.Context(), user.ID, "", utils.ListRequestOptions{})
+	allClients, allClientsPagination, err := s.ListAccessibleClients(t.Context(), user.ID, "", utils.ListRequestOptions{})
 	require.NoError(t, err)
 	assert.Equal(t, int64(3), allClientsPagination.TotalItems)
 	assert.ElementsMatch(t, []string{"Launchable", "Missing launch URL", "Empty launch URL"}, accessibleClientNames(allClients))
 
-	launchableClients, launchablePagination, err := s.ListAccessibleOidcClients(t.Context(), user.ID, "", withLaunchURL)
+	launchableClients, launchablePagination, err := s.ListAccessibleClients(t.Context(), user.ID, "", withLaunchURL)
 	require.NoError(t, err)
 	assert.Equal(t, int64(1), launchablePagination.TotalItems)
 	assert.Equal(t, []string{"Launchable"}, accessibleClientNames(launchableClients))
@@ -1142,14 +1165,14 @@ func TestClientService_ListClientViewsFilterByLaunchURLPresence(t *testing.T) {
 	})
 }
 
-func TestClientService_ListAccessibleOidcClients_searchAndSort(t *testing.T) {
+func TestClientService_ListAccessibleClients_searchAndSort(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
 		s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
 		user := model.User{Username: "search-and-sort"}
 		require.NoError(t, db.Create(&user).Error)
 
-		clients := []model.OidcClient{
+		clients := []model.Client{
 			{Name: "alpha"},
 			{Name: "Bravo"},
 			{Name: "charlie Cloud"},
@@ -1161,14 +1184,14 @@ func TestClientService_ListAccessibleOidcClients_searchAndSort(t *testing.T) {
 
 		// Only Bravo and Delta have been used, so the other two have no last used timestamp
 		now := time.Now()
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: user.ID, ClientID: clients[1].ID, LastUsedAt: datatype.DateTime(now.Add(-time.Hour))}).Error)
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: user.ID, ClientID: clients[3].ID, LastUsedAt: datatype.DateTime(now)}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: user.ID, ClientID: clients[1].ID, LastUsedAt: datatype.DateTime(now.Add(-time.Hour))}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: user.ID, ClientID: clients[3].ID, LastUsedAt: datatype.DateTime(now)}).Error)
 
 		list := func(search string, column string, direction string) []string {
 			options := utils.ListRequestOptions{}
 			options.Sort.Column = column
 			options.Sort.Direction = direction
-			result, _, err := s.ListAccessibleOidcClients(t.Context(), user.ID, search, options)
+			result, _, err := s.ListAccessibleClients(t.Context(), user.ID, search, options)
 			require.NoError(t, err)
 			return accessibleClientNames(result)
 		}
@@ -1202,7 +1225,7 @@ func TestClientService_ListAuthorizedClients_searchAndSort(t *testing.T) {
 		require.NoError(t, db.Create(&user).Error)
 
 		launchURL := "https://launchable.example.com"
-		clients := []model.OidcClient{
+		clients := []model.Client{
 			{Name: "alpha"},
 			{Name: "Bravo"},
 			{Name: "charlie Cloud"},
@@ -1212,7 +1235,7 @@ func TestClientService_ListAuthorizedClients_searchAndSort(t *testing.T) {
 		now := time.Now()
 		for i := range clients {
 			require.NoError(t, db.Create(&clients[i]).Error)
-			require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{
+			require.NoError(t, db.Create(&model.UserAuthorizedClient{
 				UserID:     user.ID,
 				ClientID:   clients[i].ID,
 				LastUsedAt: datatype.DateTime(now.Add(lastUsedOffsets[i])),
@@ -1272,7 +1295,7 @@ func forEachTestDatabase(t *testing.T, test func(t *testing.T, db *gorm.DB)) {
 	})
 }
 
-func accessibleClientNames(clients []dto.AccessibleOidcClientDto) []string {
+func accessibleClientNames(clients []dto.AccessibleClientDto) []string {
 	names := make([]string, len(clients))
 	for i := range clients {
 		names[i] = clients[i].Name
@@ -1290,7 +1313,7 @@ func TestClientService_GetClientLogo(t *testing.T) {
 	createClient := func(t *testing.T, light, dark bool) string {
 		t.Helper()
 
-		client := model.OidcClient{Name: "Logo Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
+		client := model.Client{Name: "Logo Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
 		if light {
 			client.ImageType = new("png")
 		}
@@ -1351,10 +1374,10 @@ func TestClientService_UpdateClient_unknownClaimMappingPolicy(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
-	client := model.OidcClient{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
+	client := model.Client{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
 	require.NoError(t, db.Create(&client).Error)
 
-	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.OidcClientUpdateDto{
+	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.ClientUpdateDto{
 		Name:                 "Test Client",
 		CallbackURLs:         []string{"https://example.com/callback"},
 		ClaimMappingPolicyId: "00000000-0000-0000-0000-000000000099",
@@ -1369,10 +1392,10 @@ func TestClientService_UpdateClient_recordsChangedSettings(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLog := &fakeAuditLogger{}
 	s := &clientService{db: db, auditLog: auditLog}
-	client := model.OidcClient{Name: "Photos", CallbackURLs: datatype.StringList{"https://photos.example.com/callback"}}
+	client := model.Client{Name: "Photos", CallbackURLs: datatype.StringList{"https://photos.example.com/callback"}}
 	require.NoError(t, db.Create(&client).Error)
 
-	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.OidcClientUpdateDto{
+	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.ClientUpdateDto{
 		Name:         "Photos",
 		CallbackURLs: []string{"https://attacker.example.com/callback"},
 		PkceEnabled:  true,
@@ -1390,24 +1413,24 @@ func TestClientService_UpdateClient_refusesEmptyPublicKeyList(t *testing.T) {
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
 
 	pinnedKey := json.RawMessage(`{"kty":"OKP","crv":"Ed25519","kid":"pinned","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}`)
-	client := model.OidcClient{
+	client := model.Client{
 		Name: "Pinned Client",
-		Credentials: model.OidcClientCredentials{
-			FederatedIdentities: []model.OidcClientFederatedIdentity{{Issuer: "https://issuer.example.com", PublicKeys: []json.RawMessage{pinnedKey}}},
+		Credentials: model.ClientCredentials{
+			FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://issuer.example.com", PublicKeys: []json.RawMessage{pinnedKey}}},
 		},
 	}
 	require.NoError(t, db.Create(&client).Error)
 
-	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.OidcClientUpdateDto{
+	_, err := s.UpdateClient(t.Context(), client.ID, dto.Replace(dto.ClientUpdateDto{
 		Name:                 client.Name,
 		ClaimMappingPolicyId: claimmappingpolicy.BuiltInClaimMappingPolicyID,
-		Credentials: dto.OidcClientCredentialsDto{
-			FederatedIdentities: []dto.OidcClientFederatedIdentityDto{{Issuer: "https://issuer.example.com", PublicKeys: []json.RawMessage{}}},
+		Credentials: dto.ClientCredentialsDto{
+			FederatedIdentities: []dto.ClientFederatedIdentityDto{{Issuer: "https://issuer.example.com", PublicKeys: []json.RawMessage{}}},
 		},
 	}), auditlogs.Origin{})
 	require.ErrorContains(t, err, "needs at least one public key")
 
-	var fetched model.OidcClient
+	var fetched model.Client
 	require.NoError(t, db.First(&fetched, "id = ?", client.ID).Error)
 	require.Len(t, fetched.Credentials.FederatedIdentities[0].PublicKeys, 1)
 }
@@ -1420,17 +1443,17 @@ func TestClientService_SavesWriteOnlyReferences(t *testing.T) {
 	require.NoError(t, db.Create(&creator).Error)
 	group := model.UserGroup{Name: "family", FriendlyName: "Family"}
 	require.NoError(t, db.Create(&group).Error)
-	client := model.OidcClient{Name: "Photos", CallbackURLs: datatype.StringList{"https://photos.example.com/callback"}, CreatedByID: &creator.ID}
+	client := model.Client{Name: "Photos", CallbackURLs: datatype.StringList{"https://photos.example.com/callback"}, CreatedByID: &creator.ID}
 	require.NoError(t, db.Create(&client).Error)
 
 	writes := testutils.RecordWrites(t, db)
-	_, err := s.UpdateAllowedUserGroups(t.Context(), client.ID, dto.OidcUpdateAllowedUserGroupsDto{UserGroupIDs: []string{group.ID}}, auditlogs.Origin{})
+	_, err := s.UpdateAllowedUserGroups(t.Context(), client.ID, dto.ClientUpdateAllowedUserGroupsDto{UserGroupIDs: []string{group.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"create oidc_clients_allowed_user_groups"}, *writes)
+	assert.Equal(t, []string{"create clients_allowed_user_groups"}, *writes)
 
 	// The client is loaded with its creator and allowed groups, which a save of its own fields leaves alone
 	*writes = nil
-	_, err = s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.OidcClientUpdateDto](map[string]any{"name": "Pictures"}), auditlogs.Origin{})
+	_, err = s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"name": "Pictures"}), auditlogs.Origin{})
 	require.NoError(t, err)
-	assert.Equal(t, []string{"update oidc_clients"}, *writes)
+	assert.Equal(t, []string{"update clients"}, *writes)
 }

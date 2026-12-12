@@ -6,10 +6,12 @@
 
 <script lang="ts">
 	import { DropdownMenu as DropdownMenuPrimitive } from 'bits-ui';
+	import { documentDir } from '#lib/utils/style.js';
 
 	let {
 		open = $bindable(false),
 		onOpenChange,
+		dir = documentDir(),
 		...restProps
 	}: DropdownMenuPrimitive.RootProps = $props();
 
@@ -20,4 +22,4 @@
 	});
 </script>
 
-<DropdownMenuPrimitive.Root bind:open {onOpenChange} {...restProps} />
+<DropdownMenuPrimitive.Root bind:open {onOpenChange} {dir} {...restProps} />

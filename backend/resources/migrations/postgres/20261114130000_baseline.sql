@@ -34,7 +34,8 @@ CREATE TABLE apis (
     updated_at timestamp with time zone,
     name text NOT NULL,
     audience text NOT NULL,
-    allow_cimd_clients boolean DEFAULT false NOT NULL
+    allow_cimd_clients boolean DEFAULT false NOT NULL,
+    access_token_signing_alg text DEFAULT ''::text NOT NULL
 );
 
 CREATE TABLE audit_logs (
@@ -49,7 +50,8 @@ CREATE TABLE audit_logs (
     city character varying(100),
     actor_type text,
     actor_id text,
-    actor_name text
+    actor_name text,
+    stream_seq bigint DEFAULT (pg_current_xact_id())::text::bigint NOT NULL
 );
 
 CREATE TABLE custom_claims (
@@ -95,7 +97,7 @@ CREATE TABLE oauth2_sessions (
     kind text NOT NULL,
     key text NOT NULL,
     request_id text NOT NULL,
-    access_token_signature text DEFAULT ''::text NOT NULL,
+    access_token_key text DEFAULT ''::text NOT NULL,
     active boolean DEFAULT true NOT NULL,
     request_data jsonb NOT NULL,
     expires_at timestamp with time zone,
@@ -104,7 +106,7 @@ CREATE TABLE oauth2_sessions (
     CONSTRAINT chk_oauth2_sessions_client_id CHECK ((client_id = (request_data ->> 'client_id'::text)))
 );
 
-CREATE TABLE oidc_claim_mapping_policies (
+CREATE TABLE claim_mapping_policies (
     id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     name text NOT NULL,
@@ -112,7 +114,7 @@ CREATE TABLE oidc_claim_mapping_policies (
     claim_mappings jsonb NOT NULL
 );
 
-CREATE TABLE oidc_clients (
+CREATE TABLE clients (
     id text NOT NULL,
     created_at timestamp with time zone NOT NULL,
     name character varying(255),
@@ -139,29 +141,30 @@ CREATE TABLE oidc_clients (
     backchannel_logout_url text DEFAULT ''::text NOT NULL,
     claim_mapping_policy_id uuid,
     disabled boolean DEFAULT false NOT NULL,
-    device_code_disabled boolean DEFAULT false NOT NULL
+    device_code_disabled boolean DEFAULT false NOT NULL,
+    token_signing_alg text DEFAULT ''::text NOT NULL
 );
 
-CREATE TABLE oidc_clients_allowed_api_permissions (
-    oidc_client_id text NOT NULL,
+CREATE TABLE clients_allowed_api_permissions (
+    client_id text NOT NULL,
     api_permission_id uuid NOT NULL,
     subject_type text NOT NULL,
-    CONSTRAINT oidc_clients_allowed_api_permissions_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'client'::text])))
+    CONSTRAINT clients_allowed_api_permissions_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'client'::text])))
 );
 
-CREATE TABLE oidc_clients_allowed_apis (
-    oidc_client_id text NOT NULL,
+CREATE TABLE clients_allowed_apis (
+    client_id text NOT NULL,
     api_id uuid NOT NULL,
     subject_type text NOT NULL,
-    CONSTRAINT oidc_clients_allowed_apis_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'client'::text])))
+    CONSTRAINT clients_allowed_apis_subject_type_check CHECK ((subject_type = ANY (ARRAY['user'::text, 'client'::text])))
 );
 
-CREATE TABLE oidc_clients_allowed_user_groups (
+CREATE TABLE clients_allowed_user_groups (
     user_group_id uuid NOT NULL,
-    oidc_client_id text NOT NULL
+    client_id text NOT NULL
 );
 
-CREATE TABLE oidc_custom_scopes (
+CREATE TABLE custom_scopes (
     id uuid NOT NULL,
     created_at timestamp with time zone NOT NULL,
     key text NOT NULL,
@@ -184,7 +187,7 @@ CREATE TABLE scim_service_providers (
     endpoint text NOT NULL,
     token text NOT NULL,
     last_synced_at timestamp with time zone,
-    oidc_client_id text NOT NULL,
+    client_id text NOT NULL,
     skip_cert_verify boolean DEFAULT false NOT NULL,
     disabled boolean DEFAULT false NOT NULL
 );
@@ -197,7 +200,7 @@ CREATE TABLE storage (
     created_at timestamp with time zone NOT NULL
 );
 
-CREATE TABLE user_authorized_oidc_clients (
+CREATE TABLE user_authorized_clients (
     scope jsonb DEFAULT '[]'::jsonb NOT NULL,
     user_id uuid NOT NULL,
     client_id text NOT NULL,
@@ -240,7 +243,7 @@ CREATE TABLE user_preferences (
     user_id uuid NOT NULL,
     sign_in_notifications text DEFAULT 'unrecognizedBrowser'::text NOT NULL,
     api_key_expiry_emails boolean DEFAULT true NOT NULL,
-    email_login_codes boolean DEFAULT true NOT NULL,
+    email_login_codes boolean,
     pinned_apps jsonb DEFAULT '[]'::jsonb NOT NULL
 );
 
@@ -311,26 +314,26 @@ ALTER TABLE ONLY oauth2_jtis
 ALTER TABLE ONLY oauth2_sessions
     ADD CONSTRAINT oauth2_sessions_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY oidc_claim_mapping_policies
-    ADD CONSTRAINT oidc_claim_mapping_policies_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY claim_mapping_policies
+    ADD CONSTRAINT claim_mapping_policies_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY oidc_clients_allowed_api_permissions
-    ADD CONSTRAINT oidc_clients_allowed_api_permissions_pkey PRIMARY KEY (oidc_client_id, api_permission_id, subject_type);
+ALTER TABLE ONLY clients_allowed_api_permissions
+    ADD CONSTRAINT clients_allowed_api_permissions_pkey PRIMARY KEY (client_id, api_permission_id, subject_type);
 
-ALTER TABLE ONLY oidc_clients_allowed_apis
-    ADD CONSTRAINT oidc_clients_allowed_apis_pkey PRIMARY KEY (oidc_client_id, api_id, subject_type);
+ALTER TABLE ONLY clients_allowed_apis
+    ADD CONSTRAINT clients_allowed_apis_pkey PRIMARY KEY (client_id, api_id, subject_type);
 
-ALTER TABLE ONLY oidc_clients_allowed_user_groups
-    ADD CONSTRAINT oidc_clients_allowed_user_groups_pkey PRIMARY KEY (oidc_client_id, user_group_id);
+ALTER TABLE ONLY clients_allowed_user_groups
+    ADD CONSTRAINT clients_allowed_user_groups_pkey PRIMARY KEY (client_id, user_group_id);
 
-ALTER TABLE ONLY oidc_clients
-    ADD CONSTRAINT oidc_clients_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY clients
+    ADD CONSTRAINT clients_pkey PRIMARY KEY (id);
 
-ALTER TABLE ONLY oidc_custom_scopes
-    ADD CONSTRAINT oidc_custom_scopes_key_key UNIQUE (key);
+ALTER TABLE ONLY custom_scopes
+    ADD CONSTRAINT custom_scopes_key_key UNIQUE (key);
 
-ALTER TABLE ONLY oidc_custom_scopes
-    ADD CONSTRAINT oidc_custom_scopes_pkey PRIMARY KEY (id);
+ALTER TABLE ONLY custom_scopes
+    ADD CONSTRAINT custom_scopes_pkey PRIMARY KEY (id);
 
 ALTER TABLE ONLY reauthentication_tokens
     ADD CONSTRAINT reauthentication_tokens_pkey PRIMARY KEY (id);
@@ -344,8 +347,8 @@ ALTER TABLE ONLY scim_service_providers
 ALTER TABLE ONLY storage
     ADD CONSTRAINT storage_pkey PRIMARY KEY (path);
 
-ALTER TABLE ONLY user_authorized_oidc_clients
-    ADD CONSTRAINT user_authorized_oidc_clients_pkey PRIMARY KEY (user_id, client_id);
+ALTER TABLE ONLY user_authorized_clients
+    ADD CONSTRAINT user_authorized_clients_pkey PRIMARY KEY (user_id, client_id);
 
 ALTER TABLE ONLY user_groups
     ADD CONSTRAINT user_groups_name_key UNIQUE (name);
@@ -400,6 +403,8 @@ CREATE INDEX idx_audit_logs_user_agent ON audit_logs USING btree (user_agent);
 
 CREATE INDEX idx_audit_logs_user_id ON audit_logs USING btree (user_id);
 
+CREATE INDEX idx_audit_logs_stream_seq ON audit_logs USING btree (stream_seq, id);
+
 CREATE INDEX idx_interaction_sessions_client_id ON interaction_sessions USING btree (client_id);
 
 CREATE INDEX idx_oauth2_jtis_expires_at ON oauth2_jtis USING btree (expires_at);
@@ -412,9 +417,9 @@ CREATE UNIQUE INDEX idx_oauth2_sessions_kind_key ON oauth2_sessions USING btree 
 
 CREATE INDEX idx_oauth2_sessions_kind_request ON oauth2_sessions USING btree (kind, request_id, active, rotated_at);
 
-CREATE UNIQUE INDEX idx_oidc_claim_mapping_policies_default ON oidc_claim_mapping_policies USING btree (is_default) WHERE is_default;
+CREATE UNIQUE INDEX idx_claim_mapping_policies_default ON claim_mapping_policies USING btree (is_default) WHERE is_default;
 
-CREATE INDEX idx_oidc_clients_allowed_apis_api_id ON oidc_clients_allowed_apis USING btree (api_id);
+CREATE INDEX idx_clients_allowed_apis_api_id ON clients_allowed_apis USING btree (api_id);
 
 CREATE INDEX idx_reauthentication_tokens_expires_at ON reauthentication_tokens USING btree (expires_at);
 
@@ -440,46 +445,46 @@ ALTER TABLE ONLY custom_claims
     ADD CONSTRAINT custom_claims_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY oauth2_sessions
-    ADD CONSTRAINT fk_oauth2_sessions_client_id FOREIGN KEY (client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+    ADD CONSTRAINT fk_oauth2_sessions_client_id FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY interaction_sessions
-    ADD CONSTRAINT interaction_sessions_client_id_fkey FOREIGN KEY (client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+    ADD CONSTRAINT interaction_sessions_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_api_permissions
-    ADD CONSTRAINT oidc_clients_allowed_api_permissions_api_permission_id_fkey FOREIGN KEY (api_permission_id) REFERENCES api_permissions(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_api_permissions
+    ADD CONSTRAINT clients_allowed_api_permissions_api_permission_id_fkey FOREIGN KEY (api_permission_id) REFERENCES api_permissions(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_api_permissions
-    ADD CONSTRAINT oidc_clients_allowed_api_permissions_oidc_client_id_fkey FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_api_permissions
+    ADD CONSTRAINT clients_allowed_api_permissions_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_apis
-    ADD CONSTRAINT oidc_clients_allowed_apis_api_id_fkey FOREIGN KEY (api_id) REFERENCES apis(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_apis
+    ADD CONSTRAINT clients_allowed_apis_api_id_fkey FOREIGN KEY (api_id) REFERENCES apis(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_apis
-    ADD CONSTRAINT oidc_clients_allowed_apis_oidc_client_id_fkey FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_apis
+    ADD CONSTRAINT clients_allowed_apis_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_user_groups
-    ADD CONSTRAINT oidc_clients_allowed_user_groups_oidc_client_id_fkey FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_user_groups
+    ADD CONSTRAINT clients_allowed_user_groups_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients_allowed_user_groups
-    ADD CONSTRAINT oidc_clients_allowed_user_groups_user_group_id_fkey FOREIGN KEY (user_group_id) REFERENCES user_groups(id) ON DELETE CASCADE;
+ALTER TABLE ONLY clients_allowed_user_groups
+    ADD CONSTRAINT clients_allowed_user_groups_user_group_id_fkey FOREIGN KEY (user_group_id) REFERENCES user_groups(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY oidc_clients
-    ADD CONSTRAINT oidc_clients_claim_mapping_policy_id_fkey FOREIGN KEY (claim_mapping_policy_id) REFERENCES oidc_claim_mapping_policies(id) ON DELETE SET NULL;
+ALTER TABLE ONLY clients
+    ADD CONSTRAINT clients_claim_mapping_policy_id_fkey FOREIGN KEY (claim_mapping_policy_id) REFERENCES claim_mapping_policies(id) ON DELETE SET NULL;
 
-ALTER TABLE ONLY oidc_clients
-    ADD CONSTRAINT oidc_clients_created_by_id_fkey FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL;
+ALTER TABLE ONLY clients
+    ADD CONSTRAINT clients_created_by_id_fkey FOREIGN KEY (created_by_id) REFERENCES users(id) ON DELETE SET NULL;
 
 ALTER TABLE ONLY reauthentication_tokens
     ADD CONSTRAINT reauthentication_tokens_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY scim_service_providers
-    ADD CONSTRAINT scim_service_providers_oidc_client_id_fkey FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+    ADD CONSTRAINT scim_service_providers_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY user_authorized_oidc_clients
-    ADD CONSTRAINT user_authorized_oidc_clients_client_id_fkey FOREIGN KEY (client_id) REFERENCES oidc_clients(id) ON DELETE CASCADE;
+ALTER TABLE ONLY user_authorized_clients
+    ADD CONSTRAINT user_authorized_clients_client_id_fkey FOREIGN KEY (client_id) REFERENCES clients(id) ON DELETE CASCADE;
 
-ALTER TABLE ONLY user_authorized_oidc_clients
-    ADD CONSTRAINT user_authorized_oidc_clients_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
+ALTER TABLE ONLY user_authorized_clients
+    ADD CONSTRAINT user_authorized_clients_user_id_fkey FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY user_groups_users
     ADD CONSTRAINT user_groups_users_user_group_id_fkey FOREIGN KEY (user_group_id) REFERENCES user_groups(id) ON DELETE CASCADE;

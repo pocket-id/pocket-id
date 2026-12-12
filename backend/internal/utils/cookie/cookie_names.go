@@ -6,12 +6,15 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
 
-var KnownBrowserCookieName = "__Host-known_browser"
-var SessionTokenCookieName = "__Host-session_token" // #nosec G101 -- cookie name, not a credential
-var SessionIdCookieName = "__Host-session"
-var DeviceTokenCookieName = "__Host-device_token"                       // #nosec G101 -- cookie name, not a credential
-var DeviceLoginTokenCookieName = "__Secure-device_login_token"          // #nosec G101 -- cookie name, not a credential
-var ReauthenticationTokenCookieName = "__Secure-reauthentication_token" // #nosec G101 -- cookie name, not a credential
+// #nosec G101 -- cookie name, not a credential
+var (
+	KnownBrowserCookieName          = "__Host-known_browser"
+	SessionTokenCookieName          = "__Host-session_token"
+	SessionIdCookieName             = "__Host-session"
+	DeviceTokenCookieName           = "__Host-device_token"
+	DeviceLoginTokenCookieName      = "__Secure-device_login_token"
+	ReauthenticationTokenCookieName = "__Secure-reauthentication_token"
+)
 
 func init() {
 	if strings.HasPrefix(common.EnvConfig.AppURL, "http://") {

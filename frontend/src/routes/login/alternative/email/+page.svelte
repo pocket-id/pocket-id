@@ -3,7 +3,11 @@
 	import { page } from '$app/state';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import { authPrimaryClass, emailedLoginCode } from '#lib/components/auth/auth-util.ts';
+	import {
+		authPrimaryClass,
+		authQuietClass,
+		emailedLoginCode
+	} from '#lib/components/auth/auth-util.ts';
 	import CodeLine from '#lib/components/auth/code-line.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
@@ -44,13 +48,13 @@
 </script>
 
 <svelte:head>
-	<title>{m.auth_get_a_login_code_by_email()}</title>
+	<title>{m.auth_email_a_code()}</title>
 </svelte:head>
 
-<SignInWrapper back={'/login/alternative' + page.url.search}>
+<SignInWrapper>
 	<AuthTile error={!!error} />
-	<AuthHeading title={m.auth_get_a_login_code_by_email()}>
-		{error}
+	<AuthHeading title={m.auth_email_a_code()}>
+		{error ?? m.auth_email_a_code_description()}
 	</AuthHeading>
 	<form onsubmit={preventDefault(requestEmail)} class="flex flex-col" novalidate>
 		<Label for="email" class="mb-2">{m.email_address()}</Label>
@@ -66,10 +70,15 @@
 			autofocus
 		/>
 		<CodeLine id="email-line" tone={$inputs.email.error ? 'error' : undefined}>
-			{$inputs.email.error ?? m.auth_email_login_helper()}
+			{$inputs.email.error}
 		</CodeLine>
-		<Button type="submit" class={authPrimaryClass + ' mt-6'} {isLoading}>
-			{error ? m.try_again() : m.auth_email_me_a_code()}
-		</Button>
+		<div class="mt-6 flex flex-col items-center gap-3">
+			<Button type="submit" class={authPrimaryClass} {isLoading}>
+				{error ? m.try_again() : m.auth_email_me_a_code()}
+			</Button>
+			<Button variant="link" class={authQuietClass} href={'/login/alternative' + page.url.search}>
+				{m.back()}
+			</Button>
+		</div>
 	</form>
 </SignInWrapper>

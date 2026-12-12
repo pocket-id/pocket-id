@@ -12,8 +12,8 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
 	import LanguagesIcon from '~icons/solar/translation-2-bold-duotone';
-	import { formatDistanceToNow } from 'date-fns';
 	import { toast } from 'svelte-sonner';
 	import AccountForm from './account-form.svelte';
 	import ApiKeysRow from './api-keys-row.svelte';
@@ -31,6 +31,8 @@
 
 	const user = $derived($userStore ?? data.account);
 	const emailRequired = $derived(isEmailVerificationPending(user, $appConfigStore));
+	// API keys stay out of reach until the email is verified, so the tab would only lead to failing requests
+	const showDevelopers = $derived(data.features?.apiKeys.enabled && !emailRequired);
 
 	const tasks = $derived.by(() => {
 		const list: BannerItem[] = [];
@@ -50,7 +52,7 @@
 							m.email_verification_only_page(),
 							deadline &&
 								m.email_verification_deadline_description({
-									time: formatDistanceToNow(deadline, { addSuffix: true })
+									time: formatRelativeTime(deadline)
 								})
 						]
 							.filter(Boolean)
@@ -123,7 +125,7 @@
 			<p
 				class="text-control text-fg-muted flex flex-wrap items-baseline gap-x-2 gap-y-1 wrap-anywhere"
 			>
-				<span>@{user.username}</span>
+				<span dir="ltr">@{user.username}</span>
 				{#if user.email}
 					<span class="min-w-0 max-sm:basis-full"
 						><span aria-hidden="true" class="me-2 max-sm:hidden">·</span>{user.email}</span
@@ -150,7 +152,7 @@
 						<span class="text-fg-muted tabular-nums">{passkeys.length}</span>
 					</Tabs.Trigger>
 					<Tabs.Trigger value="preferences">{m.preferences()}</Tabs.Trigger>
-					{#if data.features?.apiKeys.enabled}
+					{#if showDevelopers}
 						<Tabs.Trigger value="developers">{m.developers()}</Tabs.Trigger>
 					{/if}
 				</Tabs.List>
@@ -183,7 +185,7 @@
 			{/await}
 		</Tabs.Content>
 
-		{#if data.features?.apiKeys.enabled}
+		{#if showDevelopers}
 			<Tabs.Content value="developers" class="*:first:-mt-4">
 				<ApiKeysRow count={data.apiKeyCount} />
 			</Tabs.Content>

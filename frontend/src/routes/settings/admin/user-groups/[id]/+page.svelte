@@ -2,7 +2,7 @@
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
@@ -19,7 +19,7 @@
 	import UserGroupService from '#lib/services/user-group-service.ts';
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import type { OidcClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
+	import type { ClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
 	import type { User } from '#lib/types/user.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
@@ -93,9 +93,9 @@
 	}
 
 	async function setClients(clientIds: string[]) {
-		group.allowedOidcClients = (
-			await userGroupService.updateAllowedOidcClients(group.id, clientIds)
-		).allowedOidcClients;
+		group.allowedClients = (
+			await userGroupService.updateAllowedClients(group.id, clientIds)
+		).allowedClients;
 	}
 
 	function undoable(message: string, undo: () => Promise<void>) {
@@ -123,12 +123,12 @@
 	}
 
 	async function allowClients(clientIds: string[]) {
-		await setClients([...group.allowedOidcClients.map((c) => c.id), ...clientIds]);
+		await setClients([...group.allowedClients.map((c) => c.id), ...clientIds]);
 		toast.success(m.allowed_clients_updated());
 	}
 
 	async function removeClient(client: { id: string; name: string }) {
-		const before = group.allowedOidcClients.map((c) => c.id);
+		const before = group.allowedClients.map((c) => c.id);
 		const remove = async () => {
 			await setClients(before.filter((id) => id !== client.id));
 			undoable(
@@ -179,8 +179,8 @@
 	<UserStatus {user} />
 {/snippet}
 
-{#snippet ClientRow(client: OidcClientWithAllowedGroups)}
-	<OidcClientAvatar
+{#snippet ClientRow(client: ClientWithAllowedGroups)}
+	<ClientAvatar
 		id={client.id}
 		name={client.name}
 		hasLogo={client.hasLogo || client.hasDarkLogo}
@@ -203,7 +203,7 @@
 		]}
 	>
 		{#snippet identity()}
-			<OidcClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={40} />
+			<ClientAvatar id={group.id} name={group.friendlyName} hasLogo={false} size={40} />
 		{/snippet}
 		{#snippet tags()}
 			<span>{memberCountLabel}</span>
@@ -255,7 +255,7 @@
 					>
 					<Tabs.Trigger value="clients">
 						{m.allowed_clients()}
-						{@render count(group.allowedOidcClients.length)}
+						{@render count(group.allowedClients.length)}
 					</Tabs.Trigger>
 					{#if data.features?.customClaims.enabled}
 						<Tabs.Trigger value="custom-claims">
@@ -397,9 +397,9 @@
 					</Button>
 				{/snippet}
 				<ul class="border-t">
-					{#each group.allowedOidcClients as client (client.id)}
+					{#each group.allowedClients as client (client.id)}
 						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
-							<OidcClientAvatar
+							<ClientAvatar
 								id={client.id}
 								name={client.name}
 								hasLogo={client.hasLogo || client.hasDarkLogo}
@@ -407,7 +407,7 @@
 							/>
 							<span class="flex min-w-0 flex-1 flex-col">
 								<a
-									href="/settings/admin/oidc-clients/{encodeClientIdParam(client.id)}"
+									href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
 									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
 									>{client.name}</a
 								>
@@ -483,7 +483,7 @@
 		const query = search.toLowerCase();
 		return data.clients.filter((c) => c.isGroupRestricted && c.name.toLowerCase().includes(query));
 	}}
-	exclude={group.allowedOidcClients.map((c) => c.id)}
+	exclude={group.allowedClients.map((c) => c.id)}
 	row={ClientRow}
 	confirmLabel={(n) => (n === 0 ? m.allow_clients() : m.allow_count_clients({ count: n }))}
 	onConfirm={allowClients}

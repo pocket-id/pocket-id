@@ -8,42 +8,49 @@
 <script lang="ts">
 	import { beforeNavigate, onNavigate } from '$app/navigation';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
-	import { Button } from '@pocket-id/ui/button';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
-	import { m } from '#lib/paraglide/messages.js';
+	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
 	import { appReveal } from '#lib/stores/app-reveal-store.svelte.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import { cachedBackgroundImage } from '#lib/utils/cached-asset-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import { cssMs, cssVar } from '#lib/utils/style.ts';
-	import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
-	import type { Snippet } from 'svelte';
-	import { prefersReducedMotion } from 'svelte/motion';
+	import { tick, type Snippet } from 'svelte';
+	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
+	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 
 	let {
 		children,
 		side,
-		back: backHref,
-		wide = false
+		actions,
+		wide = false,
+		done = false
 	}: {
 		children: Snippet;
 		// Follows the children on narrow steps and fills the second column of a wide one, next to the children that stay in view while it scrolls
 		side?: Snippet;
-		back?: string;
+		// The step's decision, which follows the side content on narrow steps and otherwise stays below the children while the side content gets a column or the photo
+		actions?: Snippet;
 		// Steps with scopes or technical details grow the desktop card
 		wide?: boolean;
+		// The step has finished, so side content that only keeps a wide card from shrinking is dropped where the card would not resize anyway
+		done?: boolean;
 	} = $props();
-
-	// Going back from the question would leave a sign-in that already happened
-	const back = $derived(keepSignedIn.asking ? undefined : backHref);
 
 	const isCard = new MediaQuery('(min-width: 640px)');
 	// Matches the lg breakpoint where a wide card splits into two columns
 	const isTwoColumn = new MediaQuery('(min-width: 1024px)');
 	const photo = $derived(backgroundImageExists !== false);
+	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
+	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
+	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
+	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
+	const sheet = $derived(sideOnPhoto && !done);
+	const columnsWide = $derived(wide && !sideOnPhoto);
 
 	let card = $state<HTMLDivElement>();
+	let frame = $state<HTMLDivElement>();
 	let column = $state<HTMLDivElement>();
 	let stack = $state<HTMLDivElement>();
 	let surface = $state<HTMLDivElement>();
@@ -55,6 +62,10 @@
 
 	let last: { rect: DOMRect; width: number; height: number } | undefined;
 	let resizing = $state.raw<Animation>();
+	let main = $state<HTMLElement>();
+	// Where the stack's top sits in the panel once the step has opened centered
+	let pinnedTop = $state<number>();
+	const pinned = $derived(split ? pinnedTop : undefined);
 	let contentBelow = $state(false);
 
 	beforeNavigate(() => {
@@ -108,12 +119,12 @@
 	// The stack keeps its final layout while the card animates, so a step that changes mid-animation is still noticed
 	$effect(() => {
 		if (!card || !column || !stack) return;
-		const observer = new ResizeObserver(() => onResize(card!, column!));
+		const observer = new ResizeObserver(() => onResize(card!, column!, stack!));
 		observer.observe(stack);
 		return () => observer.disconnect();
 	});
 
-	function onResize(card: HTMLDivElement, column: HTMLDivElement) {
+	function onResize(card: HTMLDivElement, column: HTMLDivElement, stack: HTMLDivElement) {
 		// An interrupted animation continues from where the card is drawn right now
 		// The new layout already applies here, so the sheet is drawn at its previous layout shifted by the running translate
 		let drawn: DOMRect | undefined;
@@ -136,9 +147,10 @@
 		previousCard = undefined;
 
 		const windowResized = last && (last.width !== innerWidth || last.height !== innerHeight);
+		if (pinnedTop === undefined) pin(stack);
 		const to = card.getBoundingClientRect();
 		last = { rect: to, width: innerWidth, height: innerHeight };
-		if (!from || windowResized || prefersReducedMotion.current) return;
+		if (!from || windowResized || reducedMotion.current) return;
 
 		if (isCard.current) growCard(card, column, from, to, entering || to.width > from.width);
 		else if (photo) slideSheet(card, column, from.top - to.top, entering);
@@ -163,13 +175,21 @@
 		column.style.width = `${to.width}px`;
 		column.style.height = `${to.height}px`;
 		column.style.placeSelf = 'center';
+		const timing = { duration: cssMs('--dur-slow'), easing: cssVar('--ease-in-out') };
 		resizing = card.animate(
 			[
 				{ width: `${from.width}px`, height: `${from.height}px` },
 				{ width: `${to.width}px`, height: `${to.height}px` }
 			],
-			{ duration: cssMs('--dur-slow'), easing: cssVar('--ease-in-out') }
+			timing
 		);
+		// The content panel starts at the window's start edge, so the frame's edge moves with the panel's width
+		if (split && frame) {
+			frame.animate(
+				[{ insetInlineStart: `${from.width}px` }, { insetInlineStart: `${to.width}px` }],
+				timing
+			);
+		}
 		resizing.onfinish = () => settleResize(column);
 
 		// A new step fades in once the card is halfway open, while a height change or a retract inside a step only moves the card's edges so the outcome's own animation stays visible
@@ -186,6 +206,18 @@
 			resizing.onfinish = () => settleResize(column);
 		}
 		if (entering) fadeIn(column, 0);
+	}
+
+	// The panel keeps the window's height, so a step pins its top where it opened centered, and content that leaves or arrives within the step never moves the rest
+	function pin(stack: HTMLDivElement) {
+		if (!split || !main) return;
+		pinnedTop = stack.offsetTop - main.offsetTop - parseFloat(getComputedStyle(main).paddingTop);
+	}
+
+	// A new window size centers the step again before pinning it there
+	function repin() {
+		pinnedTop = undefined;
+		void tick().then(() => stack && pin(stack));
 	}
 
 	function fadeIn(column: HTMLDivElement, delay: number) {
@@ -210,40 +242,82 @@
 	}
 </script>
 
-<svelte:window bind:innerHeight onresize={updateContentBelow} />
+<svelte:window
+	bind:innerHeight
+	onresize={() => {
+		updateContentBelow();
+		repin();
+	}}
+/>
 
 <!-- The placeholder fill holds the photo's place until it loads -->
+<!-- The content panel stays between 550px and 800px wide, and the photo frame takes the rest of the window -->
 <div
-	class={cn('sm:bg-sidebar fixed inset-0 isolate overflow-hidden', photo && 'max-sm:bg-fill-muted')}
+	class={cn(
+		'fixed inset-0 isolate overflow-hidden',
+		split ? 'bg-surface' : 'sm:bg-sidebar',
+		photo && 'max-sm:bg-fill-muted'
+	)}
+	style:--panel={split ? (columnsWide ? '800px' : 'clamp(550px, 50%, 800px)') : undefined}
 >
 	{#if photo}
-		<!-- On phones the photo fills the strip above the full-width sheet and follows its top edge, on wider screens it is the backdrop behind the card -->
-		<!-- Its height only transitions while the sheet slides, so a page that opens without a slide does not zoom the photo -->
-		<img
-			src={cachedBackgroundImage.getUrl()}
-			alt=""
+		<!-- On desktop the photo sits in a frame beside the content panel, with the placeholder fill until it loads -->
+		<div
+			bind:this={frame}
 			class={cn(
-				'pointer-events-none absolute inset-x-0 top-0 -z-1 h-(--strip) w-full object-cover opacity-0 transition-opacity duration-(--dur-slow) ease-in-out sm:h-full',
-				resizing && 'transition-[opacity,height]',
-				photoLoaded && 'opacity-100'
+				'absolute -z-1',
+				split
+					? 'bg-fill-muted inset-y-3 start-(--panel) end-3 overflow-hidden rounded-4xl'
+					: 'inset-0'
 			)}
-			style:--strip="{fullHeight ? 0 : innerHeight - cardHeight + 12}px"
-			onload={() => (backgroundImageExists = photoLoaded = true)}
-			onerror={() => (backgroundImageExists = false)}
-		/>
+		>
+			<!-- On phones the photo fills the strip above the full-width sheet and follows its top edge, on wider screens it is the backdrop behind the card -->
+			<!-- Its height only transitions while the sheet slides, so a page that opens without a slide does not zoom the photo -->
+			<img
+				src={cachedBackgroundImage.getUrl()}
+				alt=""
+				class={cn(
+					'pointer-events-none absolute inset-x-0 top-0 h-(--strip) w-full object-cover opacity-0 transition-opacity duration-(--dur-slow) ease-in-out sm:h-full',
+					resizing && 'transition-[opacity,height]',
+					photoLoaded && 'opacity-100'
+				)}
+				style:--strip="{fullHeight ? 0 : innerHeight - cardHeight + 12}px"
+				onload={() => (backgroundImageExists = photoLoaded = true)}
+				onerror={() => (backgroundImageExists = false)}
+			/>
+
+			<!-- The second column of a wide step rises onto the photo, so the content panel keeps its width -->
+			{#if sheet}
+				<div
+					out:fade={{ duration: cssMs('--dur-base') }}
+					class="bg-surface shadow-overlay inset-ring-border transition-motion absolute inset-0 m-auto grid h-fit max-h-[calc(100%-64px)] w-[min(560px,100%-64px)] grid-rows-[minmax(0,1fr)] rounded-2xl inset-ring duration-(--dur-slow) ease-(--ease-out) starting:[translate:0_32px] starting:opacity-0"
+				>
+					<!-- The decision stays in the panel, so the side content's spacing before it has nothing to separate here -->
+					<ScrollArea viewportClass="p-10">
+						<div class="*:last:mb-0">
+							{@render side!()}
+						</div>
+					</ScrollArea>
+				</div>
+			{/if}
+		</div>
 	{/if}
 
 	<div
 		bind:this={card}
 		class={cn(
 			'grid grid-rows-[minmax(0,1fr)]',
-			'sm:bg-surface sm:inset-ring-border sm:absolute sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[calc(100%-64px)] sm:w-[min(520px,100%-64px)] sm:overflow-hidden sm:rounded-2xl sm:inset-ring',
-			photo && 'sm:shadow-overlay',
-			wide && 'lg:w-[min(1040px,100%-64px)]',
-			photo
-				? 'max-sm:bg-surface max-sm:shadow-overlay max-sm:after:bg-surface max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-full max-sm:rounded-t-md max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-dvh'
-				: 'max-sm:h-full',
-			photo && fullHeight && 'max-sm:rounded-none'
+			split
+				? 'bg-surface absolute inset-y-0 start-0 w-(--panel)'
+				: [
+						'sm:bg-surface sm:inset-ring-border sm:absolute sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[calc(100%-64px)] sm:w-[min(520px,100%-64px)] sm:overflow-hidden sm:rounded-2xl sm:inset-ring',
+						photo && 'sm:shadow-overlay',
+						wide && 'lg:w-[min(1040px,100%-64px)]',
+						photo
+							? 'max-sm:bg-surface max-sm:shadow-overlay max-sm:after:bg-surface max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-full max-sm:rounded-t-md max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-dvh'
+							: 'max-sm:h-full',
+						photo && fullHeight && 'max-sm:rounded-none'
+					]
 		)}
 	>
 		<!-- The scroll padding keeps keyboard focus clear of the sticky action panel on phones, sized for its two buttons and a footnote of up to two lines -->
@@ -259,42 +333,26 @@
 			data-content-below={contentBelow || undefined}
 			onscroll={updateContentBelow}
 		>
-			<div
-				class={cn(
-					'mx-auto flex w-full shrink-0 items-center sm:min-h-14 sm:pt-4',
-					photo
-						? 'max-sm:-mt-3 max-sm:min-h-11'
-						: 'max-sm:min-h-17 max-sm:max-w-(--col-auth) max-sm:pt-6',
-					photo && !back && 'max-sm:hidden',
-					!wide && 'sm:max-w-(--col-auth)'
-				)}
-			>
-				{#if back}
-					<Button
-						variant="link"
-						href={back}
-						class="text-body text-fg-muted hover:text-fg -ml-1 gap-1"
-					>
-						<ChevronLeftIcon />
-						{m.back()}
-					</Button>
-				{/if}
-			</div>
+			<!-- Balances the spacer below so the stack stays centered, and keeps a phone page without the photo clear of the top edge -->
+			<div class={cn('shrink-0 sm:h-18', photo ? 'max-sm:hidden' : 'max-sm:h-17')}></div>
 
 			<!-- In two columns the stack shrinks with the card so the side column scrolls on its own instead of the whole card -->
 			<main
+				bind:this={main}
+				style:align-items={pinned === undefined ? undefined : 'flex-start'}
 				class={cn(
 					'flex flex-[1_0_auto] items-center justify-center sm:pt-4 sm:pb-8',
-					wide && side && 'lg:min-h-0 lg:shrink'
+					columnsWide && side && 'lg:min-h-0 lg:shrink'
 				)}
 			>
 				<div
 					bind:this={stack}
+					style:margin-top={pinned === undefined ? undefined : `${pinned}px`}
 					class={cn(
 						'flex w-full flex-col',
 						photo ? 'sm:max-w-(--col-auth)' : 'max-w-(--col-auth)',
-						wide && 'lg:max-w-none',
-						wide &&
+						columnsWide && 'lg:max-w-none',
+						columnsWide &&
 							side &&
 							'lg:before:bg-border lg:relative lg:grid lg:h-full lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-24 lg:before:absolute lg:before:inset-y-0 lg:before:left-1/2 lg:before:w-px'
 					)}
@@ -302,26 +360,31 @@
 					<!-- Every sign-in page asks in its own card, so the question sits here instead of in each page -->
 					{#if keepSignedIn.asking}
 						<StaySignedInStep />
-					{:else if side}
+					{:else if side && !sideOnPhoto}
 						<!-- The columns dissolve outside the wide layout, so the phone action panel still sticks to the whole sheet -->
-						<div class={cn('contents', wide && 'lg:flex lg:flex-col')}>
+						<div class={cn('contents', columnsWide && 'lg:flex lg:flex-col')}>
 							{@render children()}
+							{#if columnsWide && isTwoColumn.current}
+								{@render actions?.()}
+							{/if}
 						</div>
-						{#if wide && isTwoColumn.current}
+						{#if columnsWide && isTwoColumn.current}
 							<!-- The padding gives focus rings room inside the scroll clip and puts the scrollbar beside the content instead of over it -->
-							<ScrollArea class="-m-1 -mr-4" viewportClass="p-1 pr-4">
+							<ScrollArea class="-m-1 -me-4" viewportClass="p-1 pe-4">
 								{@render side()}
 							</ScrollArea>
 						{:else}
 							{@render side()}
+							{@render actions?.()}
 						{/if}
 					{:else}
 						{@render children()}
+						{@render actions?.()}
 					{/if}
 				</div>
 			</main>
 
-			<!-- Balances the top bar so the stack stays centered in the desktop card -->
+			<!-- Balances the spacer above so the stack stays centered in the desktop card -->
 			<!-- On short windows it gives way before the card has to scroll -->
 			<div class="max-sm:hidden sm:h-16 sm:min-h-4"></div>
 		</div>

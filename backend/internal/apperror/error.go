@@ -61,10 +61,11 @@ const (
 	CodeBuiltInClaimMappingPolicyReadOnly Code = "built_in_claim_mapping_policy_read_only"
 	CodeBuiltInAPIReadOnly                Code = "built_in_api_read_only"
 	CodeOidcAccessDenied                  Code = "oidc_access_denied"
-	CodeOidcClientIDNotMatching           Code = "oidc_client_id_not_matching"
+	CodeClientIDNotMatching               Code = "client_id_not_matching"
 	CodeUIConfigDisabled                  Code = "ui_config_disabled"
 	CodeOneTimeAccessDisabled             Code = "one_time_access_disabled"
 	CodeDeviceLoginDenied                 Code = "device_login_denied"
+	CodeDeviceLoginDisabled               Code = "device_login_disabled"
 	CodeNoAPIKeyProvided                  Code = "no_api_key_provided"
 	CodeInvalidAPIKeyExpiration           Code = "invalid_api_key_expiration"
 	CodeInvalidAPIKeyScope                Code = "invalid_api_key_scope"
@@ -86,7 +87,7 @@ const (
 	CodeLogoPresetsUnavailable            Code = "logo_presets_unavailable"
 	CodeOidcPARRequired                   Code = "oidc_par_required"
 	CodeDocsUnavailable                   Code = "docs_unavailable"
-	CodeOidcClientDisabled                Code = "oidc_client_disabled"
+	CodeClientDisabled                    Code = "client_disabled"
 	CodeShuttingDown                      Code = "shutting_down"
 )
 

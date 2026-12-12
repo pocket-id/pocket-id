@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"reflect"
 	"slices"
 	"strings"
 
@@ -70,19 +71,19 @@ var errClaimsUserNotFound = errors.New("user not found")
 // It is loaded once per request so every token built from it sees the same data and no query is repeated
 type userClaimsSource struct {
 	user         model.User
-	policy       claimmappingpolicy.OidcClaimMappingPolicy
-	customClaims []model.CustomClaim
+	policy       claimmappingpolicy.ClaimMappingPolicy
+	customClaims map[string]any
 }
 
 // loadUserClaimsSource reads the user with its groups, the claim mapping policy of the client and, when the policy needs them, the custom claims of the user
 func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string, clientID string) (*userClaimsSource, error) {
-	return s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error) {
+	return s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
 		return claimmappingpolicy.ClientPolicy(ctx, dbFromContext(ctx, s.db), clientID)
 	})
 }
 
 // loadClaimsSource is loadUserClaimsSource with the policy coming from loadPolicy, which runs inside the same transaction
-func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error)) (*userClaimsSource, error) {
+func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error)) (*userClaimsSource, error) {
 	var src userClaimsSource
 	err := withTx(ctx, s.db, func(ctx context.Context) error {
 		db := dbFromContext(ctx, s.db)
@@ -110,8 +111,12 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 			return nil
 		}
 
-		src.customClaims, err = s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
-		return err
+		customClaims, err := s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
+		if err != nil {
+			return err
+		}
+		src.customClaims = mergeCustomClaims(customClaims)
+		return nil
 	})
 	if err != nil {
 		return nil, err
@@ -120,8 +125,44 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 	return &src, nil
 }
 
-func policyHasCustomClaimMapping(policy claimmappingpolicy.OidcClaimMappingPolicy) bool {
-	return slices.ContainsFunc(policy.ClaimMappings, func(mapping claimmappingpolicy.OidcClaimMapping) bool {
+// mergeCustomClaims parses the custom claim values and combines the ones that share a key, which happens when several groups set the same claim
+// A single distinct value stays as it is, while several values or any array value become one array without duplicates
+func mergeCustomClaims(customClaims []model.CustomClaim) map[string]any {
+	merged := make(map[string]any, len(customClaims))
+	for _, claim := range customClaims {
+		value := parseCustomClaimValue(claim.Value)
+		existing, ok := merged[claim.Key]
+		if !ok {
+			merged[claim.Key] = value
+			continue
+		}
+
+		// Groups that agree on a scalar value keep it a scalar
+		list, existingIsList := existing.([]any)
+		items, valueIsList := value.([]any)
+		if !existingIsList && !valueIsList && reflect.DeepEqual(existing, value) {
+			continue
+		}
+
+		// Flatten both sides into one list and append only the items it does not hold yet
+		if !existingIsList {
+			list = []any{existing}
+		}
+		if !valueIsList {
+			items = []any{value}
+		}
+		for _, item := range items {
+			if !slices.ContainsFunc(list, func(v any) bool { return reflect.DeepEqual(v, item) }) {
+				list = append(list, item)
+			}
+		}
+		merged[claim.Key] = list
+	}
+	return merged
+}
+
+func policyHasCustomClaimMapping(policy claimmappingpolicy.ClaimMappingPolicy) bool {
+	return slices.ContainsFunc(policy.ClaimMappings, func(mapping claimmappingpolicy.ClaimMapping) bool {
 		return mapping.SourceType == claimmappingpolicy.MappingSourceCustomClaim
 	})
 }
@@ -154,7 +195,7 @@ func (s *ClaimsService) loadGrantClaimsSource(ctx context.Context, userID string
 		return nil, fosite.ErrInvalidGrant.WithHint(emailVerificationRequiredHint)
 	}
 
-	if !IsUserGroupAllowedToAuthorize(src.user, client.OidcClient) {
+	if !IsUserGroupAllowedToAuthorize(src.user, client.Client) {
 		return nil, fosite.ErrAccessDenied.WithHint("You are not allowed to access this service.")
 	}
 
@@ -170,9 +211,9 @@ type ClaimMappingsPreview struct {
 
 // PreviewClaimMappings builds the claims that mappings release for a user and set of scopes, so a policy can be checked before it is saved
 // Only the mapped claims are returned: the ones Pocket ID sets itself depend on the client and the session
-func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string, scopes []string, mappings claimmappingpolicy.OidcClaimMappings) (*ClaimMappingsPreview, error) {
-	src, err := s.loadClaimsSource(ctx, userID, func(context.Context) (*claimmappingpolicy.OidcClaimMappingPolicy, error) {
-		return &claimmappingpolicy.OidcClaimMappingPolicy{ClaimMappings: mappings}, nil
+func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string, scopes []string, mappings claimmappingpolicy.ClaimMappings) (*ClaimMappingsPreview, error) {
+	src, err := s.loadClaimsSource(ctx, userID, func(context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
+		return &claimmappingpolicy.ClaimMappingPolicy{ClaimMappings: mappings}, nil
 	})
 	if errors.Is(err, errClaimsUserNotFound) {
 		return nil, apperror.NotFound("User")
@@ -194,12 +235,13 @@ func (s *ClaimsService) PreviewClaimMappings(ctx context.Context, userID string,
 }
 
 // applyTokenClaims applies the claims of a user to both the ID token and the access token of the session based on the granted scopes
-func (s *ClaimsService) applyTokenClaims(session *Session, scopes fosite.Arguments, src *userClaimsSource) error {
-	// Record the signing algorithm on the ID token header so fosite derives the at_hash/c_hash digest from it (e.g. RS384 -> SHA-384, ES512 -> SHA-512)
-	// Without this the header is empty and fosite defaults to SHA-256, producing wrong hashes whenever the signing key is not a 256-bit algorithm
-	// ToMap() strips "alg" before signing, so this never overrides the real JWS header
+func (s *ClaimsService) applyTokenClaims(session *Session, client Client, scopes fosite.Arguments, src *userClaimsSource) error {
+	// The algorithm on the ID token header picks the key fosite signs with, and the digest of at_hash and c_hash (e.g. RS384 -> SHA-384, ES512 -> SHA-512)
+	// A client without its own algorithm gets the default key's, which also keeps the digest right when that key is not a 256-bit algorithm
 	// The signer is always wired in production: it is only nil in unit tests that do not assert hash correctness
-	if s.signer != nil {
+	if client.TokenSigningAlg != "" {
+		session.IDTokenHeaders().Add("alg", client.TokenSigningAlg)
+	} else if s.signer != nil {
 		alg, err := s.signer.GetKeyAlg()
 		if err != nil {
 			return err
@@ -317,12 +359,12 @@ func isScopeMatching(requestedScopes []string, claimScopes []string) bool {
 	return false
 }
 
-func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSource, mapping claimmappingpolicy.OidcClaimMapping) {
+func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSource, mapping claimmappingpolicy.ClaimMapping) {
 	user := src.user
 	switch mapping.SourceType {
 	case claimmappingpolicy.MappingSourceUserField:
 		// Map from user field
-		switch claimmappingpolicy.OidcUserField(mapping.SourceValue) {
+		switch claimmappingpolicy.UserField(mapping.SourceValue) {
 		case claimmappingpolicy.UserFieldID:
 			claims[mapping.ClaimName] = user.ID
 		case claimmappingpolicy.UserFieldEmail:
@@ -360,25 +402,26 @@ func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSo
 
 	case claimmappingpolicy.MappingSourceCustomClaim:
 		// Map from custom claim
-		for _, customClaim := range src.customClaims {
-			if mapping.SourceValue == "*" || customClaim.Key == mapping.SourceValue {
-				claimName := mapping.ClaimName
-				if mapping.ClaimName == "*" {
-					// A custom claim that passes through under its own name must not stand in for a claim the policy sets itself, whatever the order of the mappings
-					// Names are compared without case, because a relying party that reads claims that way would take either one
-					mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.OidcClaimMapping) bool {
-						return strings.EqualFold(m.ClaimName, customClaim.Key)
-					})
-					if mapped {
-						continue
-					}
-					claimName = customClaim.Key
-				}
-				claims[claimName] = parseCustomClaimValue(customClaim.Value)
-				if mapping.SourceValue != "*" {
-					break
-				}
+		if mapping.SourceValue != "*" {
+			if value, ok := src.customClaims[mapping.SourceValue]; ok {
+				claims[mapping.ClaimName] = value
 			}
+			break
+		}
+		for key, value := range src.customClaims {
+			claimName := mapping.ClaimName
+			if mapping.ClaimName == "*" {
+				// A custom claim that passes through under its own name must not stand in for a claim the policy sets itself, whatever the order of the mappings
+				// Names are compared without case, because a relying party that reads claims that way would take either one
+				mapped := slices.ContainsFunc(src.policy.ClaimMappings, func(m claimmappingpolicy.ClaimMapping) bool {
+					return strings.EqualFold(m.ClaimName, key)
+				})
+				if mapped {
+					continue
+				}
+				claimName = key
+			}
+			claims[claimName] = value
 		}
 
 	case claimmappingpolicy.MappingSourceStatic:

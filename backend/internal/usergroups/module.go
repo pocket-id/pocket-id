@@ -93,12 +93,17 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
 	)
-	group.PUT("/:id/allowed-oidc-clients", authz.GroupsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedOidcClients),
-		option.Summary("Update allowed OIDC clients"),
-		option.Description("Update the OIDC clients allowed for a specific user group"),
-		option.Tags("OIDC"),
+	group.PUT("/:id/allowed-clients", authz.GroupsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedClients),
+		option.Summary("Update allowed clients"),
+		option.Description("Update the clients allowed for a specific user group"),
+		option.Tags("Clients"),
 		option.Path("id", "User Group ID"),
 	)
+}
+
+// FillMemberCounts sets the member count of groups that another resource lists, such as a client's allowed groups
+func (m *Module) FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error {
+	return m.service.FillMemberCounts(ctx, groups)
 }
 
 // CreateInternal creates a user group within an existing transaction

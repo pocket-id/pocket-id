@@ -81,10 +81,10 @@ func TestDeviceServiceInfoIgnoresConsentAndSkipConsent(t *testing.T) {
 	firstInfo, err := service.getDeviceCodeInfo(t.Context(), userCode, userID)
 	require.NoError(t, err)
 	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
-	require.NoError(t, store.db.First(&model.UserAuthorizedOidcClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error)
+	require.NoError(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error)
 
 	// A second device code for the now consented and skip-consent client is described exactly like the first one
-	require.NoError(t, store.db.Model(&model.OidcClient{}).Where("id = ?", clientID).Update("skip_consent", true).Error)
+	require.NoError(t, store.db.Model(&model.Client{}).Where("id = ?", clientID).Update("skip_consent", true).Error)
 	userCode, _ = createTestDeviceCode(t, service, clientID, "openid email")
 	secondInfo, err := service.getDeviceCodeInfo(t.Context(), userCode, userID)
 	require.NoError(t, err)
@@ -136,7 +136,7 @@ func TestDeviceServiceAcceptGrantsOnlyApprovedScopes(t *testing.T) {
 	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), []string{"groups"}, "", requestMeta{}))
 
 	// Consent is only recorded for the approved scopes
-	var authorizedClient model.UserAuthorizedOidcClient
+	var authorizedClient model.UserAuthorizedClient
 	require.NoError(t, store.db.First(&authorizedClient, "user_id = ? AND client_id = ?", userID, clientID).Error)
 	require.ElementsMatch(t, []string{"openid", "groups"}, []string(authorizedClient.Scope))
 
@@ -191,7 +191,7 @@ func TestDeviceServiceAcceptRejectsUnrequestedScopes(t *testing.T) {
 	require.Error(t, err)
 
 	// Nothing is consented to and the user code can still be approved
-	require.ErrorIs(t, store.db.First(&model.UserAuthorizedOidcClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error, gorm.ErrRecordNotFound)
+	require.ErrorIs(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error, gorm.ErrRecordNotFound)
 	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
 }
 
@@ -272,7 +272,7 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                     model.Base{ID: clientID},
 		Name:                     "Test Client",
 		IsPublic:                 true,
@@ -284,9 +284,10 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 	require.NoError(t, err)
 	// #nosec G101
 	provider, err := newProvider(store, nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 

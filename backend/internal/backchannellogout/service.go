@@ -27,7 +27,7 @@ const requestTimeout = 10 * time.Second
 
 // TokenSigner mints the logout tokens delivered to clients
 type TokenSigner interface {
-	GenerateLogoutToken(userID string, clientID string, sessionID string) (string, error)
+	GenerateLogoutToken(userID string, clientID string, sessionID string, alg string) (string, error)
 }
 
 // Service sends OIDC Back-Channel Logout 1.0 tokens to clients when a user's access is revoked
@@ -76,19 +76,21 @@ func newHTTPClient(source *http.Client) *http.Client {
 }
 
 // target is a single client to notify that a user's session should end
-// SessionID is empty when the client must end every session of the user
+// SessionID is empty when the client must end every session of the user, and SigningAlg is empty when the client uses the default key
 type target struct {
-	UserID    string
-	ClientID  string
-	LogoutURL string
-	SessionID string
+	UserID     string
+	ClientID   string
+	LogoutURL  string
+	SigningAlg string
+	SessionID  string
 }
 
 // authorization is a client a user authorized, which has to be told when the user's access ends
 type authorization struct {
-	UserID    string
-	ClientID  string
-	LogoutURL string
+	UserID     string
+	ClientID   string
+	LogoutURL  string
+	SigningAlg string
 	// GrantSessionIDs are the Pocket ID sessions the client's grants were issued in
 	GrantSessionIDs []string `gorm:"-"`
 }
@@ -98,10 +100,10 @@ type authorization struct {
 func (s *Service) authorizationsQuery(ctx context.Context, tx *gorm.DB) *gorm.DB {
 	return tx.
 		WithContext(ctx).
-		Model(&model.UserAuthorizedOidcClient{}).
-		Select("user_authorized_oidc_clients.user_id", "user_authorized_oidc_clients.client_id", "oidc_clients.backchannel_logout_url AS logout_url").
-		Joins("JOIN oidc_clients ON oidc_clients.id = user_authorized_oidc_clients.client_id").
-		Where("oidc_clients.backchannel_logout_url <> ''")
+		Model(&model.UserAuthorizedClient{}).
+		Select("user_authorized_clients.user_id", "user_authorized_clients.client_id", "clients.backchannel_logout_url AS logout_url", "clients.token_signing_alg AS signing_alg").
+		Joins("JOIN clients ON clients.id = user_authorized_clients.client_id").
+		Where("clients.backchannel_logout_url <> ''")
 }
 
 // authorizationsForUsers returns every client the given users have authorized that is registered for back-channel logout
@@ -111,20 +113,20 @@ func (s *Service) authorizationsForUsers(ctx context.Context, tx *gorm.DB, userI
 	}
 
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.user_id IN (?)", userIDs))
+		Where("user_authorized_clients.user_id IN (?)", userIDs))
 }
 
 // authorizationsForAuthorization returns the client to notify when a single authorization is revoked, and nothing when that client is not registered for back-channel logout
 func (s *Service) authorizationsForAuthorization(ctx context.Context, tx *gorm.DB, userID string, clientID string) ([]authorization, error) {
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.user_id = ?", userID).
-		Where("user_authorized_oidc_clients.client_id = ?", clientID))
+		Where("user_authorized_clients.user_id = ?", userID).
+		Where("user_authorized_clients.client_id = ?", clientID))
 }
 
 // authorizationsForClient returns every user who has authorized the given client, when that client is registered for back-channel logout
 func (s *Service) authorizationsForClient(ctx context.Context, tx *gorm.DB, clientID string) ([]authorization, error) {
 	return s.scanAuthorizations(ctx, tx, s.authorizationsQuery(ctx, tx).
-		Where("user_authorized_oidc_clients.client_id = ?", clientID))
+		Where("user_authorized_clients.client_id = ?", clientID))
 }
 
 // authorizationsForLostGroupAccess returns clients registered for back-channel logout that the matched users have authorized but can no longer access because of the client's group restriction
@@ -136,13 +138,13 @@ func (s *Service) authorizationsForLostGroupAccess(ctx context.Context, tx *gorm
 	}
 
 	query := s.authorizationsQuery(ctx, tx).
-		Where("oidc_clients.is_group_restricted = ?", true).
-		Where("NOT EXISTS (SELECT 1 FROM oidc_clients_allowed_user_groups ag JOIN user_groups_users ugu ON ugu.user_group_id = ag.user_group_id WHERE ag.oidc_client_id = oidc_clients.id AND ugu.user_id = user_authorized_oidc_clients.user_id)")
+		Where("clients.is_group_restricted = ?", true).
+		Where("NOT EXISTS (SELECT 1 FROM clients_allowed_user_groups ag JOIN user_groups_users ugu ON ugu.user_group_id = ag.user_group_id WHERE ag.client_id = clients.id AND ugu.user_id = user_authorized_clients.user_id)")
 	if len(userIDs) > 0 {
-		query = query.Where("user_authorized_oidc_clients.user_id IN (?)", userIDs)
+		query = query.Where("user_authorized_clients.user_id IN (?)", userIDs)
 	}
 	if clientID != "" {
-		query = query.Where("user_authorized_oidc_clients.client_id = ?", clientID)
+		query = query.Where("user_authorized_clients.client_id = ?", clientID)
 	}
 
 	return s.scanAuthorizations(ctx, tx, query)
@@ -184,7 +186,7 @@ func (s *Service) notifyAuthorizations(ctx context.Context, authorizations []aut
 	liveSessionIDs := map[string][]string{}
 	targets := make([]target, 0, len(authorizations))
 	for _, a := range authorizations {
-		targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL})
+		targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SigningAlg: a.SigningAlg})
 
 		live, ok := liveSessionIDs[a.UserID]
 		if !ok {
@@ -197,7 +199,7 @@ func (s *Service) notifyAuthorizations(ctx context.Context, authorizations []aut
 		}
 		for _, sessionID := range a.GrantSessionIDs {
 			if slices.Contains(live, sessionID) {
-				targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SessionID: sessionID})
+				targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SigningAlg: a.SigningAlg, SessionID: sessionID})
 			}
 		}
 	}
@@ -275,8 +277,8 @@ func (s *Service) SessionsEnded(ctx context.Context, userID string, sessionIDs [
 		var targets []target
 		err = s.db.
 			WithContext(ctx).
-			Model(&model.OidcClient{}).
-			Select("id AS client_id", "backchannel_logout_url AS logout_url").
+			Model(&model.Client{}).
+			Select("id AS client_id", "backchannel_logout_url AS logout_url", "token_signing_alg AS signing_alg").
 			Where("id IN ? AND backchannel_logout_url <> ''", clientIDs).
 			Scan(&targets).
 			Error
@@ -335,7 +337,7 @@ func (s *Service) notifyClients(ctx context.Context, targets []target) {
 }
 
 func (s *Service) sendLogoutToken(parentCtx context.Context, t target) error {
-	logoutToken, err := s.tokenSigner.GenerateLogoutToken(t.UserID, t.ClientID, t.SessionID)
+	logoutToken, err := s.tokenSigner.GenerateLogoutToken(t.UserID, t.ClientID, t.SessionID, t.SigningAlg)
 	if err != nil {
 		return err
 	}

@@ -33,12 +33,12 @@ CREATE TABLE custom_claims
     CHECK (user_id IS NOT NULL OR user_group_id IS NOT NULL)
 );
 
-CREATE TABLE oidc_clients_allowed_user_groups
+CREATE TABLE "clients_allowed_user_groups"
 (
     user_group_id  TEXT NOT NULL,
-    oidc_client_id TEXT NOT NULL,
-    PRIMARY KEY (oidc_client_id, user_group_id),
-    FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients (id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL,
+    PRIMARY KEY (client_id, user_group_id),
+    FOREIGN KEY (client_id) REFERENCES "clients" (id) ON DELETE CASCADE,
     FOREIGN KEY (user_group_id) REFERENCES user_groups (id) ON DELETE CASCADE
 );
 
@@ -79,13 +79,13 @@ CREATE TABLE user_preferences (
     user_id TEXT NOT NULL PRIMARY KEY REFERENCES users ON DELETE CASCADE,
     sign_in_notifications TEXT NOT NULL DEFAULT 'unrecognizedBrowser',
     api_key_expiry_emails BOOLEAN NOT NULL DEFAULT TRUE,
-    email_login_codes BOOLEAN NOT NULL DEFAULT TRUE
+    email_login_codes BOOLEAN
 , pinned_apps BLOB NOT NULL DEFAULT X'5B5D');
 
-CREATE TABLE "user_authorized_oidc_clients" (
+CREATE TABLE "user_authorized_clients" (
     scope BLOB NOT NULL DEFAULT X'5B5D',
     user_id TEXT NOT NULL REFERENCES users ON DELETE CASCADE,
-    client_id TEXT NOT NULL REFERENCES oidc_clients ON DELETE CASCADE,
+    client_id TEXT NOT NULL REFERENCES "clients" ON DELETE CASCADE,
     last_used_at DATETIME NOT NULL,
     PRIMARY KEY (user_id, client_id)
 );
@@ -96,7 +96,7 @@ CREATE TABLE apis (
     updated_at DATETIME,
     name TEXT NOT NULL,
     audience TEXT NOT NULL UNIQUE
-, allow_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE);
+, allow_cimd_clients BOOLEAN NOT NULL DEFAULT FALSE, access_token_signing_alg TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE api_permissions (
     id TEXT NOT NULL PRIMARY KEY,
@@ -108,11 +108,11 @@ CREATE TABLE api_permissions (
     UNIQUE (api_id, key)
 );
 
-CREATE TABLE oidc_clients_allowed_api_permissions (
-    oidc_client_id TEXT NOT NULL REFERENCES oidc_clients(id) ON DELETE CASCADE,
+CREATE TABLE "clients_allowed_api_permissions" (
+    client_id TEXT NOT NULL REFERENCES "clients"(id) ON DELETE CASCADE,
     api_permission_id TEXT NOT NULL REFERENCES api_permissions(id) ON DELETE CASCADE,
     subject_type TEXT NOT NULL CHECK (subject_type IN ('user', 'client')),
-    PRIMARY KEY (oidc_client_id, api_permission_id, subject_type)
+    PRIMARY KEY (client_id, api_permission_id, subject_type)
 );
 
 CREATE TABLE "oauth2_jtis" (
@@ -130,18 +130,18 @@ CREATE TABLE "interaction_sessions" (
     authentication_required BOOLEAN NOT NULL DEFAULT FALSE,
     account_selection_required BOOLEAN NOT NULL DEFAULT FALSE,
     scopes BLOB NOT NULL DEFAULT X'5B5D',
-    client_id TEXT NOT NULL REFERENCES oidc_clients(id) ON DELETE CASCADE,
+    client_id TEXT NOT NULL REFERENCES "clients"(id) ON DELETE CASCADE,
     requested_at DATETIME NOT NULL,
     reauthenticated_at DATETIME,
     parameters BLOB NOT NULL DEFAULT X'7B7D',
     session_id TEXT
 );
 
-CREATE TABLE oidc_clients_allowed_apis (
-    oidc_client_id TEXT NOT NULL REFERENCES oidc_clients(id) ON DELETE CASCADE,
+CREATE TABLE "clients_allowed_apis" (
+    client_id TEXT NOT NULL REFERENCES "clients"(id) ON DELETE CASCADE,
     api_id TEXT NOT NULL REFERENCES apis(id) ON DELETE CASCADE,
     subject_type TEXT NOT NULL CHECK (subject_type IN ('user', 'client')),
-    PRIMARY KEY (oidc_client_id, api_id, subject_type)
+    PRIMARY KEY (client_id, api_id, subject_type)
 );
 
 CREATE TABLE "webauthn_sessions"
@@ -161,8 +161,8 @@ CREATE TABLE "oauth2_sessions" (
     kind TEXT NOT NULL,
     key TEXT NOT NULL,
     request_id TEXT NOT NULL,
-    client_id TEXT NOT NULL REFERENCES oidc_clients(id) ON DELETE CASCADE,
-    access_token_signature TEXT NOT NULL DEFAULT '',
+    client_id TEXT NOT NULL REFERENCES "clients"(id) ON DELETE CASCADE,
+    access_token_key TEXT NOT NULL DEFAULT '',
     active BOOLEAN NOT NULL DEFAULT TRUE,
     request_data BLOB NOT NULL,
     expires_at DATETIME,
@@ -184,7 +184,7 @@ CREATE TABLE "api_keys"
     expiration_email_sent BOOLEAN NOT NULL DEFAULT 0
 , scopes BLOB NOT NULL DEFAULT X'5B5D', previous_key TEXT, previous_key_expires_at DATETIME);
 
-CREATE TABLE "oidc_clients"
+CREATE TABLE "clients"
 (
     id                                     TEXT NOT NULL PRIMARY KEY,
     created_at                             DATETIME NOT NULL,
@@ -210,7 +210,7 @@ CREATE TABLE "oidc_clients"
     access_token_duration_minutes          INTEGER NOT NULL DEFAULT 60,
     refresh_token_duration_minutes         INTEGER NOT NULL DEFAULT 43200,
     backchannel_logout_url                 TEXT NOT NULL DEFAULT ''
-, claim_mapping_policy_id TEXT REFERENCES oidc_claim_mapping_policies(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE, device_code_disabled BOOLEAN NOT NULL DEFAULT FALSE);
+, claim_mapping_policy_id TEXT REFERENCES "claim_mapping_policies"(id) ON DELETE SET NULL, disabled BOOLEAN NOT NULL DEFAULT FALSE, device_code_disabled BOOLEAN NOT NULL DEFAULT FALSE, token_signing_alg TEXT NOT NULL DEFAULT '');
 
 CREATE TABLE "reauthentication_tokens"
 (
@@ -228,8 +228,8 @@ CREATE TABLE "scim_service_providers"
     endpoint       TEXT NOT NULL,
     token          TEXT NOT NULL,
     last_synced_at DATETIME,
-    oidc_client_id TEXT NOT NULL, skip_cert_verify BOOLEAN NOT NULL DEFAULT FALSE, disabled BOOLEAN NOT NULL DEFAULT FALSE,
-    FOREIGN KEY (oidc_client_id) REFERENCES oidc_clients (id) ON DELETE CASCADE
+    client_id TEXT NOT NULL, skip_cert_verify BOOLEAN NOT NULL DEFAULT FALSE, disabled BOOLEAN NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (client_id) REFERENCES "clients" (id) ON DELETE CASCADE
 );
 
 CREATE TABLE "webauthn_credentials"
@@ -247,7 +247,7 @@ CREATE TABLE "webauthn_credentials"
     aaguid           TEXT NOT NULL DEFAULT '00000000-0000-0000-0000-000000000000'
 , attestation_verified BOOLEAN NOT NULL DEFAULT FALSE);
 
-CREATE TABLE oidc_claim_mapping_policies (
+CREATE TABLE "claim_mapping_policies" (
     id TEXT NOT NULL PRIMARY KEY,
     created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     name TEXT NOT NULL,
@@ -257,7 +257,7 @@ CREATE TABLE oidc_claim_mapping_policies (
 
 CREATE TABLE "audit_logs"
 (
-    id         TEXT NOT NULL PRIMARY KEY,
+    id         TEXT NOT NULL UNIQUE,
     created_at DATETIME NOT NULL,
     event      TEXT NOT NULL,
     ip_address TEXT,
@@ -268,10 +268,11 @@ CREATE TABLE "audit_logs"
     city       TEXT,
     actor_type TEXT,
     actor_id   TEXT,
-    actor_name TEXT
+    actor_name TEXT,
+    stream_seq INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT
 );
 
-CREATE TABLE oidc_custom_scopes (
+CREATE TABLE "custom_scopes" (
     id TEXT NOT NULL PRIMARY KEY,
     created_at DATETIME NOT NULL,
     key TEXT NOT NULL UNIQUE,
@@ -287,7 +288,7 @@ CREATE INDEX idx_oauth2_jtis_expires_at ON oauth2_jtis (expires_at);
 
 CREATE INDEX idx_interaction_sessions_client_id ON interaction_sessions (client_id);
 
-CREATE INDEX idx_oidc_clients_allowed_apis_api_id ON oidc_clients_allowed_apis(api_id);
+CREATE INDEX idx_clients_allowed_apis_api_id ON clients_allowed_apis(api_id);
 
 CREATE INDEX idx_webauthn_sessions_expires_at ON webauthn_sessions (expires_at);
 
@@ -308,7 +309,7 @@ CREATE INDEX idx_reauthentication_tokens_token ON reauthentication_tokens (token
 
 CREATE INDEX idx_reauthentication_tokens_expires_at ON reauthentication_tokens (expires_at);
 
-CREATE UNIQUE INDEX idx_oidc_claim_mapping_policies_default ON oidc_claim_mapping_policies (is_default) WHERE is_default;
+CREATE UNIQUE INDEX idx_claim_mapping_policies_default ON claim_mapping_policies (is_default) WHERE is_default;
 
 CREATE UNIQUE INDEX idx_api_keys_previous_key ON api_keys(previous_key);
 

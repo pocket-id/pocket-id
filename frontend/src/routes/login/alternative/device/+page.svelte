@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		authPrimaryClass,
+		authQuietClass,
+		goToRedirect,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
@@ -107,7 +108,7 @@
 			if (requestController !== controller) return;
 			success = true;
 			await successHold();
-			await goto(data.redirect);
+			await goToRedirect(data.redirect);
 		} catch (error) {
 			if (controller.signal.aborted) return;
 			// Retry transport and proxy failures because the device login request remains pending
@@ -160,7 +161,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.sign_in_with_another_device()}</title>
+	<title>{m.auth_use_another_device()}</title>
 </svelte:head>
 
 {#snippet copyState(done: boolean)}
@@ -220,13 +221,9 @@
 	</div>
 {/snippet}
 
-<SignInWrapper
-	back={'/login/alternative' + page.url.search}
-	wide={active}
-	side={active ? scan : undefined}
->
+<SignInWrapper wide={active} side={active ? scan : undefined}>
 	<AuthTile {success} error={ended?.kind === 'failed'} />
-	<AuthHeading title={success ? m.auth_signed_in() : m.sign_in_with_another_device()}>
+	<AuthHeading title={success ? m.auth_signed_in() : m.auth_use_another_device()}>
 		{#if success}
 			{takingYouMessage(data.redirect)}
 		{:else if ended?.kind === 'denied'}
@@ -236,7 +233,7 @@
 		{:else if expired}
 			{m.auth_another_device_expired()}
 		{:else}
-			{m.auth_use_another_device_description()}
+			{m.auth_approve_on_device_with_passkey()}
 		{/if}
 	</AuthHeading>
 	{#if active}
@@ -245,7 +242,7 @@
 				<p class="text-caption text-fg-muted">{m.device_login_open_this_address()}</p>
 				<button
 					type="button"
-					class="hover:text-fg-muted text-title flex max-w-full items-center gap-2 text-left font-medium transition-colors"
+					class="hover:text-fg-muted text-title flex max-w-full items-center gap-2 text-start font-medium transition-colors"
 					aria-label={m.copy_link()}
 					onclick={() => copy('url')}
 				>
@@ -273,9 +270,21 @@
 			</p>
 		</div>
 		<span class="sr-only" aria-live="polite">{copied ? m.copied() : ''}</span>
-	{:else if expired && !success}
-		<Button class={authPrimaryClass} usePromiseLoading onclick={startRequest}>
-			{ended?.kind === 'denied' ? m.try_again() : m.auth_get_a_new_code()}
-		</Button>
 	{/if}
+
+	<!-- The way back follows the code on narrow screens, so it stays the last thing on the step -->
+	{#snippet actions()}
+		{#if !success}
+			<div class="flex flex-col items-center gap-3">
+				{#if expired}
+					<Button class={authPrimaryClass} usePromiseLoading onclick={startRequest}>
+						{ended?.kind === 'denied' ? m.try_again() : m.auth_get_a_new_code()}
+					</Button>
+				{/if}
+				<Button variant="link" class={authQuietClass} href={'/login/alternative' + page.url.search}>
+					{m.back()}
+				</Button>
+			</div>
+		{/if}
+	{/snippet}
 </SignInWrapper>

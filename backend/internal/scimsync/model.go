@@ -14,8 +14,8 @@ type ServiceProvider struct {
 	Disabled       bool
 	LastSyncedAt   *datatype.DateTime `sortable:"true"`
 
-	OidcClientID string
-	OidcClient   model.OidcClient `gorm:"foreignKey:OidcClientID;references:ID;"`
+	ClientID string
+	Client   model.Client `gorm:"foreignKey:ClientID;references:ID;"`
 }
 
 func (ServiceProvider) TableName() string {

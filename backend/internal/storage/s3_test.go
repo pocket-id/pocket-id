@@ -69,7 +69,7 @@ func TestS3Helpers(t *testing.T) {
 		paths := []string{
 			"images/logo.png",
 			"application-assets/logo.svg",
-			"oidc-client-images/abc.png",
+			"client-images/abc.png",
 			"deeply/nested/file.bin",
 		}
 		prefixes := []string{"", "root", "data/uploads"}

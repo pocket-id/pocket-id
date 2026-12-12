@@ -164,7 +164,7 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 		s.scimSync.ScheduleSync(ctx)
 	}
 
-	// Tell OIDC clients to end the sessions of users the sync deprovisioned or removed from a group, now that the transaction has committed
+	// Tell clients to end the sessions of users the sync deprovisioned or removed from a group, now that the transaction has committed
 	notifyLogout()
 	if s.backchannelLogout != nil {
 		s.backchannelLogout.NotifyLostGroupAccess(ctx, usersRemovedFromGroups, "")

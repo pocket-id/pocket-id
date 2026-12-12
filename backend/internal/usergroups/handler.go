@@ -38,11 +38,10 @@ func (h *handler) listGroups(ctx context.Context, searchTerm string, listRequest
 		if err := dto.MapStruct(group, &groupDto); err != nil {
 			return dto.Paginated[dto.UserGroupMinimalDto]{}, err
 		}
-		groupDto.UserCount, err = h.service.GetUserCountOfGroup(ctx, group.ID)
-		if err != nil {
-			return dto.Paginated[dto.UserGroupMinimalDto]{}, err
-		}
 		groupsDto[i] = groupDto
+	}
+	if err := h.service.FillMemberCounts(ctx, groupsDto); err != nil {
+		return dto.Paginated[dto.UserGroupMinimalDto]{}, err
 	}
 
 	return dto.Paginated[dto.UserGroupMinimalDto]{Data: groupsDto, Pagination: pagination}, nil
@@ -118,8 +117,8 @@ func (h *handler) updateUsers(c *gin.Context, input dto.UserGroupUpdateUsersDto)
 	return groupDto, nil
 }
 
-func (h *handler) updateAllowedOidcClients(c *gin.Context, input dto.UserGroupUpdateAllowedOidcClientsDto) (dto.UserGroupDto, error) {
-	userGroup, err := h.service.UpdateAllowedOidcClient(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
+func (h *handler) updateAllowedClients(c *gin.Context, input dto.UserGroupUpdateAllowedClientsDto) (dto.UserGroupDto, error) {
+	userGroup, err := h.service.UpdateAllowedClient(c.Request.Context(), c.Param("id"), input, auditlogs.OriginFrom(c))
 	if err != nil {
 		return dto.UserGroupDto{}, err
 	}

@@ -37,6 +37,7 @@ func TestBootstrapInsertsBuiltInAPI(t *testing.T) {
 
 		api := loadBuiltInAPI(t, db)
 		assert.Equal(t, "https://id.example.com/api", api.Audience)
+		assert.Equal(t, "HS256", api.AccessTokenSigningAlg)
 
 		keys := make([]string, len(api.Permissions))
 		for i, permission := range api.Permissions {
@@ -59,8 +60,8 @@ func TestBootstrapFollowsAppURLAndKeepsAdminSettings(t *testing.T) {
 		usersRead := findPermission(loadBuiltInAPI(t, db), string(authz.UsersRead))
 		require.NotNil(t, usersRead)
 		require.NoError(t, db.Model(&API{}).Where("id = ?", BuiltInAPIID).Update("allow_cimd_clients", true).Error)
-		require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
-		require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: usersRead.ID, SubjectType: oidc.SubjectTypeUser}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+		require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: usersRead.ID, SubjectType: oidc.SubjectTypeUser}).Error)
 
 		require.NoError(t, Bootstrap(t.Context(), db, "https://new.example.com"))
 
@@ -68,7 +69,7 @@ func TestBootstrapFollowsAppURLAndKeepsAdminSettings(t *testing.T) {
 		assert.Equal(t, "https://new.example.com/api", api.Audience)
 		assert.True(t, api.AllowCIMDClients)
 		var grants int64
-		require.NoError(t, db.Model(&OidcClientAllowedAPIPermission{}).Where("api_permission_id = ?", usersRead.ID).Count(&grants).Error)
+		require.NoError(t, db.Model(&ClientAllowedAPIPermission{}).Where("api_permission_id = ?", usersRead.ID).Count(&grants).Error)
 		assert.EqualValues(t, 1, grants)
 	})
 }
@@ -80,15 +81,15 @@ func TestPruneBuiltInPermissionsRemovesScopesThatLeftTheCatalog(t *testing.T) {
 		// Simulate a scope that an older version had and a client was granted
 		stale := Permission{APIID: BuiltInAPIID, Key: "legacy:read", Name: "legacy:read"}
 		require.NoError(t, db.Create(&stale).Error)
-		require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
-		require.NoError(t, db.Create(&OidcClientAllowedAPI{OidcClientID: "client-1", APIID: BuiltInAPIID, SubjectType: oidc.SubjectTypeUser}).Error)
-		require.NoError(t, db.Create(&OidcClientAllowedAPIPermission{OidcClientID: "client-1", APIPermissionID: stale.ID, SubjectType: oidc.SubjectTypeUser}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+		require.NoError(t, db.Create(&ClientAllowedAPI{ClientID: "client-1", APIID: BuiltInAPIID, SubjectType: oidc.SubjectTypeUser}).Error)
+		require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: stale.ID, SubjectType: oidc.SubjectTypeUser}).Error)
 
 		require.NoError(t, PruneBuiltInPermissions(t.Context(), db))
 
 		assert.Nil(t, findPermission(loadBuiltInAPI(t, db), "legacy:read"))
 		var access int64
-		require.NoError(t, db.Model(&OidcClientAllowedAPI{}).Where("api_id = ?", BuiltInAPIID).Count(&access).Error)
+		require.NoError(t, db.Model(&ClientAllowedAPI{}).Where("api_id = ?", BuiltInAPIID).Count(&access).Error)
 		assert.Zero(t, access, "the access implied only by the removed permission must go too")
 	})
 }
@@ -129,7 +130,7 @@ func TestBuiltInAPIGrantsClientsOnlyAdminScopesForThemselves(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db, Issuer: bootstrapTestAppURL}).service
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "confidential-1"}, Name: "Confidential"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "confidential-1"}, Name: "Confidential"}).Error)
 
 	builtIn := loadBuiltInAPI(t, db)
 	usersRead := findPermission(builtIn, string(authz.UsersRead))
@@ -225,7 +226,7 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	m := New(Dependencies{DB: db, Issuer: bootstrapTestAppURL})
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
 	for _, id := range []string{"automation", "photos"} {
-		require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: id}, Name: id}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: id}, Name: id}).Error)
 	}
 
 	// Access as itself counts just like access on behalf of users
@@ -233,7 +234,7 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	_, err := m.service.SetAPIClientAccess(t.Context(), BuiltInAPIID, "automation", APIClientGrant{ClientPermissionIDs: []string{usersRead.ID}})
 	require.NoError(t, err)
 
-	clientsWrite := authz.Principal{Scopes: authz.NewScopeSet(authz.OidcClientsWrite)}
+	clientsWrite := authz.Principal{Scopes: authz.NewScopeSet(authz.ClientsWrite)}
 	err = m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos", "automation")
 	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos"))

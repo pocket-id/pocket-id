@@ -111,7 +111,6 @@ func (m *Module) RegisterRoutes(r *authz.Router, signupRateLimit gin.HandlerFunc
 		option.Description("Create a new signup token that allows user registration"),
 		option.Tags("Users"),
 	)
-	// Listing returns working token values, which can create accounts
 	admin.GET("/signup-tokens", authz.UsersInvite, httpserver.JSON(http.StatusOK, m.handler.listSignupTokens),
 		option.Summary("List signup tokens"),
 		option.Description("Get a paginated list of signup tokens"),

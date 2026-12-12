@@ -345,6 +345,59 @@ func TestKeyProviderDatabase_ReplaceKey(t *testing.T) {
 	assert.Equal(t, replacementKeyBytes, loadedKeyBytes)
 }
 
+func TestKeyProviderDatabase_UpdateKeySet(t *testing.T) {
+	// Replicas update the set concurrently only in high availability mode, which runs on Postgres
+	for name, newDatabase := range map[string]func(t *testing.T) *gorm.DB{"sqlite": testutils.NewDatabaseForTest, "postgres": testutils.NewPostgresDatabaseForTest} {
+		t.Run(name, func(t *testing.T) {
+			testUpdateKeySet(t, newDatabase(t))
+		})
+	}
+}
+
+func testUpdateKeySet(t *testing.T, db *gorm.DB) {
+	provider := &KeyProviderDatabase{}
+	err := provider.Init(KeyProviderOpts{DB: db, Kek: generateTestKEK(t), DBKey: PrivateKeysDBKey})
+	require.NoError(t, err)
+
+	addKey := func(set jwk.Set) (bool, error) {
+		key, err := GenerateKey("ES256", "")
+		if err != nil {
+			return false, err
+		}
+		return true, set.AddKey(key)
+	}
+
+	// The first update creates the row
+	_, err = provider.UpdateKeySet(t.Context(), addKey)
+	require.NoError(t, err)
+
+	// Another writer stores its set between this update's load and store, so the update starts over on the other writer's set instead of overwriting it
+	calls := 0
+	set, err := provider.UpdateKeySet(t.Context(), func(set jwk.Set) (bool, error) {
+		calls++
+		if calls == 1 {
+			competing, err := provider.LoadKeySet(t.Context())
+			require.NoError(t, err)
+			_, err = addKey(competing)
+			require.NoError(t, err)
+			require.NoError(t, provider.ReplaceKeySet(t.Context(), competing))
+		}
+		return addKey(set)
+	})
+	require.NoError(t, err)
+	assert.Equal(t, 2, calls)
+	assert.Equal(t, 3, set.Len())
+
+	stored, err := provider.LoadKeySet(t.Context())
+	require.NoError(t, err)
+	assert.Equal(t, 3, stored.Len())
+
+	// An update that changes nothing leaves the row alone
+	set, err = provider.UpdateKeySet(t.Context(), func(jwk.Set) (bool, error) { return false, nil })
+	require.NoError(t, err)
+	assert.Equal(t, 3, set.Len())
+}
+
 func TestKeyProviderDatabase_DBKey(t *testing.T) {
 	t.Run("keys stored under different rows do not overwrite each other", func(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)

@@ -20,6 +20,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -105,7 +106,7 @@ func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error)
 		return nil, err
 	}
 	if clientModel.Disabled {
-		return nil, apperror.OidcClientDisabled()
+		return nil, apperror.ClientDisabled()
 	}
 
 	client, err := s.clientFromModel(ctx, s.dbFor(ctx), clientModel)
@@ -124,8 +125,8 @@ func (s *Store) resolvePersistedClient(ctx context.Context, id string) (fosite.C
 }
 
 // clientFromModel populates the provider-specific runtime fields on a stored client
-func (s *Store) clientFromModel(ctx context.Context, tx *gorm.DB, clientModel model.OidcClient) (Client, error) {
-	client := Client{OidcClient: clientModel}
+func (s *Store) clientFromModel(ctx context.Context, tx *gorm.DB, clientModel model.Client) (Client, error) {
+	client := Client{Client: clientModel}
 
 	// Populate the custom-API scopes and audiences the client may request only when the API feature is wired
 	if s.apiAccess != nil {
@@ -197,13 +198,13 @@ func (s *Store) StoreCIMDClient(ctx context.Context, resolved fosite.Client, _ *
 			return errors.New("client is already registered without a metadata document")
 		}
 		if found {
-			changes = metadataClientChanges(existing, client.OidcClient)
+			changes = metadataClientChanges(existing, client.Client)
 			// Every detected change except the display name invalidates what the user agreed to
 			revokeConsent = slices.ContainsFunc(changes, func(field string) bool { return field != "client_name" })
 		}
 
 		// Persist the refreshed metadata and consent invalidation together so a failed deletion cannot suppress the next revocation attempt
-		if err := s.upsertMetadataClient(ctx, s.dbFor(ctx), &client.OidcClient, found); err != nil {
+		if err := s.upsertMetadataClient(ctx, s.dbFor(ctx), &client.Client, found); err != nil {
 			return err
 		}
 
@@ -249,7 +250,7 @@ func (s *Store) StoreCIMDClient(ctx context.Context, resolved fosite.Client, _ *
 func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64, error) {
 	consents := s.dbFor(ctx).
 		Where("client_id = ?", clientID).
-		Delete(&model.UserAuthorizedOidcClient{})
+		Delete(&model.UserAuthorizedClient{})
 	if consents.Error != nil {
 		return 0, fmt.Errorf("failed to revoke the consent of the client: %w", consents.Error)
 	}
@@ -265,7 +266,7 @@ func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64,
 }
 
 // metadataClientChanges returns the names of security-relevant metadata fields that differ between the stored client and a freshly fetched one
-func metadataClientChanges(old, next model.OidcClient) []string {
+func metadataClientChanges(old, next model.Client) []string {
 	var changed []string
 	if !slices.Equal([]string(old.CallbackURLs), next.CallbackURLs) {
 		changed = append(changed, "redirect_uris")
@@ -293,14 +294,14 @@ func effectiveMetadataGrantTypes(grantTypes datatype.StringList) []string {
 }
 
 // upsertMetadataClient inserts a new managed client or updates the metadata-derived columns of an existing one, leaving consent, grants, and group links untouched
-func (s *Store) upsertMetadataClient(ctx context.Context, tx *gorm.DB, client *model.OidcClient, update bool) error {
+func (s *Store) upsertMetadataClient(ctx context.Context, tx *gorm.DB, client *model.Client, update bool) error {
 	if !update {
 		return tx.WithContext(ctx).
 			Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "id"}}, DoNothing: true}).
 			Create(client).Error
 	}
 	return tx.WithContext(ctx).
-		Model(&model.OidcClient{Base: model.Base{ID: client.ID}}).
+		Model(&model.Client{Base: model.Base{ID: client.ID}}).
 		Select("Name", "CallbackURLs", "LogoutCallbackURLs", "Credentials",
 			"IsPublic", "PkceEnabled", "ClientType", "MetadataExpiresAt",
 			"MetadataGrantTypes").
@@ -334,14 +335,14 @@ func (s *Store) SetClientAssertionJWT(ctx context.Context, jti string, exp time.
 	return err
 }
 
-func (s *Store) firstClientByID(ctx context.Context, id string) (model.OidcClient, error) {
-	var client model.OidcClient
+func (s *Store) firstClientByID(ctx context.Context, id string) (model.Client, error) {
+	var client model.Client
 	err := s.dbFor(ctx).
 		Preload("AllowedUserGroups").
 		First(&client, "id = ?", id).
 		Error
 	if err != nil {
-		return model.OidcClient{}, err
+		return model.Client{}, err
 	}
 	return client, nil
 }
@@ -349,11 +350,11 @@ func (s *Store) firstClientByID(ctx context.Context, id string) (model.OidcClien
 // Satisfies fositeoauth2.AuthorizeCodeStorage, fositeoauth2.AccessTokenStorage and fositeoauth2.RefreshTokenStorage
 
 func (s *Store) CreateAuthorizeCodeSession(ctx context.Context, signature string, request fosite.Requester) error {
-	return s.upsertSession(ctx, sessionKindAuthorizeCode, signature, request, "", true, fosite.AuthorizeCode)
+	return s.upsertSession(ctx, sessionKindAuthorizeCode, sessionKey(signature), request, "", true, fosite.AuthorizeCode)
 }
 
 func (s *Store) GetAuthorizeCodeSession(ctx context.Context, _ string, signature string, _ fosite.Session) (fosite.Requester, error) {
-	request, active, err := s.getRequesterSession(ctx, sessionKindAuthorizeCode, signature)
+	request, active, err := s.getRequesterSession(ctx, sessionKindAuthorizeCode, sessionKey(signature))
 	if err != nil {
 		return nil, err
 	}
@@ -364,7 +365,7 @@ func (s *Store) GetAuthorizeCodeSession(ctx context.Context, _ string, signature
 }
 
 func (s *Store) InvalidateAuthorizeCodeSession(ctx context.Context, _ string, signature string) error {
-	err := s.deactivateSession(ctx, sessionKindAuthorizeCode, signature)
+	err := s.deactivateSession(ctx, sessionKindAuthorizeCode, sessionKey(signature))
 
 	// The code was active when the token request read it, so a missing active row means a concurrent request redeemed it first
 	// Fosite treats that as a second use of the code and revokes the tokens of its grant
@@ -377,24 +378,24 @@ func (s *Store) InvalidateAuthorizeCodeSession(ctx context.Context, _ string, si
 func (s *Store) CreateAccessTokenSession(ctx context.Context, signature string, request fosite.Requester) error {
 	// userinfo and introspection read the granted audience from the persisted access token session, so an access token granted an identity scope is stored with the issuer added to its audience, letting it be presented to Pocket ID's own identity endpoints
 	// A token audienced only to a custom API carries no identity scope here and so never gains the issuer audience
-	return s.upsertSession(ctx, sessionKindAccessToken, signature, withIdentityAudience(request, s.issuer), "", true, fosite.AccessToken)
+	return s.upsertSession(ctx, sessionKindAccessToken, sessionKey(signature), withIdentityAudience(request, s.issuer), "", true, fosite.AccessToken)
 }
 
 func (s *Store) GetAccessTokenSession(ctx context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
-	request, _, err := s.getRequesterSession(ctx, sessionKindAccessToken, signature)
+	request, _, err := s.getRequesterSession(ctx, sessionKindAccessToken, sessionKey(signature))
 	return request, err
 }
 
 func (s *Store) DeleteAccessTokenSession(ctx context.Context, signature string) error {
-	return s.deleteSession(ctx, sessionKindAccessToken, signature)
+	return s.deleteSession(ctx, sessionKindAccessToken, sessionKey(signature))
 }
 
 func (s *Store) CreateRefreshTokenSession(ctx context.Context, signature string, accessSignature string, request fosite.Requester) error {
-	return s.upsertSession(ctx, sessionKindRefreshToken, signature, request, accessSignature, true, fosite.RefreshToken)
+	return s.upsertSession(ctx, sessionKindRefreshToken, sessionKey(signature), request, sessionKey(accessSignature), true, fosite.RefreshToken)
 }
 
 func (s *Store) GetRefreshTokenSession(ctx context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
-	session, err := s.getSession(ctx, sessionKindRefreshToken, signature)
+	session, err := s.getSession(ctx, sessionKindRefreshToken, sessionKey(signature))
 	if err != nil {
 		return nil, err
 	}
@@ -410,15 +411,16 @@ func (s *Store) GetRefreshTokenSession(ctx context.Context, signature string, _ 
 }
 
 func (s *Store) DeleteRefreshTokenSession(ctx context.Context, signature string) error {
-	return s.deleteSession(ctx, sessionKindRefreshToken, signature)
+	return s.deleteSession(ctx, sessionKindRefreshToken, sessionKey(signature))
 }
 
 func (s *Store) RotateRefreshToken(ctx context.Context, requestID string, refreshTokenSignature string) error {
 	// Atomically start the grace period once so parallel refreshes cannot extend it or revive revoked tokens
 	now := time.Now().UTC()
+	key := sessionKey(refreshTokenSignature)
 	result := s.dbFor(ctx).
 		Model(&OAuth2Session{}).
-		Where("kind = ? AND key = ? AND request_id = ?", sessionKindRefreshToken, refreshTokenSignature, requestID).
+		Where("kind = ? AND key = ? AND request_id = ?", sessionKindRefreshToken, key, requestID).
 		Where("active = ? OR rotated_at > ?", true, datatype.DateTime(now.Add(-refreshTokenGracePeriod))).
 		Updates(map[string]any{
 			"active":     false,
@@ -432,11 +434,11 @@ func (s *Store) RotateRefreshToken(ctx context.Context, requestID string, refres
 	}
 
 	// Revoke only the access token paired with this refresh token so concurrent refreshes keep their access tokens
-	session, err := s.getSession(ctx, sessionKindRefreshToken, refreshTokenSignature)
+	session, err := s.getSession(ctx, sessionKindRefreshToken, key)
 	if err != nil {
 		return err
 	}
-	return s.DeleteAccessTokenSession(ctx, session.AccessTokenSignature)
+	return s.deleteSession(ctx, sessionKindAccessToken, session.AccessTokenKey)
 }
 
 // Satisfies fositeoauth2.TokenRevocationStorage
@@ -698,32 +700,36 @@ func mapKeys(m map[string]struct{}) []string {
 
 func (s *Store) CreatePKCERequestSession(ctx context.Context, signature string, requester fosite.Requester) error {
 	// PKCE sessions share the authorize code lifespan so abandoned ones expire and get cleaned up
-	return s.upsertSession(ctx, sessionKindPKCE, signature, requester, "", true, fosite.AuthorizeCode)
+	return s.upsertSession(ctx, sessionKindPKCE, sessionKey(signature), requester, "", true, fosite.AuthorizeCode)
 }
 
 func (s *Store) GetPKCERequestSession(ctx context.Context, _ string, signature string, _ fosite.Session) (fosite.Requester, error) {
-	request, _, err := s.getRequesterSession(ctx, sessionKindPKCE, signature)
+	request, _, err := s.getRequesterSession(ctx, sessionKindPKCE, sessionKey(signature))
 	return request, err
 }
 
 func (s *Store) DeletePKCERequestSession(ctx context.Context, _ string, signature string) error {
-	return s.deleteSession(ctx, sessionKindPKCE, signature)
+	return s.deleteSession(ctx, sessionKindPKCE, sessionKey(signature))
 }
 
 // Satisfies openid.OpenIDConnectRequestStorage
 
 func (s *Store) CreateOpenIDConnectSession(ctx context.Context, authorizeCode string, requester fosite.Requester) error {
-	// Sessions of the device authorization grant are keyed by the device code signature and expire together with the device code
+	return s.createOpenIDConnectSession(ctx, sessionKey(authorizeCode), requester)
+}
+
+func (s *Store) createOpenIDConnectSession(ctx context.Context, key string, requester fosite.Requester) error {
+	// Sessions of the device authorization grant share the device code's key and expire together with the device code
 	// An expiry ensures the cleanup job removes sessions whose code is never redeemed
 	expiresAtKey := fosite.AuthorizeCode
 	if session := requester.GetSession(); session != nil && session.GetExpiresAt(fosite.AuthorizeCode).IsZero() {
 		expiresAtKey = fosite.DeviceCode
 	}
-	return s.upsertSession(ctx, sessionKindOpenID, authorizeCode, requester, "", true, expiresAtKey)
+	return s.upsertSession(ctx, sessionKindOpenID, key, requester, "", true, expiresAtKey)
 }
 
 func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode string, requester fosite.Requester) (fosite.Requester, error) {
-	request, _, err := s.getRequesterSession(ctx, sessionKindOpenID, authorizeCode)
+	request, _, err := s.getRequesterSession(ctx, sessionKindOpenID, sessionKey(authorizeCode))
 	if errors.Is(err, fosite.ErrNotFound) {
 		return nil, openid.ErrNoSessionFound
 	}
@@ -731,25 +737,29 @@ func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode strin
 		return nil, err
 	}
 
-	// The token endpoint rebuilt the claims from the current user data, so the ID token must not carry the ones stored at approval
+	// The token endpoint rebuilt the claims from the current user data and the header from the client's current algorithm, so the ID token must not carry the ones stored at approval
+	// Fosite computes at_hash from the token endpoint's header, so signing with the stored one would make the hash mismatch the algorithm
 	if current, ok := requester.GetSession().(*Session); ok {
-		request.GetSession().(*Session).IDTokenClaims().Extra = current.IDTokenClaims().Extra
+		stored := request.GetSession().(*Session)
+		stored.IDTokenClaims().Extra = current.IDTokenClaims().Extra
+		stored.Headers = current.IDTokenHeaders()
 	}
 	return request, nil
 }
 
 func (s *Store) DeleteOpenIDConnectSession(ctx context.Context, authorizeCode string) error {
-	return s.deleteSession(ctx, sessionKindOpenID, authorizeCode)
+	return s.deleteSession(ctx, sessionKindOpenID, sessionKey(authorizeCode))
 }
 
 // Satisfies fosite.PARStorage
 
 func (s *Store) CreatePARSession(ctx context.Context, requestURI string, request fosite.AuthorizeRequester) error {
-	return s.upsertAuthorizeSession(ctx, sessionKindPAR, requestURI, request, true, fosite.PushedAuthorizeRequestContext)
+	return s.upsertAuthorizeSession(ctx, sessionKindPAR, sessionKey(requestURI), request, true, fosite.PushedAuthorizeRequestContext)
 }
 
 func (s *Store) GetPARSession(ctx context.Context, requestURI string) (fosite.AuthorizeRequester, error) {
-	session, err := s.getSession(ctx, sessionKindPAR, requestURI)
+	key := sessionKey(requestURI)
+	session, err := s.getSession(ctx, sessionKindPAR, key)
 	if err != nil {
 		return nil, err
 	}
@@ -759,7 +769,7 @@ func (s *Store) GetPARSession(ctx context.Context, requestURI string) (fosite.Au
 
 	result := s.dbFor(ctx).
 		Model(&OAuth2Session{}).
-		Where("kind = ? AND key = ? AND active = ?", sessionKindPAR, requestURI, true).
+		Where("kind = ? AND key = ? AND active = ?", sessionKindPAR, key, true).
 		Update("active", false)
 	if result.Error != nil {
 		return nil, result.Error
@@ -772,7 +782,7 @@ func (s *Store) GetPARSession(ctx context.Context, requestURI string) (fosite.Au
 }
 
 func (s *Store) DeletePARSession(ctx context.Context, requestURI string) error {
-	return s.deleteSession(ctx, sessionKindPAR, requestURI)
+	return s.deleteSession(ctx, sessionKindPAR, sessionKey(requestURI))
 }
 
 // Satisfies rfc8628.DeviceAuthStorage
@@ -783,7 +793,7 @@ func (s *Store) CreateDeviceAuthSession(ctx context.Context, deviceCodeSignature
 		return err
 	}
 
-	if _, err := s.getSession(ctx, sessionKindUserCode, userCodeSignature); err == nil {
+	if _, err := s.getSession(ctx, sessionKindUserCode, sessionKey(userCodeSignature)); err == nil {
 		return fosite.ErrExistingUserCodeSignature
 	} else if !errors.Is(err, fosite.ErrNotFound) {
 		return err
@@ -791,14 +801,14 @@ func (s *Store) CreateDeviceAuthSession(ctx context.Context, deviceCodeSignature
 
 	expDeviceCode := expiresAt(request.GetSession(), fosite.DeviceCode)
 	expUserCode := expiresAt(request.GetSession(), fosite.UserCode)
-	if err := s.storeSession(ctx, sessionKindDeviceCode, deviceCodeSignature, request.GetID(), "", true, requestData, expDeviceCode); err != nil {
+	if err := s.storeSession(ctx, sessionKindDeviceCode, sessionKey(deviceCodeSignature), request.GetID(), "", true, requestData, expDeviceCode); err != nil {
 		return err
 	}
-	return s.storeSession(ctx, sessionKindUserCode, userCodeSignature, request.GetID(), "", true, requestData, expUserCode)
+	return s.storeSession(ctx, sessionKindUserCode, sessionKey(userCodeSignature), request.GetID(), "", true, requestData, expUserCode)
 }
 
 func (s *Store) GetDeviceCodeSession(ctx context.Context, signature string, _ fosite.Session) (fosite.DeviceRequester, error) {
-	request, active, err := s.getDeviceRequesterSession(ctx, sessionKindDeviceCode, signature)
+	request, active, err := s.getDeviceRequesterSession(ctx, sessionKindDeviceCode, sessionKey(signature))
 	if err != nil {
 		return nil, err
 	}
@@ -809,7 +819,7 @@ func (s *Store) GetDeviceCodeSession(ctx context.Context, signature string, _ fo
 }
 
 func (s *Store) InvalidateDeviceCodeSession(ctx context.Context, signature string) error {
-	session, err := s.getSession(ctx, sessionKindDeviceCode, signature)
+	session, err := s.getSession(ctx, sessionKindDeviceCode, sessionKey(signature))
 	if err != nil {
 		return err
 	}
@@ -832,7 +842,7 @@ func (s *Store) InvalidateDeviceCodeSession(ctx context.Context, signature strin
 }
 
 func (s *Store) GetDeviceCodeSessionByUserCodeSignature(ctx context.Context, signature string) (fosite.DeviceRequester, error) {
-	request, active, err := s.getDeviceRequesterSession(ctx, sessionKindUserCode, signature)
+	request, active, err := s.getDeviceRequesterSession(ctx, sessionKindUserCode, sessionKey(signature))
 	if err != nil {
 		return nil, err
 	}
@@ -842,11 +852,13 @@ func (s *Store) GetDeviceCodeSessionByUserCodeSignature(ctx context.Context, sig
 	return request, nil
 }
 
+// AcceptDeviceCodeSessionByUserCodeSignature returns the stored key of the accepted device code
 func (s *Store) AcceptDeviceCodeSessionByUserCodeSignature(ctx context.Context, signature string, request fosite.DeviceRequester) (string, error) {
-	var deviceCodeSignature string
+	var deviceCodeKey string
 	err := withTx(ctx, s.db, func(ctx context.Context) error {
 		// Verify the currently persisted user-code state because the caller may hold a stale unused request
-		userCodeSession, err := s.getSession(ctx, sessionKindUserCode, signature)
+		userCodeKey := sessionKey(signature)
+		userCodeSession, err := s.getSession(ctx, sessionKindUserCode, userCodeKey)
 		if err != nil {
 			return err
 		}
@@ -874,7 +886,7 @@ func (s *Store) AcceptDeviceCodeSessionByUserCodeSignature(ctx context.Context, 
 		// Claim the user code by deactivating it only if no competing acceptance already did so
 		result := s.dbFor(ctx).
 			Model(&OAuth2Session{}).
-			Where("kind = ? AND key = ? AND request_id = ? AND active = ?", sessionKindUserCode, signature, userCodeSession.RequestID, true).
+			Where("kind = ? AND key = ? AND request_id = ? AND active = ?", sessionKindUserCode, userCodeKey, userCodeSession.RequestID, true).
 			Updates(map[string]any{
 				"active":       false,
 				"request_data": requestData,
@@ -898,10 +910,16 @@ func (s *Store) AcceptDeviceCodeSessionByUserCodeSignature(ctx context.Context, 
 			return fosite.ErrNotFound
 		}
 
-		deviceCodeSignature = deviceCodeSession.Key
+		deviceCodeKey = deviceCodeSession.Key
 		return nil
 	})
-	return deviceCodeSignature, err
+	return deviceCodeKey, err
+}
+
+// sessionKey is the key a session is stored under, given the signature or request URI fosite looks it up by
+// Hashing keeps every key short enough for the unique index, which the signature of an ML-DSA signed access token exceeds
+func sessionKey(signature string) string {
+	return utils.CreateSha256Hash(signature)
 }
 
 // Satisfies fosite.Transactional
@@ -909,13 +927,13 @@ func (s *Store) Transaction(ctx context.Context, fn func(ctx context.Context) er
 	return withTx(ctx, s.db, fn)
 }
 
-func (s *Store) upsertSession(ctx context.Context, kind string, key string, requester fosite.Requester, accessTokenSignature string, active bool, expiresAtKey fosite.TokenType) error {
+func (s *Store) upsertSession(ctx context.Context, kind string, key string, requester fosite.Requester, accessTokenKey string, active bool, expiresAtKey fosite.TokenType) error {
 	requestData, err := s.encodeRequester(requester)
 	if err != nil {
 		return err
 	}
 
-	return s.storeSession(ctx, kind, key, requester.GetID(), accessTokenSignature, active, requestData, expiresAt(requester.GetSession(), expiresAtKey))
+	return s.storeSession(ctx, kind, key, requester.GetID(), accessTokenKey, active, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
 func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key string, requester fosite.AuthorizeRequester, active bool, expiresAtKey fosite.TokenType) error {
@@ -927,21 +945,21 @@ func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key str
 	return s.storeSession(ctx, kind, key, requester.GetID(), "", active, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
-func (s *Store) storeSession(ctx context.Context, kind string, key string, requestID string, accessTokenSignature string, active bool, requestData string, exp *datatype.DateTime) error {
+func (s *Store) storeSession(ctx context.Context, kind string, key string, requestID string, accessTokenKey string, active bool, requestData string, exp *datatype.DateTime) error {
 	clientID, err := sessionClientID(requestData)
 	if err != nil {
 		return err
 	}
 
 	session := OAuth2Session{
-		Kind:                 kind,
-		Key:                  key,
-		RequestID:            requestID,
-		ClientID:             clientID,
-		AccessTokenSignature: accessTokenSignature,
-		Active:               active,
-		RequestData:          requestData,
-		ExpiresAt:            exp,
+		Kind:           kind,
+		Key:            key,
+		RequestID:      requestID,
+		ClientID:       clientID,
+		AccessTokenKey: accessTokenKey,
+		Active:         active,
+		RequestData:    requestData,
+		ExpiresAt:      exp,
 	}
 
 	return s.dbFor(ctx).
@@ -950,7 +968,7 @@ func (s *Store) storeSession(ctx context.Context, kind string, key string, reque
 			DoUpdates: clause.AssignmentColumns([]string{
 				"request_id",
 				"client_id",
-				"access_token_signature",
+				"access_token_key",
 				"active",
 				"request_data",
 				"expires_at",

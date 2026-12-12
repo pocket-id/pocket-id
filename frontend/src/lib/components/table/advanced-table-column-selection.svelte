@@ -103,7 +103,7 @@
 <Popover.Root>
 	<Popover.Trigger
 		aria-label={m.columns()}
-		class={buttonVariants({ variant: 'ghost', size: 'sm', class: 'px-2.5 max-sm:hidden' })}
+		class={cn(buttonVariants({ variant: 'ghost', size: 'sm' }), 'px-2.5 max-sm:hidden')}
 	>
 		<SlidersHorizontalIcon />
 	</Popover.Trigger>
@@ -117,7 +117,7 @@
 				{@const dragged = drag?.key === key}
 				<li
 					class={cn(
-						'bg-surface-raised flex h-10 items-center gap-1 rounded-sm pr-1.5',
+						'bg-surface-raised flex h-10 items-center gap-1 rounded-sm pe-1.5',
 						drag &&
 							(!dragged || drag.dropping) &&
 							'transition-transform duration-(--dur-base) ease-(--ease-out)',

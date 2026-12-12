@@ -1,4 +1,5 @@
 import { expect, test, type Browser } from '@playwright/test';
+import { setAppConfigValues } from '../utils/app-config.util';
 import { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import passkeyUtil from '../utils/passkey.util';
@@ -23,7 +24,7 @@ test('approves the QR link after requester review and fresh reauthentication', a
 		await page.goto(waiting.request.verificationUriComplete);
 
 		await expect(page.getByTestId('device-login-code')).toHaveText(loginCode);
-		await expect(page.getByRole('heading', { name: /Chrome/ })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Approve sign-in' })).toBeVisible();
 		const ipAddress = page.locator('dt', { hasText: 'IP address' }).locator('..').locator('dd');
 		await expect(ipAddress).not.toHaveText('Unknown');
 
@@ -83,13 +84,34 @@ test('denies a pending request without passkey reauthentication', async ({ brows
 		await page.goto(waiting.request.verificationUriComplete);
 		await page.getByRole('button', { name: 'Deny' }).click();
 
-		await expect(page.getByRole('heading', { name: 'Request denied' })).toBeVisible();
+		await expect(page.getByRole('heading', { name: 'Denied' })).toBeVisible();
 		await expect(
 			waiting.page.getByText('The sign-in was denied on your other device.')
 		).toBeVisible();
 		expect(reauthenticationCalled).toBe(false);
 	} finally {
 		await waiting.context.close();
+	}
+});
+
+test('hides and refuses device login when an admin turns it off', async ({ browser, page }) => {
+	await setAppConfigValues(page.request, { deviceLoginEnabled: 'false' });
+	const context = await browser.newContext({
+		baseURL: test.info().project.use.baseURL,
+		storageState: signedOutState
+	});
+
+	try {
+		const signedOutPage = await context.newPage();
+		await signedOutPage.goto('/login/alternative');
+		await expect(signedOutPage.getByText('Enter a login code', { exact: true })).toBeVisible();
+		await expect(signedOutPage.getByText('Use another device', { exact: true })).toHaveCount(0);
+
+		const createResponse = await signedOutPage.request.post('/api/device-login/requests');
+		expect(createResponse.status()).toBe(403);
+		expect((await createResponse.json()).code).toBe('device_login_disabled');
+	} finally {
+		await context.close();
 	}
 });
 

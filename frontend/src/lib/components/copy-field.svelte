@@ -33,12 +33,12 @@
 			data-testid={testId}
 			title={truncate ? value : undefined}
 			class={cn(
-				'bg-surface-sunken text-mono focus-visible:outline-ring min-h-(--h-sm) min-w-0 flex-1 rounded-l-sm border border-r-0 px-3 py-1.5 font-mono focus-visible:outline-2 focus-visible:-outline-offset-2',
+				'bg-surface-sunken text-mono focus-visible:outline-ring min-h-(--h-sm) min-w-0 flex-1 rounded-s-sm border border-e-0 px-3 py-1.5 font-mono focus-visible:outline-2 focus-visible:-outline-offset-2',
 				truncate ? 'truncate' : 'break-all'
 			)}
 		>
 			{value}
 		</div>
-		<CopyButton labeled {value} label={copyLabel} class="h-auto rounded-l-none" />
+		<CopyButton labeled {value} label={copyLabel} class="h-auto rounded-s-none" />
 	</div>
 </div>

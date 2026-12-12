@@ -19,7 +19,7 @@ the binary for production). This file lists what isn't obvious from reading the 
 go test -tags=exclude_frontend,unit ./...                          # unit/integration tests
 go test -tags=exclude_frontend,unit -run TestName ./internal/...   # a single test
 # Tests that need Postgres are skipped unless POCKET_ID_TEST_POSTGRES_URL points at a server (each test creates its own database)
-docker run -d --rm --name pocket-id-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:17
+docker run -d --rm --name pocket-id-test-pg -e POSTGRES_PASSWORD=postgres -p 55432:5432 postgres:19
 POCKET_ID_TEST_POSTGRES_URL='postgres://postgres:postgres@localhost:55432/postgres?sslmode=disable' go test -tags=exclude_frontend,unit ./...
 golangci-lint run  # lint (config: backend/.golangci.yml - includes build tags)
 
@@ -50,6 +50,7 @@ cd ../../.. && pnpm test                         # = playwright test in packages
   Bold text and links are tags rendered by `formatted-message.svelte`: `<b>{name}</b>` and a link tag named after a key of its `links` prop (`<license>CC BY 4.0</license>` with `links={{ license: url }}`), so URLs stay out of the message.
 - **Emails are translated at send time.** Their text lives in `backend/resources/i18n/email/en.json` (other locales from Crowdin) and the React Email sources only reference keys through `t()`, so after changing a `.tsx` run `pnpm build` in `packages/email-templates` and commit the generated `.tmpl` files.
   An email uses the recipient's `users.locale`, else that of the admin who caused it, else English; a new UI language also needs an entry in `locales` in `backend/internal/i18n/i18n.go` and in `dateLocales` in `backend/internal/email/localizer.go`.
+  A right-to-left language also goes in `rtlLocales` in `frontend/src/lib/utils/locale.util.ts` and in `Dir` in `backend/internal/email/localizer.go`, and new UI code uses logical classes (`ms-*`, `pe-*`, `start-*`, `text-start`) and mirrors directional icons with `rtl:-scale-x-100`.
 - **Migrations are split by DB.** Raw SQL via goose in
   `backend/resources/migrations/{sqlite,postgres}/`, one `<version>_<name>.sql` file per migration
   with a `-- +goose Up` and a `-- +goose Down` section. Add a file with the same version to **both**.
@@ -90,6 +91,9 @@ cd ../../.. && pnpm test                         # = playwright test in packages
   A list that fills a tab (members, groups, passkeys, devices, clients, permissions, custom claims) goes in `settings-section.svelte`, as open rows with hairlines like the index tables and My account.
   Never mix both on one tab, and never put a card in a dialog or sheet.
   Inside a card every block brings its own `py-4`, like `setting-row.svelte` does, and a list inside a card has no border of its own.
+- **Sheets create or edit, dialogs pick or confirm.** A form that creates or edits something (a user, client, API, claim, permissions) opens in a sheet (`@pocket-id/ui/sheet`) with its Save in the footer.
+  A short single-purpose step opens in a dialog: picking items to add (`user-groups/picker-dialog.svelte`, which new pickers reuse), renaming, renewing and confirming.
+  Dialogs already turn into bottom sheets on phones, so never make a sheet just for the phone layout.
 
 ## Coding Style Guidelines
 

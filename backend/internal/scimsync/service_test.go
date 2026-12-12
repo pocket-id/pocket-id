@@ -23,8 +23,8 @@ func TestServiceProviderOperationsReturnSpecificNotFoundErrors(t *testing.T) {
 	service := newService(testutils.NewDatabaseForTest(t), nil, nil, appconfig.StaticResolver{})
 
 	_, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
-		Endpoint:     "https://scim.example.com",
-		OidcClientID: "missing-client",
+		Endpoint: "https://scim.example.com",
+		ClientID: "missing-client",
 	})
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 
@@ -40,33 +40,33 @@ func TestServiceProviderCreateAndUpdate(t *testing.T) {
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
 
 	// Create two clients so provider creation and reassignment both satisfy the foreign key
-	require.NoError(t, db.Create(&[]model.OidcClient{
+	require.NoError(t, db.Create(&[]model.Client{
 		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
 		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
 	}).Error)
 
 	// Create the provider with its initial client in one transaction
 	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
-		Endpoint:     "https://scim.example.com/v1",
-		OidcClientID: "client-1",
+		Endpoint: "https://scim.example.com/v1",
+		ClientID: "client-1",
 	})
 	require.NoError(t, err)
 	require.NotEmpty(t, provider.ID)
 
 	// Move the provider to the second client in one transaction
 	provider, err = service.UpdateServiceProvider(t.Context(), provider.ID, dto.Replace(ScimServiceProviderCreateDTO{
-		Endpoint:     "https://scim.example.com/v2",
-		OidcClientID: "client-2",
+		Endpoint: "https://scim.example.com/v2",
+		ClientID: "client-2",
 	}))
 	require.NoError(t, err)
 	require.Equal(t, "https://scim.example.com/v2", provider.Endpoint)
-	require.Equal(t, "client-2", provider.OidcClientID)
+	require.Equal(t, "client-2", provider.ClientID)
 
 	// Verify the committed provider retains both updated values
 	persisted, err := service.GetServiceProvider(t.Context(), provider.ID)
 	require.NoError(t, err)
 	require.Equal(t, provider.Endpoint, persisted.Endpoint)
-	require.Equal(t, provider.OidcClientID, persisted.OidcClientID)
+	require.Equal(t, provider.ClientID, persisted.ClientID)
 
 	// Verify SQLite accepts the read-only snapshot used by synchronization
 	snapshot, err := service.loadSyncSnapshot(t.Context(), provider.ID)
@@ -77,14 +77,14 @@ func TestServiceProviderCreateAndUpdate(t *testing.T) {
 func TestDisabledServiceProviderIsNotSynced(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&[]model.OidcClient{
+	require.NoError(t, db.Create(&[]model.Client{
 		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
 		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
 	}).Error)
 
-	enabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", OidcClientID: "client-1"})
+	enabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", ClientID: "client-1"})
 	require.NoError(t, err)
-	disabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://two.example.com", OidcClientID: "client-2"})
+	disabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://two.example.com", ClientID: "client-2"})
 	require.NoError(t, err)
 
 	// Disabling keeps the endpoint, so the provider can be enabled again without entering it anew
@@ -106,8 +106,8 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
-	provider := ServiceProvider{Endpoint: "https://scim.example.com/v2", OidcClientID: "client"}
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+	provider := ServiceProvider{Endpoint: "https://scim.example.com/v2", ClientID: "client"}
 	require.NoError(t, db.Create(&provider).Error)
 	group := model.UserGroup{Name: "everyone", FriendlyName: "Everyone"}
 	require.NoError(t, db.Create(&group).Error)
@@ -130,20 +130,20 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 func TestUpdateServiceProviderToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
 
 	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
-		Endpoint:     "https://scim.example.com",
-		Token:        new("stored-token"),
-		OidcClientID: "client",
+		Endpoint: "https://scim.example.com",
+		Token:    new("stored-token"),
+		ClientID: "client",
 	})
 	require.NoError(t, err)
 
 	update := func(endpoint string, token *string) error {
 		_, err := service.UpdateServiceProvider(t.Context(), provider.ID, dto.Replace(ScimServiceProviderCreateDTO{
-			Endpoint:     endpoint,
-			Token:        token,
-			OidcClientID: "client",
+			Endpoint: endpoint,
+			Token:    token,
+			ClientID: "client",
 		}))
 		return err
 	}

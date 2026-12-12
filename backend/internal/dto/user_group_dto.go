@@ -8,15 +8,15 @@ import (
 )
 
 type UserGroupDto struct {
-	ID                 string                  `json:"id"`
-	FriendlyName       string                  `json:"friendlyName"`
-	Name               string                  `json:"name"`
-	Notes              string                  `json:"notes"`
-	CustomClaims       []CustomClaimDto        `json:"customClaims"`
-	LdapID             *string                 `json:"ldapId"`
-	CreatedAt          datatype.DateTime       `json:"createdAt"`
-	Users              []UserDto               `json:"users"`
-	AllowedOidcClients []OidcClientMetaDataDto `json:"allowedOidcClients"`
+	ID             string              `json:"id"`
+	FriendlyName   string              `json:"friendlyName"`
+	Name           string              `json:"name"`
+	Notes          string              `json:"notes"`
+	CustomClaims   []CustomClaimDto    `json:"customClaims"`
+	LdapID         *string             `json:"ldapId"`
+	CreatedAt      datatype.DateTime   `json:"createdAt"`
+	Users          []UserDto           `json:"users"`
+	AllowedClients []ClientMetaDataDto `json:"allowedClients"`
 }
 
 type UserGroupMinimalDto struct {
@@ -36,8 +36,8 @@ type UserGroupRefDto struct {
 	Name         string `json:"name"`
 }
 
-type UserGroupUpdateAllowedOidcClientsDto struct {
-	OidcClientIDs []string `json:"oidcClientIds" binding:"required"`
+type UserGroupUpdateAllowedClientsDto struct {
+	ClientIDs []string `json:"clientIds" binding:"required"`
 }
 
 type UserGroupCreateDto struct {

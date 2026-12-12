@@ -31,44 +31,48 @@ const (
 	ownerUserGroup idType = "user_group_id"
 )
 
-// UpdateCustomClaimsForUser updates the custom claims for a user
+// UpdateCustomClaimsForUser replaces the custom claims of a user
 func (s *Service) UpdateCustomClaimsForUser(ctx context.Context, userID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
-
-	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := lockCustomClaimOwner(ctx, tx, ownerUser, userID); err != nil {
-		return nil, err
-	}
-
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerUser, userID, claims, tx)
-	if err != nil {
-		return nil, err
-	}
-
-	err = tx.Commit().Error
-	if err != nil {
-		return nil, err
-	}
-
-	return updatedClaims, nil
+	return s.changeCustomClaims(ctx, ownerUser, userID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
 }
 
-// UpdateCustomClaimsForUserGroup updates the custom claims for a user group
+// UpdateCustomClaimsForUserGroup replaces the custom claims of a user group
 func (s *Service) UpdateCustomClaimsForUserGroup(ctx context.Context, userGroupID string, claims []CustomClaimCreateDto) ([]model.CustomClaim, error) {
+	return s.changeCustomClaims(ctx, ownerUserGroup, userGroupID, func([]CustomClaimCreateDto) ([]CustomClaimCreateDto, error) { return claims, nil })
+}
+
+// changeCustomClaims applies a change to the current custom claims of a user or user group in the transaction that saves them, so concurrent changes can't undo each other
+func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, ownerID string, change func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) ([]model.CustomClaim, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
 	}()
 
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
-	if err := lockCustomClaimOwner(ctx, tx, ownerUserGroup, userGroupID); err != nil {
+	if err := lockCustomClaimOwner(ctx, tx, ownerType, ownerID); err != nil {
 		return nil, err
 	}
 
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerUserGroup, userGroupID, claims, tx)
+	// Compute the new claims from the ones saved while the owner is locked
+	var currentClaims []model.CustomClaim
+	err := tx.
+		WithContext(ctx).
+		Where(string(ownerType)+" = ?", ownerID).
+		Find(&currentClaims).
+		Error
+	if err != nil {
+		return nil, err
+	}
+	claims := make([]CustomClaimCreateDto, len(currentClaims))
+	for i, claim := range currentClaims {
+		claims[i] = CustomClaimCreateDto{Key: claim.Key, Value: claim.Value}
+	}
+	claims, err = change(claims)
+	if err != nil {
+		return nil, err
+	}
+
+	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerType, ownerID, claims, tx)
 	if err != nil {
 		return nil, err
 	}
@@ -198,7 +202,8 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 	return updatedClaims, nil
 }
 
-// GetCustomClaimsForUserWithUserGroups returns the custom claims of a user and all user groups the user is a member of, prioritizing the user's claims over user group claims with the same key
+// GetCustomClaimsForUserWithUserGroups returns the custom claims of a user followed by those of the user's groups in group name order
+// A key the user sets shadows that key in every group, while a key set by several groups is returned once per group so the caller can merge the values
 func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	// Get the custom claims of the user
 	var customClaims []model.CustomClaim
@@ -211,41 +216,33 @@ func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, user
 		return nil, err
 	}
 
-	// Store user's claims in a map to prioritize and prevent duplicates
-	claimsMap := make(map[string]model.CustomClaim)
-	for _, claim := range customClaims {
-		claimsMap[claim.Key] = claim
-	}
-
-	// Get all user groups of the user
+	// Get all user groups of the user, ordered by name so merged values come out in a stable order
 	var userGroupsOfUser []model.UserGroup
 	err = tx.
 		WithContext(ctx).
 		Preload("CustomClaims").
 		Joins("JOIN user_groups_users ON user_groups_users.user_group_id = user_groups.id").
 		Where("user_groups_users.user_id = ?", userID).
+		Order("user_groups.name").
 		Find(&userGroupsOfUser).Error
 	if err != nil {
 		return nil, err
 	}
 
-	// Add only non-duplicate custom claims from user groups
+	// Add the group claims whose key the user does not set
+	userKeys := make(map[string]struct{}, len(customClaims))
+	for _, claim := range customClaims {
+		userKeys[claim.Key] = struct{}{}
+	}
 	for _, userGroup := range userGroupsOfUser {
 		for _, groupClaim := range userGroup.CustomClaims {
-			// Only add claim if it does not exist in the user's claims
-			if _, exists := claimsMap[groupClaim.Key]; !exists {
-				claimsMap[groupClaim.Key] = groupClaim
+			if _, shadowed := userKeys[groupClaim.Key]; !shadowed {
+				customClaims = append(customClaims, groupClaim)
 			}
 		}
 	}
 
-	// Convert the claimsMap back to a slice
-	finalClaims := make([]model.CustomClaim, 0, len(claimsMap))
-	for _, claim := range claimsMap {
-		finalClaims = append(finalClaims, claim)
-	}
-
-	return finalClaims, nil
+	return customClaims, nil
 }
 
 // GetSuggestions returns a list of custom claim keys that have been used before

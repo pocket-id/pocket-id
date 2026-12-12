@@ -36,7 +36,7 @@ jobs:
           run-install: false
 
       - name: Setup Go
-        uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: backend/go.mod
           cache-dependency-path: backend/go.sum
@@ -95,3 +95,18 @@ jobs:
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: ./dist/digests.txt
+
+      # The chart pins the digest of the image just pushed, so upgrading to a newer next chart rolls out its image
+      # Its pre-release version sorts above the last release and below the next one, so Helm only picks it with --devel
+      - name: Publish next Helm chart
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OWNER: ${{ github.repository_owner }}
+        run: |
+          version="$(awk -F. '{ print $1 "." $2 "." $3 + 1 }' .version)-next.$GITHUB_RUN_NUMBER"
+          digest=$(docker buildx imagetools inspect "ghcr.io/$OWNER/pocket-id:$BUILD_NEXT" --format '{{ .Manifest.Digest }}')
+          sed -i -E "s/^version: .*/version: $version/; s/^appVersion: .*/appVersion: \"$BUILD_NEXT\"/" charts/pocket-id/Chart.yaml
+          sed -i -E "s/^  tag: ''$/  tag: $BUILD_NEXT@$digest/" charts/pocket-id/values.yaml
+          helm package charts/pocket-id --destination "$RUNNER_TEMP/chart"
+          helm registry login ghcr.io --username "$OWNER" --password-stdin <<< "$GITHUB_TOKEN"
+          helm push "$RUNNER_TEMP"/chart/pocket-id-*.tgz "oci://ghcr.io/$OWNER/charts"

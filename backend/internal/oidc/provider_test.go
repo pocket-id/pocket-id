@@ -4,6 +4,7 @@ import (
 	"crypto/ecdsa"
 	"crypto/ed25519"
 	"crypto/elliptic"
+	"crypto/mldsa"
 	"crypto/rand"
 	"crypto/rsa"
 	"encoding/base64"
@@ -17,28 +18,34 @@ import (
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
 	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 )
 
+// testInternalTokenKeys holds the key that signs the access tokens of Pocket ID's own API in tests
+var testInternalTokenKeys = internaltoken.NewKeysFromSecret([]byte("0123456789abcdef0123456789abcdef"))
+
 type testTokenSigner struct {
 	key *ecdsa.PrivateKey
-}
-
-func (s testTokenSigner) GetPrivateKey() any {
-	return s.key
 }
 
 func (s testTokenSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) {
 	return jwa.ES256(), nil
 }
 
-func (s testTokenSigner) GetKeyID() (string, bool) {
-	return "test-key-id", true
+func (s testTokenSigner) SigningKeys() jwk.Set {
+	return algTestSigner{key: s.key, alg: jwa.ES256()}.SigningKeys()
+}
+
+func (s testTokenSigner) VerificationKeys() jwk.Set {
+	return algTestSigner{key: s.key, alg: jwa.ES256()}.VerificationKeys()
 }
 
 func TestDeriveGlobalSecretUsesStableValue(t *testing.T) {
@@ -60,9 +67,10 @@ func TestProviderIssuesJWTAccessTokens(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -72,7 +80,7 @@ func TestProviderIssuesJWTAccessTokens(t *testing.T) {
 
 	request := fosite.NewAccessRequest(session)
 	request.ID = "test-request"
-	request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: "test-client"}}}
+	request.Client = Client{Client: model.Client{Base: model.Base{ID: "test-client"}}}
 	request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 	request.RequestedScope = fosite.Arguments{"read:orders"}
 	request.GrantedScope = fosite.Arguments{"read:orders"}
@@ -134,7 +142,7 @@ func TestProviderInsecureCallbackURLCompatibility(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 			require.NoError(t, err)
-			require.NoError(t, db.Create(&model.OidcClient{
+			require.NoError(t, db.Create(&model.Client{
 				Base:         model.Base{ID: "test-client"},
 				Name:         "Test Client",
 				CallbackURLs: datatype.StringList{"http://client.example.com/callback"},
@@ -145,6 +153,7 @@ func TestProviderInsecureCallbackURLCompatibility(t *testing.T) {
 				BaseURL:                   "https://issuer.example.com",
 				TokenBaseURL:              "https://issuer.example.com",
 				Secret:                    []byte("test-secret"),
+				InternalTokenKeys:         testInternalTokenKeys,
 				AllowInsecureCallbackURLs: tt.allowInsecureCallbackURLs,
 			}, nil)
 			require.NoError(t, err)
@@ -172,7 +181,7 @@ func TestProviderAcceptsWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -180,9 +189,10 @@ func TestProviderAcceptsWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -205,7 +215,7 @@ func TestProviderAcceptsPushedAuthorizationWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -214,9 +224,10 @@ func TestProviderAcceptsPushedAuthorizationWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -239,7 +250,7 @@ func TestProviderRejectsUnmatchedWildcardRedirectURI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://*.example.com/callback"},
@@ -247,9 +258,10 @@ func TestProviderRejectsUnmatchedWildcardRedirectURI(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -280,7 +292,7 @@ func TestProviderAcceptsUnsignedRequestObject(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://client.example.com/callback"},
@@ -288,9 +300,10 @@ func TestProviderAcceptsUnsignedRequestObject(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -322,7 +335,7 @@ func TestProviderRejectsSignedRequestObject(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://client.example.com/callback"},
@@ -330,9 +343,10 @@ func TestProviderRejectsSignedRequestObject(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 
@@ -375,9 +389,34 @@ type algTestSigner struct {
 	alg jwa.KeyAlgorithm
 }
 
-func (s algTestSigner) GetPrivateKey() any                   { return s.key }
 func (s algTestSigner) GetKeyAlg() (jwa.KeyAlgorithm, error) { return s.alg, nil }
-func (s algTestSigner) GetKeyID() (string, bool)             { return "test-key-id", true }
+
+func (s algTestSigner) SigningKeys() jwk.Set {
+	key, err := jwkutils.ImportRawKey(s.key, s.alg.String(), "")
+	if err != nil {
+		panic(err)
+	}
+	_ = key.Set(jwk.KeyIDKey, "test-key-id")
+	set := jwk.NewSet()
+	_ = set.AddKey(key)
+	return set
+}
+
+func (s algTestSigner) VerificationKeys() jwk.Set {
+	key, err := jwk.Import[jwk.Key](s.key)
+	if err != nil {
+		panic(err)
+	}
+	publicKey, err := key.PublicKey()
+	if err != nil {
+		panic(err)
+	}
+	_ = publicKey.Set(jwk.KeyIDKey, "test-key-id")
+	_ = publicKey.Set(jwk.AlgorithmKey, s.alg)
+	set := jwk.NewSet()
+	_ = set.AddKey(publicKey)
+	return set
+}
 
 // TestProviderIssuesAndValidatesTokensForSupportedAlgorithms guards against the
 // regression where fosite's DefaultSigner derived the JWT algorithm from the Go key type
@@ -398,18 +437,29 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 		{"ES384", jwa.ES384(), func(t *testing.T) any { return generateECTestKey(t, elliptic.P384()) }},
 		{"ES512", jwa.ES512(), func(t *testing.T) any { return generateECTestKey(t, elliptic.P521()) }},
 		{"EdDSA", jwa.EdDSA(), generateEd25519TestKey},
+		{"ML-DSA-65", jwa.MLDSA65(), func(t *testing.T) any {
+			key, err := mldsa.GenerateKey(mldsa.MLDSA65())
+			require.NoError(t, err)
+			return key
+		}},
+		{"ML-DSA-87", jwa.MLDSA87(), func(t *testing.T) any {
+			key, err := mldsa.GenerateKey(mldsa.MLDSA87())
+			require.NoError(t, err)
+			return key
+		}},
 	}
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
-			require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "test-client"}, Name: "Test Client"}).Error)
+			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client"}).Error)
 
 			// #nosec G101
 			provider, err := newProvider(NewStore(db, nil), nil, algTestSigner{key: tc.gen(t), alg: tc.alg}, Config{
-				BaseURL:      "https://issuer.example.com",
-				TokenBaseURL: "https://issuer.example.com",
-				Secret:       []byte("test-secret"),
+				BaseURL:           "https://issuer.example.com",
+				TokenBaseURL:      "https://issuer.example.com",
+				Secret:            []byte("test-secret"),
+				InternalTokenKeys: testInternalTokenKeys,
 			}, nil)
 			require.NoError(t, err)
 
@@ -419,7 +469,7 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 
 			request := fosite.NewAccessRequest(session)
 			request.ID = "test-request-" + tc.name
-			request.Client = Client{OidcClient: model.OidcClient{Base: model.Base{ID: "test-client"}}}
+			request.Client = Client{Client: model.Client{Base: model.Base{ID: "test-client"}}}
 			request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 			request.RequestedScope = fosite.Arguments{"openid"}
 			request.GrantedScope = fosite.Arguments{"openid"}
@@ -470,7 +520,7 @@ func TestProviderIgnoresUnknownScopes(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:         model.Base{ID: "test-client"},
 		Name:         "Test Client",
 		CallbackURLs: datatype.StringList{"https://app.example.com/callback"},
@@ -478,9 +528,10 @@ func TestProviderIgnoresUnknownScopes(t *testing.T) {
 
 	// #nosec G101
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
-		BaseURL:      "https://issuer.example.com",
-		TokenBaseURL: "https://issuer.example.com",
-		Secret:       []byte("test-secret"),
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
 

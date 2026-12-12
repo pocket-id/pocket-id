@@ -117,7 +117,7 @@ test.describe('Initial User Signup', () => {
 		await expect(
 			page.getByRole('heading', { name: 'Which features do you want to enable?' })
 		).toBeVisible();
-		await page.getByRole('checkbox', { name: /^APIs/ }).click();
+		await page.getByRole('switch', { name: 'APIs', exact: true }).click();
 		await page.getByRole('button', { name: 'Continue' }).click();
 
 		await page.waitForURL('/signup/add-passkey');
@@ -175,7 +175,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByRole('heading', { name: 'Sign-ups are closed' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Sign-ups closed' })).toBeVisible();
 		});
 
 		test('Signup with token - success flow', async ({ page }) => {
@@ -215,7 +215,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByRole('heading', { name: 'Sign-ups are invite-only' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Invite only' })).toBeVisible();
 		});
 
 		test('Open signup - success flow', async ({ page }) => {
@@ -223,7 +223,7 @@ test.describe('User Signup', () => {
 
 			await page.goto('/signup');
 
-			await expect(page.getByText('You’ll add a passkey next.')).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Sign up' })).toBeVisible();
 
 			await page.getByLabel('First name').fill('Jane');
 			await page.getByLabel('Last name').fill('Smith');

@@ -28,9 +28,17 @@
 	let allowUserSignups = $state(appConfig.allowUserSignups);
 
 	const appName = $derived($appConfigStore.appName);
-	const signupOptions: { value: string; label: string; description?: string }[] = $derived([
-		{ value: 'disabled', label: m.config_signup_disabled() },
-		{ value: 'withToken', label: m.config_signup_with_token() },
+	const signupOptions = $derived([
+		{
+			value: 'disabled',
+			label: m.config_signup_disabled(),
+			description: m.config_signup_disabled_description()
+		},
+		{
+			value: 'withToken',
+			label: m.config_signup_with_token(),
+			description: m.config_signup_with_token_description()
+		},
 		{
 			value: 'open',
 			label: m.config_signup_open(),
@@ -72,9 +80,7 @@
 							<RadioGroup.Item id="signup-{option.value}" value={option.value} class="mt-0.5" />
 							<Field.Content>
 								<Field.Title>{option.label}</Field.Title>
-								{#if option.description}
-									<Field.Description>{option.description}</Field.Description>
-								{/if}
+								<Field.Description>{option.description}</Field.Description>
 							</Field.Content>
 						</Field.Field>
 					</Field.Label>
@@ -100,7 +106,6 @@
 						{/if}
 					</div>
 					<UserGroupInput bind:selectedGroupIds />
-					<Field.Description>{m.config_default_groups_description()}</Field.Description>
 				</Field.Field>
 			</fieldset>
 			{#if showCustomClaims}

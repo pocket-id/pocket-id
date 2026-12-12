@@ -7,6 +7,10 @@ services:
     extends:
       file: docker-compose.yml
       service: scim-test-server
+  siem:
+    extends:
+      file: docker-compose.yml
+      service: siem
   localstack-s3:
     image: localstack/localstack:4.14.0
     environment:

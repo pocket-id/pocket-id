@@ -18,6 +18,13 @@ const (
 	EmailVerificationRequired = "required"
 )
 
+// Whether users may request a login code by email, where optIn leaves it off until each user turns it on
+const (
+	EmailLoginCodesDisabled = "disabled"
+	EmailLoginCodesEnabled  = "enabled"
+	EmailLoginCodesOptIn    = "optIn"
+)
+
 const redactedValue = "XXXXXXXXXX"
 
 type AppConfigModel struct {
@@ -33,17 +40,16 @@ type AppConfigModel struct {
 	SignupDefaultUserGroupIDs AppConfigValue `json:"signupDefaultUserGroupIDs" env:"SIGNUP_DEFAULT_USER_GROUP_IDS"` // JSON-encoded array of strings
 	SignupDefaultCustomClaims AppConfigValue `json:"signupDefaultCustomClaims" env:"SIGNUP_DEFAULT_CUSTOM_CLAIMS"`  // JSON-encoded array of {key:string,value:string}
 	// Email
-	RequireUserEmail                           AppConfigValue `json:"requireUserEmail" env:"REQUIRE_USER_EMAIL" type:"bool" public:"true"`
-	SmtpEnabled                                AppConfigValue `json:"smtpEnabled" env:"SMTP_ENABLED" type:"bool" public:"true"`
-	SmtpHost                                   AppConfigValue `json:"smtpHost" env:"SMTP_HOST"`
-	SmtpPort                                   AppConfigValue `json:"smtpPort" env:"SMTP_PORT"`
-	SmtpFrom                                   AppConfigValue `json:"smtpFrom" env:"SMTP_FROM"`
-	SmtpUser                                   AppConfigValue `json:"smtpUser" env:"SMTP_USER"`
-	SmtpPassword                               AppConfigValue `json:"smtpPassword" env:"SMTP_PASSWORD" sensitive:"true"`
-	SmtpTls                                    AppConfigValue `json:"smtpTls" env:"SMTP_TLS"`
-	SmtpSkipCertVerify                         AppConfigValue `json:"smtpSkipCertVerify" env:"SMTP_SKIP_CERT_VERIFY" type:"bool"`
-	EmailOneTimeAccessAsUnauthenticatedEnabled AppConfigValue `json:"emailOneTimeAccessAsUnauthenticatedEnabled" env:"EMAIL_ONE_TIME_ACCESS_AS_UNAUTHENTICATED_ENABLED" type:"bool" public:"true"`
-	EmailVerification                          AppConfigValue `json:"emailVerification" env:"EMAIL_VERIFICATION" public:"true"`
+	RequireUserEmail   AppConfigValue `json:"requireUserEmail" env:"REQUIRE_USER_EMAIL" type:"bool" public:"true"`
+	SmtpEnabled        AppConfigValue `json:"smtpEnabled" env:"SMTP_ENABLED" type:"bool" public:"true"`
+	SmtpHost           AppConfigValue `json:"smtpHost" env:"SMTP_HOST"`
+	SmtpPort           AppConfigValue `json:"smtpPort" env:"SMTP_PORT"`
+	SmtpFrom           AppConfigValue `json:"smtpFrom" env:"SMTP_FROM"`
+	SmtpUser           AppConfigValue `json:"smtpUser" env:"SMTP_USER"`
+	SmtpPassword       AppConfigValue `json:"smtpPassword" env:"SMTP_PASSWORD" sensitive:"true"`
+	SmtpTls            AppConfigValue `json:"smtpTls" env:"SMTP_TLS"`
+	SmtpSkipCertVerify AppConfigValue `json:"smtpSkipCertVerify" env:"SMTP_SKIP_CERT_VERIFY" type:"bool"`
+	EmailVerification  AppConfigValue `json:"emailVerification" env:"EMAIL_VERIFICATION" public:"true"`
 	// LDAP
 	LdapEnabled                        AppConfigValue `json:"ldapEnabled" env:"LDAP_ENABLED" type:"bool" public:"true"`
 	LdapUrl                            AppConfigValue `json:"ldapUrl" env:"LDAP_URL"`
@@ -72,9 +78,13 @@ type AppConfigModel struct {
 	WebauthnAllowSyncedPasskeys     AppConfigValue `json:"webauthnAllowSyncedPasskeys" env:"WEBAUTHN_ALLOW_SYNCED_PASSKEYS" type:"bool"`
 	WebauthnAuthenticatorAttachment AppConfigValue `json:"webauthnAuthenticatorAttachment" env:"WEBAUTHN_AUTHENTICATOR_ATTACHMENT"`
 	WebauthnAttestation             AppConfigValue `json:"webauthnAttestation" env:"WEBAUTHN_ATTESTATION"`
+	// Other ways to sign in
+	EmailLoginCodes          AppConfigValue `json:"emailLoginCodes" env:"EMAIL_LOGIN_CODES" public:"true"`
+	EmailLoginCodesForAdmins AppConfigValue `json:"emailLoginCodesForAdmins" env:"EMAIL_LOGIN_CODES_FOR_ADMINS" type:"bool" public:"true"`
+	DeviceLoginEnabled       AppConfigValue `json:"deviceLoginEnabled" env:"DEVICE_LOGIN_ENABLED" type:"bool" public:"true"`
 	// OIDC
-	CIMDURLAllowlist           AppConfigValue `json:"cimdUrlAllowlist" env:"CIMD_URL_ALLOWLIST"` // JSON-encoded array of strings
-	AutoCreateOIDCClientSecret AppConfigValue `json:"autoCreateOidcClientSecret" env:"AUTO_CREATE_OIDC_CLIENT_SECRET" type:"bool"`
+	CIMDURLAllowlist       AppConfigValue `json:"cimdUrlAllowlist" env:"CIMD_URL_ALLOWLIST"` // JSON-encoded array of strings
+	AutoCreateClientSecret AppConfigValue `json:"autoCreateClientSecret" env:"AUTO_CREATE_CLIENT_SECRET" type:"bool"`
 	// Features
 	EnabledFeatures AppConfigValue `json:"enabledFeatures" env:"ENABLED_FEATURES"` // JSON-encoded array of feature ids
 }
@@ -150,8 +160,7 @@ func getDefaultConfig() *AppConfigModel {
 		SmtpPassword:       "",
 		SmtpTls:            "none",
 		SmtpSkipCertVerify: "false",
-		EmailOneTimeAccessAsUnauthenticatedEnabled: "false",
-		EmailVerification:                          EmailVerificationDisabled,
+		EmailVerification:  EmailVerificationDisabled,
 		// LDAP
 		LdapEnabled:                        "false",
 		LdapUrl:                            "",
@@ -180,9 +189,13 @@ func getDefaultConfig() *AppConfigModel {
 		WebauthnAllowSyncedPasskeys:     "true",
 		WebauthnAuthenticatorAttachment: "any",
 		WebauthnAttestation:             "none",
+		// Other ways to sign in
+		EmailLoginCodes:          EmailLoginCodesDisabled,
+		EmailLoginCodesForAdmins: "false",
+		DeviceLoginEnabled:       "true",
 		// OIDC
-		CIMDURLAllowlist:           "[]",
-		AutoCreateOIDCClientSecret: "true",
+		CIMDURLAllowlist:       "[]",
+		AutoCreateClientSecret: "true",
 		// Features
 		// Left unset so the feature module can tell a saved value from one it still has to derive from usage
 		EnabledFeatures: "",

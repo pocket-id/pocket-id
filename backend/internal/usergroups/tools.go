@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"strings"
 
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
@@ -18,12 +20,12 @@ import (
 func (m *Module) RegisterTools(t *mcp.Tools) {
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "search_groups",
-		Description: "Search user groups by name. Without a query, lists all groups.",
+		Description: "Search user groups by name, sorted by name. Without a query, lists all groups.",
 		Effect:      mcp.ReadOnly,
 	}, authz.GroupsRead, m.handler.searchGroupsTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "get_group",
-		Description: "Get a user group by ID, including its members and the OIDC clients it may sign in to.",
+		Description: "Get a user group by ID, including its members and the clients it may sign in to.",
 		Effect:      mcp.ReadOnly,
 	}, authz.GroupsRead, m.handler.getGroupTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -38,17 +40,17 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.GroupsWrite, m.handler.updateGroupTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "delete_group",
-		Description: "Delete a user group permanently. Its members lose access to OIDC clients that are restricted to the group.",
+		Description: "Delete a user group permanently. Its members lose access to clients that are restricted to the group.",
 		Effect:      mcp.Destructive,
 	}, authz.GroupsWrite, m.handler.deleteGroupTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "add_group_members",
-		Description: "Add users to a user group.",
+		Description: "Add users to a user group. Fails if one of the IDs belongs to no user. On a group synced from LDAP (ldapId set) the next LDAP sync replaces the members with those in the directory.",
 		Effect:      mcp.Write,
 	}, authz.GroupsWrite, m.handler.addGroupMembersTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "remove_group_members",
-		Description: "Remove users from a user group.",
+		Description: "Remove users from a user group. Fails if one of the users is not a member. Removed members lose access to clients they could only use through this group. On a group synced from LDAP (ldapId set) the next LDAP sync replaces the members with those in the directory.",
 		Effect:      mcp.Write,
 	}, authz.GroupsWrite, m.handler.removeGroupMembersTool)
 }
@@ -81,7 +83,11 @@ type groupMembersInput struct {
 }
 
 func (h *handler) searchGroupsTool(ctx context.Context, _ mcp.Call, input searchGroupsInput) (any, error) {
-	return h.listGroups(ctx, input.Query, input.Options())
+	// Sorting by the unique name keeps pages from skipping or repeating groups, except among names that differ only in case, since the sort ignores case
+	options := input.Options()
+	options.Sort.Column = "name"
+	options.Sort.Direction = "asc"
+	return h.listGroups(ctx, input.Query, options)
 }
 
 func (h *handler) getGroupTool(ctx context.Context, _ mcp.Call, input groupIDInput) (any, error) {
@@ -142,13 +148,22 @@ func (h *handler) deleteGroupTool(ctx context.Context, call mcp.Call, input grou
 }
 
 func (h *handler) addGroupMembersTool(ctx context.Context, call mcp.Call, input groupMembersInput) (any, error) {
-	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) []string {
+	// The service silently drops IDs without a user, so reject them to give the model an error it can act on
+	unknownIDs, err := h.service.unknownUserIDs(ctx, input.UserIDs)
+	if err != nil {
+		return nil, err
+	}
+	if len(unknownIDs) > 0 {
+		return nil, apperror.InvalidField("userIds", "not_found", "contains IDs without a user: "+strings.Join(unknownIDs, ", "))
+	}
+
+	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
 		for _, userID := range input.UserIDs {
 			if !slices.Contains(memberIDs, userID) {
 				memberIDs = append(memberIDs, userID)
 			}
 		}
-		return memberIDs
+		return memberIDs, nil
 	}, auditlogs.OriginFromMCP(call))
 	if err != nil {
 		return nil, err
@@ -157,10 +172,21 @@ func (h *handler) addGroupMembersTool(ctx context.Context, call mcp.Call, input 
 }
 
 func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, input groupMembersInput) (any, error) {
-	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) []string {
+	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
+		// Check membership against the locked member list, so a concurrent removal can't make the call report a change it didn't make
+		var nonMemberIDs []string
+		for _, userID := range input.UserIDs {
+			if !slices.Contains(memberIDs, userID) {
+				nonMemberIDs = append(nonMemberIDs, userID)
+			}
+		}
+		if len(nonMemberIDs) > 0 {
+			return nil, apperror.InvalidField("userIds", "not_found", "contains users who are not members of the group: "+strings.Join(nonMemberIDs, ", "))
+		}
+
 		return slices.DeleteFunc(memberIDs, func(userID string) bool {
 			return slices.Contains(input.UserIDs, userID)
-		})
+		}), nil
 	}, auditlogs.OriginFromMCP(call))
 	if err != nil {
 		return nil, err
@@ -170,15 +196,15 @@ func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, inp
 
 // groupResult lists the members without their claims and groups, which aren't loaded with the group
 type groupResult struct {
-	ID                 string                      `json:"id"`
-	FriendlyName       string                      `json:"friendlyName"`
-	Name               string                      `json:"name"`
-	Notes              string                      `json:"notes"`
-	CustomClaims       []dto.CustomClaimDto        `json:"customClaims"`
-	LdapID             *string                     `json:"ldapId"`
-	CreatedAt          datatype.DateTime           `json:"createdAt"`
-	Users              []dto.UserSummaryDto        `json:"users"`
-	AllowedOidcClients []dto.OidcClientMetaDataDto `json:"allowedOidcClients"`
+	ID             string                  `json:"id"`
+	FriendlyName   string                  `json:"friendlyName"`
+	Name           string                  `json:"name"`
+	Notes          string                  `json:"notes"`
+	CustomClaims   []dto.CustomClaimDto    `json:"customClaims"`
+	LdapID         *string                 `json:"ldapId"`
+	CreatedAt      datatype.DateTime       `json:"createdAt"`
+	Users          []dto.UserSummaryDto    `json:"users"`
+	AllowedClients []dto.ClientMetaDataDto `json:"allowedClients"`
 }
 
 func toGroupResult(group model.UserGroup) (groupResult, error) {

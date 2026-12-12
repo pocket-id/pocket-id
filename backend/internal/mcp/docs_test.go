@@ -54,7 +54,7 @@ func TestSearchDocsTool(t *testing.T) {
 			return
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{"pages": []docsPage{
-			{Slug: "advanced/mcp", Title: "MCP server", Description: "Connect AI assistants to Pocket ID.", Body: "## Set up\n\nAllow the client.\n"},
+			{Slug: "guides/mcp", Title: "MCP server", Description: "Connect AI assistants to Pocket ID.", Body: "## Set up\n\nAllow the client.\n"},
 		}})
 	}))
 	t.Cleanup(server.Close)
@@ -65,7 +65,7 @@ func TestSearchDocsTool(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, searchDocsOutput{Results: []docsResult{{
 		Page:    "MCP server",
-		URL:     "https://pocket-id.org/docs/advanced/mcp",
+		URL:     "https://pocket-id.org/docs/guides/mcp",
 		Content: "Connect AI assistants to Pocket ID.",
 	}}}, output)
 

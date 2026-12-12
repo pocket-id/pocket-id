@@ -6,12 +6,12 @@ import { saveUnsavedChanges, unsavedChangesBar } from '../utils/unsaved-changes.
 
 async function openScimTab(page: Page) {
 	await setAppConfigValues(page.request, { enabledFeatures: '["scim"]' });
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.scim.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.scim.id}`);
 	await page.getByRole('tab', { name: 'SCIM', exact: true }).click();
 	await expect(page.getByRole('heading', { name: 'SCIM provisioning' })).toBeVisible();
 }
 
-async function configureOidcClient(page: Page) {
+async function configureClient(page: Page) {
 	await openScimTab(page);
 
 	await page
@@ -40,7 +40,7 @@ test.beforeEach(async () => {
 });
 
 test.describe('SCIM Configuration', () => {
-	test('Enable SCIM for OIDC client', async ({ page }) => {
+	test('Enable SCIM for client', async ({ page }) => {
 		await openScimTab(page);
 
 		await page.getByLabel('SCIM endpoint').fill('http://scim.provider/api');
@@ -62,8 +62,8 @@ test.describe('SCIM Configuration', () => {
 		await expectSavedToken(page);
 	});
 
-	test('Update SCIM of OIDC client', async ({ page }) => {
-		await configureOidcClient(page);
+	test('Update SCIM of client', async ({ page }) => {
+		await configureClient(page);
 
 		await openScimTab(page);
 
@@ -78,8 +78,8 @@ test.describe('SCIM Configuration', () => {
 		await expectSavedToken(page);
 	});
 
-	test('Disable SCIM of OIDC client', async ({ page }) => {
-		await configureOidcClient(page);
+	test('Disable SCIM of client', async ({ page }) => {
+		await configureClient(page);
 
 		await openScimTab(page);
 
@@ -112,7 +112,7 @@ test.describe('SCIM Sync', () => {
 	);
 
 	test.beforeEach(async ({ page }) => {
-		await Promise.all([configureOidcClient(page), cleanupScimServiceProvider()]);
+		await Promise.all([configureClient(page), cleanupScimServiceProvider()]);
 	});
 
 	test('Sync client', async ({ page }) => {
@@ -148,13 +148,14 @@ test.describe('SCIM Sync', () => {
 
 		await page.getByRole('tab', { name: 'Access', exact: true }).click();
 
-		const developersCheckbox = page
-			.getByRole('row', { name: userGroups.developers.name })
-			.getByRole('checkbox');
-		await developersCheckbox.click();
-		await expect(developersCheckbox).toHaveAttribute('data-state', 'unchecked');
-
-		await saveUnsavedChanges(page);
+		await page
+			.getByRole('button', { name: `Remove ${userGroups.developers.friendlyName} from` })
+			.click();
+		await expect(
+			page.getByText(`${userGroups.developers.friendlyName} removed from SCIM Client`, {
+				exact: true
+			})
+		).toBeVisible();
 
 		await syncScimServiceProvider(page);
 

@@ -1,15 +1,15 @@
 import { goto } from '$app/navigation';
 import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 import { m } from '#lib/paraglide/messages.js';
-import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
-import type { OidcClaimMappingPolicyMetadataDto } from '#lib/types/oidc-claim-mapping-policy.type.ts';
+import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
+import type { ClaimMappingPolicyMetadataDto } from '#lib/types/claim-mapping-policy.type.ts';
 import { axiosErrorToast } from '#lib/utils/error-util.ts';
 import { toast } from 'svelte-sonner';
 import { policyHref } from './claim-mapping-util';
 
-const policyService = new OidcClaimMappingPolicyService();
+const policyService = new ClaimMappingPolicyService();
 
-type PolicyRef = Pick<OidcClaimMappingPolicyMetadataDto, 'id' | 'name' | 'isDefault'>;
+type PolicyRef = Pick<ClaimMappingPolicyMetadataDto, 'id' | 'name' | 'isDefault'>;
 
 // Duplicating copies every claim into a new policy and opens it, which is how the built-in policy gets customized
 export async function duplicatePolicy(policy: PolicyRef) {

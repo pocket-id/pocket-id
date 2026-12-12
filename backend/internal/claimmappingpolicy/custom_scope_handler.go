@@ -1,6 +1,8 @@
 package claimmappingpolicy
 
 import (
+	"context"
+
 	"github.com/gin-gonic/gin"
 
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
@@ -8,7 +10,11 @@ import (
 )
 
 func (h *handler) listCustomScopes(c *gin.Context) (dto.Paginated[CustomScopeDto], error) {
-	scopes, pagination, err := h.service.ListCustomScopes(c.Request.Context(), c.Query("search"), utils.ParseListRequestOptions(c))
+	return h.searchCustomScopes(c.Request.Context(), c.Query("search"), utils.ParseListRequestOptions(c))
+}
+
+func (h *handler) searchCustomScopes(ctx context.Context, search string, listRequestOptions utils.ListRequestOptions) (dto.Paginated[CustomScopeDto], error) {
+	scopes, pagination, err := h.service.ListCustomScopes(ctx, search, listRequestOptions)
 	if err != nil {
 		return dto.Paginated[CustomScopeDto]{}, err
 	}

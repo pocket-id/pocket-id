@@ -1,16 +1,25 @@
 <script lang="ts">
 	import Logo from '#lib/components/logo.svelte';
 	import { cn } from '@pocket-id/ui/utils';
-	import { appearance, previewClass, previewMode, type Layout } from './appearance.svelte.ts';
+	import {
+		appearance,
+		previewClass,
+		previewMode,
+		type Layout,
+		type SignInLayout
+	} from './appearance.svelte.ts';
 
 	let {
 		layout,
+		signInLayout,
 		screen = 'app',
 		flush = false,
 		class: className
 	}: {
 		// Defaults to the draft's layout, a layout picker passes each option instead
 		layout?: Layout;
+		// Defaults to the draft's sign-in layout, the sign-in layout picker passes each option instead
+		signInLayout?: SignInLayout;
 		screen?: 'app' | 'signin';
 		// Fills a card edge to edge, so the card's own border and corners frame it
 		flush?: boolean;
@@ -25,6 +34,10 @@
 	let failedPhoto = $state<string | null>(null);
 	const showPhoto = $derived(
 		!!photo && failedPhoto !== photo && (screen === 'signin' || shown === 'backdrop')
+	);
+	// Like the sign-in pages, the panel needs a photo to sit beside and falls back to the card without one
+	const panel = $derived(
+		screen === 'signin' && (signInLayout ?? appearance.value.signInLayout) === 'panel' && showPhoto
 	);
 </script>
 
@@ -48,13 +61,13 @@
 			<img
 				src={photo}
 				alt=""
-				class={cn('photo', previewMode.current === 'dark' && 'dim')}
+				class={cn('photo', previewMode.current === 'dark' && 'dim', panel && 'framed')}
 				onerror={() => (failedPhoto = photo)}
 			/>
 		{/if}
 
 		{#if screen === 'signin'}
-			<div class={cn('signin', !showPhoto && 'plain')}>
+			<div class={cn('signin', !showPhoto && 'plain', panel && 'panel')}>
 				<div class="card">
 					{@render mark()}
 					<i class="bar title"></i>
@@ -125,6 +138,15 @@
 
 	.photo.dim {
 		filter: brightness(0.55);
+	}
+
+	/* The panel layout frames the photo to the right of the content, inset like the real frame on a window about 1440px wide */
+	.photo.framed {
+		top: 1cqw;
+		left: 50%;
+		width: calc(50% - 1cqw);
+		height: calc(100% - 2cqw);
+		border-radius: calc(2.4cqw * var(--k));
 	}
 
 	i,
@@ -354,6 +376,20 @@
 
 	.card :global(.mark) {
 		margin-bottom: 0;
+	}
+
+	/* The panel is the left half of the window, with the card's content unboxed in its middle */
+	.signin.panel {
+		right: 50%;
+		background: var(--surface);
+	}
+
+	.panel .card {
+		width: 64%;
+		padding: 0;
+		border-radius: 0;
+		background: none;
+		box-shadow: none;
 	}
 
 	.card .bar.title {

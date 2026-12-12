@@ -1,8 +1,9 @@
 <script lang="ts">
 	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import { Button, buttonVariants } from '@pocket-id/ui/button';
+	import { cn } from '@pocket-id/ui/utils';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { m } from '#lib/paraglide/messages.js';
@@ -11,10 +12,11 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { Paginated } from '#lib/types/list-request.type.ts';
-	import type { AccessibleOidcClient, AuthorizedOidcClient } from '#lib/types/oidc.type.ts';
+	import type { AccessibleClient, AuthorizedClient } from '#lib/types/oidc.type.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
@@ -23,7 +25,6 @@
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import SearchIcon from '~icons/solar/magnifier-linear';
 	import SortIcon from '~icons/solar/sort-vertical-linear';
-	import { formatDistanceToNow } from 'date-fns';
 	import { flip } from 'svelte/animate';
 	import { quintOut } from 'svelte/easing';
 	import { toast } from 'svelte-sonner';
@@ -42,8 +43,8 @@
 	const requestOptions = data.appRequestOptions;
 	const otherRequestOptions = data.authorizedClientRequestOptions;
 
-	let clients: Paginated<AccessibleOidcClient> = $state(data.clients);
-	let authorizedClients: Paginated<AuthorizedOidcClient> = $state(
+	let clients: Paginated<AccessibleClient> = $state(data.clients);
+	let authorizedClients: Paginated<AuthorizedClient> = $state(
 		data.authorizedClientsWithoutLaunchURL
 	);
 	let searchValue = $state('');
@@ -199,7 +200,7 @@
 
 	const slide = () => ({ duration: cssMs('--dur-unfold'), easing: quintOut });
 
-	function togglePin(client: AccessibleOidcClient) {
+	function togglePin(client: AccessibleClient) {
 		savePins(
 			pinnedIds.includes(client.id)
 				? pinnedIds.filter((id) => id !== client.id)
@@ -212,7 +213,7 @@
 	let placeholderId = $state<string | null>(null);
 	let idsBeforeDrag: string[] = [];
 
-	function onPinDragStart(e: DragEvent, client: AccessibleOidcClient) {
+	function onPinDragStart(e: DragEvent, client: AccessibleClient) {
 		draggedId = client.id;
 		idsBeforeDrag = pinnedIds;
 		e.dataTransfer!.effectAllowed = 'move';
@@ -252,7 +253,7 @@
 		placeholderId = null;
 	}
 
-	function revoke(client: AccessibleOidcClient) {
+	function revoke(client: AccessibleClient) {
 		openConfirmDialog({
 			title: m.revoke_app_access_title({ name: client.name, appName: $appConfigStore.appName }),
 			message: { message: m.revoke_access_description, inputs: { clientName: client.name } },
@@ -274,8 +275,8 @@
 	}
 </script>
 
-{#snippet appRow(client: AccessibleOidcClient)}
-	<OidcClientAvatar id={client.id} name={client.name} hasLogo={client.hasLogo} size={32} />
+{#snippet appRow(client: AccessibleClient)}
+	<ClientAvatar id={client.id} name={client.name} hasLogo={client.hasLogo} size={32} />
 	{#if client.launchURL}
 		<a
 			href={client.launchURL}
@@ -320,7 +321,7 @@
 		{/each}
 	</ul>
 	{#if authorizedClients.pagination.currentPage < authorizedClients.pagination.totalPages}
-		<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreOtherApps}>
+		<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreOtherApps}>
 			{m.show_more_apps()}
 		</Button>
 	{/if}
@@ -355,7 +356,7 @@
 			</InputGroup.Root>
 			<DropdownMenu.Root>
 				<DropdownMenu.Trigger
-					class={buttonVariants({ variant: 'secondary', size: 'icon', class: 'shrink-0' })}
+					class={cn(buttonVariants({ variant: 'secondary', size: 'icon' }), 'shrink-0')}
 					aria-label={m.sort_by()}
 				>
 					<SortIcon />
@@ -395,7 +396,7 @@
 				<h2 class="text-title">{m.connect_your_first_app()}</h2>
 				<p class="text-body text-fg-muted max-w-[380px]">{m.no_apps_yet_admin_description()}</p>
 				<div class="mt-4 flex flex-wrap items-center justify-center gap-4">
-					<Button href="/settings/admin/oidc-clients?new">
+					<Button href="/settings/admin/clients?new">
 						<PlusIcon />
 						{m.connect_an_app()}
 					</Button>
@@ -407,7 +408,7 @@
 						rel="noreferrer"
 					>
 						{m.docs()}
-						<ArrowUpRightIcon />
+						<ArrowUpRightIcon class="rtl:-scale-x-100" />
 					</Button>
 				</div>
 			{:else}
@@ -423,7 +424,7 @@
 		>
 			<LinkIcon class="size-5 shrink-0" />
 			<p class="min-w-0 flex-1">{m.no_launch_url_admin_hint()}</p>
-			<a class="inline-link shrink-0" href="/settings/admin/oidc-clients">{m.oidc_clients()}</a>
+			<a class="inline-link shrink-0" href="/settings/admin/clients">{m.clients()}</a>
 		</div>
 	{/if}
 	<section class="mt-10" aria-labelledby="apps-other">
@@ -459,12 +460,7 @@
 						]}
 					>
 						<div class="flex items-start justify-between">
-							<OidcClientAvatar
-								id={client.id}
-								name={client.name}
-								hasLogo={client.hasLogo}
-								size={40}
-							/>
+							<ClientAvatar id={client.id} name={client.name} hasLogo={client.hasLogo} size={40} />
 							<AppMenu
 								{client}
 								pinned
@@ -488,7 +484,7 @@
 							<span class="text-caption text-fg-muted truncate">
 								{client.lastUsedAt
 									? m.app_used_ago({
-											time: formatDistanceToNow(client.lastUsedAt, { addSuffix: true })
+											time: formatRelativeTime(client.lastUsedAt)
 										})
 									: m.not_signed_in_yet()}
 							</span>
@@ -531,7 +527,7 @@
 				{/each}
 			</ul>
 			{#if hasMoreApps}
-				<Button variant="ghost" class="mt-3 -ml-3" onclick={loadMoreApps}>
+				<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreApps}>
 					{m.show_more_apps()}
 				</Button>
 			{/if}

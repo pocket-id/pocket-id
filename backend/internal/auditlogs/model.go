@@ -85,6 +85,18 @@ const (
 	EventGroupMemberRemoved         Event = "GROUP_MEMBER_REMOVED"
 )
 
+// allEvents lists every event, so the audit log tool can name the valid ones and reject the rest
+var allEvents = []Event{
+	EventSignIn, EventOneTimeAccessTokenSignIn, EventRemoteSignIn, EventAccountCreated,
+	EventClientAuthorization, EventNewClientAuthorization, EventDeviceCodeAuthorization, EventNewDeviceCodeAuthorization,
+	EventPasskeyAdded, EventPasskeyRemoved, EventLoginCodeCreated, EventEmailChanged, EventEmailVerified,
+	EventAPIKeyCreated, EventAPIKeyRenewed, EventAPIKeyRevoked, EventClientSecretCreated, EventClientSecretDeleted,
+	EventSessionRevoked, EventSignedOut, EventClientAuthorizationRevoked,
+	EventAccountDeleted, EventAccountDisabled, EventAccountEnabled, EventAdminGranted, EventAdminRevoked,
+	EventClientCreated, EventClientUpdated, EventClientDeleted, EventClientGroupAdded, EventClientGroupRemoved,
+	EventGroupCreated, EventGroupUpdated, EventGroupDeleted, EventGroupMemberAdded, EventGroupMemberRemoved,
+}
+
 // Scan and Value methods for GORM to handle the custom type
 
 func (e *Event) Scan(value any) error {

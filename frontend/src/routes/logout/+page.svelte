@@ -7,7 +7,6 @@
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
-	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.js';
 
 	const webauthnService = new WebAuthnService();
@@ -38,15 +37,13 @@
 <SignInWrapper>
 	<AuthTile error={failed} />
 	{#if signedOut}
-		<AuthHeading title={m.auth_you_are_signed_out()}>
+		<AuthHeading title={m.auth_signed_out()}>
 			{m.auth_signed_out_description()}
 		</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_sign_in_again()}</Button>
 	{:else}
-		<AuthHeading title={m.auth_sign_out_question({ appName: $appConfigStore.appName, name })}>
-			{failed
-				? m.auth_sign_out_failed()
-				: m.auth_sign_out_requested({ appName: $appConfigStore.appName })}
+		<AuthHeading title={m.auth_sign_out_confirm()}>
+			{failed ? m.auth_sign_out_failed() : m.auth_signed_in_as({ name })}
 		</AuthHeading>
 		<div class="mb-6">
 			<IdentityRow {user} />

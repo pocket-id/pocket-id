@@ -68,20 +68,17 @@ export const cachedProfilePicture: CachedAsset = {
 	}
 };
 
-export const cachedOidcClientLogo: CachedAsset = {
-	getUrl: (clientId: string, light = true) => getCachedAssetUrl(oidcClientLogoUrl(clientId, light)),
+export const cachedClientLogo: CachedAsset = {
+	getUrl: (clientId: string, light = true) => getCachedAssetUrl(clientLogoUrl(clientId, light)),
 	// Each variant falls back to the other one, so changing either logo can change what both URLs serve
 	bustCache: (clientId: string) => {
-		bustAssetCache(oidcClientLogoUrl(clientId, true));
-		bustAssetCache(oidcClientLogoUrl(clientId, false));
+		bustAssetCache(clientLogoUrl(clientId, true));
+		bustAssetCache(clientLogoUrl(clientId, false));
 	}
 };
 
-function oidcClientLogoUrl(clientId: string, light: boolean) {
-	const url = new URL(
-		`/api/oidc/clients/${encodeClientIdParam(clientId)}/logo`,
-		window.location.origin
-	);
+function clientLogoUrl(clientId: string, light: boolean) {
+	const url = new URL(`/api/clients/${encodeClientIdParam(clientId)}/logo`, window.location.origin);
 	if (!light) url.searchParams.set('light', 'false');
 	return url;
 }

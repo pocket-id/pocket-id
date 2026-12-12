@@ -32,6 +32,15 @@
 		}
 	];
 
+	// Admins can't get login codes by email while they are left out, and a user who never chose gets the admin's default
+	const showLoginCodes = $derived(
+		$appConfigStore.emailLoginCodes !== 'disabled' &&
+			(!account.isAdmin || $appConfigStore.emailLoginCodesForAdmins)
+	);
+	const loginCodesOn = $derived(
+		preferences.emailLoginCodes ?? $appConfigStore.emailLoginCodes !== 'optIn'
+	);
+
 	async function save<K extends keyof UserPreferences>(key: K, value: UserPreferences[K]) {
 		const previous = preferences[key];
 		preferences[key] = value;
@@ -77,17 +86,17 @@
 			</SettingRow>
 		{/if}
 	{/if}
-	{#if $appConfigStore.emailOneTimeAccessAsUnauthenticatedEnabled}
+	{#if showLoginCodes}
 		<SettingRow
 			title={m.account_email_login_codes()}
 			description={m.account_email_login_codes_description()}
-			consequence={preferences.emailLoginCodes ? undefined : m.account_email_login_codes_off_note()}
+			consequence={loginCodesOn ? undefined : m.account_email_login_codes_off_note()}
 			icon={LetterIcon}
 		>
 			{#snippet control(props)}
 				<Switch
 					{...props}
-					checked={preferences.emailLoginCodes}
+					checked={loginCodesOn}
 					onCheckedChange={(checked) => save('emailLoginCodes', checked)}
 				/>
 			{/snippet}

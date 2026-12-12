@@ -6,7 +6,7 @@ import (
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 )
 
-type OidcClientMetaDataDto struct {
+type ClientMetaDataDto struct {
 	ID                       string  `json:"id"`
 	Name                     string  `json:"name"`
 	HasLogo                  bool    `json:"hasLogo"`
@@ -16,74 +16,76 @@ type OidcClientMetaDataDto struct {
 	ClientType               string  `json:"clientType"`
 }
 
-type OidcClientDto struct {
-	OidcClientMetaDataDto
-	Notes                               string                   `json:"notes"`
-	CallbackURLs                        []string                 `json:"callbackURLs"`
-	LogoutCallbackURLs                  []string                 `json:"logoutCallbackURLs"`
-	BackchannelLogoutURL                string                   `json:"backchannelLogoutURL"`
-	IsPublic                            bool                     `json:"isPublic"`
-	PkceEnabled                         bool                     `json:"pkceEnabled"`
-	RequiresPushedAuthorizationRequests bool                     `json:"requiresPushedAuthorizationRequests"`
-	SkipConsent                         bool                     `json:"skipConsent"`
-	DeviceCodeEnabled                   bool                     `json:"deviceCodeEnabled"`
-	Credentials                         OidcClientCredentialsDto `json:"credentials"`
-	IsGroupRestricted                   bool                     `json:"isGroupRestricted"`
-	PkceSupported                       bool                     `json:"pkceSupported,omitempty"`
-	AccessTokenDurationMinutes          int64                    `json:"accessTokenDurationMinutes"`
-	RefreshTokenDurationMinutes         int64                    `json:"refreshTokenDurationMinutes"`
-	ClaimMappingPolicyId                string                   `json:"claimMappingPolicyId"`
-	Disabled                            bool                     `json:"disabled"`
+type ClientDto struct {
+	ClientMetaDataDto
+	Notes                               string               `json:"notes"`
+	CallbackURLs                        []string             `json:"callbackURLs"`
+	LogoutCallbackURLs                  []string             `json:"logoutCallbackURLs"`
+	BackchannelLogoutURL                string               `json:"backchannelLogoutURL"`
+	IsPublic                            bool                 `json:"isPublic"`
+	PkceEnabled                         bool                 `json:"pkceEnabled"`
+	RequiresPushedAuthorizationRequests bool                 `json:"requiresPushedAuthorizationRequests"`
+	SkipConsent                         bool                 `json:"skipConsent"`
+	DeviceCodeEnabled                   bool                 `json:"deviceCodeEnabled"`
+	TokenSigningAlg                     string               `json:"tokenSigningAlg"`
+	Credentials                         ClientCredentialsDto `json:"credentials"`
+	IsGroupRestricted                   bool                 `json:"isGroupRestricted"`
+	PkceSupported                       bool                 `json:"pkceSupported,omitempty"`
+	AccessTokenDurationMinutes          int64                `json:"accessTokenDurationMinutes"`
+	RefreshTokenDurationMinutes         int64                `json:"refreshTokenDurationMinutes"`
+	ClaimMappingPolicyId                string               `json:"claimMappingPolicyId"`
+	Disabled                            bool                 `json:"disabled"`
 }
 
-type OidcClientWithAllowedUserGroupsDto struct {
-	OidcClientDto
+type ClientWithAllowedUserGroupsDto struct {
+	ClientDto
 	AllowedUserGroups []UserGroupMinimalDto `json:"allowedUserGroups"`
 }
 
-// OidcClientCreatedDto reveals the automatically generated secret only in the create response
-type OidcClientCreatedDto struct {
-	OidcClientWithAllowedUserGroupsDto
-	CreatedSecret *OidcClientSecretCreatedDto `json:"createdSecret,omitempty"`
+// ClientCreatedDto reveals the automatically generated secret only in the create response
+type ClientCreatedDto struct {
+	ClientWithAllowedUserGroupsDto
+	CreatedSecret *ClientSecretCreatedDto `json:"createdSecret,omitempty"`
 }
 
-type OidcClientWithAllowedGroupsDto struct {
-	OidcClientDto
+type ClientWithAllowedGroupsDto struct {
+	ClientDto
 	AllowedUserGroups []UserGroupMinimalDto `json:"allowedUserGroups"`
 }
 
-type OidcClientUpdateDto struct {
-	Name                                string                   `json:"name" binding:"required,max=50" unorm:"nfc"`
-	Notes                               string                   `json:"notes" binding:"omitempty,max=5000" unorm:"nfc"`
-	CallbackURLs                        []string                 `json:"callbackURLs" binding:"omitempty,dive,callback_url_pattern"`
-	LogoutCallbackURLs                  []string                 `json:"logoutCallbackURLs" binding:"omitempty,dive,callback_url_pattern"`
-	BackchannelLogoutURL                string                   `json:"backchannelLogoutURL" binding:"omitempty,http_url,backchannel_logout_url"`
-	IsPublic                            bool                     `json:"isPublic"`
-	PkceEnabled                         bool                     `json:"pkceEnabled"`
-	RequiresReauthentication            bool                     `json:"requiresReauthentication"`
-	RequiresPushedAuthorizationRequests bool                     `json:"requiresPushedAuthorizationRequests"`
-	SkipConsent                         bool                     `json:"skipConsent"`
-	DeviceCodeEnabled                   *bool                    `json:"deviceCodeEnabled"`
-	Credentials                         OidcClientCredentialsDto `json:"credentials"`
-	LaunchURL                           *string                  `json:"launchURL" binding:"omitempty,url"`
-	HasLogo                             bool                     `json:"hasLogo"`
-	HasDarkLogo                         bool                     `json:"hasDarkLogo"`
-	LogoURL                             *string                  `json:"logoUrl"`
-	DarkLogoURL                         *string                  `json:"darkLogoUrl"`
-	IsGroupRestricted                   bool                     `json:"isGroupRestricted"`
-	AccessTokenDurationMinutes          int64                    `json:"accessTokenDurationMinutes" binding:"omitempty,token_duration"`
-	RefreshTokenDurationMinutes         int64                    `json:"refreshTokenDurationMinutes" binding:"omitempty,token_duration"`
-	ClaimMappingPolicyId                string                   `json:"claimMappingPolicyId"`
-	Disabled                            bool                     `json:"disabled"`
+type ClientUpdateDto struct {
+	Name                                string               `json:"name" binding:"required,max=50" unorm:"nfc"`
+	Notes                               string               `json:"notes" binding:"omitempty,max=5000" unorm:"nfc"`
+	CallbackURLs                        []string             `json:"callbackURLs" binding:"omitempty,dive,callback_url_pattern"`
+	LogoutCallbackURLs                  []string             `json:"logoutCallbackURLs" binding:"omitempty,dive,callback_url_pattern"`
+	BackchannelLogoutURL                string               `json:"backchannelLogoutURL" binding:"omitempty,http_url,backchannel_logout_url"`
+	IsPublic                            bool                 `json:"isPublic"`
+	PkceEnabled                         bool                 `json:"pkceEnabled"`
+	RequiresReauthentication            bool                 `json:"requiresReauthentication"`
+	RequiresPushedAuthorizationRequests bool                 `json:"requiresPushedAuthorizationRequests"`
+	SkipConsent                         bool                 `json:"skipConsent"`
+	DeviceCodeEnabled                   *bool                `json:"deviceCodeEnabled"`
+	TokenSigningAlg                     string               `json:"tokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
+	Credentials                         ClientCredentialsDto `json:"credentials"`
+	LaunchURL                           *string              `json:"launchURL" binding:"omitempty,url"`
+	HasLogo                             bool                 `json:"hasLogo"`
+	HasDarkLogo                         bool                 `json:"hasDarkLogo"`
+	LogoURL                             *string              `json:"logoUrl"`
+	DarkLogoURL                         *string              `json:"darkLogoUrl"`
+	IsGroupRestricted                   bool                 `json:"isGroupRestricted"`
+	AccessTokenDurationMinutes          int64                `json:"accessTokenDurationMinutes" binding:"omitempty,token_duration"`
+	RefreshTokenDurationMinutes         int64                `json:"refreshTokenDurationMinutes" binding:"omitempty,token_duration"`
+	ClaimMappingPolicyId                string               `json:"claimMappingPolicyId"`
+	Disabled                            bool                 `json:"disabled"`
 }
 
-type OidcClientCreateDto struct {
-	OidcClientUpdateDto
+type ClientCreateDto struct {
+	ClientUpdateDto
 	ID string `json:"id" binding:"omitempty,client_id,min=2,max=128"`
 }
 
-// OidcClientSecretDto describes a client secret without disclosing its value, which is only ever returned right after the secret is created
-type OidcClientSecretDto struct {
+// ClientSecretDto describes a client secret without disclosing its value, which is only ever returned right after the secret is created
+type ClientSecretDto struct {
 	ID string `json:"id"`
 	// Prefix holds the first few characters of the secret in clear text, and is empty for secrets migrated from the single-secret column
 	Prefix    string             `json:"prefix"`
@@ -92,27 +94,27 @@ type OidcClientSecretDto struct {
 	IsActive  bool               `json:"isActive"`
 }
 
-// OidcClientSecretCreateDto is the request body for creating a new client secret
-type OidcClientSecretCreateDto struct {
+// ClientSecretCreateDto is the request body for creating a new client secret
+type ClientSecretCreateDto struct {
 	// Secret allows callers to supply their own value instead of having Pocket ID generate one
 	Secret string `json:"secret" binding:"omitempty,min=16,printascii"`
 	// ExpiresAt makes the secret unusable after the given time (if nil, secrets don't expire)
 	ExpiresAt *datatype.DateTime `json:"expiresAt"`
 }
 
-// OidcClientSecretCreatedDto is returned when a secret is created, and is the only response that contains the secret's value
-type OidcClientSecretCreatedDto struct {
-	OidcClientSecretDto
+// ClientSecretCreatedDto is returned when a secret is created, and is the only response that contains the secret's value
+type ClientSecretCreatedDto struct {
+	ClientSecretDto
 	Secret string `json:"secret"`
 }
 
-type OidcClientCredentialsDto struct {
-	FederatedIdentities []OidcClientFederatedIdentityDto `json:"federatedIdentities,omitempty"`
+type ClientCredentialsDto struct {
+	FederatedIdentities []ClientFederatedIdentityDto `json:"federatedIdentities,omitempty"`
 	// Secrets is read-only: secrets are managed through the dedicated client secret endpoints and any value sent by a client is ignored
-	Secrets []OidcClientSecretDto `json:"secrets"`
+	Secrets []ClientSecretDto `json:"secrets"`
 }
 
-type OidcClientFederatedIdentityDto struct {
+type ClientFederatedIdentityDto struct {
 	Issuer           string            `json:"issuer"`
 	Subject          string            `json:"subject,omitempty"`
 	Audience         string            `json:"audience,omitempty"`
@@ -121,7 +123,7 @@ type OidcClientFederatedIdentityDto struct {
 	ReplayProtection bool              `json:"replayProtection"`
 }
 
-type OidcUpdateAllowedUserGroupsDto struct {
+type ClientUpdateAllowedUserGroupsDto struct {
 	UserGroupIDs []string `json:"userGroupIds" binding:"required"`
 }
 
@@ -159,24 +161,24 @@ type DeviceCodeInfoDto struct {
 	Scope     []string       `json:"scope"`
 	ScopeInfo []ScopeInfoDto `json:"scopeInfo"`
 	// API is the API the tokens are issued for, when the client asked for one
-	API                      *RequestedAPIDto      `json:"api,omitempty"`
-	ReauthenticationRequired bool                  `json:"reauthenticationRequired"`
-	Client                   OidcClientMetaDataDto `json:"client"`
+	API                      *RequestedAPIDto  `json:"api,omitempty"`
+	ReauthenticationRequired bool              `json:"reauthenticationRequired"`
+	Client                   ClientMetaDataDto `json:"client"`
 }
 
-type AuthorizedOidcClientDto struct {
-	Scope      string                `json:"scope"`
-	Client     OidcClientMetaDataDto `json:"client"`
-	LastUsedAt datatype.DateTime     `json:"lastUsedAt"`
+type AuthorizedClientDto struct {
+	Scope      string            `json:"scope"`
+	Client     ClientMetaDataDto `json:"client"`
+	LastUsedAt datatype.DateTime `json:"lastUsedAt"`
 }
 
-type OidcClientPreviewDto struct {
+type ClientPreviewDto struct {
 	IdToken     map[string]any `json:"idToken"`
 	AccessToken map[string]any `json:"accessToken"`
 	UserInfo    map[string]any `json:"userInfo"`
 }
 
-type AccessibleOidcClientDto struct {
-	OidcClientMetaDataDto
+type AccessibleClientDto struct {
+	ClientMetaDataDto
 	LastUsedAt *datatype.DateTime `json:"lastUsedAt"`
 }

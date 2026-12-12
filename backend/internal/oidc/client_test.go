@@ -23,16 +23,16 @@ var (
 )
 
 // testClientCredentials returns credentials with a single never-expiring secret with the given value
-func testClientCredentials(values ...string) model.OidcClientCredentials {
-	credentials := model.OidcClientCredentials{
-		Secrets: make([]model.OidcClientSecret, len(values)),
+func testClientCredentials(values ...string) model.ClientCredentials {
+	credentials := model.ClientCredentials{
+		Secrets: make([]model.ClientSecret, len(values)),
 	}
 	for i, value := range values {
-		credentials.Secrets[i] = model.OidcClientSecret{
+		credentials.Secrets[i] = model.ClientSecret{
 			ID:        "secret-" + strconv.Itoa(i),
-			Algorithm: model.OidcClientSecretHashSHA256,
+			Algorithm: model.ClientSecretHashSHA256,
 			Hash:      utils.CreateSha256Hash(value),
-			Prefix:    value[:model.OidcClientSecretPrefixLength],
+			Prefix:    value[:model.ClientSecretPrefixLength],
 			CreatedAt: datatype.DateTime(time.Now()),
 		}
 	}
@@ -40,7 +40,7 @@ func testClientCredentials(values ...string) model.OidcClientCredentials {
 }
 
 func TestClientGetEffectiveLifespan(t *testing.T) {
-	client := Client{OidcClient: model.OidcClient{
+	client := Client{Client: model.Client{
 		AccessTokenDurationMinutes:  2 * 60,
 		RefreshTokenDurationMinutes: 7 * 24 * 60,
 	}}
@@ -87,9 +87,9 @@ func TestClientSecretHashes(t *testing.T) {
 	})
 
 	t.Run("expired secrets are never returned", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{Credentials: model.OidcClientCredentials{
-			Secrets: []model.OidcClientSecret{
-				{ID: "expired", Algorithm: model.OidcClientSecretHashSHA256, Hash: "expired-hash", ExpiresAt: &past},
+		client := Client{Client: model.Client{Credentials: model.ClientCredentials{
+			Secrets: []model.ClientSecret{
+				{ID: "expired", Algorithm: model.ClientSecretHashSHA256, Hash: "expired-hash", ExpiresAt: &past},
 			},
 		}}}
 		assert.Nil(t, client.GetHashedSecret())
@@ -97,11 +97,11 @@ func TestClientSecretHashes(t *testing.T) {
 	})
 
 	t.Run("the most recent active secret comes first", func(t *testing.T) {
-		client := Client{OidcClient: model.OidcClient{Credentials: model.OidcClientCredentials{
-			Secrets: []model.OidcClientSecret{
-				{ID: "older", Algorithm: model.OidcClientSecretHashSHA256, Hash: "older-hash", CreatedAt: older},
-				{ID: "expired", Algorithm: model.OidcClientSecretHashSHA256, Hash: "expired-hash", CreatedAt: newer, ExpiresAt: &past},
-				{ID: "newer", Algorithm: model.OidcClientSecretHashSHA256, Hash: "newer-hash", CreatedAt: newer, ExpiresAt: &future},
+		client := Client{Client: model.Client{Credentials: model.ClientCredentials{
+			Secrets: []model.ClientSecret{
+				{ID: "older", Algorithm: model.ClientSecretHashSHA256, Hash: "older-hash", CreatedAt: older},
+				{ID: "expired", Algorithm: model.ClientSecretHashSHA256, Hash: "expired-hash", CreatedAt: newer, ExpiresAt: &past},
+				{ID: "newer", Algorithm: model.ClientSecretHashSHA256, Hash: "newer-hash", CreatedAt: newer, ExpiresAt: &future},
 			},
 		}}}
 

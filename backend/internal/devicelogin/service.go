@@ -12,6 +12,7 @@ import (
 	"github.com/italypaleale/francis/builtin/signal"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
@@ -64,7 +65,11 @@ func NewService(actService *actor.Service, decisions *signal.SignalService, db *
 	}
 }
 
-func (s *Service) Create(ctx context.Context, ipAddress, userAgent string) (Request, string, error) {
+func (s *Service) Create(ctx context.Context, dbConfig *appconfig.AppConfigModel, ipAddress, userAgent string) (Request, string, error) {
+	if !dbConfig.DeviceLoginEnabled.IsTrue() {
+		return Request{}, "", apperror.DeviceLoginDisabled()
+	}
+
 	// Bind the public request to a separate high-entropy secret that never enters the QR code
 	deviceToken, err := utils.GenerateRandomAlphanumericString(32)
 	if err != nil {
@@ -107,7 +112,11 @@ func (s *Service) Create(ctx context.Context, ipAddress, userAgent string) (Requ
 	return Request{}, "", errors.New("failed to generate a unique device login code")
 }
 
-func (s *Service) Inspect(ctx context.Context, code string) (VerificationInfo, error) {
+func (s *Service) Inspect(ctx context.Context, dbConfig *appconfig.AppConfigModel, code string) (VerificationInfo, error) {
+	if !dbConfig.DeviceLoginEnabled.IsTrue() {
+		return VerificationInfo{}, apperror.DeviceLoginDisabled()
+	}
+
 	actorID := normalizeUserCode(code)
 
 	// Read the pending actor state without taking an exclusive actor turn
@@ -136,7 +145,11 @@ func (s *Service) Inspect(ctx context.Context, code string) (VerificationInfo, e
 	}, nil
 }
 
-func (s *Service) Decide(ctx context.Context, code, decision, userID, reauthenticationToken string) error {
+func (s *Service) Decide(ctx context.Context, dbConfig *appconfig.AppConfigModel, code, decision, userID, reauthenticationToken string) error {
+	if !dbConfig.DeviceLoginEnabled.IsTrue() {
+		return apperror.DeviceLoginDisabled()
+	}
+
 	actorID := normalizeUserCode(code)
 
 	// Consume the fresh passkey proof outside the actor before approving the request
@@ -170,7 +183,13 @@ func (s *Service) Decide(ctx context.Context, code, decision, userID, reauthenti
 	return nil
 }
 
-func (s *Service) Exchange(ctx context.Context, requestID, deviceToken, ipAddress, userAgent, browserToken string, sessionDuration time.Duration, remember bool) (dto.UserDto, model.LoginTokens, RequestStatus, error) {
+func (s *Service) Exchange(ctx context.Context, dbConfig *appconfig.AppConfigModel, requestID, deviceToken, ipAddress, userAgent, browserToken string, remember bool) (dto.UserDto, model.LoginTokens, RequestStatus, error) {
+	// Requests that were opened before the setting was turned off can't be exchanged either
+	if !dbConfig.DeviceLoginEnabled.IsTrue() {
+		return dto.UserDto{}, model.LoginTokens{}, "", apperror.DeviceLoginDisabled()
+	}
+
+	sessionDuration := dbConfig.SessionDuration.AsDurationMinutes()
 	if requestID == "" || deviceToken == "" || sessionDuration <= 0 {
 		return dto.UserDto{}, model.LoginTokens{}, "", apperror.DeviceLoginRequestInvalidOrExpired()
 	}

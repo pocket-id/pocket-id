@@ -1,24 +1,24 @@
 import type { ListRequestOptions, Paginated } from '#lib/types/list-request.type.ts';
 import type {
-	AccessibleOidcClient,
-	AuthorizedOidcClient,
+	AccessibleClient,
+	AuthorizedClient,
 	CompleteInteractionResponse,
 	EndSessionParams,
 	InteractionSession,
 	InteractionStep,
-	OidcClient,
-	OidcClientCreate,
-	OidcClientCreated,
-	OidcClientLogoPreset,
-	OidcClientSecret,
-	OidcClientSecretCreated,
-	OidcClientUpdate,
-	OidcClientWithAllowedGroups,
-	OidcClientWithAllowedUserGroups,
+	Client,
+	ClientCreate,
+	ClientCreated,
+	ClientLogoPreset,
+	ClientSecret,
+	ClientSecretCreated,
+	ClientUpdate,
+	ClientWithAllowedGroups,
+	ClientWithAllowedUserGroups,
 	OidcDeviceCodeInfo
 } from '#lib/types/oidc.type.ts';
 import type { ScimServiceProvider } from '#lib/types/scim.type.ts';
-import { cachedOidcClientLogo } from '#lib/utils/cached-asset-util.ts';
+import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
 import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
 import APIService from './api-service';
 import { pathSegment } from '#lib/utils/path-segment-util.ts';
@@ -64,30 +64,29 @@ class OidcService extends APIService {
 	};
 
 	listClients = async (options?: ListRequestOptions, signal?: AbortSignal) => {
-		const res = await this.api.get('/admin/oidc/clients', { params: options, signal });
-		return res.data as Paginated<OidcClientWithAllowedGroups>;
+		const res = await this.api.get('/admin/clients', { params: options, signal });
+		return res.data as Paginated<ClientWithAllowedGroups>;
 	};
 
-	createClient = async (client: OidcClientCreate) =>
-		(await this.api.post('/admin/oidc/clients', client)).data as OidcClientCreated;
+	createClient = async (client: ClientCreate) =>
+		(await this.api.post('/admin/clients', client)).data as ClientCreated;
 
 	removeClient = async (id: string) => {
-		await this.api.delete(`/admin/oidc/clients/${encodeClientIdParam(id)}`);
+		await this.api.delete(`/admin/clients/${encodeClientIdParam(id)}`);
 	};
 
 	getClient = async (id: string) =>
-		(await this.api.get(`/admin/oidc/clients/${encodeClientIdParam(id)}`))
-			.data as OidcClientWithAllowedUserGroups;
+		(await this.api.get(`/admin/clients/${encodeClientIdParam(id)}`))
+			.data as ClientWithAllowedUserGroups;
 
-	updateClient = async (id: string, client: Partial<OidcClientUpdate>) =>
-		(await this.api.patch(`/admin/oidc/clients/${encodeClientIdParam(id)}`, client))
-			.data as OidcClient;
+	updateClient = async (id: string, client: Partial<ClientUpdate>) =>
+		(await this.api.patch(`/admin/clients/${encodeClientIdParam(id)}`, client)).data as Client;
 
 	refreshClient = async (id: string) =>
-		(await this.api.post(`/admin/oidc/clients/${encodeClientIdParam(id)}/refresh`))
-			.data as OidcClientWithAllowedUserGroups;
+		(await this.api.post(`/admin/clients/${encodeClientIdParam(id)}/refresh`))
+			.data as ClientWithAllowedUserGroups;
 
-	updateClientLogo = async (client: OidcClient, image: File | null, light: boolean = true) => {
+	updateClientLogo = async (client: Client, image: File | null, light: boolean = true) => {
 		const hasLogo = light ? client.hasLogo : client.hasDarkLogo;
 
 		if (hasLogo && !image) {
@@ -101,21 +100,21 @@ class OidcService extends APIService {
 		const formData = new FormData();
 		formData.append('file', image!);
 
-		await this.api.post(`/admin/oidc/clients/${encodeClientIdParam(client.id)}/logo`, formData, {
+		await this.api.post(`/admin/clients/${encodeClientIdParam(client.id)}/logo`, formData, {
 			params: { light }
 		});
-		cachedOidcClientLogo.bustCache(client.id);
+		cachedClientLogo.bustCache(client.id);
 	};
 
 	removeClientLogo = async (id: string, light: boolean = true) => {
-		await this.api.delete(`/admin/oidc/clients/${encodeClientIdParam(id)}/logo`, {
+		await this.api.delete(`/admin/clients/${encodeClientIdParam(id)}/logo`, {
 			params: { light }
 		});
-		cachedOidcClientLogo.bustCache(id);
+		cachedClientLogo.bustCache(id);
 	};
 
 	searchLogoPresets = async (search: string, signal?: AbortSignal) => {
-		const { data } = await this.api.get<OidcClientLogoPreset[]>('/admin/oidc/logo-presets', {
+		const { data } = await this.api.get<ClientLogoPreset[]>('/admin/logo-presets', {
 			params: { search },
 			signal
 		});
@@ -123,30 +122,30 @@ class OidcService extends APIService {
 	};
 
 	listClientSecrets = async (id: string) =>
-		(await this.api.get(`/admin/oidc/clients/${encodeClientIdParam(id)}/secrets`))
-			.data as OidcClientSecret[];
+		(await this.api.get(`/admin/clients/${encodeClientIdParam(id)}/secrets`))
+			.data as ClientSecret[];
 
 	createClientSecret = async (id: string, expiresAt: Date | null) =>
 		(
-			await this.api.post(`/admin/oidc/clients/${encodeClientIdParam(id)}/secrets`, {
+			await this.api.post(`/admin/clients/${encodeClientIdParam(id)}/secrets`, {
 				expiresAt: expiresAt?.toISOString() ?? null
 			})
-		).data as OidcClientSecretCreated;
+		).data as ClientSecretCreated;
 
 	deleteClientSecret = async (id: string, secretId: string) => {
 		await this.api.delete(
-			`/admin/oidc/clients/${encodeClientIdParam(id)}/secrets/${pathSegment(secretId)}`
+			`/admin/clients/${encodeClientIdParam(id)}/secrets/${pathSegment(secretId)}`
 		);
 	};
 
 	updateAllowedUserGroups = async (id: string, userGroupIds: string[]) => {
 		const res = await this.api.put(
-			`/admin/oidc/clients/${encodeClientIdParam(id)}/allowed-user-groups`,
+			`/admin/clients/${encodeClientIdParam(id)}/allowed-user-groups`,
 			{
 				userGroupIds
 			}
 		);
-		return res.data as OidcClientWithAllowedUserGroups;
+		return res.data as ClientWithAllowedUserGroups;
 	};
 
 	verifyDeviceCode = async (userCode: string, scopes: string[]) => {
@@ -160,7 +159,7 @@ class OidcService extends APIService {
 
 	getClientPreview = async (id: string, userId: string, scopes: string) => {
 		const response = await this.api.get(
-			`/admin/oidc/clients/${encodeClientIdParam(id)}/preview/${pathSegment(userId)}`,
+			`/admin/clients/${encodeClientIdParam(id)}/preview/${pathSegment(userId)}`,
 			{
 				params: { scopes }
 			}
@@ -169,25 +168,25 @@ class OidcService extends APIService {
 	};
 
 	listOwnAccessibleClients = async (options?: ListRequestOptions, signal?: AbortSignal) => {
-		const res = await this.api.get('/oidc/users/me/clients', { params: options, signal });
-		return res.data as Paginated<AccessibleOidcClient>;
+		const res = await this.api.get('/users/me/clients', { params: options, signal });
+		return res.data as Paginated<AccessibleClient>;
 	};
 
 	listOwnAuthorizedClients = async (options?: ListRequestOptions, signal?: AbortSignal) => {
-		const res = await this.api.get('/oidc/users/me/authorized-clients', {
+		const res = await this.api.get('/users/me/authorized-clients', {
 			params: options,
 			signal
 		});
-		return res.data as Paginated<AuthorizedOidcClient>;
+		return res.data as Paginated<AuthorizedClient>;
 	};
 
 	revokeOwnAuthorizedClient = async (clientId: string) => {
-		await this.api.delete(`/oidc/users/me/authorized-clients/${encodeClientIdParam(clientId)}`);
+		await this.api.delete(`/users/me/authorized-clients/${encodeClientIdParam(clientId)}`);
 	};
 
 	getScimResourceProvider = async (clientId: string) => {
 		const res = await this.api.get(
-			`/admin/oidc/clients/${encodeClientIdParam(clientId)}/scim-service-provider`
+			`/admin/clients/${encodeClientIdParam(clientId)}/scim-service-provider`
 		);
 		return res.data as ScimServiceProvider;
 	};

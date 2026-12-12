@@ -26,6 +26,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/environment"
 	"github.com/pocket-id/pocket-id/backend/internal/feature"
 	"github.com/pocket-id/pocket-id/backend/internal/geolite"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
 	"github.com/pocket-id/pocket-id/backend/internal/ldapsync"
 	"github.com/pocket-id/pocket-id/backend/internal/logopreset"
@@ -51,6 +52,7 @@ type services struct {
 	geoLiteModule            *geolite.Module
 	ipLocator                iplocation.Resolver
 	signingKey               *signingkey.Key
+	internalTokenKeys        *internaltoken.Keys
 	customClaimsModule       *customclaims.Module
 	claimMappingPolicyModule *claimmappingpolicy.Module
 	fileStorage              storage.FileStorage
@@ -119,16 +121,22 @@ func initServices(
 		return nil, fmt.Errorf("failed to load signing key: %w", err)
 	}
 
+	svc.internalTokenKeys, err = internaltoken.Load(ctx, db, &common.EnvConfig, instanceID)
+	if err != nil {
+		return nil, fmt.Errorf("failed to load internal token secret: %w", err)
+	}
+
 	svc.auditLogsModule, err = auditlogs.New(ctx, auditlogs.Dependencies{
-		EnvConfig:     &common.EnvConfig,
-		InstanceID:    instanceID,
-		AppURL:        common.EnvConfig.AppURL,
-		EmailSender:   svc.emailModule,
-		IPLocator:     svc.ipLocator,
-		AppConfig:     svc.appConfigService,
-		DB:            db,
-		Actors:        actors,
-		RetentionDays: common.EnvConfig.AuditLogRetentionDays,
+		EnvConfig:         &common.EnvConfig,
+		InstanceID:        instanceID,
+		AppURL:            common.EnvConfig.AppURL,
+		InternalTokenKeys: svc.internalTokenKeys,
+		EmailSender:       svc.emailModule,
+		IPLocator:         svc.ipLocator,
+		AppConfig:         svc.appConfigService,
+		DB:                db,
+		Actors:            actors,
+		RetentionDays:     common.EnvConfig.AuditLogRetentionDays,
 		// Disable in test environment
 		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})
@@ -215,6 +223,15 @@ func initServices(
 
 	svc.apiModule = api.New(api.Dependencies{DB: db, Issuer: common.EnvConfig.AppURL})
 
+	svc.userGroupsModule = usergroups.New(usergroups.Dependencies{
+		DB:                db,
+		AppConfig:         svc.appConfigService,
+		ScimSync:          svc.scimSyncModule,
+		BackchannelLogout: backchannelLogoutService,
+		AuditLog:          svc.auditLogsModule,
+		PocketIDClients:   svc.apiModule,
+	})
+
 	svc.oidcModule, err = oidc.New(ctx, oidc.Dependencies{
 		DB:                  db,
 		Actors:              actors,
@@ -228,6 +245,7 @@ func initServices(
 			TokenBaseURL:              common.EnvConfig.AppURL,
 			Secret:                    common.EnvConfig.EncryptionKey,
 			AllowInsecureCallbackURLs: common.EnvConfig.AllowInsecureCallbackURLs,
+			InternalTokenKeys:         svc.internalTokenKeys,
 		},
 		Signer:            svc.signingKey,
 		CustomClaims:      svc.customClaimsModule,
@@ -238,6 +256,7 @@ func initServices(
 		AppConfig:         svc.appConfigService,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
+		GroupMembers:      svc.userGroupsModule,
 		// Disable in test environment
 		CleanupDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})
@@ -246,14 +265,6 @@ func initServices(
 	}
 
 	svc.claimMappingPolicyModule = claimmappingpolicy.New(claimmappingpolicy.Dependencies{DB: db})
-	svc.userGroupsModule = usergroups.New(usergroups.Dependencies{
-		DB:                db,
-		AppConfig:         svc.appConfigService,
-		ScimSync:          svc.scimSyncModule,
-		BackchannelLogout: backchannelLogoutService,
-		AuditLog:          svc.auditLogsModule,
-		PocketIDClients:   svc.apiModule,
-	})
 	// The users module sends verification links through this module, so it's created first and never depends on the users module itself
 	var sendLimiter emailverification.SendLimiter
 	var ownAccountLimiter users.OwnAccountLimiter
@@ -283,6 +294,7 @@ func initServices(
 		CustomClaims:      svc.customClaimsModule,
 		AppAssets:         svc.appAssetsModule,
 		WebAuthn:          svc.webauthnModule,
+		GroupMembers:      svc.userGroupsModule,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
 		EmailVerification: svc.emailVerificationModule,

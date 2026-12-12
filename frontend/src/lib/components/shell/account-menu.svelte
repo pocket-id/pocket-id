@@ -64,7 +64,7 @@
 								class={cn(
 									'focus-visible:outline-ring flex items-center rounded-sm outline-offset-[-2px] focus-visible:outline-2',
 									variant === 'row' &&
-										'text-fg hover:bg-fill-hover data-[state=open]:bg-fill-selected h-9 w-full gap-2.5 px-2.5 text-left text-sm transition-colors duration-(--dur-fast) active:scale-(--press-scale)',
+										'text-fg hover:bg-fill-hover data-[state=open]:bg-fill-selected h-9 w-full gap-2.5 px-2.5 text-start text-sm transition-colors duration-(--dur-fast) active:scale-(--press-scale)',
 									variant === 'rail' &&
 										'hover:bg-fill-hover data-[state=open]:bg-fill-selected size-9 justify-center',
 									variant === 'avatar' && 'rounded-full'
@@ -147,7 +147,7 @@
 			{/if}
 			<DropdownMenu.Separator />
 			<DropdownMenu.Item onclick={signOut}>
-				<LogOut />
+				<LogOut class="rtl:-scale-x-100" />
 				{m.sign_out()}
 			</DropdownMenu.Item>
 			<!-- The top bar layout has no sidebar foot to carry the version -->

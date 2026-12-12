@@ -311,3 +311,14 @@ func TestSignUpRequiresEmailVerification(t *testing.T) {
 		require.Equal(t, []string{user.ID}, sender.userIDs)
 	})
 }
+
+func TestDeleteSignupTokenRejectsUnknownID(t *testing.T) {
+	svc := newSignupServiceForTest(t, testutils.NewDatabaseForTest(t), fakeUserCreator{})
+
+	created, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 1, nil, "")
+	require.NoError(t, err)
+
+	require.True(t, apperror.IsCode(svc.DeleteSignupToken(t.Context(), "unknown"), apperror.CodeNotFound))
+	require.NoError(t, svc.DeleteSignupToken(t.Context(), created.ID))
+	require.True(t, apperror.IsCode(svc.DeleteSignupToken(t.Context(), created.ID), apperror.CodeNotFound))
+}

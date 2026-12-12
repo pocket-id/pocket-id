@@ -27,9 +27,9 @@
 	"one_time_access_manual": "Or open {#link}{loginLink}{/link} and enter the code manually. If you didn't ask for this code, you can ignore this email.",
 
 	"login_codes_off_subject": "Login code requested for your {appName} account",
-	"login_codes_off_preview": "No code was sent because you turned off login codes by email",
+	"login_codes_off_preview": "No code was sent because login codes by email are off for your account",
 	"login_codes_off_title": "Login codes are off",
-	"login_codes_off_description": "Someone asked for a login code for your {appName} account. You turned off login codes by email, so none was sent. Sign in with your passkey instead, or ask an admin for a code if you don't have it.",
+	"login_codes_off_description": "Someone asked for a login code for your {appName} account. Login codes by email are off for your account, so none was sent. Sign in with your passkey instead, or ask an admin for a code if you don't have your passkey.",
 	"login_codes_off_button": "Turn login codes on",
 	"login_codes_off_ignore": "If you didn't ask for a login code, you can ignore this email.",
 

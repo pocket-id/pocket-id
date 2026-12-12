@@ -33,6 +33,11 @@ type AppAssetProvider interface {
 	GetAsset(ctx context.Context, name string) (io.ReadCloser, int64, string, error)
 }
 
+// GroupMemberCounter is implemented by the user groups module
+type GroupMemberCounter interface {
+	FillMemberCounts(ctx context.Context, groups []dto.UserGroupMinimalDto) error
+}
+
 // PasskeyManager lists and deletes the passkeys of any user for admins
 type PasskeyManager interface {
 	ListCredentials(ctx context.Context, userID string) ([]webauthn.WebauthnCredential, error)
@@ -69,6 +74,7 @@ type Dependencies struct {
 	CustomClaims      CustomClaimUpdater
 	AppAssets         AppAssetProvider
 	WebAuthn          PasskeyManager
+	GroupMembers      GroupMemberCounter
 	ScimSync          ScimSyncScheduler
 	BackchannelLogout *backchannellogout.Service
 	EmailVerification EmailVerificationSender
@@ -85,7 +91,7 @@ func New(deps Dependencies) *Module {
 	service := newService(deps)
 	return &Module{
 		service: service,
-		handler: newHandler(deps.AppConfig, service, deps.WebAuthn),
+		handler: newHandler(deps.AppConfig, service, deps.WebAuthn, deps.GroupMembers),
 	}
 }
 
@@ -222,6 +228,11 @@ func (m *Module) ProtectAdmins(param string) gin.HandlerFunc {
 		}
 		c.Next()
 	}
+}
+
+// RequireAdminAccessFor rejects a principal without admin access that acts on the user when that user is an admin
+func (m *Module) RequireAdminAccessFor(ctx context.Context, principal authz.Principal, userID string) error {
+	return m.service.requireAdminAccessFor(ctx, principal, userID)
 }
 
 // GetUser returns a user with their groups and custom claims

@@ -83,6 +83,37 @@ test('Edit the name of an API', async ({ page }) => {
 	await expect(name).toHaveValue('Orders API renamed');
 });
 
+test('Change the signing algorithm of an API', async ({ page }) => {
+	await page.goto(`/settings/admin/apis/${apis.orders.id}`);
+	const advanced = page.getByRole('button', { name: /^Advanced/ });
+	await advanced.click();
+
+	const algorithm = page.getByRole('combobox', { name: 'Signing algorithm' });
+	await expect(algorithm).toHaveText('Default (RS256)');
+	await algorithm.click();
+	await page.getByRole('option', { name: /^ML-DSA-65/ }).click();
+	await expect(page.getByText('Only recent JWT libraries can verify ML-DSA tokens.')).toBeVisible();
+	await saveUnsavedChanges(page);
+
+	// A chosen algorithm keeps the Advanced section open
+	await page.reload();
+	await expect(algorithm).toHaveText('ML-DSA-65');
+	let api = await (await page.request.get(`/api/admin/apis/${apis.orders.id}`)).json();
+	expect(api.accessTokenSigningAlg).toBe('ML-DSA-65');
+
+	await page.getByRole('button', { name: 'Reset Signing algorithm to default' }).click();
+	await expect(algorithm).toHaveText('Default (RS256)');
+	await saveUnsavedChanges(page);
+	api = await (await page.request.get(`/api/admin/apis/${apis.orders.id}`)).json();
+	expect(api.accessTokenSigningAlg).toBe('');
+
+	// Pocket ID verifies the tokens of its own API itself, so admins can't change their algorithm
+	await page.goto(`/settings/admin/apis/${pocketIdApi.id}`);
+	await advanced.click();
+	await expect(algorithm).toHaveText('HS256');
+	await expect(algorithm).toBeDisabled();
+});
+
 test('Add a permission to an API', async ({ page }) => {
 	await page.goto(`/settings/admin/apis/${apis.orders.id}`);
 	await page.getByRole('tab', { name: 'Permissions' }).click();
@@ -128,7 +159,7 @@ test('Delete an API from the details page', async ({ page }) => {
 
 test('Grant a client user-delegated and client access to API permissions', async ({ page }) => {
 	// Nextcloud has no API access granted by default
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 
 	// Open the Access tab, whose Advanced section lists no API yet, and add the Orders API
 	await page.getByRole('tab', { name: 'Access', exact: true }).click();
@@ -207,7 +238,7 @@ test('Grant a client access from the API details page', async ({ page }) => {
 
 	// The same grant shows up on the client's side of the relation
 	// A granted API keeps the Access tab's Advanced section open
-	await page.goto(`/settings/admin/oidc-clients/${oidcClients.nextcloud.id}`);
+	await page.goto(`/settings/admin/clients/${oidcClients.nextcloud.id}`);
 	await page.getByRole('tab', { name: 'Access', exact: true }).click();
 	await expect(page.getByRole('listitem').filter({ hasText: apis.orders.name })).toContainText(
 		'On behalf of people: 1 of 2'
@@ -433,6 +464,34 @@ test('Client credentials issues a token for a client-granted permission', async 
 	expect(tokenScopes(claims)).toContain(api.permissions.writeOrders.key);
 });
 
+test('Access tokens use the signing algorithm of their API', async ({ page }) => {
+	const client = oidcClients.immich;
+	const api = apis.orders;
+	const jwks = () =>
+		page.request.get('/.well-known/jwks.json').then((r) => r.json() as Promise<jose.JSONWebKeySet>);
+
+	// The key of an API's algorithm is published as soon as the API uses it
+	expect((await jwks()).keys.map((key) => key.alg)).toEqual(['RS256']);
+	await page.request.patch(`/api/admin/apis/${api.id}`, {
+		data: { accessTokenSigningAlg: 'ES384' }
+	});
+	expect((await jwks()).keys.map((key) => key.alg)).toEqual(['RS256', 'ES384']);
+
+	const res = await oidcUtil.exchangeCode(page, {
+		grant_type: 'client_credentials',
+		client_id: client.id,
+		client_secret: client.secret,
+		scope: api.permissions.writeOrders.key,
+		resource: api.resource
+	});
+	const { protectedHeader } = await jose.jwtVerify(
+		res.access_token!,
+		jose.createLocalJWKSet(await jwks()),
+		{ audience: api.resource, algorithms: ['ES384'] }
+	);
+	expect(protectedHeader.alg).toBe('ES384');
+});
+
 test('Client credentials cannot mint a permission that is only user-delegated', async ({
 	page
 }) => {
@@ -571,6 +630,8 @@ test('A client calls Pocket ID as itself with the client credentials grant', asy
 		resource: `${baseURL}/api`
 	});
 	expect(tokenScopes(jose.decodeJwt(res.access_token!))).toEqual(['users:read']);
+	// Only Pocket ID verifies the tokens of its own API, so they are signed with an internal key that is never published
+	expect(jose.decodeProtectedHeader(res.access_token!).alg).toBe('HS256');
 
 	// The context would inherit the signed-in session cookie, so it is cleared to let only the access token authenticate the requests
 	const apiClient = await playwright.request.newContext({

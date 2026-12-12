@@ -52,7 +52,6 @@
 		userCode.trim().toUpperCase().replaceAll('I', '1').replaceAll('O', '0')
 	);
 	let codeComplete = $derived(normalizedUserCode.length === 8);
-	let signedInName = $derived($userStore?.displayName || $userStore?.username || '');
 	let deviceLoginLocation = $derived(
 		deviceLoginInfo?.city && deviceLoginInfo.country
 			? `${deviceLoginInfo.city}, ${deviceLoginInfo.country}`
@@ -197,7 +196,7 @@
 	{/if}
 {/snippet}
 
-<SignInWrapper wide={showScopes}>
+<SignInWrapper wide={showScopes} done={view === 'authorized'}>
 	{#if client && (view === 'consent' || view === 'authorized')}
 		<AuthorizeTiles {client} success={view === 'authorized'} error={!!statusFailure} />
 	{:else}
@@ -205,20 +204,16 @@
 	{/if}
 
 	{#if view === 'authorized'}
-		<AuthHeading title={m.auth_authorized()}>
+		<AuthHeading title={m.auth_device_connected()}>
 			{m.auth_device_authorized_description({ name: clientName })}
 		</AuthHeading>
 	{:else if view === 'approved'}
-		<AuthHeading title={m.auth_signed_in()}>
-			{m.auth_other_device_signed_in({ device: deviceLoginInfo!.device, name: signedInName })}
-		</AuthHeading>
+		<AuthHeading title={m.auth_signed_in()}>{m.auth_close_this_tab()}</AuthHeading>
 	{:else if view === 'denied'}
-		<AuthHeading title={m.auth_request_denied()}>
-			{m.auth_other_device_denied({ device: deviceLoginInfo!.device })}
-		</AuthHeading>
+		<AuthHeading title={m.auth_denied()}>{m.auth_close_this_tab()}</AuthHeading>
 	{:else if view === 'review'}
-		<AuthHeading title={m.auth_device_wants_to_sign_in({ device: deviceLoginInfo!.device })}>
-			{@render status(m.auth_does_this_code_match())}
+		<AuthHeading title={m.auth_approve_sign_in()}>
+			{@render status(m.auth_check_code_matches({ device: deviceLoginInfo!.device }))}
 		</AuthHeading>
 		<div
 			class="mb-4 flex items-center font-mono text-xl font-medium"
@@ -271,8 +266,10 @@
 			</div>
 		</ActionPanel>
 	{:else if view === 'consent' && client}
-		<AuthHeading title={client.name}>
-			{@render status(m.auth_use_account_on_another_device({ appName: $appConfigStore.appName }))}
+		<AuthHeading title={m.auth_sign_in_to_client({ name: clientName })}>
+			{@render status(
+				m.auth_sign_in_to_client_question({ name: clientName, appName: $appConfigStore.appName })
+			)}
 		</AuthHeading>
 		<TrustLine {client} />
 		<div class="mb-6">
@@ -338,6 +335,11 @@
 					bind:selectedScopes
 				/>
 			</div>
+		{/if}
+	{/snippet}
+
+	{#snippet actions()}
+		{#if view === 'consent' && client}
 			<ActionPanel>
 				<div class="flex flex-col items-center gap-3">
 					{#if failure?.code === 'email_verification_required'}

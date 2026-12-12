@@ -14,16 +14,20 @@ import { deriveAccent, parseColor, primaryVars } from '#lib/utils/color-theme-ut
 import { monoTheme } from '#lib/utils/mono-theme.ts';
 import { trackUnsavedSection } from '#lib/utils/unsaved-changes-util.svelte.ts';
 import { mode } from 'mode-watcher';
+import { prefersReducedMotion } from 'svelte/motion';
 import { fromStore } from 'svelte/store';
 
 export type Mode = 'light' | 'dark';
 export type Layout = 'backdrop' | 'sidebar' | 'top-bar' | 'classic';
+export type SignInLayout = 'panel' | 'card';
 export type SurfaceRole = 'background' | 'sidebar' | 'surface';
 export type Surfaces = Record<SurfaceRole, string>;
 export type Font = { kind: 'serif' } | { kind: 'custom'; name: string };
 
 export type Appearance = {
 	layout: Layout;
+	// The sign-in pages on desktop: a panel beside the background image, or a card on top of it
+	signInLayout: SignInLayout;
 	surfaces: Record<Mode, Surfaces>;
 	// One color for both modes, which each mode adjusts until its text passes contrast, null keeps the theme's monochrome ink
 	primary: string | null;
@@ -33,6 +37,8 @@ export type Appearance = {
 	textSize: number;
 	// Multiplies every radius token
 	radius: number;
+	// Off stops transitions and animations for everyone, as if each visitor's system asked for reduced motion
+	animations: boolean;
 };
 
 const recessed: Record<Mode, Surfaces> = {
@@ -54,11 +60,13 @@ export const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
 
 export const defaultAppearance: Appearance = {
 	layout: 'backdrop',
+	signInLayout: 'panel',
 	surfaces: layoutSurfaces.backdrop,
 	primary: null,
 	font: { kind: 'serif' },
 	textSize: 16,
-	radius: 1.25
+	radius: 1.25,
+	animations: true
 };
 
 export const layouts: { value: Layout; label: () => string; description: () => string }[] = [
@@ -81,6 +89,23 @@ export const layouts: { value: Layout; label: () => string; description: () => s
 		value: 'classic',
 		label: m.appearance_layout_classic,
 		description: m.appearance_layout_classic_description
+	}
+];
+
+export const signInLayouts: {
+	value: SignInLayout;
+	label: () => string;
+	description: () => string;
+}[] = [
+	{
+		value: 'panel',
+		label: m.appearance_sign_in_layout_panel,
+		description: m.appearance_sign_in_layout_panel_description
+	},
+	{
+		value: 'card',
+		label: m.appearance_sign_in_layout_card,
+		description: m.appearance_sign_in_layout_card_description
 	}
 ];
 
@@ -223,6 +248,9 @@ const withDefaults = (a: Partial<Appearance>): Appearance => {
 		...defaultAppearance,
 		...a,
 		layout,
+		signInLayout: signInLayouts.some((l) => l.value === a.signInLayout)
+			? a.signInLayout!
+			: defaultAppearance.signInLayout,
 		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
 		surfaces: {
 			light: { ...layoutSurfaces[layout].light, ...setColors(a.surfaces?.light) },
@@ -349,6 +377,13 @@ class AppearanceDraft {
 }
 
 export const appearance = new AppearanceDraft();
+
+// Script-driven motion checks this, because only CSS sees the reduce-motion class
+export const reducedMotion = {
+	get current() {
+		return prefersReducedMotion.current || !appearance.saved.animations;
+	}
+};
 
 // The previews switch between light and dark on their own, so the app keeps its mode while an admin compares both
 class PreviewMode {
@@ -599,8 +634,12 @@ export function applyAppearance() {
 	$effect(() => {
 		draft.textContent = draftCss(appearance.value, base, appearance.customFont?.url);
 	});
+	$effect(() => {
+		document.documentElement.classList.toggle('reduce-motion', !appearance.saved.animations);
+	});
 	$effect(() => () => {
 		live.remove();
 		draft.remove();
+		document.documentElement.classList.remove('reduce-motion');
 	});
 }

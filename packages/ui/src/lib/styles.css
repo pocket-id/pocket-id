@@ -170,13 +170,23 @@
 	}
 }
 
-/* Safety net for motion that does not read the tokens (bits-ui keyframes, svelte-sonner): only busy indicators and scroll-linked fades keep moving */
-@media (prefers-reduced-motion: reduce) {
-	*:not(.animate-spin, .animate-shimmer, .scroll-fade-x, .scroll-fade-y),
-	*::before,
-	*::after {
-		animation-duration: 0s !important;
-		transition-duration: 0s !important;
+/* Safety net for motion that does not read the tokens (bits-ui keyframes, svelte-sonner): only busy indicators, scroll-linked fades and allow-motion elements keep moving */
+:root {
+	@variant reduced-motion {
+		&
+			*:not(
+				.animate-spin,
+				.animate-shimmer,
+				.scroll-fade-x,
+				.scroll-fade-y,
+				.allow-motion,
+				.allow-motion *
+			),
+		& *::before,
+		& *::after {
+			animation-duration: 0s !important;
+			transition-duration: 0s !important;
+		}
 	}
 }
 

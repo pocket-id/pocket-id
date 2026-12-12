@@ -124,14 +124,14 @@ func (s *Service) usage(ctx context.Context, cfg *appconfig.AppConfigModel) (map
 		{CustomClaims, db.Model(&model.CustomClaim{})},
 		// The built-in Pocket ID API always exists, so it only counts once a client may use it
 		{APIs, db.Model(&api.API{}).Where("id <> ?", api.BuiltInAPIID)},
-		{APIs, db.Model(&api.OidcClientAllowedAPI{}).Where("api_id = ?", api.BuiltInAPIID)},
+		{APIs, db.Model(&api.ClientAllowedAPI{}).Where("api_id = ?", api.BuiltInAPIID)},
 		{APIs, db.Model(&api.API{}).Where("id = ? AND allow_cimd_clients = ?", api.BuiltInAPIID, true)},
 		{APIKeys, db.Model(&apikey.ApiKey{})},
 		// An API that admits metadata document clients keeps its CIMD access tab even while no such client exists
-		{CIMD, db.Model(&model.OidcClient{}).Where("client_type = ?", model.OidcClientTypeCIMD)},
+		{CIMD, db.Model(&model.Client{}).Where("client_type = ?", model.ClientTypeCIMD)},
 		{CIMD, db.Model(&api.API{}).Where("allow_cimd_clients = ?", true)},
 		// The built-in policy always exists, so only the policies an admin added count
-		{ClaimMappings, db.Model(&claimmappingpolicy.OidcClaimMappingPolicy{}).Where("id <> ?", claimmappingpolicy.BuiltInClaimMappingPolicyID)},
+		{ClaimMappings, db.Model(&claimmappingpolicy.ClaimMappingPolicy{}).Where("id <> ?", claimmappingpolicy.BuiltInClaimMappingPolicyID)},
 	}
 	for _, q := range queries {
 		var count int64
@@ -143,8 +143,8 @@ func (s *Service) usage(ctx context.Context, cfg *appconfig.AppConfigModel) (map
 
 	// Federated identities live in each client's credentials document, which differs between SQLite and Postgres, so they are counted here
 	// A metadata document client's identities come from its document, so only the ones an admin set count
-	var clients []model.OidcClient
-	err := db.Select("credentials").Where("client_type <> ?", model.OidcClientTypeCIMD).Find(&clients).Error
+	var clients []model.Client
+	err := db.Select("credentials").Where("client_type <> ?", model.ClientTypeCIMD).Find(&clients).Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to load the client credentials: %w", err)
 	}

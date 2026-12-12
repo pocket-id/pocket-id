@@ -124,7 +124,7 @@ func TestMergePatchValidatesFieldsThePatchLeavesAlone(t *testing.T) {
 	var patch any
 	require.NoError(t, DecodeJSON(strings.NewReader(`{"isPublic":true}`), &patch))
 
-	_, err := MergePatch[OidcClientUpdateDto](patch)(OidcClientUpdateDto{Name: "client", BackchannelLogoutURL: "http://client.example/logout"})
+	_, err := MergePatch[ClientUpdateDto](patch)(ClientUpdateDto{Name: "client", BackchannelLogoutURL: "http://client.example/logout"})
 
 	var validationErrors validator.ValidationErrors
 	require.ErrorAs(t, err, &validationErrors)

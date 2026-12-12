@@ -39,8 +39,8 @@ func TestClaimsServiceLoadGrantClaimsSource(t *testing.T) {
 	outsiderUser := model.User{Base: model.Base{ID: "user-outsider"}, Username: "outsider"}
 	require.NoError(t, db.Create(&outsiderUser).Error)
 
-	openClient := Client{OidcClient: model.OidcClient{Base: model.Base{ID: "client-open"}, Name: "Open"}}
-	restrictedClient := Client{OidcClient: model.OidcClient{
+	openClient := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
+	restrictedClient := Client{Client: model.Client{
 		Base:              model.Base{ID: "client-restricted"},
 		Name:              "Restricted",
 		IsGroupRestricted: true,
@@ -101,7 +101,7 @@ func TestClaimsServiceLoadGrantClaimsSourceEmailVerification(t *testing.T) {
 	unverifiedAdmin := model.User{Base: model.Base{ID: "admin-unverified"}, Username: "admin", IsAdmin: true}
 	require.NoError(t, db.Create(&unverifiedAdmin).Error)
 
-	client := Client{OidcClient: model.OidcClient{Base: model.Base{ID: "client-open"}, Name: "Open"}}
+	client := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
 
 	t.Run("unverified user is rejected with invalid_grant", func(t *testing.T) {
 		_, err := claimsService.loadGrantClaimsSource(t.Context(), unverifiedUser.ID, client)
@@ -273,6 +273,31 @@ func TestClaimsServiceBuildClaimsKeepsIntegerCustomClaims(t *testing.T) {
 	require.Equal(t, "1 2", claims["not_json"])
 }
 
+// Several groups setting the same key must all reach the token instead of one value winning at random
+func TestClaimsServiceBuildClaimsMergesSameKeyCustomClaims(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
+
+	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{
+		{Key: "roles", Value: "ocisAdmin"},
+		{Key: "roles", Value: "opencloudAdmin"},
+		{Key: "tier", Value: "gold"},
+		{Key: "tier", Value: "gold"},
+		{Key: "scopes", Value: "a"},
+		{Key: "scopes", Value: `["a","b"]`},
+	}}
+	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
+
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", "client-1")
+	require.NoError(t, err)
+
+	claims := service.buildClaims(claimsSource, []string{"profile"}, IDTokenType)
+	require.Equal(t, []any{"ocisAdmin", "opencloudAdmin"}, claims["roles"])
+	require.Equal(t, "gold", claims["tier"])
+	require.Equal(t, []any{"a", "b"}, claims["scopes"])
+}
+
 // TestClaimsServiceAppliesSigningAlgToIDTokenHeader verifies the ID token header carries the
 // signing algorithm so fosite derives the at_hash/c_hash digest from it (e.g. RS384 ->
 // SHA-384, ES512 -> SHA-512) instead of always defaulting to SHA-256.
@@ -288,10 +313,17 @@ func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 			session.Subject = "alg-user"
 			src := &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}
 
-			require.NoError(t, service.applyTokenClaims(session, fosite.Arguments{"openid"}, src))
+			require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 			require.Equal(t, alg.String(), session.IDTokenHeaders().Get("alg"))
 		})
 	}
+
+	// A client's own algorithm replaces the default key's, so fosite signs with the key for it
+	service := newClaimsService(db, nil, "", algTestSigner{alg: jwa.RS256()}, appconfig.StaticResolver{})
+	session := NewEmptySession()
+	client := Client{Client: model.Client{TokenSigningAlg: "ML-DSA-65"}}
+	require.NoError(t, service.applyTokenClaims(session, client, fosite.Arguments{"openid"}, &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}))
+	require.Equal(t, "ML-DSA-65", session.IDTokenHeaders().Get("alg"))
 }
 
 func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
@@ -300,7 +332,7 @@ func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
 	session.SessionID = "browser-session"
 	src := &userClaimsSource{user: model.User{Base: model.Base{ID: "sid-user"}}}
 
-	require.NoError(t, service.applyTokenClaims(session, fosite.Arguments{"openid"}, src))
+	require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 	require.Equal(t, "browser-session", session.IDTokenClaims().Extra["sid"])
 	require.Equal(t, "browser-session", session.GetJWTClaims().(*fositejwt.JWTClaims).Extra["sid"])
 }
@@ -313,7 +345,7 @@ func TestClaimsServicePreviewClaimMappingsIgnoresTheDefaultPolicy(t *testing.T) 
 	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{{Key: "department", Value: "engineering"}}}
 	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, AccessToken: true},
 		{ClaimName: "dept", SourceType: claimmappingpolicy.MappingSourceCustomClaim, SourceValue: "department", Scope: []string{"email"}, IDToken: true},
 	})
@@ -332,7 +364,7 @@ func TestClaimsServiceOmitsEmailClaimsForEmptyEmail(t *testing.T) {
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer(""), EmailVerified: true}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "email", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, IDToken: true},
 		{ClaimName: "email_verified", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email_verified", Scope: []string{"email"}, IDToken: true},
 	})
@@ -346,7 +378,7 @@ func TestClaimsServicePreviewClaimMappingsWithoutOpenIDScope(t *testing.T) {
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer("tim@example.com")}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
-	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"email"}, claimmappingpolicy.OidcClaimMappings{
+	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"email"}, claimmappingpolicy.ClaimMappings{
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"email"}, AccessToken: true, IDToken: true, UserInfo: true},
 	})
 	require.NoError(t, err)

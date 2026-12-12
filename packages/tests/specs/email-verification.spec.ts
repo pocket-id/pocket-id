@@ -49,7 +49,7 @@ test.describe('Required email verification', () => {
 		await expect(page.getByText('Verify your email address to use your account')).toBeVisible();
 		await expect(page.getByRole('link', { name: 'My Apps' })).toHaveCount(0);
 
-		const response = await page.request.get('/api/oidc/users/me/clients');
+		const response = await page.request.get('/api/users/me/clients');
 		expect(response.status()).toBe(403);
 	});
 
@@ -95,6 +95,23 @@ test.describe('Required email verification', () => {
 		await page.goto('/settings/apps');
 		await expect(page).toHaveURL('/settings/apps');
 		await expect(page.getByRole('link', { name: 'My apps', exact: true })).toBeVisible();
+	});
+
+	test('Unverified user can verify their email from their account', async ({ page, smtp }) => {
+		await page.goto('/settings/account');
+		await expect(page.getByText('Verify your email address to use your account')).toBeVisible();
+		await expect(page.getByRole('tab', { name: 'Developers' })).toHaveCount(0);
+
+		await page.getByRole('button', { name: 'Send email' }).click();
+		await expect(page.getByText('Verification email sent successfully.')).toBeVisible();
+
+		await page.goto(verificationLinkPath(smtp, users.craig.email));
+		await page.waitForURL('/settings/account?emailVerificationState=success');
+		await expect(page.getByText('Verify your email address to use your account')).toHaveCount(0);
+		await expect(page.getByRole('tab', { name: 'Developers' })).toBeVisible();
+
+		await page.goto('/settings/apps');
+		await expect(page).toHaveURL('/settings/apps');
 	});
 });
 

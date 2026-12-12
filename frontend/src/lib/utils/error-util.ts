@@ -1,10 +1,11 @@
 import { m } from '#lib/paraglide/messages.js';
-import { WebAuthnError } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, WebAuthnError } from '@simplewebauthn/browser';
 import { isAxiosError } from 'axios';
 import { toast } from 'svelte-sonner';
 
+// An RFC 9457 problem details body as the API returns it for every failed request
 interface ApiErrorResponse {
-	error?: unknown;
+	detail?: unknown;
 	code?: string;
 	request_id?: string;
 }
@@ -26,6 +27,7 @@ const codeMessages: Record<string, () => string> = {
 	authenticator_not_certified: () => m.authenticator_not_certified(),
 	attestation_unavailable: () => m.passkey_verification_unavailable(),
 	device_login_expired: () => m.device_login_expired(),
+	device_login_disabled: () => m.device_login_disabled(),
 	email_verification_required: () => m.email_verification_required_error(),
 	email_change_not_started: () => m.email_change_not_started(),
 	signup_disabled: () => m.auth_signups_closed(),
@@ -59,7 +61,7 @@ export function getAxiosErrorMessage(
 	}
 
 	const codeMessage = getErrorCodeMessage(response.code);
-	return codeMessage || (typeof response.error === 'string' ? response.error : defaultMessage);
+	return codeMessage || (typeof response.detail === 'string' ? response.detail : defaultMessage);
 }
 
 export function getAxiosErrorCode(e: unknown): string | undefined {
@@ -111,8 +113,11 @@ export function getWebauthnErrorMessage(e: unknown) {
 		message = errors[e.code as keyof typeof errors];
 	} else if (e instanceof WebAuthnError && e.cause instanceof Error && e.cause.name in errors) {
 		message = errors[e.cause.name as keyof typeof errors];
-	} else if (isAxiosError(e) && (response?.code || response?.error)) {
+	} else if (isAxiosError(e) && (response?.code || response?.detail)) {
 		message = getAxiosErrorMessage(e);
+	} else if (!browserSupportsWebAuthn()) {
+		// The library throws a plain error when the browser has no WebAuthn at all
+		message = m.auth_passkeys_not_supported();
 	} else {
 		console.error(e);
 	}

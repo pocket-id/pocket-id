@@ -1,8 +1,8 @@
-import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 import type { PageLoad } from './$types';
 
 export const load: PageLoad = async ({ params }) => {
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	const [policy, clients, customScopes] = await Promise.all([
 		policyService.getClaimMappingPolicy(params.id),
 		policyService.listClients(params.id, {

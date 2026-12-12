@@ -4,12 +4,12 @@
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { m } from '#lib/paraglide/messages.js';
-	import OidcClaimMappingPolicyService from '#lib/services/oidc-claim-mapping-policy-service.ts';
+	import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 	import type {
 		AdvancedTableColumn,
 		CreateAdvancedTableActions
 	} from '#lib/types/advanced-table.type.ts';
-	import type { CustomScope } from '#lib/types/oidc-claim-mapping-policy.type.ts';
+	import type { CustomScope } from '#lib/types/claim-mapping-policy.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import PencilIcon from '~icons/solar/pen-bold';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
@@ -17,7 +17,7 @@
 
 	let { onEdit }: { onEdit: (scope: CustomScope) => void } = $props();
 
-	const policyService = new OidcClaimMappingPolicyService();
+	const policyService = new ClaimMappingPolicyService();
 	let tableRef = $state<AdvancedTable<CustomScope>>();
 
 	export function refresh() {

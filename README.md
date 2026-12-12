@@ -8,7 +8,7 @@ Pocket ID is an easy-to-use OpenID Connect Certified™ and OAuth 2.0 provider t
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset=".github/assets/screenshot-dark.png">
-  <img src=".github/assets/screenshot-light.png" alt="The Pocket ID sign-in page for Pangolin" width="1200">
+  <img src=".github/assets/screenshot-light.png" alt="The Pocket ID sign-in page for Cloudflare" width="1200">
 </picture>
 
 The goal of Pocket ID is to be a simple and easy-to-use. There are other self-hosted OIDC and OAuth 2.0 providers like [Keycloak](https://www.keycloak.org/) or [ORY Hydra](https://www.ory.sh/hydra/) but they are often too complex for simple use cases.
@@ -23,7 +23,7 @@ Additionally, what makes Pocket ID special is that it only supports [passkey](ht
 
 Pocket ID can be set up in multiple ways. The easiest and recommended way is to use Docker.
 
-Visit the [documentation](https://docs.pocket-id.org) for the setup guide and more information.
+Visit the [documentation](https://pocket-id.org/docs) for the setup guide and more information.
 
 ## Contribute
 

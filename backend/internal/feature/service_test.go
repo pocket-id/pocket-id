@@ -42,12 +42,12 @@ func TestListCombinesEnabledFeaturesWithUsage(t *testing.T) {
 	require.NoError(t, db.Create(&model.CustomClaim{Key: "level", Value: "1", UserID: &userID}).Error)
 
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&claimmappingpolicy.OidcClaimMappingPolicy{Name: "Roles"}).Error)
+	require.NoError(t, db.Create(&claimmappingpolicy.ClaimMappingPolicy{Name: "Roles"}).Error)
 
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: "client-1"},
 		Name:        "Grafana",
-		Credentials: model.OidcClientCredentials{FederatedIdentities: []model.OidcClientFederatedIdentity{{Issuer: "https://ci.example.com"}}},
+		Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://ci.example.com"}}},
 	}).Error)
 
 	statuses, err := svc.List(t.Context())
@@ -64,14 +64,14 @@ func TestListCombinesEnabledFeaturesWithUsage(t *testing.T) {
 	}, statuses)
 
 	// A metadata document client alone puts CIMD in use, and its own federated identities do not count
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:        model.Base{ID: "https://app.example.com/oauth-client.json"},
 		Name:        "Example app",
-		ClientType:  model.OidcClientTypeCIMD,
-		Credentials: model.OidcClientCredentials{FederatedIdentities: []model.OidcClientFederatedIdentity{{Issuer: "https://app.example.com"}}},
+		ClientType:  model.ClientTypeCIMD,
+		Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://app.example.com"}}},
 	}).Error)
 	// Clients created before the credentials column existed still have NULL there
-	require.NoError(t, db.Model(&model.OidcClient{}).Where("id = ?", "client-1").Update("credentials", gorm.Expr("NULL")).Error)
+	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-1").Update("credentials", gorm.Expr("NULL")).Error)
 	statuses, err = svc.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, Status{Enabled: true, InUse: true}, statuses[CIMD])
@@ -106,8 +106,8 @@ func TestListCountsTheBuiltInAPIOnlyOnceClientsMayUseIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, statuses[APIs].InUse)
 
-	require.NoError(t, db.Create(&model.OidcClient{Base: model.Base{ID: "client-1"}, Name: "Client"}).Error)
-	require.NoError(t, db.Create(&api.OidcClientAllowedAPI{OidcClientID: "client-1", APIID: api.BuiltInAPIID, SubjectType: oidc.SubjectTypeClient}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&api.ClientAllowedAPI{ClientID: "client-1", APIID: api.BuiltInAPIID, SubjectType: oidc.SubjectTypeClient}).Error)
 	statuses, err = svc.List(t.Context())
 	require.NoError(t, err)
 	assert.True(t, statuses[APIs].InUse)

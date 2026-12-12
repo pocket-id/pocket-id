@@ -14,6 +14,12 @@ services:
     image: ghcr.io/pocket-id/scim-test-server:latest
     ports:
       - '${SCIM_PORT:-18123}:8080'
+  siem:
+    image: wiremock/wiremock:3.13.2
+    ports:
+      - '${SIEM_PORT:-18125}:8080'
+    volumes:
+      - ./siem-mappings:/home/wiremock/mappings:ro
   pocket-id:
     image: pocket-id:test
     extra_hosts:
@@ -32,10 +38,15 @@ services:
       OUTBOUND_ALLOWED_HOSTS_BACKCHANNEL_LOGOUT: private,loopback,host.docker.internal
       OUTBOUND_ALLOWED_HOSTS_SCIM: private,loopback,host.docker.internal
       OUTBOUND_ALLOWED_HOSTS_FEDERATED_JWKS: private,loopback,host.docker.internal
+      AUDIT_LOG_STREAM_URL: http://siem:8080/ingest
+      AUDIT_LOG_STREAM_KEY: Bearer e2e-siem-key
     volumes:
       - pocket-id-test-data:/app/data
       - pocket-id-test-cache:/app/cache
       - ./tls:/tls:ro
+    depends_on:
+      siem:
+        condition: service_healthy
     build:
       args:
         - BUILD_TAGS=e2etest

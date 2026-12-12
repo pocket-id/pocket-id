@@ -1,7 +1,7 @@
 <script lang="ts">
 	import CopyButton from '#lib/components/copy-button.svelte';
 	import ListPagination from '#lib/components/list-pagination.svelte';
-	import OidcClientAvatar from '#lib/components/oidc-client-avatar.svelte';
+	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import AdvancedTableColumnSelection from '#lib/components/table/advanced-table-column-selection.svelte';
 	import * as Avatar from '@pocket-id/ui/avatar';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -272,7 +272,7 @@
 					aria-hidden="true"
 				>
 					<Skeleton class="h-3.5 w-1/3" />
-					<Skeleton class="ml-auto h-3.5 w-12" />
+					<Skeleton class="ms-auto h-3.5 w-12" />
 				</div>
 			{/each}
 		{/if}
@@ -355,7 +355,7 @@
 										{#if log.actorType === 'user'}
 											{@render userAvatar(log.actorID, log.actorName)}
 										{:else if log.actorType === 'client'}
-											<OidcClientAvatar id={log.actorID} name={log.actorName} hasLogo size={20} />
+											<ClientAvatar id={log.actorID} name={log.actorName} hasLogo size={20} />
 										{:else if ActorIcon}
 											<span
 												class="bg-fill-muted text-fg-muted inset-ring-border inline-grid size-5 shrink-0 place-items-center rounded-[5px] inset-ring"
@@ -374,7 +374,7 @@
 										{#if subject}
 											{@render userAvatar(log.userID, log.username ?? subject)}
 										{:else if client}
-											<OidcClientAvatar
+											<ClientAvatar
 												id={log.data.clientID ?? ''}
 												name={client}
 												hasLogo={Boolean(log.data.clientID)}
@@ -483,7 +483,7 @@
 									</summary>
 									<div class="bg-surface-sunken relative mt-2 rounded-md border p-4">
 										<pre
-											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pr-28">{JSON.stringify(
+											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pe-28">{JSON.stringify(
 												log,
 												null,
 												2
@@ -492,7 +492,7 @@
 											labeled
 											value={JSON.stringify(log, null, 2)}
 											label={m.copy_json()}
-											class="absolute top-3 right-3"
+											class="absolute end-3 top-3"
 										/>
 									</div>
 								</details>

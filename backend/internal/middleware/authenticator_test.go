@@ -101,7 +101,7 @@ func TestAuthorizationWithRealCredentials(t *testing.T) {
 		"machine-token":        oauthAccessRequest(oidc.ClientSubject(oauthTestClientID), fosite.Arguments{resource}, string(authz.UsersRead), string(authz.AccountRead)),
 	}
 	groupRestrictedToken := oauthAccessRequest(admin.ID, fosite.Arguments{resource}, string(authz.UsersRead)).(*fosite.AccessRequest)
-	groupRestrictedToken.Client = oidc.Client{OidcClient: model.OidcClient{
+	groupRestrictedToken.Client = oidc.Client{Client: model.Client{
 		Base:              model.Base{ID: oauthTestClientID},
 		IsGroupRestricted: true,
 		AllowedUserGroups: []model.UserGroup{{Base: model.Base{ID: "group-without-the-admin"}}},
@@ -332,7 +332,7 @@ const oauthTestClientID = "machine-client"
 
 func oauthAccessRequest(subject string, audience fosite.Arguments, scopes ...string) fosite.AccessRequester {
 	accessRequest := fosite.NewAccessRequest(&fosite.DefaultSession{Subject: subject})
-	accessRequest.Client = oidc.Client{OidcClient: model.OidcClient{Base: model.Base{ID: oauthTestClientID}}}
+	accessRequest.Client = oidc.Client{Client: model.Client{Base: model.Base{ID: oauthTestClientID}}}
 	accessRequest.GrantedAudience = audience
 	accessRequest.GrantedScope = scopes
 	return accessRequest

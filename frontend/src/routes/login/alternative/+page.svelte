@@ -16,18 +16,22 @@
 	import MailIcon from '~icons/solar/letter-bold-duotone';
 	import SmartphoneIcon from '~icons/solar/smartphone-bold-duotone';
 
-	const emailCodes = $appConfigStore.emailOneTimeAccessAsUnauthenticatedEnabled;
+	const emailCodes = $appConfigStore.emailLoginCodes !== 'disabled';
 
 	// Choosing a method again starts over, so Enter a login code no longer refers to an earlier email
 	emailedLoginCode.sentTo = '';
 
 	const methods = [
-		{
-			icon: SmartphoneIcon,
-			title: m.auth_use_another_device(),
-			description: m.auth_use_another_device_description(),
-			href: '/login/alternative/device'
-		},
+		...($appConfigStore.deviceLoginEnabled
+			? [
+					{
+						icon: SmartphoneIcon,
+						title: m.auth_use_another_device(),
+						description: m.auth_use_another_device_description(),
+						href: '/login/alternative/device'
+					}
+				]
+			: []),
 		{
 			icon: KeyboardIcon,
 			title: m.auth_enter_a_login_code(),
@@ -53,9 +57,9 @@
 	<title>{m.auth_other_ways_to_sign_in()}</title>
 </svelte:head>
 
-<SignInWrapper back={leaveAlternativeSignInHref()}>
+<SignInWrapper>
 	<AuthTile />
-	<AuthHeading title={m.auth_other_ways_to_sign_in()} />
+	<AuthHeading title={m.auth_other_options()}>{m.auth_other_options_description()}</AuthHeading>
 	<ul class="-mx-3 mb-6 flex flex-col gap-0.5">
 		{#each methods as method (method.href)}
 			<li>
@@ -71,7 +75,7 @@
 						<span class="text-control text-fg-muted">{method.description}</span>
 					</span>
 					<ChevronRightIcon
-						class="text-fg-muted size-4 shrink-0 transition-transform duration-(--dur-fast) group-hover/method:translate-x-(--nudge)"
+						class="text-fg-muted size-4 shrink-0 transition-transform duration-(--dur-fast) group-hover/method:translate-x-(--nudge) rtl:-scale-x-100 rtl:group-hover/method:-translate-x-(--nudge)"
 					/>
 				</a>
 			</li>

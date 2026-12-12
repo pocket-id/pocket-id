@@ -23,12 +23,16 @@ import (
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
-// stubSigner returns a recognizable token so delivery tests can assert what was posted without a real key
+// stubSigner returns a recognizable token so delivery tests can assert what was posted and with which algorithm without a real key
 // Logout token contents are covered by TestGenerateLogoutToken
 type stubSigner struct{}
 
-func (stubSigner) GenerateLogoutToken(userID string, clientID string, sessionID string) (string, error) {
-	return "logout-token-" + userID + "-" + clientID + "-" + sessionID, nil
+func (stubSigner) GenerateLogoutToken(userID string, clientID string, sessionID string, alg string) (string, error) {
+	token := "logout-token-" + userID + "-" + clientID + "-" + sessionID
+	if alg != "" {
+		token += "-" + alg
+	}
+	return token, nil
 }
 
 // createGrant stores a refresh token of a grant the user authorized the client in from the given Pocket ID session
@@ -40,7 +44,7 @@ func createGrant(t *testing.T, db *gorm.DB, requestID, userID, clientID, session
 	request := &fosite.Request{
 		ID:           requestID,
 		RequestedAt:  time.Now().UTC(),
-		Client:       oidc.Client{OidcClient: model.OidcClient{Base: model.Base{ID: clientID}}},
+		Client:       oidc.Client{Client: model.Client{Base: model.Base{ID: clientID}}},
 		GrantedScope: append(fosite.Arguments{"openid"}, scopes...),
 		Form:         url.Values{},
 		Session:      session,
@@ -59,20 +63,20 @@ func seedFixtures(t *testing.T, db *gorm.DB) {
 	require.NoError(t, db.Model(&group).Association("Users").Append(&model.User{Base: model.Base{ID: "user-1"}}))
 
 	// An unrestricted client with a back-channel logout URL
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base:                 model.Base{ID: "client-open"},
 		Name:                 "Open Client",
 		BackchannelLogoutURL: "https://open.example.com/logout",
 	}).Error)
 
 	// An unrestricted client without a back-channel logout URL
-	require.NoError(t, db.Create(&model.OidcClient{
+	require.NoError(t, db.Create(&model.Client{
 		Base: model.Base{ID: "client-silent"},
 		Name: "Silent Client",
 	}).Error)
 
 	// A group-restricted client that allows group-1
-	restricted := model.OidcClient{
+	restricted := model.Client{
 		Base:                 model.Base{ID: "client-restricted"},
 		Name:                 "Restricted Client",
 		IsGroupRestricted:    true,
@@ -82,9 +86,9 @@ func seedFixtures(t *testing.T, db *gorm.DB) {
 	require.NoError(t, db.Model(&restricted).Association("AllowedUserGroups").Append(&model.UserGroup{Base: model.Base{ID: "group-1"}}))
 
 	for _, clientID := range []string{"client-open", "client-silent", "client-restricted"} {
-		require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: "user-1", ClientID: clientID}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: "user-1", ClientID: clientID}).Error)
 	}
-	require.NoError(t, db.Create(&model.UserAuthorizedOidcClient{UserID: "user-2", ClientID: "client-restricted"}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: "user-2", ClientID: "client-restricted"}).Error)
 }
 
 func TestService_AuthorizationsForUsers(t *testing.T) {
@@ -254,7 +258,7 @@ func newServiceWithReceiver(t *testing.T, db *gorm.DB) (*Service, *session.Modul
 	}))
 	t.Cleanup(server.Close)
 	for _, clientID := range []string{"client-open", "client-restricted"} {
-		require.NoError(t, db.Model(&model.OidcClient{}).Where("id = ?", clientID).Update("backchannel_logout_url", server.URL).Error)
+		require.NoError(t, db.Model(&model.Client{}).Where("id = ?", clientID).Update("backchannel_logout_url", server.URL).Error)
 	}
 
 	var s *Service
@@ -293,11 +297,13 @@ func TestService_SessionsEnded(t *testing.T) {
 	createGrant(t, db, "restricted", "user-1", "client-restricted", "ended-session", "offline_access")
 	createGrant(t, db, "silent", "user-1", "client-silent", "ended-session")
 	createGrant(t, db, "other-session", "user-1", "client-open", "other-session")
+	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-open").Update("token_signing_alg", "ES256").Error)
 
 	s.SessionsEnded(t.Context(), "user-1", []string{"ended-session"})
 
+	// A client with its own algorithm receives a logout token signed with it
 	assert.ElementsMatch(t, []string{
-		"logout-token-user-1-client-open-ended-session",
+		"logout-token-user-1-client-open-ended-session-ES256",
 		"logout-token-user-1-client-restricted-ended-session",
 	}, receiveLogoutTokens(t, received, 2))
 
