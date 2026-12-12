@@ -256,6 +256,6 @@ func (h *handler) getAuthenticatorIcon(c *gin.Context) error {
 // passkeyEndpoints tells credential managers where a user adds and manages passkeys
 // Both links open the same page, because passkeys are added from the list there
 func (h *handler) passkeyEndpoints(*gin.Context) (passkeyEndpointsDto, error) {
-	passkeysURL := h.appURL + passkeysPagePath
+	passkeysURL := h.appURL + "/settings/account#passkeys"
 	return passkeyEndpointsDto{Enroll: passkeysURL, Manage: passkeysURL}, nil
 }

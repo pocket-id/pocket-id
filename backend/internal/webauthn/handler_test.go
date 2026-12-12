@@ -17,7 +17,7 @@ func TestPasskeyEndpoints(t *testing.T) {
 
 	h := newHandler(nil, nil, "https://id.example.com/")
 	router := gin.New()
-	router.GET(PasskeyEndpointsPath, httpserver.JSON(http.StatusOK, h.passkeyEndpoints).Handler)
+	router.GET("/.well-known/passkey-endpoints", httpserver.JSON(http.StatusOK, h.passkeyEndpoints).Handler)
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/.well-known/passkey-endpoints", http.NoBody)
 	w := httptest.NewRecorder()
@@ -26,6 +26,5 @@ func TestPasskeyEndpoints(t *testing.T) {
 	require.Equal(t, http.StatusOK, w.Code)
 	assert.Equal(t, "application/json; charset=utf-8", w.Header().Get("Content-Type"))
 
-	passkeysURL := "https://id.example.com" + passkeysPagePath
-	assert.JSONEq(t, `{"enroll": "`+passkeysURL+`", "manage": "`+passkeysURL+`"}`, w.Body.String())
+	assert.JSONEq(t, `{"enroll": "https://id.example.com/settings/account#passkeys", "manage": "https://id.example.com/settings/account#passkeys"}`, w.Body.String())
 }

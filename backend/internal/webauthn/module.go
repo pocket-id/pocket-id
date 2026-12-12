@@ -103,17 +103,9 @@ func New(deps Dependencies) (*Module, error) {
 	}, nil
 }
 
-// PasskeyEndpointsPath is where credential managers look up the passkey endpoints document of a relying party
-// nolint:gosec
-const PasskeyEndpointsPath = "/.well-known/passkey-endpoints"
-
-// passkeysPagePath is the frontend page where a user adds and manages passkeys, which is the passkeys tab of the account page
-// nolint:gosec
-const passkeysPagePath = "/settings/account#passkeys"
-
 // RegisterRoutes mounts the WebAuthn registration, login and reauthentication endpoints and the passkey endpoints document
 func (m *Module) RegisterRoutes(root, r *authz.Router, loginRateLimit, reauthRateLimit gin.HandlerFunc) {
-	root.GET(PasskeyEndpointsPath, authz.Public, httpserver.JSON(http.StatusOK, m.handler.passkeyEndpoints),
+	root.GET("/.well-known/passkey-endpoints", authz.Public, httpserver.JSON(http.StatusOK, m.handler.passkeyEndpoints),
 		option.Summary("Get passkey endpoints"),
 		option.Description("Returns the W3C passkey endpoints document, which tells credential managers where a user adds and manages passkeys"),
 		option.Tags("Well Known"),
