@@ -74,7 +74,6 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 		return fmt.Errorf("failed to locate the Pocket ID binary: %w", err)
 	}
 	localPath := filepath.Join(filepath.Dir(executable), name+".gz")
-	manualRun := fmt.Sprintf("without internet access, download %s, put it at %s and start Pocket ID again", url, localPath)
 
 	// Load the tool into memory from that file or from GitHub, and keep it there unless it is the pinned file
 	compressed, err := os.ReadFile(localPath)
@@ -95,7 +94,7 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 		slog.InfoContext(ctx, "The database was last used by an earlier major version of Pocket ID, downloading the tool that upgrades it", slog.String("url", url))
 		compressed, err = downloadVerified(ctx, url, checksum)
 		if err != nil {
-			return fmt.Errorf("failed to download the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+			return fmt.Errorf("failed to download the Pocket ID upgrade tool %s: %w; without internet access, download %s, put it at %s and start Pocket ID again", upgradeToolVersion, err, url, localPath)
 		}
 	default:
 		return fmt.Errorf("failed to read the Pocket ID upgrade tool at %s: %w", localPath, err)
@@ -113,19 +112,20 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 
 	// Write the verified binary to a directory only this user can access, so what runs is what was verified
 	// It goes in the cache folder rather than /tmp because hardened containers often mount /tmp as a noexec tmpfs
+	writableHint := fmt.Sprintf("the user Pocket ID runs as must be able to write to CACHE_PATH (%s)", common.EnvConfig.CachePath)
 	err = os.MkdirAll(common.EnvConfig.CachePath, 0o700)
 	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
 	}
 	dir, err := os.MkdirTemp(common.EnvConfig.CachePath, "pocket-id-upgrade-")
 	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, name)
 	err = os.WriteFile(path, binary, 0o700) //nolint:gosec // G306: the file must be executable
 	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
 	}
 
 	// Run the tool with the environment and working directory of this process, which is where it reads the same configuration from
@@ -138,7 +138,7 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 		// The tool ran and reported what went wrong, so running it by hand would not help
 		return fmt.Errorf("the Pocket ID upgrade tool %s failed: %w", upgradeToolVersion, err)
 	} else if err != nil {
-		return fmt.Errorf("failed to run the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, manualRun)
+		return fmt.Errorf("failed to run the Pocket ID upgrade tool %s: %w; check that CACHE_PATH (%s) allows running programs, for example that it isn't a noexec mount", upgradeToolVersion, err, common.EnvConfig.CachePath)
 	}
 
 	return nil
