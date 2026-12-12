@@ -276,7 +276,12 @@
 </script>
 
 {#snippet appRow(client: AccessibleClient)}
-	<ClientAvatar id={client.id} name={client.name} hasLogo={client.hasLogo} size={32} />
+	<ClientAvatar
+		id={client.id}
+		name={client.name}
+		hasLogo={client.hasLogo || client.hasDarkLogo}
+		size={32}
+	/>
 	{#if client.launchURL}
 		<a
 			href={client.launchURL}
@@ -460,7 +465,12 @@
 						]}
 					>
 						<div class="flex items-start justify-between">
-							<ClientAvatar id={client.id} name={client.name} hasLogo={client.hasLogo} size={40} />
+							<ClientAvatar
+								id={client.id}
+								name={client.name}
+								hasLogo={client.hasLogo || client.hasDarkLogo}
+								size={40}
+							/>
 							<AppMenu
 								{client}
 								pinned

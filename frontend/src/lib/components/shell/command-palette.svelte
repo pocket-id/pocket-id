@@ -228,7 +228,7 @@
 							key: `app:${a.id}`,
 							label: a.name,
 							context: a.launchURL!.replace(/^https?:\/\//, ''),
-							lead: { kind: 'client', id: a.id, name: a.name, hasLogo: a.hasLogo },
+							lead: { kind: 'client', id: a.id, name: a.name, hasLogo: a.hasLogo || a.hasDarkLogo },
 							external: true,
 							run: () => window.open(a.launchURL, '_blank', 'noopener,noreferrer')
 						}))
@@ -268,7 +268,7 @@
 							`client:${c.id}`,
 							c.name,
 							`/settings/admin/clients/${encodeClientIdParam(c.id)}`,
-							{ kind: 'client', id: c.id, name: c.name, hasLogo: c.hasLogo },
+							{ kind: 'client', id: c.id, name: c.name, hasLogo: c.hasLogo || c.hasDarkLogo },
 							c.id,
 							true
 						)
