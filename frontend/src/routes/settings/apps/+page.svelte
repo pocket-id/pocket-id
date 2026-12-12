@@ -334,7 +334,7 @@
 <header class="flex flex-wrap items-start justify-between gap-x-6 gap-y-4">
 	<div class="flex min-w-0 flex-col gap-1">
 		<h1 class="font-display text-display-l text-fg max-sm:text-display-m wrap-anywhere">
-			{greeting($userStore?.firstName ?? '')}
+			{greeting($userStore?.firstName || $userStore?.displayName || $userStore?.username || '')}
 		</h1>
 		{#if hasLaunchableApps}
 			<p class="text-body text-fg-muted">{m.where_would_you_like_to_go()}</p>
