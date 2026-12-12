@@ -806,6 +806,7 @@ func (s *Service) UpdatePreferences(ctx context.Context, userID string, update d
 	preference.APIKeyExpiryEmails = updated.APIKeyExpiryEmails
 	preference.EmailLoginCodes = updated.EmailLoginCodes
 	preference.PinnedApps = updated.PinnedApps
+	preference.BackupPasskeyReminderDismissedAt = updated.BackupPasskeyReminderDismissedAt
 	err = tx.WithContext(ctx).Save(&preference).Error
 	if err != nil {
 		return model.UserPreference{}, err

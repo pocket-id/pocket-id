@@ -1,6 +1,6 @@
 {
 	"provider": "sqlite",
-	"version": 20261114150000,
+	"version": 20261210120000,
 	"tableOrder": [
 		"users",
 		"user_groups",
@@ -710,6 +710,7 @@
 		"user_preferences": [
 			{
 				"api_key_expiry_emails": true,
+				"backup_passkey_reminder_dismissed_at": null,
 				"email_login_codes": null,
 				"pinned_apps": "W10=",
 				"sign_in_notifications": "unrecognizedBrowser",
@@ -717,6 +718,7 @@
 			},
 			{
 				"api_key_expiry_emails": true,
+				"backup_passkey_reminder_dismissed_at": null,
 				"email_login_codes": null,
 				"pinned_apps": "W10=",
 				"sign_in_notifications": "unrecognizedBrowser",
@@ -724,6 +726,7 @@
 			},
 			{
 				"api_key_expiry_emails": true,
+				"backup_passkey_reminder_dismissed_at": null,
 				"email_login_codes": null,
 				"pinned_apps": "W10=",
 				"sign_in_notifications": "unrecognizedBrowser",

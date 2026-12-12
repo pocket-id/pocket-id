@@ -9,6 +9,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
 	import { cssMs } from '#lib/utils/style.ts';
+	import { PersistedState } from 'runed';
 	import LockIcon from '~icons/solar/lock-keyhole-minimalistic-bold-duotone';
 	import { fade } from 'svelte/transition';
 	import type { Category } from '../categories.ts';
@@ -27,6 +28,12 @@
 	let appConfig = $derived(data.appConfig);
 
 	const appConfigService = new AppConfigService();
+
+	// Admins who set UI_CONFIG_DISABLED know why the settings are read-only, so the notice can be hidden on this browser
+	const envManagedNoticeDismissed = new PersistedState(
+		'config-env-managed-notice-dismissed',
+		false
+	);
 
 	async function updateAppConfig(updatedAppConfig: Partial<AllAppConfig>) {
 		appConfig = await appConfigService.update(updatedAppConfig);
@@ -148,7 +155,7 @@
 		</div>
 
 		<Tabs.Content value={data.category} class="mt-8 flex flex-col gap-4">
-			{#if $appConfigStore.uiConfigDisabled}
+			{#if $appConfigStore.uiConfigDisabled && !envManagedNoticeDismissed.current}
 				<PagedBanner
 					items={[
 						{
@@ -157,7 +164,8 @@
 							description: m.config_env_managed_description(),
 							icon: LockIcon,
 							docsHref:
-								'https://pocket-id.org/docs/configuration/environment-variables#overriding-the-ui-configuration'
+								'https://pocket-id.org/docs/configuration/environment-variables#overriding-the-ui-configuration',
+							onDismiss: () => (envManagedNoticeDismissed.current = true)
 						}
 					]}
 				/>

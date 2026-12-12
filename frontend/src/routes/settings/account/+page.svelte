@@ -28,6 +28,7 @@
 	let tab = $state('profile');
 	let passkeys = $state(data.passkeys);
 	let passkeyList = $state<ReturnType<typeof PasskeyList>>();
+	let backupPasskeyReminderDismissedAt = $state(data.preferences.backupPasskeyReminderDismissedAt);
 
 	const user = $derived($userStore ?? data.account);
 	const emailRequired = $derived(isEmailVerificationPending(user, $appConfigStore));
@@ -68,17 +69,35 @@
 				description: m.auth_skip_passkey_description(),
 				action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() }
 			});
-		} else if (passkeys.length === 1) {
+		} else if (passkeys.length === 1 && !isRecentlyDismissed(backupPasskeyReminderDismissedAt)) {
 			list.push({
 				tone: 'warning',
 				title: m.add_backup_passkey(),
 				description: m.add_backup_passkey_description({ name: passkeys[0].name }),
-				action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() }
+				action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() },
+				onDismiss: dismissBackupPasskeyReminder
 			});
 		}
 		// The banner shows the first task, so blocking ones go ahead of warnings
 		return list.sort((a, b) => Number(b.tone === 'destructive') - Number(a.tone === 'destructive'));
 	});
+
+	// A dismissed reminder comes back after three months, so a single passkey doesn't stay unnoticed for good
+	function isRecentlyDismissed(dismissedAt: string | null) {
+		if (!dismissedAt) return false;
+		const reminderReturnsAt = new Date(dismissedAt);
+		reminderReturnsAt.setMonth(reminderReturnsAt.getMonth() + 3);
+		return reminderReturnsAt > new Date();
+	}
+
+	function dismissBackupPasskeyReminder() {
+		const previous = backupPasskeyReminderDismissedAt;
+		backupPasskeyReminderDismissedAt = new Date().toISOString();
+		userService.updateCurrentPreferences({ backupPasskeyReminderDismissedAt }).catch((e) => {
+			backupPasskeyReminderDismissedAt = previous;
+			axiosErrorToast(e);
+		});
+	}
 
 	async function sendEmailVerification() {
 		await userService
@@ -180,8 +199,12 @@
 					<LocalePicker {...props} />
 				{/snippet}
 			</SettingRow>
-			{#await Promise.all([data.preferences, data.apiKeyCount]) then [preferences, apiKeyCount]}
-				<EmailPreferences account={user} {preferences} hasApiKeys={apiKeyCount > 0} />
+			{#await data.apiKeyCount then apiKeyCount}
+				<EmailPreferences
+					account={user}
+					preferences={data.preferences}
+					hasApiKeys={apiKeyCount > 0}
+				/>
 			{/await}
 		</Tabs.Content>
 

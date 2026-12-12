@@ -25,6 +25,7 @@ export type UserPreferences = {
 	// null until the user chooses, which leaves it to the admin's default
 	emailLoginCodes: boolean | null;
 	pinnedApps: string[];
+	backupPasskeyReminderDismissedAt: string | null;
 };
 
 export type EmailChange = {

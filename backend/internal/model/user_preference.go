@@ -18,4 +18,6 @@ type UserPreference struct {
 	// EmailLoginCodes is nil until the user chooses, which leaves it to the admin's default
 	EmailLoginCodes *bool
 	PinnedApps      datatype.StringList
+	// BackupPasskeyReminderDismissedAt is when the user last hid the reminder to add a second passkey, which comes back after a while
+	BackupPasskeyReminderDismissedAt *datatype.DateTime
 }

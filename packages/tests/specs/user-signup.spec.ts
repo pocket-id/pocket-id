@@ -293,7 +293,18 @@ test.describe('User Signup', () => {
 			await page.getByRole('button', { name: 'Add passkey' }).click();
 
 			await page.waitForURL('/settings/account');
-			await expect(page.getByText('Add a backup passkey')).toBeVisible();
+			const backupReminder = page.getByRole('status').filter({ hasText: 'Add a backup passkey' });
+			await expect(backupReminder).toBeVisible();
+
+			// The dismissal is saved on the account, so it stays hidden after a reload until it expires
+			await Promise.all([
+				page.waitForResponse('**/api/users/me/preferences'),
+				backupReminder.getByRole('button', { name: 'Close' }).click()
+			]);
+			await expect(backupReminder).toBeHidden();
+			await page.reload();
+			await expect(page.getByRole('tab', { name: 'Profile' })).toBeVisible();
+			await expect(backupReminder).toBeHidden();
 		});
 
 		test('Dismiss passkey setup during signup for one day', async ({ page }) => {

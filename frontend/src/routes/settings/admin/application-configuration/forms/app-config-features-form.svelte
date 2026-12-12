@@ -11,6 +11,7 @@
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { featureSections, type FeatureRow } from '#lib/utils/feature-util.ts';
 	import LockIcon from '~icons/solar/lock-keyhole-minimalistic-bold-duotone';
+	import { PersistedState } from 'runed';
 	import { toast } from 'svelte-sonner';
 
 	let {
@@ -24,6 +25,7 @@
 	} = $props();
 
 	let saving = $state<Feature | null>(null);
+	const envNoticeDismissed = new PersistedState('features-env-notice-dismissed', false);
 	const sections = $derived(featureSections($appConfigStore.appName));
 
 	// A switch applies at once, so the page or tab it adds appears while the admin is still here
@@ -48,22 +50,24 @@
 	}
 </script>
 
+<!-- The banner stays outside the disabled fieldset, so its close button still works -->
+{#if envOverrides.has('enabledFeatures') && !$appConfigStore.uiConfigDisabled && !envNoticeDismissed.current}
+	<PagedBanner
+		items={[
+			{
+				tone: 'info',
+				title: m.config_set_by_env(),
+				description: m.config_set_by_env_description(),
+				icon: LockIcon,
+				onDismiss: () => (envNoticeDismissed.current = true)
+			}
+		]}
+	/>
+{/if}
 <fieldset
 	class="flex min-w-0 flex-col gap-4"
 	disabled={$appConfigStore.uiConfigDisabled || envOverrides.has('enabledFeatures')}
 >
-	{#if envOverrides.has('enabledFeatures') && !$appConfigStore.uiConfigDisabled}
-		<PagedBanner
-			items={[
-				{
-					tone: 'info',
-					title: m.config_set_by_env(),
-					description: m.config_set_by_env_description(),
-					icon: LockIcon
-				}
-			]}
-		/>
-	{/if}
 	{#each sections as section (section.title)}
 		<SettingsCard title={section.title}>
 			{#each section.rows as row (row.id)}

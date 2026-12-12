@@ -9,6 +9,7 @@
 		docsHref?: string;
 		icon?: Component;
 		action?: { label: string; run: () => Promise<void> };
+		onDismiss?: () => void;
 	};
 </script>
 
@@ -19,6 +20,7 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
+	import CloseIcon from '~icons/solar/close-linear';
 	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';
 
 	let { items }: { items: BannerItem[] } = $props();
@@ -80,6 +82,11 @@
 				</span>
 				<Button variant="ghost" size="icon-xs" aria-label={m.next()} onclick={() => step(1)}>
 					<ChevronRightIcon class="rtl:-scale-x-100" />
+				</Button>
+			{/if}
+			{#if current.onDismiss}
+				<Button variant="ghost" size="icon-xs" aria-label={m.close()} onclick={current.onDismiss}>
+					<CloseIcon />
 				</Button>
 			{/if}
 		</div>
