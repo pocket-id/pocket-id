@@ -81,6 +81,7 @@ const (
 	CodeEmailDisabled                     Code = "email_disabled"
 	CodeImageNotFound                     Code = "image_not_found"
 	CodeLogoDownloadFailed                Code = "logo_download_failed"
+	CodeImageDownloadFailed               Code = "image_download_failed"
 	CodeLogoTypeNotSupported              Code = "logo_type_not_supported"
 	CodeLogoTooLarge                      Code = "logo_too_large"
 	CodeLogoPresetsDisabled               Code = "logo_presets_disabled"

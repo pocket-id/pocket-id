@@ -29,6 +29,7 @@ const (
 	PurposeBackchannelLogout Purpose = "backchannel_logout"
 	PurposeFederatedJWKS     Purpose = "federated_jwks"
 	PurposeLDAPPicture       Purpose = "ldap_picture"
+	PurposeApplicationImage  Purpose = "application_image"
 )
 
 var AllPurposes = []Purpose{
@@ -38,6 +39,7 @@ var AllPurposes = []Purpose{
 	PurposeBackchannelLogout,
 	PurposeFederatedJWKS,
 	PurposeLDAPPicture,
+	PurposeApplicationImage,
 }
 
 func (p Purpose) EnvVar() string {
@@ -58,6 +60,8 @@ func (p Purpose) allowlist(config *common.EnvConfigSchema) string {
 		return config.OutboundAllowedHostsFederatedJWKS
 	case PurposeLDAPPicture:
 		return config.OutboundAllowedHostsLDAPPicture
+	case PurposeApplicationImage:
+		return config.OutboundAllowedHostsApplicationImage
 	default:
 		return ""
 	}

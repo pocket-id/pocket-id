@@ -333,6 +333,10 @@ func ImageNotFound() *Error {
 	return New(CodeImageNotFound, http.StatusNotFound, "Image not found")
 }
 
+func ImageDownloadFailed(cause error) *Error {
+	return Wrap(cause, CodeImageDownloadFailed, http.StatusUnprocessableEntity, "Image could not be downloaded")
+}
+
 func LogoDownloadFailed(cause error) *Error {
 	return Wrap(cause, CodeLogoDownloadFailed, http.StatusUnprocessableEntity, "Logo could not be downloaded")
 }
@@ -358,9 +362,9 @@ func DocsUnavailable(cause error) *Error {
 	return Wrap(cause, CodeDocsUnavailable, http.StatusBadGateway, "The documentation could not be loaded, search https://pocket-id.org/docs instead")
 }
 
-func InvalidLogoURL(cause error) *Error {
-	return Wrap(cause, CodeValidationFailed, http.StatusBadRequest, "Logo URL is not allowed").WithFields([]FieldError{{
-		Field:   "logoUrl",
+func InvalidImageURL(field string, cause error) *Error {
+	return Wrap(cause, CodeValidationFailed, http.StatusBadRequest, "Image URL is not allowed").WithFields([]FieldError{{
+		Field:   field,
 		Code:    "invalid_value",
 		Message: "must be a public HTTP or HTTPS URL",
 	}})

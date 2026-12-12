@@ -2,6 +2,8 @@ package appassets
 
 import (
 	"bytes"
+	"encoding/json"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"path"
@@ -12,6 +14,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/middleware"
 )
 
 func TestHandlerGetLogo(t *testing.T) {
@@ -60,6 +64,83 @@ func TestHandlerGetLogo(t *testing.T) {
 			assert.Equal(t, "custom", res.Body.String())
 		}
 	})
+}
+
+func TestHandlerUpdateAssetFromURL(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+
+	image := webpFile(webpChunk("VP8L", []byte("pixels")))
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// An error page at an image path must not replace the asset
+		if r.URL.Path == "/error.png" {
+			w.Header().Set("Content-Type", "text/html")
+			_, _ = w.Write([]byte("<html>Sign in</html>"))
+			return
+		}
+		w.Header().Set("Content-Type", "image/webp")
+		_, _ = w.Write(image)
+	}))
+	t.Cleanup(server.Close)
+
+	service, _ := newServiceForTest(t)
+	service.httpClient = server.Client()
+	assetsHandler := &handler{service: service}
+
+	// Pass requests through the same middleware the routes use, which only accepts multipart bodies
+	router := gin.New()
+	router.Use(middleware.NewErrorHandlerMiddleware().Add())
+	uploadLimit := middleware.NewFileSizeLimitMiddleware().Add(10 << 20)
+	router.PUT("/background", uploadLimit, httpserver.NoContent(assetsHandler.updateBackgroundImageHandler).Handler)
+	router.PUT("/email", uploadLimit, httpserver.NoContent(assetsHandler.updateEmailLogoHandler).Handler)
+
+	t.Run("downloads the image from the url field", func(t *testing.T) {
+		// The path has no extension, so the content type decides it
+		status, _ := putURL(t, router, "/background", server.URL+"/random")
+		require.Equal(t, http.StatusNoContent, status)
+		payload, mimeType := readAsset(t, service, "background")
+		assert.Equal(t, "image/webp", mimeType)
+		assert.Equal(t, string(image), payload)
+	})
+
+	t.Run("rejects a URL that isn't HTTP or HTTPS", func(t *testing.T) {
+		status, code := putURL(t, router, "/background", "ftp://example.com/background.png")
+		assert.Equal(t, http.StatusBadRequest, status)
+		assert.Equal(t, apperror.CodeValidationFailed, code)
+	})
+
+	t.Run("rejects an HTML page at an image path", func(t *testing.T) {
+		status, code := putURL(t, router, "/background", server.URL+"/error.png")
+		assert.Equal(t, http.StatusUnsupportedMediaType, status)
+		assert.Equal(t, apperror.CodeFileTypeNotSupported, code)
+	})
+
+	t.Run("rejects a downloaded image type the asset can't use", func(t *testing.T) {
+		status, code := putURL(t, router, "/email", server.URL+"/random")
+		assert.Equal(t, http.StatusUnsupportedMediaType, status)
+		assert.Equal(t, apperror.CodeFileTypeNotSupported, code)
+	})
+}
+
+func putURL(t *testing.T, router *gin.Engine, target, imageURL string) (int, apperror.Code) {
+	t.Helper()
+
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	require.NoError(t, writer.WriteField("url", imageURL))
+	require.NoError(t, writer.Close())
+
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPut, target, &body)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	res := httptest.NewRecorder()
+	router.ServeHTTP(res, req)
+
+	var problem struct {
+		Code apperror.Code `json:"code"`
+	}
+	if res.Body.Len() > 0 {
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &problem))
+	}
+	return res.Code, problem.Code
 }
 
 func getLogo(t *testing.T, assetsHandler *handler, target string) (*httptest.ResponseRecorder, error) {

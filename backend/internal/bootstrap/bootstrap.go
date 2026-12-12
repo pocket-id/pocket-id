@@ -99,7 +99,7 @@ func Bootstrap(ctx context.Context) error {
 	}()
 
 	// Init application assets like images and fonts
-	appAssetsModule, err := appassets.New(ctx, db, fileStorage)
+	appAssetsModule, err := appassets.New(ctx, db, fileStorage, outboundClients.Client(outbound.PurposeApplicationImage))
 	if err != nil {
 		return err
 	}

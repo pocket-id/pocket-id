@@ -120,6 +120,7 @@ type EnvConfigSchema struct {
 	OutboundAllowedHostsBackchannelLogout string `env:"OUTBOUND_ALLOWED_HOSTS_BACKCHANNEL_LOGOUT"`
 	OutboundAllowedHostsFederatedJWKS     string `env:"OUTBOUND_ALLOWED_HOSTS_FEDERATED_JWKS"`
 	OutboundAllowedHostsLDAPPicture       string `env:"OUTBOUND_ALLOWED_HOSTS_LDAP_PICTURE"`
+	OutboundAllowedHostsApplicationImage  string `env:"OUTBOUND_ALLOWED_HOSTS_APPLICATION_IMAGE"`
 
 	// TLS cert and key need special treatment with fsnotify, so we aren't using `options:"file"`
 	TLSCert     string `env:"TLS_CERT"`

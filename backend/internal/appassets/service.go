@@ -1,12 +1,15 @@
 package appassets
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"io"
 	"mime/multipart"
+	"net/http"
 	"path"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
@@ -22,8 +25,9 @@ import (
 
 // Service keeps the file of each asset in the database rather than in memory, so every replica serves the latest upload
 type Service struct {
-	db      *gorm.DB
-	storage storage.FileStorage
+	db         *gorm.DB
+	storage    storage.FileStorage
+	httpClient *http.Client
 }
 
 func (s *Service) GetAsset(ctx context.Context, name string) (io.ReadCloser, int64, string, error) {
@@ -89,18 +93,40 @@ func getDefaultAsset(name string) (io.ReadCloser, int64, string, error) {
 }
 
 func (s *Service) UpdateAsset(ctx context.Context, file *multipart.FileHeader, assetName string) error {
-	fileType := strings.ToLower(utils.GetFileExtension(file.Filename))
-	if fileMimeType(assetName, fileType) == "" {
-		return apperror.UnsupportedFileType("")
-	}
-
 	fileReader, err := file.Open()
 	if err != nil {
 		return err
 	}
 	defer fileReader.Close()
 
-	strippedReader, err := imageutil.StripMetadata(fileReader, fileType)
+	return s.saveAsset(ctx, assetName, strings.ToLower(utils.GetFileExtension(file.Filename)), fileReader)
+}
+
+// UpdateAssetFromURL downloads an image and stores it like an upload
+func (s *Service) UpdateAssetFromURL(ctx context.Context, rawURL string, assetName string) error {
+	const maxSize int64 = 10 << 20
+	data, fileType, err := imageutil.Download(ctx, s.httpClient, rawURL, maxSize)
+	switch {
+	case errors.Is(err, imageutil.ErrInvalidURL):
+		return apperror.InvalidImageURL("url", err)
+	case errors.Is(err, imageutil.ErrUnsupportedType):
+		// Name the types the asset accepts, like an upload of the wrong type does
+		return checkFileType(assetName, "")
+	case errors.Is(err, utils.ErrSizeExceeded):
+		return apperror.FileTooLarge("10 MB")
+	case err != nil:
+		return apperror.ImageDownloadFailed(err)
+	}
+
+	return s.saveAsset(ctx, assetName, fileType, bytes.NewReader(data))
+}
+
+func (s *Service) saveAsset(ctx context.Context, assetName, fileType string, file io.Reader) error {
+	if err := checkFileType(assetName, fileType); err != nil {
+		return err
+	}
+
+	strippedReader, err := imageutil.StripMetadata(file, fileType)
 	if errors.Is(err, imageutil.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}
@@ -168,6 +194,20 @@ func (s *Service) swapFile(ctx context.Context, name, file string) (previousFile
 		return "", fmt.Errorf("failed to record application asset '%s': %w", name, err)
 	}
 	return previousFile, nil
+}
+
+// checkFileType rejects files the asset can't use, since email clients only show PNG and JPEG and browsers only take SVG, PNG and ICO favicons
+func checkFileType(name, ext string) error {
+	mimeType := fileMimeType(name, ext)
+	switch {
+	case name == "logoEmail" && mimeType != "image/png" && mimeType != "image/jpeg":
+		return apperror.UnsupportedFileType("PNG or JPEG")
+	case name == "favicon" && !slices.Contains([]string{"image/svg+xml", "image/png", "image/x-icon"}, mimeType):
+		return apperror.UnsupportedFileType("SVG, PNG, or ICO")
+	case mimeType == "":
+		return apperror.UnsupportedFileType("")
+	}
+	return nil
 }
 
 // The title font is the one application file that isn't an image

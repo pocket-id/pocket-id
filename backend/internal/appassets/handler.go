@@ -2,14 +2,11 @@ package appassets
 
 import (
 	"net/http"
-	"slices"
-	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	kitutils "github.com/italypaleale/go-kit/utils"
 
-	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -39,16 +36,7 @@ func (h *handler) getDefaultProfilePicture(ctx *gin.Context) error {
 }
 
 func (h *handler) updateLogoHandler(ctx *gin.Context) error {
-	file, err := httpserver.FormFile(ctx, "file")
-	if err != nil {
-		return err
-	}
-
-	if err := h.service.UpdateAsset(ctx.Request.Context(), file, logoImageName(ctx)); err != nil {
-		return err
-	}
-
-	return nil
+	return h.updateAsset(ctx, logoImageName(ctx))
 }
 
 func (h *handler) deleteLogoHandler(ctx *gin.Context) error {
@@ -68,36 +56,11 @@ func logoImageName(ctx *gin.Context) string {
 }
 
 func (h *handler) updateEmailLogoHandler(ctx *gin.Context) error {
-	file, err := httpserver.FormFile(ctx, "file")
-	if err != nil {
-		return err
-	}
-
-	fileType := utils.GetFileExtension(file.Filename)
-	mimeType := utils.GetImageMimeType(fileType)
-
-	if mimeType != "image/png" && mimeType != "image/jpeg" {
-		return apperror.UnsupportedFileType("PNG or JPEG")
-	}
-
-	if err := h.service.UpdateAsset(ctx.Request.Context(), file, "logoEmail"); err != nil {
-		return err
-	}
-
-	return nil
+	return h.updateAsset(ctx, "logoEmail")
 }
 
 func (h *handler) updateBackgroundImageHandler(ctx *gin.Context) error {
-	file, err := httpserver.FormFile(ctx, "file")
-	if err != nil {
-		return err
-	}
-
-	if err := h.service.UpdateAsset(ctx.Request.Context(), file, "background"); err != nil {
-		return err
-	}
-
-	return nil
+	return h.updateAsset(ctx, "background")
 }
 
 func (h *handler) deleteBackgroundImageHandler(ctx *gin.Context) error {
@@ -109,22 +72,7 @@ func (h *handler) deleteBackgroundImageHandler(ctx *gin.Context) error {
 }
 
 func (h *handler) updateFaviconHandler(ctx *gin.Context) error {
-	file, err := httpserver.FormFile(ctx, "file")
-	if err != nil {
-		return err
-	}
-
-	fileType := utils.GetFileExtension(file.Filename)
-	mimeType := utils.GetImageMimeType(strings.ToLower(fileType))
-	if !slices.Contains([]string{"image/svg+xml", "image/png", "image/x-icon"}, mimeType) {
-		return apperror.UnsupportedFileType("SVG, PNG, or ICO")
-	}
-
-	if err := h.service.UpdateAsset(ctx.Request.Context(), file, "favicon"); err != nil {
-		return err
-	}
-
-	return nil
+	return h.updateAsset(ctx, "favicon")
 }
 
 func (h *handler) getFontHandler(ctx *gin.Context) error {
@@ -152,6 +100,19 @@ func (h *handler) deleteFontHandler(ctx *gin.Context) error {
 	return nil
 }
 
+// updateAsset stores the uploaded file, or downloads the image in the url field so scripts and declarative tools can set it
+func (h *handler) updateAsset(ctx *gin.Context, name string) error {
+	if rawURL := ctx.PostForm("url"); rawURL != "" {
+		return h.service.UpdateAssetFromURL(ctx.Request.Context(), rawURL, name)
+	}
+
+	file, err := httpserver.FormFile(ctx, "file")
+	if err != nil {
+		return err
+	}
+	return h.service.UpdateAsset(ctx.Request.Context(), file, name)
+}
+
 func (h *handler) getAsset(ctx *gin.Context, name string) error {
 	getAsset := h.service.GetAsset
 	if kitutils.IsTruthy(ctx.DefaultQuery("default", "true")) {
@@ -173,16 +134,7 @@ func (h *handler) getAsset(ctx *gin.Context, name string) error {
 }
 
 func (h *handler) updateDefaultProfilePicture(ctx *gin.Context) error {
-	file, err := httpserver.FormFile(ctx, "file")
-	if err != nil {
-		return err
-	}
-
-	if err := h.service.UpdateAsset(ctx.Request.Context(), file, "default-profile-picture"); err != nil {
-		return err
-	}
-
-	return nil
+	return h.updateAsset(ctx, "default-profile-picture")
 }
 
 func (h *handler) deleteDefaultProfilePicture(ctx *gin.Context) error {

@@ -416,6 +416,18 @@ func Upload(description string) fuego.RouteOption {
 	}
 }
 
+// UploadOrURL documents a multipart request body that carries either a file in its file field or a URL to download it from in its url field
+func UploadOrURL(description string) fuego.RouteOption {
+	return func(r *fuego.BaseRoute) {
+		Upload(description)(r)
+		schema := r.Operation.RequestBody.Value.Content.Get("multipart/form-data").Schema.Value
+		url := openapi3.NewStringSchema().WithFormat("uri")
+		url.Description = "HTTP or HTTPS URL that Pocket ID downloads the file from instead of an uploaded file, which it takes precedence over"
+		schema.WithProperty("url", url)
+		schema.Required = nil
+	}
+}
+
 // schemaRef returns the schema of a Go value, referencing the component schemas of named types
 func schemaRef(r *fuego.BaseRoute, v any) *openapi3.SchemaRef {
 	// Fuego registers a struct as a component schema, also as the items of a slice

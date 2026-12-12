@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-fuego/fuego/option"
@@ -26,13 +27,14 @@ type Module struct {
 }
 
 // New copies the bundled assets into the file storage where no custom ones exist, so it must run before the module serves anything
-func New(ctx context.Context, db *gorm.DB, fileStorage storage.FileStorage) (*Module, error) {
+// The HTTP client downloads images from URLs, so it must guard against requests to internal hosts
+func New(ctx context.Context, db *gorm.DB, fileStorage storage.FileStorage, httpClient *http.Client) (*Module, error) {
 	err := Init(ctx, db, fileStorage)
 	if err != nil {
 		return nil, fmt.Errorf("failed to initialize application assets: %w", err)
 	}
 
-	service := &Service{db: db, storage: fileStorage}
+	service := &Service{db: db, storage: fileStorage, httpClient: httpClient}
 	return &Module{
 		service: service,
 		handler: &handler{service: service},
@@ -97,31 +99,31 @@ func (m *Module) RegisterRoutes(r *authz.Router, uploadLimit gin.HandlerFunc) {
 		option.Description("Update the application logo"),
 		option.Tags("Application Assets"),
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
-		openapi.Upload("Logo image file"),
+		openapi.UploadOrURL("Logo image file"),
 	)
 	uploads.PUT("/application-assets/email", authz.ConfigWrite, httpserver.NoContent(m.handler.updateEmailLogoHandler),
 		option.Summary("Update email logo"),
 		option.Description("Update the email logo for use in emails"),
 		option.Tags("Application Assets"),
-		openapi.Upload("Email logo image file"),
+		openapi.UploadOrURL("Email logo image file"),
 	)
 	uploads.PUT("/application-assets/background", authz.ConfigWrite, httpserver.NoContent(m.handler.updateBackgroundImageHandler),
 		option.Summary("Update background image"),
 		option.Description("Update the application background image"),
 		option.Tags("Application Assets"),
-		openapi.Upload("Background image file"),
+		openapi.UploadOrURL("Background image file"),
 	)
 	uploads.PUT("/application-assets/favicon", authz.ConfigWrite, httpserver.NoContent(m.handler.updateFaviconHandler),
 		option.Summary("Update favicon"),
 		option.Description("Update the application favicon"),
 		option.Tags("Application Assets"),
-		openapi.Upload("Favicon file (.svg/.png/.ico)"),
+		openapi.UploadOrURL("Favicon file (.svg/.png/.ico)"),
 	)
 	uploads.PUT("/application-assets/default-profile-picture", authz.ConfigWrite, httpserver.NoContent(m.handler.updateDefaultProfilePicture),
 		option.Summary("Update default profile picture image"),
 		option.Description("Update the default profile picture image"),
 		option.Tags("Application Assets"),
-		openapi.Upload("Profile picture image file"),
+		openapi.UploadOrURL("Profile picture image file"),
 	)
 	uploads.PUT("/application-assets/font", authz.ConfigWrite, httpserver.NoContent(m.handler.updateFontHandler),
 		option.Summary("Update title font"),

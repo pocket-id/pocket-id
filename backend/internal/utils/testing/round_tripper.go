@@ -28,13 +28,21 @@ func (m *MockRoundTripper) RoundTrip(req *http.Request) (*http.Response, error) 
 	}
 
 	// Check if we have a specific response for this URL
+	// Like a real transport, the response points back to the request that produced it
 	for url, resp := range m.Responses {
 		if req.URL.String() == url {
-			return m.cloneResponse(url, resp)
+			cloned, err := m.cloneResponse(url, resp)
+			if err != nil {
+				return nil, err
+			}
+			cloned.Request = req
+			return cloned, nil
 		}
 	}
 
-	return NewMockResponse(http.StatusNotFound, ""), nil
+	notFound := NewMockResponse(http.StatusNotFound, "")
+	notFound.Request = req
+	return notFound, nil
 }
 
 func (m *MockRoundTripper) cloneResponse(url string, resp *http.Response) (*http.Response, error) {

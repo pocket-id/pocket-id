@@ -12,7 +12,6 @@ import (
 	"maps"
 	"mime/multipart"
 	"net/http"
-	"net/url"
 	"path"
 	"reflect"
 	"slices"
@@ -29,7 +28,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
-	"github.com/pocket-id/pocket-id/backend/internal/outbound"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	imageutil "github.com/pocket-id/pocket-id/backend/internal/utils/image"
@@ -1125,107 +1123,43 @@ func (s *clientService) GetClientPreview(ctx context.Context, clientID string, u
 	}, nil
 }
 
-func httpClientWithCheckRedirect(source *http.Client, checkRedirect func(req *http.Request, via []*http.Request) error) *http.Client {
-	if source == nil {
-		source = http.DefaultClient
-	}
-
-	// Create a new client that clones the transport
-	client := &http.Client{
-		Transport: source.Transport,
-	}
-
-	// Assign the CheckRedirect function
-	client.CheckRedirect = checkRedirect
-
-	return client
-}
-
 func (s *clientService) downloadAndSaveLogoFromURL(parentCtx context.Context, clientID string, raw string, light bool) error {
-	u, err := url.Parse(raw)
-	if err != nil {
-		return apperror.InvalidLogoURL(err)
-	}
-	if (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return apperror.InvalidLogoURL(errors.New("URL must use HTTP or HTTPS and include a host"))
-	}
-
+	// The deadline also covers saving the logo, so a stalled storage backend can't hold up the client update
 	ctx, cancel := context.WithTimeout(parentCtx, 15*time.Second)
 	defer cancel()
 
-	client := httpClientWithCheckRedirect(s.httpClient, func(_ *http.Request, via []*http.Request) error {
-		if len(via) >= 10 {
-			return apperror.InvalidLogoURL(errors.New("stopped after 10 redirects"))
+	const maxLogoSize int64 = 2 * 1024 * 1024 // 2MB
+	data, ext, err := imageutil.Download(ctx, s.httpClient, raw, maxLogoSize)
+	switch {
+	case errors.Is(err, imageutil.ErrInvalidURL):
+		field := "logoUrl"
+		if !light {
+			field = "darkLogoUrl"
 		}
-		return nil
-	})
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, raw, nil)
-	if err != nil {
-		return apperror.InvalidLogoURL(err)
-	}
-	req.Header.Set("User-Agent", "pocket-id/oidc-logo-fetcher")
-	req.Header.Set("Accept", "image/*")
-
-	resp, err := client.Do(req)
-	if err != nil {
-		if appErr, ok := errors.AsType[*apperror.Error](err); ok {
-			return appErr
-		}
-		if blockedErr, ok := errors.AsType[*outbound.BlockedError](err); ok {
-			return apperror.InvalidLogoURL(blockedErr)
-		}
+		return apperror.InvalidImageURL(field, err)
+	case errors.Is(err, imageutil.ErrUnsupportedType):
+		return apperror.LogoTypeNotSupported()
+	case errors.Is(err, utils.ErrSizeExceeded):
+		return apperror.LogoTooLarge("2 MB")
+	case err != nil:
 		return apperror.LogoDownloadFailed(err)
 	}
-	defer resp.Body.Close()
 
-	if resp.StatusCode != http.StatusOK {
-		return apperror.LogoDownloadFailed(fmt.Errorf("logo server returned %s", resp.Status))
-	}
-
-	const maxLogoSize int64 = 2 * 1024 * 1024 // 2MB
-	if resp.ContentLength > maxLogoSize {
-		return apperror.LogoTooLarge("2 MB")
-	}
-
-	// Prefer extension in path if supported
-	ext := utils.GetFileExtension(u.Path)
-	if ext == "" || utils.GetImageMimeType(ext) == "" {
-		// Otherwise, try to detect from content type
-		ext = utils.GetImageExtensionFromMimeType(resp.Header.Get("Content-Type"))
-	}
-
-	if ext == "" {
-		return apperror.LogoTypeNotSupported()
+	strippedReader, err := imageutil.StripMetadata(bytes.NewReader(data), ext)
+	if err != nil {
+		return apperror.LogoDownloadFailed(err)
 	}
 
 	var darkSuffix string
 	if !light {
 		darkSuffix = "-dark"
 	}
-
-	limitReader := utils.NewLimitReader(resp.Body, maxLogoSize+1)
-	strippedReader, err := imageutil.StripMetadata(limitReader, ext)
-	if errors.Is(err, utils.ErrSizeExceeded) {
-		return apperror.LogoTooLarge("2 MB")
-	} else if err != nil {
-		return apperror.LogoDownloadFailed(err)
-	}
-
-	imagePath := ClientImagePath(clientID, darkSuffix, ext)
-	err = s.fileStorage.Save(ctx, imagePath, strippedReader)
-	if errors.Is(err, utils.ErrSizeExceeded) {
-		return apperror.LogoTooLarge("2 MB")
-	} else if err != nil {
-		return apperror.LogoDownloadFailed(err)
-	}
-
-	err = s.updateClientLogoType(ctx, clientID, ext, light)
+	err = s.fileStorage.Save(ctx, ClientImagePath(clientID, darkSuffix, ext), strippedReader)
 	if err != nil {
-		return err
+		return apperror.LogoDownloadFailed(err)
 	}
 
-	return nil
+	return s.updateClientLogoType(ctx, clientID, ext, light)
 }
 
 func (s *clientService) updateClientLogoType(ctx context.Context, clientID string, ext string, light bool) error {
