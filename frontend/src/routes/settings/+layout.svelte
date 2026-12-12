@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import PagedBanner, { type BannerItem } from '#lib/components/paged-banner.svelte';
+	import AttentionBanner, { type BannerItem } from '#lib/components/attention-banner.svelte';
 	import CommandPalette from '#lib/components/shell/command-palette.svelte';
 	import { navGroups } from '#lib/components/shell/nav-items.ts';
 	import { appearance, reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
@@ -116,7 +116,7 @@
 					!listPage && 'max-w-[calc(var(--col-content)+5rem)]'
 				)}
 			>
-				<PagedBanner items={warningBannerItems} />
+				<AttentionBanner items={warningBannerItems} />
 				<!-- SvelteKit reuses the page when only the id changes, so a remount makes its state start from the new entity -->
 				{#key page.params.id}
 					{@render children()}

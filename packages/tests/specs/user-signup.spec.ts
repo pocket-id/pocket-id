@@ -299,7 +299,7 @@ test.describe('User Signup', () => {
 			// The dismissal is saved on the account, so it stays hidden after a reload until it expires
 			await Promise.all([
 				page.waitForResponse('**/api/users/me/preferences'),
-				backupReminder.getByRole('button', { name: 'Close' }).click()
+				backupReminder.getByRole('button', { name: 'Dismiss' }).click()
 			]);
 			await expect(backupReminder).toBeHidden();
 			await page.reload();

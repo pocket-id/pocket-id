@@ -3,7 +3,7 @@
 	import ProfilePictureSettings from '#lib/components/form/profile-picture-settings.svelte';
 	import FormattedMessage from '#lib/components/formatted-message.svelte';
 	import HashTabs from '#lib/components/hash-tabs.svelte';
-	import PagedBanner, { type BannerItem } from '#lib/components/paged-banner.svelte';
+	import AttentionBanner, { type BannerItem } from '#lib/components/attention-banner.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
@@ -78,7 +78,7 @@
 				onDismiss: dismissBackupPasskeyReminder
 			});
 		}
-		// The banner shows the first task, so blocking ones go ahead of warnings
+		// Blocking tasks go ahead of warnings
 		return list.sort((a, b) => Number(b.tone === 'destructive') - Number(a.tone === 'destructive'));
 	});
 
@@ -157,7 +157,7 @@
 	<!-- Svelte leaves anchor nodes behind, so :empty never matches and the wrapper hides when it holds no element -->
 	<div class="flex flex-col gap-3 not-has-[*]:hidden">
 		<EmailVerificationStateBox />
-		<PagedBanner items={tasks} />
+		<AttentionBanner items={tasks} />
 	</div>
 
 	<!-- Inactive panels stay mounted, so unsaved profile edits survive a look at another tab -->

@@ -2,7 +2,7 @@
 	import { invalidate } from '$app/navigation';
 	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
-	import PagedBanner from '#lib/components/paged-banner.svelte';
+	import AttentionBanner from '#lib/components/attention-banner.svelte';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
@@ -50,9 +50,9 @@
 	}
 </script>
 
-<!-- The banner stays outside the disabled fieldset, so its close button still works -->
+<!-- The banner stays outside the disabled fieldset, so its Dismiss button still works -->
 {#if envOverrides.has('enabledFeatures') && !$appConfigStore.uiConfigDisabled && !envNoticeDismissed.current}
-	<PagedBanner
+	<AttentionBanner
 		items={[
 			{
 				tone: 'info',

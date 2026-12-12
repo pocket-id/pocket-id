@@ -1,5 +1,5 @@
 <script lang="ts">
-	import PagedBanner from '#lib/components/paged-banner.svelte';
+	import AttentionBanner from '#lib/components/attention-banner.svelte';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
 	import AppearancePreview from '#lib/components/appearance/appearance-preview.svelte';
 	import {
@@ -88,7 +88,7 @@
 <div class="flex w-full flex-col">
 	{#if envOverrides.has('appearance') && !$appConfigStore.uiConfigDisabled}
 		<div class="mb-6">
-			<PagedBanner
+			<AttentionBanner
 				items={[
 					{
 						tone: 'info',

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import DocsLink from '#lib/components/docs-link.svelte';
-	import PagedBanner from '#lib/components/paged-banner.svelte';
+	import AttentionBanner from '#lib/components/attention-banner.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
@@ -156,7 +156,7 @@
 
 		<Tabs.Content value={data.category} class="mt-8 flex flex-col gap-4">
 			{#if $appConfigStore.uiConfigDisabled && !envManagedNoticeDismissed.current}
-				<PagedBanner
+				<AttentionBanner
 					items={[
 						{
 							tone: 'info',
