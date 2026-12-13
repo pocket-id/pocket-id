@@ -1,3 +1,45 @@
+## v3.1.0
+
+### Features
+
+- let people dismiss the backup passkey reminder and environment notices ([96497d2](https://github.com/pocket-id/pocket-id/commit/96497d20472480043f99ae945414a0362cab35ee) by @stonith404)
+- fold several banners into one line that opens into the list ([77378d3](https://github.com/pocket-id/pocket-id/commit/77378d314ad93f4d4eace1230dbd5fcfe93c7f4c) by @stonith404)
+- set application images from a URL ([06e9693](https://github.com/pocket-id/pocket-id/commit/06e96937a0f5fb3910d0e175fc8dbe3092825963) by @stonith404)
+- make the pinned apps and launch URL hints on My apps dismissible ([c2e871e](https://github.com/pocket-id/pocket-id/commit/c2e871efa7e3d3c885162fd41e7b7f5a50e9fc67) by @stonith404)
+- add a client_groups scope and claim source for the groups a client allows ([69a3775](https://github.com/pocket-id/pocket-id/commit/69a37756a4886fedc7f349bf5aa3950aaae5a601) by @stonith404)
+- set application images and the title font from files with environment variables ([e871973](https://github.com/pocket-id/pocket-id/commit/e871973cc82888d5181b6b66ec7353e3e57670d0) by @stonith404)
+- add passkey-endpoints JSON ([\#1950](https://github.com/pocket-id/pocket-id/pull/1950) by @michaelbeaumont)
+
+### Bug Fixes
+
+- explain that an unpacked upgrade tool must be the original .gz file ([5f5beca](https://github.com/pocket-id/pocket-id/commit/5f5becaa5b4ce6e3c5af5724fa5ace0d9728109a) by @stonith404)
+- scale small tile corners with the corner radius setting ([bf2237d](https://github.com/pocket-id/pocket-id/commit/bf2237df525990c8d2a43da03721cbcd22aba38e) by @stonith404)
+- give upgrade tool errors a hint that matches the failure ([9ed63af](https://github.com/pocket-id/pocket-id/commit/9ed63af60dbd0fa645aa3c0cf88f4a9ddc94e3df) by @stonith404)
+- show clients that only have a dark logo on My apps ([3885cd8](https://github.com/pocket-id/pocket-id/commit/3885cd8180ec50ab9c0658f997bf1491e31301f3) by @stonith404)
+- fall back to display name or username in the My apps greeting ([\#1986](https://github.com/pocket-id/pocket-id/pull/1986) by @n624-dev)
+- remove trailing ellipses from button and action labels ([\#1995](https://github.com/pocket-id/pocket-id/pull/1995) by @kmendell)
+- passkey registration fails in Firefox on macOS ([7bd9810](https://github.com/pocket-id/pocket-id/commit/7bd98107f29547ed8ce1b05ee6a17f5b8658f6f1) by @stonith404)
+- focus the primary action on every sign-in step ([5aa9a9d](https://github.com/pocket-id/pocket-id/commit/5aa9a9de50e0dd505f0cf14365d769f78fc70563) by @stonith404)
+- accept punycode and internationalized email addresses ([7940224](https://github.com/pocket-id/pocket-id/commit/79402249c6963c76ca557993179355eca66128c1) by @stonith404)
+- show Active in the users table status column for active users ([b490610](https://github.com/pocket-id/pocket-id/commit/b490610d27d1519ff33466ac422908a0e48e94ed) by @stonith404)
+- shrink a long application name to fit instead of truncating it ([9bb90b3](https://github.com/pocket-id/pocket-id/commit/9bb90b31c1176333d4c4ed3ac9fab86adc4f69a1) by @stonith404)
+- keep custom range date inputs inside the date filter popover on iOS ([\#1981](https://github.com/pocket-id/pocket-id/pull/1981) by @MartinReisinger)
+- hide the MCP server menu item when API keys and CIMD are disabled ([34b8ba1](https://github.com/pocket-id/pocket-id/commit/34b8ba17fb72efc43a81449dc4c2001f9eb2c5b3) by @stonith404)
+
+### Documentation
+
+- update Screenshots in README ([6614cd7](https://github.com/pocket-id/pocket-id/commit/6614cd7f0fb8db307b5da7d2714b05b10c4df29e) by @stonith404)
+
+### Other
+
+- publish the UI package from a GitHub-hosted runner ([6c2b9a1](https://github.com/pocket-id/pocket-id/commit/6c2b9a1b3a8decba7a0a3493a208421c0dc23b2a) by @stonith404)
+- bump voidzero-dev/vite-plus from 1.8.0 to 1.10.0 in /docker in the all-dependencies group across 1 directory ([\#1975](https://github.com/pocket-id/pocket-id/pull/1975) by @dependabot\[bot\])
+- bump the all-dependencies group in /backend with 8 updates ([\#1974](https://github.com/pocket-id/pocket-id/pull/1974) by @dependabot\[bot\])
+- bump the all-dependencies group with 3 updates ([\#1973](https://github.com/pocket-id/pocket-id/pull/1973) by @dependabot\[bot\])
+- bump the all-dependencies group with 17 updates ([\#1976](https://github.com/pocket-id/pocket-id/pull/1976) by @dependabot\[bot\])
+- upgrade francis to 0.4.0 ([\#1993](https://github.com/pocket-id/pocket-id/pull/1993) by @ItalyPaleAle)
+
+**Full Changelog**: https://github.com/pocket-id/pocket-id/compare/v3.0.0...v3.1.0
 ## v3.0.0
 
 ### Features
