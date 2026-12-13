@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import * as Avatar from '@pocket-id/ui/avatar';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
+	import type { Features } from '#lib/types/feature.type.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import { cachedProfilePicture } from '#lib/utils/cached-asset-util.ts';
 	import { setModeInstantly } from '#lib/utils/color-theme-util.ts';
@@ -28,6 +30,10 @@
 	let open = $state(false);
 	let jumping = $state(false);
 	let mcpServerOpen = $state(false);
+
+	// An MCP client signs in either as a CIMD client or with an API key, so with neither feature enabled the server can't be used
+	const features = $derived(page.data.features as Features | undefined);
+	const mcpServerUsable = $derived(!!(features?.cimd.enabled || features?.apiKeys.enabled));
 
 	const name = $derived($userStore?.displayName || $userStore?.username);
 
@@ -114,7 +120,7 @@
 					<IdCard />
 					{m.my_account()}
 				</DropdownMenu.Item>
-				{#if $userStore.isAdmin}
+				{#if $userStore.isAdmin && mcpServerUsable}
 					<DropdownMenu.Item onclick={() => (mcpServerOpen = true)}>
 						<Plug />
 						{m.mcp_server()}
