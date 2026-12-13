@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import Logo from '#lib/components/logo.svelte';
+	import { fitText } from '#lib/utils/fit-text-util.ts';
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
@@ -191,6 +192,7 @@
 						'text-heading max-w-[calc(var(--sidebar-w)-6.75rem)] shrink-0 truncate',
 						sidebarFade
 					)}
+					{@attach fitText($appConfigStore.appName)}
 				>
 					{$appConfigStore.appName}
 				</span>

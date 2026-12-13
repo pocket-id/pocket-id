@@ -2,6 +2,7 @@
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import Logo from '#lib/components/logo.svelte';
+	import { fitText } from '#lib/utils/fit-text-util.ts';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
@@ -118,7 +119,9 @@
 				aria-label={$appConfigStore.appName}
 			>
 				<Logo class="size-6 shrink-0" />
-				<span class="text-title truncate">{$appConfigStore.appName}</span>
+				<span class="text-title truncate" {@attach fitText($appConfigStore.appName)}
+					>{$appConfigStore.appName}</span
+				>
 			</a>
 			<div class="flex flex-1 items-center justify-end gap-2">
 				{#if showUpdate}
@@ -127,7 +130,7 @@
 						target="_blank"
 						rel="noopener noreferrer"
 						title="Pocket ID {versionInformation.newestVersion}"
-						class="text-fg hover:bg-fill-hover focus-visible:outline-ring flex h-9 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-medium transition-colors duration-(--dur-fast) focus-visible:outline-2"
+						class="text-fg hover:bg-fill-hover focus-visible:outline-ring flex h-9 shrink-0 items-center gap-2 rounded-sm px-3 text-sm font-medium whitespace-nowrap transition-colors duration-(--dur-fast) focus-visible:outline-2"
 					>
 						<CircleChevronUp class="size-[17px]" />
 						{m.update_available()}
