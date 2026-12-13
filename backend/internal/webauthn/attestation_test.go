@@ -30,6 +30,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -120,6 +121,7 @@ func TestVerifyRegistrationAttestation(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
+			waitForBackgroundWork(t)
 			user := model.User{Base: model.Base{ID: "attested-user"}, Username: "attested-user"}
 			require.NoError(t, db.Create(&user).Error)
 
@@ -199,6 +201,16 @@ type noopAuditLogger struct{ AuditLogger }
 
 func (noopAuditLogger) Create(context.Context, auditlogs.Event, string, string, string, auditlogs.Data, *gorm.DB) (auditlogs.AuditLog, bool) {
 	return auditlogs.AuditLog{}, true
+}
+
+// waitForBackgroundWork makes the test wait for the FIDO metadata preload that BeginRegistration starts, because the preload queries the test database and logs to a test that may have ended
+// Call it after creating the test database, so the wait runs before the database's own cleanup
+func waitForBackgroundWork(t *testing.T) {
+	t.Helper()
+	t.Cleanup(func() {
+		// The test's context is already canceled when cleanups run
+		assert.NoError(t, background.Wait(context.Background()))
+	})
 }
 
 // testAuthenticator fabricates registration responses with a packed attestation, signed by an attestation certificate from its own root

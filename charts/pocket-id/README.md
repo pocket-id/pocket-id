@@ -29,8 +29,10 @@ helm install pocket-id oci://ghcr.io/pocket-id/charts/pocket-id \
   --set ingress.tlsSecretName=pocket-id-tls
 ```
 
-This runs two replicas that keep the uploaded files in the database.
+This runs 2 replicas that keep the uploaded files in the database. Set `replicaCount` to run more, up to 4.
+
 With cert-manager, add `--set-string 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt'` to have it issue the certificate into `pocket-id-tls`.
+
 Then open `https://id.example.com` to create the first admin account.
 
 Back up the encryption key, because the data can't be read without it:
