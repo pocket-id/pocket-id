@@ -31,6 +31,7 @@ extraEnv: []
 
 # Pocket ID runs in high-availability mode, so the replicas are replaced one by one on an upgrade
 # They reach each other on UDP port 1414, which a NetworkPolicy must allow between them
+# The chart runs at most 4 replicas
 replicaCount: 2
 
 image:

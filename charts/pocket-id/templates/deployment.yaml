@@ -16,6 +16,9 @@
 {{- end }}
 {{- end }}
 {{- end }}
+{{- if gt (int .Values.replicaCount) 4 }}
+{{- fail "replicaCount must be 4 or less" }}
+{{- end }}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
