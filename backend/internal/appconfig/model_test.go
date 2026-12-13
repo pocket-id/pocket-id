@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
 
 func TestAppConfigModel_FieldTags(t *testing.T) {
@@ -210,4 +211,18 @@ func TestAppConfigModel_Update(t *testing.T) {
 		err := m.Update(map[string]string{"smtpPassword": encryptedSecretPrefix + "secret"})
 		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
 	})
+}
+
+func TestAppConfigModel_ApplyFontPath(t *testing.T) {
+	common.EnvConfig.FontPath = "/branding/BrandMono-Regular.woff2"
+	t.Cleanup(func() { common.EnvConfig.FontPath = "" })
+
+	cfg := &AppConfigModel{Appearance: `{"radius":1.5,"font":{"kind":"serif"}}`}
+	cfg.applyFontPath()
+	assert.JSONEq(t, `{"radius":1.5,"font":{"kind":"custom","name":"BrandMono-Regular"}}`, string(cfg.Appearance))
+
+	// A null appearance decodes to a nil map, which must not panic
+	cfg = &AppConfigModel{Appearance: "null"}
+	cfg.applyFontPath()
+	assert.JSONEq(t, `{"font":{"kind":"custom","name":"BrandMono-Regular"}}`, string(cfg.Appearance))
 }

@@ -9,7 +9,9 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -19,6 +21,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -227,6 +230,47 @@ func TestInit(t *testing.T) {
 	assert.True(t, apperror.IsCode(err, apperror.CodeImageNotFound))
 	_, _, err = store.Open(t.Context(), path.Join("application-assets", "background.avif"))
 	require.ErrorIs(t, err, fs.ErrNotExist)
+}
+
+func TestAppAssetsService_EnvFiles(t *testing.T) {
+	dir := t.TempDir()
+	faviconPath := filepath.Join(dir, "favicon.png")
+	require.NoError(t, os.WriteFile(faviconPath, []byte("from env"), 0o600))
+	t.Cleanup(func() {
+		common.EnvConfig.FaviconPath = ""
+		common.EnvConfig.EmailLogoPath = ""
+	})
+
+	t.Run("rejects a missing file or a type the asset can't use", func(t *testing.T) {
+		common.EnvConfig.FaviconPath = filepath.Join(dir, "missing.png")
+		_, err := loadEnvFiles()
+		require.ErrorContains(t, err, "FAVICON_PATH")
+
+		common.EnvConfig.FaviconPath = ""
+		common.EnvConfig.EmailLogoPath = faviconPath[:len(faviconPath)-len("png")] + "svg"
+		_, err = loadEnvFiles()
+		require.True(t, apperror.IsCode(err, apperror.CodeFileTypeNotSupported))
+		common.EnvConfig.EmailLogoPath = ""
+	})
+
+	common.EnvConfig.FaviconPath = faviconPath
+	files, err := loadEnvFiles()
+	require.NoError(t, err)
+	service, _ := newServiceForTest(t)
+	service.envFiles = files
+
+	t.Run("serves the file instead of an upload and keeps it from being changed", func(t *testing.T) {
+		require.NoError(t, service.UpdateAsset(t.Context(), newFileHeader(t, "background.webp", webpFile(webpChunk("VP8L", []byte("pixels")))), "background"))
+
+		payload, mimeType := readAsset(t, service, "favicon")
+		assert.Equal(t, "from env", payload)
+		assert.Equal(t, "image/png", mimeType)
+
+		err := service.UpdateAsset(t.Context(), newFileHeader(t, "favicon.png", []byte("upload")), "favicon")
+		assert.True(t, apperror.IsCode(err, apperror.CodeAssetSetByEnv))
+		err = service.DeleteAsset(t.Context(), "favicon")
+		assert.True(t, apperror.IsCode(err, apperror.CodeAssetSetByEnv))
+	})
 }
 
 func readAsset(t *testing.T, service *Service, name string) (payload string, mimeType string) {

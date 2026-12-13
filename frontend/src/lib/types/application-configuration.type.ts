@@ -22,6 +22,8 @@ export type AppConfig = {
 };
 
 export type AllAppConfig = AppConfig & {
+	// The names of the asset files set in the environment, keyed by their variable
+	assetEnvFiles: Record<string, string>;
 	// General
 	sessionDuration: number;
 	emailsVerified: boolean;

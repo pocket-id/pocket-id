@@ -10,12 +10,12 @@ import (
 	"net/http"
 	"path"
 	"slices"
-	"strings"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -28,9 +28,14 @@ type Service struct {
 	db         *gorm.DB
 	storage    storage.FileStorage
 	httpClient *http.Client
+	envFiles   map[string]common.AssetFile
 }
 
 func (s *Service) GetAsset(ctx context.Context, name string) (io.ReadCloser, int64, string, error) {
+	if f, ok := s.envFiles[name]; ok {
+		return openEnvFile(name, f)
+	}
+
 	var row model.KV
 	err := s.db.WithContext(ctx).Where("key = ?", assetKeyPrefix+name).Limit(1).Find(&row).Error
 	if err != nil {
@@ -40,8 +45,8 @@ func (s *Service) GetAsset(ctx context.Context, name string) (io.ReadCloser, int
 		return nil, 0, "", apperror.ImageNotFound()
 	}
 
-	ext := utils.GetFileExtension(*row.Value)
-	mimeType := fileMimeType(name, strings.ToLower(ext))
+	ext := fileType(*row.Value)
+	mimeType := fileMimeType(name, ext)
 	if mimeType == "" {
 		return nil, 0, "", fmt.Errorf("unsupported image type '%s'", ext)
 	}
@@ -93,17 +98,25 @@ func getDefaultAsset(name string) (io.ReadCloser, int64, string, error) {
 }
 
 func (s *Service) UpdateAsset(ctx context.Context, file *multipart.FileHeader, assetName string) error {
+	if err := s.checkChangeable(assetName); err != nil {
+		return err
+	}
+
 	fileReader, err := file.Open()
 	if err != nil {
 		return err
 	}
 	defer fileReader.Close()
 
-	return s.saveAsset(ctx, assetName, strings.ToLower(utils.GetFileExtension(file.Filename)), fileReader)
+	return s.saveAsset(ctx, assetName, fileType(file.Filename), fileReader)
 }
 
 // UpdateAssetFromURL downloads an image and stores it like an upload
 func (s *Service) UpdateAssetFromURL(ctx context.Context, rawURL string, assetName string) error {
+	if err := s.checkChangeable(assetName); err != nil {
+		return err
+	}
+
 	const maxSize int64 = 10 << 20
 	data, fileType, err := imageutil.Download(ctx, s.httpClient, rawURL, maxSize)
 	switch {
@@ -157,6 +170,10 @@ func (s *Service) saveAsset(ctx context.Context, assetName, fileType string, fil
 }
 
 func (s *Service) DeleteAsset(ctx context.Context, assetName string) error {
+	if err := s.checkChangeable(assetName); err != nil {
+		return err
+	}
+
 	// The empty value keeps Init from copying the bundled image back on the next start
 	previousFile, err := s.swapFile(ctx, assetName, "")
 	if err != nil {
@@ -167,6 +184,17 @@ func (s *Service) DeleteAsset(ctx context.Context, assetName string) error {
 	}
 
 	return s.storage.Delete(ctx, path.Join(applicationAssetsPath, previousFile))
+}
+
+// checkChangeable rejects changes while the environment holds the configuration or sets the asset's file, since they would never be served
+func (s *Service) checkChangeable(assetName string) error {
+	if common.EnvConfig.UiConfigDisabled {
+		return apperror.UIConfigDisabled()
+	}
+	if f, ok := s.envFiles[assetName]; ok {
+		return apperror.AssetSetByEnv(f.Variable)
+	}
+	return nil
 }
 
 // swapFile records the current file of an asset and returns the previous one

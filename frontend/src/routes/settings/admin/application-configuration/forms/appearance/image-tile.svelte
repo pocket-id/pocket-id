@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { appearance, brandImages } from '#lib/components/appearance/appearance.svelte.ts';
+	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
 	import Logo from '#lib/components/logo.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
@@ -22,6 +23,7 @@
 	const url = $derived(appearance.imageUrl(image.key));
 	const pending = $derived(appearance.images[image.key]);
 	const name = $derived(image.label ? `${image.title()} · ${image.label()}` : image.title());
+	const setByEnv = $derived(image.envVariable in appearance.envFiles);
 
 	function onFileChange(e: Event & { currentTarget: HTMLInputElement }) {
 		const file = e.currentTarget.files?.[0];
@@ -88,39 +90,43 @@
 						: m.appearance_image_removed()}</span
 			>
 		{/if}
-		<DropdownMenu.Root>
-			<DropdownMenu.Trigger
-				{disabled}
-				aria-label={m.appearance_change_image({ name: image.name() })}
-				class="text-fg-muted hover:text-fg hover:bg-fill-hover focus-visible:outline-ring grid size-7 place-items-center rounded-sm transition-colors focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-45"
-			>
-				<DotsIcon class="size-4" />
-			</DropdownMenu.Trigger>
-			<DropdownMenu.Content align="end">
-				<DropdownMenu.Item onSelect={() => input?.click()}>
-					<UploadIcon />
-					{m.upload()}
-				</DropdownMenu.Item>
-				{#if image.canReset && pending !== null}
-					<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, null)}>
-						<RestartIcon />
-						{m.reset_to_default()}
+		{#if setByEnv}
+			<span class="grid size-7 place-items-center"><EnvOverrideLock /></span>
+		{:else}
+			<DropdownMenu.Root>
+				<DropdownMenu.Trigger
+					{disabled}
+					aria-label={m.appearance_change_image({ name: image.name() })}
+					class="text-fg-muted hover:text-fg hover:bg-fill-hover focus-visible:outline-ring grid size-7 place-items-center rounded-sm transition-colors focus-visible:outline-2 disabled:pointer-events-none disabled:opacity-45"
+				>
+					<DotsIcon class="size-4" />
+				</DropdownMenu.Trigger>
+				<DropdownMenu.Content align="end">
+					<DropdownMenu.Item onSelect={() => input?.click()}>
+						<UploadIcon />
+						{m.upload()}
 					</DropdownMenu.Item>
-				{/if}
-				{#if image.canRemove && pending !== null}
-					<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, null)}>
-						<TrashIcon />
-						{m.config_remove()}
-					</DropdownMenu.Item>
-				{/if}
-				{#if pending !== undefined}
-					<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, undefined)}>
-						<RestartIcon />
-						{m.undo()}
-					</DropdownMenu.Item>
-				{/if}
-			</DropdownMenu.Content>
-		</DropdownMenu.Root>
+					{#if image.canReset && pending !== null}
+						<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, null)}>
+							<RestartIcon />
+							{m.reset_to_default()}
+						</DropdownMenu.Item>
+					{/if}
+					{#if image.canRemove && pending !== null}
+						<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, null)}>
+							<TrashIcon />
+							{m.config_remove()}
+						</DropdownMenu.Item>
+					{/if}
+					{#if pending !== undefined}
+						<DropdownMenu.Item onSelect={() => appearance.setImage(image.key, undefined)}>
+							<RestartIcon />
+							{m.undo()}
+						</DropdownMenu.Item>
+					{/if}
+				</DropdownMenu.Content>
+			</DropdownMenu.Root>
+		{/if}
 		<input
 			bind:this={input}
 			type="file"

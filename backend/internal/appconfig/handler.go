@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"path/filepath"
 	"strconv"
 
 	"github.com/gin-gonic/gin"
@@ -115,6 +116,19 @@ func (acc *handler) listAllAppConfigHandler(c *gin.Context) ([]AppConfigVariable
 	if err := dto.MapStructList(configuration, &configVariablesDto); err != nil {
 		return nil, err
 	}
+
+	// Manually add the names of the files set in the environment, so the admin UI can lock the assets they replace and name the custom font
+	names := make(map[string]string)
+	for _, f := range common.EnvConfig.AssetFiles() {
+		names[f.Variable] = filepath.Base(f.Path)
+	}
+	envFiles, err := json.Marshal(names)
+	if err != nil {
+		return nil, err
+	}
+	configVariablesDto = append(configVariablesDto, AppConfigVariableDto{
+		PublicAppConfigVariableDto: PublicAppConfigVariableDto{Key: "assetEnvFiles", Value: string(envFiles)},
+	})
 
 	return configVariablesDto, nil
 }

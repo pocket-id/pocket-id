@@ -1,8 +1,10 @@
 package appconfig
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"reflect"
 	"strconv"
 	"strings"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/italypaleale/go-kit/utils"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
 
 const (
@@ -318,6 +321,31 @@ func (m *AppConfigModel) ToAppConfigVariableSlice(showAll bool, envOverrides map
 	}
 
 	return res
+}
+
+// applyFontPath makes titles use the font FONT_PATH sets whatever the appearance says, since the variable would otherwise do nothing until an admin picks the font
+// An appearance that isn't valid JSON is replaced, as the frontend couldn't read it either
+func (m *AppConfigModel) applyFontPath() {
+	fontPath := common.EnvConfig.FontPath
+	if fontPath == "" {
+		return
+	}
+
+	var appearance map[string]any
+	err := json.Unmarshal([]byte(m.Appearance), &appearance)
+	if err != nil || appearance == nil {
+		appearance = map[string]any{}
+	}
+	appearance["font"] = map[string]string{
+		"kind": "custom",
+		"name": strings.TrimSuffix(filepath.Base(fontPath), filepath.Ext(fontPath)),
+	}
+
+	value, err := json.Marshal(appearance)
+	if err != nil {
+		return
+	}
+	m.Appearance = AppConfigValue(value)
 }
 
 type AppConfigKeyNotFoundError struct {

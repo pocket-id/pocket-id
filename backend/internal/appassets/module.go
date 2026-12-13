@@ -34,7 +34,12 @@ func New(ctx context.Context, db *gorm.DB, fileStorage storage.FileStorage, http
 		return nil, fmt.Errorf("failed to initialize application assets: %w", err)
 	}
 
-	service := &Service{db: db, storage: fileStorage, httpClient: httpClient}
+	files, err := loadEnvFiles()
+	if err != nil {
+		return nil, fmt.Errorf("failed to load the application assets set in the environment: %w", err)
+	}
+
+	service := &Service{db: db, storage: fileStorage, httpClient: httpClient, envFiles: files}
 	return &Module{
 		service: service,
 		handler: &handler{service: service},

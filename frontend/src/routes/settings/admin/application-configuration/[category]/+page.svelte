@@ -218,7 +218,11 @@
 							callback={updateAppConfig}
 						/>
 					{:else}
-						<AppConfigAppearanceForm envOverrides={data.envOverrides} callback={updateAppConfig} />
+						<AppConfigAppearanceForm
+							envOverrides={data.envOverrides}
+							envFiles={data.appConfig.assetEnvFiles}
+							callback={updateAppConfig}
+						/>
 					{/if}
 				</div>
 			{/key}

@@ -217,6 +217,10 @@ func UIConfigDisabled() *Error {
 	return New(CodeUIConfigDisabled, http.StatusForbidden, "The configuration can't be changed since the UI configuration is disabled")
 }
 
+func AssetSetByEnv(variable string) *Error {
+	return New(CodeAssetSetByEnv, http.StatusConflict, "The file can't be changed since the "+variable+" environment variable sets it")
+}
+
 func InvalidUserID() *Error {
 	return Validation([]FieldError{{
 		Field:   "userId",

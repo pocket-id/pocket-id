@@ -89,6 +89,7 @@ func (s *AppConfigService) GetConfig(parentCtx context.Context) (*AppConfigModel
 	if err != nil {
 		return nil, err
 	}
+	cfg.applyFontPath()
 
 	return cfg, nil
 }
@@ -233,6 +234,7 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 	if err != nil {
 		return nil, err
 	}
+	cfg.applyFontPath()
 	return cfg.ToAppConfigVariableSlice(true, s.envOverrides), nil
 }
 
@@ -353,6 +355,7 @@ func newEnvConfig(overrides map[string]string) (*AppConfigModel, error) {
 	if err != nil {
 		return nil, err
 	}
+	config.applyFontPath()
 
 	// Validate the resolved configuration before exposing values to the rest of the application
 	err = validateEnvConfig(config)

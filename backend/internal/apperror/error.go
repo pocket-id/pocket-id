@@ -63,6 +63,7 @@ const (
 	CodeOidcAccessDenied                  Code = "oidc_access_denied"
 	CodeClientIDNotMatching               Code = "client_id_not_matching"
 	CodeUIConfigDisabled                  Code = "ui_config_disabled"
+	CodeAssetSetByEnv                     Code = "asset_set_by_env"
 	CodeOneTimeAccessDisabled             Code = "one_time_access_disabled"
 	CodeDeviceLoginDenied                 Code = "device_login_denied"
 	CodeDeviceLoginDisabled               Code = "device_login_disabled"

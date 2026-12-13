@@ -1,6 +1,7 @@
 <script lang="ts">
 	import AttentionBanner from '#lib/components/attention-banner.svelte';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
+	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
 	import AppearancePreview from '#lib/components/appearance/appearance-preview.svelte';
 	import {
 		appearance,
@@ -37,20 +38,29 @@
 
 	let {
 		envOverrides,
+		envFiles,
 		callback
 	}: {
 		envOverrides: Set<keyof AllAppConfig>;
+		envFiles: Record<string, string>;
 		callback: (appConfig: Partial<AllAppConfig>) => Promise<void>;
 	} = $props();
 
-	trackAppearance(callback);
+	trackAppearance(callback, envFiles);
 
 	const uid = $props.id();
 	const disabled = $derived($appConfigStore.uiConfigDisabled || envOverrides.has('appearance'));
 
 	const customFont = $derived(appearance.customFont);
 	const isDefault = $derived(deepEqual(appearance.value, defaultAppearance));
-	const shownFonts = $derived(customFont ? fonts : fonts.filter((f) => f.value !== 'custom'));
+	// FONT_PATH makes titles use its font, so it's the only one on offer
+	const shownFonts = $derived(
+		envFiles.FONT_PATH
+			? fonts.filter((f) => f.value === 'custom')
+			: customFont
+				? fonts
+				: fonts.filter((f) => f.value !== 'custom')
+	);
 
 	// The draft only declares the custom font while it uses it, so the custom tile keeps the font loaded on its own
 	$effect(() => {
@@ -195,13 +205,19 @@
 
 	<PreviewSection title={m.appearance_typography()} preview={typePreview} {disabled}>
 		<div class="flex flex-col gap-3">
-			<p id="{uid}-font" class="text-control text-fg font-medium">{m.appearance_title_font()}</p>
+			<p id="{uid}-font" class="text-control text-fg flex items-center gap-1 font-medium">
+				{m.appearance_title_font()}
+				{#if envFiles.FONT_PATH}
+					<EnvOverrideLock />
+				{/if}
+			</p>
 			<!-- The upload card always takes the last column, so every card is as wide as the ones below -->
 			<div class="grid grid-cols-3 gap-2">
 				<RadioGroup.Root
 					aria-labelledby="{uid}-font"
 					orientation="horizontal"
-					class={cn('grid gap-2', customFont ? 'col-span-2 grid-cols-2' : 'grid-cols-1')}
+					class={cn('grid gap-2', shownFonts.length > 1 ? 'col-span-2 grid-cols-2' : 'grid-cols-1')}
+					disabled={!!envFiles.FONT_PATH}
 					bind:value={
 						() => appearance.value.font.kind, (kind) => appearance.setFont(kind as Font['kind'])
 					}
@@ -222,20 +238,23 @@
 						</RadioGroup.Item>
 					{/each}
 				</RadioGroup.Root>
-				<label
-					class="border-border text-fg-muted hover:text-fg hover:bg-fill-row-hover has-focus-visible:outline-ring flex h-28 cursor-pointer flex-col justify-between rounded-md border border-dashed p-3.5 transition-colors duration-(--dur-fast) has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
-				>
-					<input
-						type="file"
-						class="sr-only"
-						accept=".woff2,.woff,.ttf,.otf"
-						onchange={uploadFont}
-					/>
-					<UploadIcon class="size-5" />
-					<span class="text-caption text-fg font-medium"
-						>{customFont ? m.appearance_upload_another_font() : m.appearance_upload_font()}</span
+				<!-- A font set by FONT_PATH can't be replaced by an upload -->
+				{#if !envFiles.FONT_PATH}
+					<label
+						class="border-border text-fg-muted hover:text-fg hover:bg-fill-row-hover has-focus-visible:outline-ring flex h-28 cursor-pointer flex-col justify-between rounded-md border border-dashed p-3.5 transition-colors duration-(--dur-fast) has-focus-visible:outline-2 has-focus-visible:outline-offset-2"
 					>
-				</label>
+						<input
+							type="file"
+							class="sr-only"
+							accept=".woff2,.woff,.ttf,.otf"
+							onchange={uploadFont}
+						/>
+						<UploadIcon class="size-5" />
+						<span class="text-caption text-fg font-medium"
+							>{customFont ? m.appearance_upload_another_font() : m.appearance_upload_font()}</span
+						>
+					</label>
+				{/if}
 			</div>
 		</div>
 

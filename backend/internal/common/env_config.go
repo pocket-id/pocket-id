@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net"
 	"net/url"
 	"os"
@@ -127,6 +128,15 @@ type EnvConfigSchema struct {
 	TLSKey      string `env:"TLS_KEY"`
 	TLSCertFile string `env:"TLS_CERT_FILE"`
 	TLSKeyFile  string `env:"TLS_KEY_FILE"`
+
+	// The asset paths point to files that replace the logos, favicon, email logo, background image, default profile picture and title font, which can then no longer be changed in the UI
+	LogoLightPath             string `env:"LOGO_LIGHT_PATH"`
+	LogoDarkPath              string `env:"LOGO_DARK_PATH"`
+	EmailLogoPath             string `env:"EMAIL_LOGO_PATH"`
+	FaviconPath               string `env:"FAVICON_PATH"`
+	BackgroundImagePath       string `env:"BACKGROUND_IMAGE_PATH"`
+	DefaultProfilePicturePath string `env:"DEFAULT_PROFILE_PICTURE_PATH"`
+	FontPath                  string `env:"FONT_PATH"`
 
 	MaxMindLicenseKey string `env:"MAXMIND_LICENSE_KEY" options:"file"`
 	GeoLiteDBPath     string `env:"GEOLITE_DB_PATH"`
@@ -539,6 +549,27 @@ func validateFrancisBootstrap(config *EnvConfigSchema) error {
 }
 
 // HasEmbeddedFrancisRuntime returns true when Pocket ID runs the Francis actor runtime inside its own process, which is the case unless FRANCIS_RUNTIME_ADDRESS points to a standalone runtime
+// AssetFile is an application asset file set with an environment variable
+type AssetFile struct {
+	Variable string
+	Path     string
+}
+
+// AssetFiles returns the application asset files set in the environment, keyed by asset name
+func (c *EnvConfigSchema) AssetFiles() map[string]AssetFile {
+	files := map[string]AssetFile{
+		"logoLight":               {"LOGO_LIGHT_PATH", c.LogoLightPath},
+		"logoDark":                {"LOGO_DARK_PATH", c.LogoDarkPath},
+		"logoEmail":               {"EMAIL_LOGO_PATH", c.EmailLogoPath},
+		"favicon":                 {"FAVICON_PATH", c.FaviconPath},
+		"background":              {"BACKGROUND_IMAGE_PATH", c.BackgroundImagePath},
+		"default-profile-picture": {"DEFAULT_PROFILE_PICTURE_PATH", c.DefaultProfilePicturePath},
+		"font":                    {"FONT_PATH", c.FontPath},
+	}
+	maps.DeleteFunc(files, func(_ string, f AssetFile) bool { return f.Path == "" })
+	return files
+}
+
 func (c *EnvConfigSchema) HasEmbeddedFrancisRuntime() bool {
 	return len(c.francisAddresses) == 0
 }
