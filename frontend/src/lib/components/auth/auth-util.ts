@@ -4,6 +4,7 @@ import { match } from '$app/paths';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
 import { cssMs } from '#lib/utils/style.ts';
+import type { Attachment } from 'svelte/attachments';
 
 // The one filled button of an auth step, full width and taller in the desktop card
 export const authPrimaryClass = 'h-(--h-xl) w-full text-heading sm:h-13';
@@ -11,6 +12,20 @@ export const authPrimaryClass = 'h-(--h-xl) w-full text-heading sm:h-13';
 // Every other path on an auth step is a quiet text action with a full-height hit area
 export const authQuietClass =
 	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted';
+
+// The primary action of an auth step takes focus so Enter works right away, but the ring only shows once a key is pressed
+export const focusPrimary: Attachment<HTMLElement> = (node) => {
+	node.focus({ focusVisible: false });
+
+	// Chrome keeps a focus taken without a ring ringless through later key presses, so the first one focuses it again
+	function showFocusRing() {
+		if (document.activeElement !== node || node.matches(':focus-visible')) return;
+		node.blur();
+		node.focus();
+	}
+	window.addEventListener('keydown', showFocusRing);
+	return () => window.removeEventListener('keydown', showFocusRing);
+};
 
 // Other ways to sign in carries the current page, so signing in there returns to the app that asked
 export function alternativeSignInHref() {

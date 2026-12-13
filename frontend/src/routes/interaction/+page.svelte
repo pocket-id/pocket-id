@@ -6,6 +6,7 @@
 		alternativeSignInHref,
 		authPrimaryClass,
 		authQuietClass,
+		focusPrimary,
 		isPasskeyPromptClosed
 	} from '#lib/components/auth/auth-util.ts';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
@@ -230,6 +231,7 @@
 					aria-busy={isLoading || undefined}
 					disabled={isLoading}
 					onclick={handlePipeline}
+					{@attach focusPrimary}
 				>
 					<IdentityRow user={$userStore!}>
 						<span class="text-fg-muted shrink-0">
@@ -276,50 +278,67 @@
 	{#snippet actions()}
 		{#if view !== 'success'}
 			<ActionPanel>
-				<div class="flex flex-col items-center gap-3">
-					{#if view === 'verify'}
-						<Button class={authPrimaryClass} href="/settings/account">
-							{m.verify_email_address()}
-						</Button>
-					{:else if passkeysUnsupported}
-						<Button class={authPrimaryClass} href={alternativeSignInHref()}>
-							{m.auth_other_ways_to_sign_in()}
-						</Button>
-					{:else if view === 'sign-in'}
-						<Button class={authPrimaryClass} {isLoading} onclick={handlePipeline}>
-							{failure ? m.try_again() : m.auth_sign_in_with_passkey()}
-						</Button>
-						<Button variant="link" class={authQuietClass} href={alternativeSignInHref()}>
-							{m.auth_other_ways_to_sign_in()}
-						</Button>
-					{:else if view === 'select_account'}
-						<Button variant="link" class={authQuietClass} onclick={useDifferentAccount}>
-							{m.use_a_different_account()}
-						</Button>
-					{:else}
-						<!-- A metadata-document client goes by its host, which can be longer than the button -->
-						<Button class={authPrimaryClass} {isLoading} onclick={handlePipeline}>
-							<span class="truncate">
-								{failure
-									? m.try_again()
-									: view === 'reauthenticate'
-										? m.auth_continue_with_passkey()
-										: m.auth_continue_to({ name: clientName })}
-							</span>
-						</Button>
-					{/if}
-					<!-- Cancel goes back through authorize, so the app hears access_denied instead of the person being left on Pocket ID -->
-					<!-- Signing in asks nothing of the person yet, so that step leaves it out -->
-					{#if view !== 'sign-in'}
-						<Button
-							variant="link"
-							class={authQuietClass}
-							href={`/authorize?interaction=${encodeURIComponent(interactionSession.id)}&cancel=true`}
-						>
-							{view === 'consent' ? m.auth_dont_allow() : m.cancel()}
-						</Button>
-					{/if}
-				</div>
+				<!-- Steps that share a button remount it, so each new step takes focus -->
+				{#key view}
+					<div class="flex flex-col items-center gap-3">
+						{#if view === 'verify'}
+							<Button {@attach focusPrimary} class={authPrimaryClass} href="/settings/account">
+								{m.verify_email_address()}
+							</Button>
+						{:else if passkeysUnsupported}
+							<Button
+								{@attach focusPrimary}
+								class={authPrimaryClass}
+								href={alternativeSignInHref()}
+							>
+								{m.auth_other_ways_to_sign_in()}
+							</Button>
+						{:else if view === 'sign-in'}
+							<Button
+								{@attach focusPrimary}
+								class={authPrimaryClass}
+								{isLoading}
+								onclick={handlePipeline}
+							>
+								{failure ? m.try_again() : m.auth_sign_in_with_passkey()}
+							</Button>
+							<Button variant="link" class={authQuietClass} href={alternativeSignInHref()}>
+								{m.auth_other_ways_to_sign_in()}
+							</Button>
+						{:else if view === 'select_account'}
+							<Button variant="link" class={authQuietClass} onclick={useDifferentAccount}>
+								{m.use_a_different_account()}
+							</Button>
+						{:else}
+							<!-- A metadata-document client goes by its host, which can be longer than the button -->
+							<Button
+								{@attach focusPrimary}
+								class={authPrimaryClass}
+								{isLoading}
+								onclick={handlePipeline}
+							>
+								<span class="truncate">
+									{failure
+										? m.try_again()
+										: view === 'reauthenticate'
+											? m.auth_continue_with_passkey()
+											: m.auth_continue_to({ name: clientName })}
+								</span>
+							</Button>
+						{/if}
+						<!-- Cancel goes back through authorize, so the app hears access_denied instead of the person being left on Pocket ID -->
+						<!-- Signing in asks nothing of the person yet, so that step leaves it out -->
+						{#if view !== 'sign-in'}
+							<Button
+								variant="link"
+								class={authQuietClass}
+								href={`/authorize?interaction=${encodeURIComponent(interactionSession.id)}&cancel=true`}
+							>
+								{view === 'consent' ? m.auth_dont_allow() : m.cancel()}
+							</Button>
+						{/if}
+					</div>
+				{/key}
 			</ActionPanel>
 		{/if}
 	{/snippet}

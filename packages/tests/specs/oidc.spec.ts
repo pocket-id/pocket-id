@@ -277,14 +277,16 @@ test('Authorize new client while not signed in', async ({ page }) => {
 	await page.context().clearCookies();
 	await page.goto(`/authorize?${urlParams.toString()}`);
 
+	// Each step focuses its primary action, so Enter alone signs in and continues
 	await (await passkeyUtil.init(page)).addPasskey();
-	await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+	await expect(page.getByRole('button', { name: 'Sign in with passkey' })).toBeFocused();
+	await page.keyboard.press('Enter');
 
 	await expectScopes(page, ['Email', 'Profile']);
 
-	await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
-		page.getByRole('button', { name: /^Continue to / }).click()
-	);
+	const continueButton = page.getByRole('button', { name: /^Continue to / });
+	await expect(continueButton).toBeFocused();
+	await expectCallbackRedirect(page, oidcClient.callbackUrl, () => page.keyboard.press('Enter'));
 });
 
 test('Authorize new client shows Pocket ID error when user group not allowed', async ({ page }) => {
