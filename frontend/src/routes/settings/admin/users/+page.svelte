@@ -212,7 +212,7 @@
 {/snippet}
 
 {#snippet StatusCell({ item }: { item: User })}
-	<UserStatus user={item} />
+	<UserStatus user={item}>{m.active()}</UserStatus>
 {/snippet}
 
 {#snippet IdCell({ item }: { item: User })}
