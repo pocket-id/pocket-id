@@ -50,7 +50,7 @@ test('Update user group members', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Members' }).click();
 
 	// Members save at once: Craig is added through the picker and Tim is removed from the list
-	await page.getByRole('button', { name: 'Add members…' }).click();
+	await page.getByRole('button', { name: 'Add members', exact: true }).click();
 	const picker = page.getByRole('dialog');
 	await picker
 		.getByRole('checkbox', { name: `${users.craig.firstname} ${users.craig.lastname}` })
@@ -147,7 +147,7 @@ test('Update user group allowed clients', async ({ page }) => {
 		oidcClients.nextcloud.name
 	);
 
-	await page.getByRole('button', { name: 'Allow clients…' }).click();
+	await page.getByRole('button', { name: 'Allow clients', exact: true }).click();
 	const picker = page.getByRole('dialog');
 	await picker.getByRole('checkbox', { name: oidcClients.tailscale.name }).click();
 	await picker.getByRole('button', { name: 'Allow 1 client' }).click();

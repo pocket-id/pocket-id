@@ -717,7 +717,7 @@ test('Create and delete client secrets', async ({ page }) => {
 	// The seeded client already has the secret the other tests authenticate with
 	await expect(page.getByTestId('client-secret-row')).toHaveCount(1);
 
-	await page.getByRole('button', { name: 'Generate secret…' }).click();
+	await page.getByRole('button', { name: 'Generate secret', exact: true }).click();
 	await page.getByRole('dialog').getByRole('button', { name: 'Generate secret' }).click();
 	await expect(page.locator('[data-type="success"]')).toHaveText('New client secret generated');
 
@@ -744,7 +744,7 @@ test('Create and delete client secrets', async ({ page }) => {
 		`${prefix}••••••••`
 	);
 
-	await page.getByRole('button', { name: `Delete secret ${prefix}…` }).click();
+	await page.getByRole('button', { name: `Delete secret ${prefix}`, exact: true }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete secret' }).click();
 	await expect(page.locator('[data-type="success"]')).toHaveText('Client secret deleted');
 	await expect(page.getByTestId('client-secret-row')).toHaveCount(1);
@@ -762,7 +762,7 @@ test('Client secrets can be created with an expiration', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	await page.goto(`/settings/admin/clients/${oidcClient.id}#credentials`);
 
-	await page.getByRole('button', { name: 'Generate secret…' }).click();
+	await page.getByRole('button', { name: 'Generate secret', exact: true }).click();
 	const dialog = page.getByRole('dialog');
 	await dialog.getByLabel('Expires after').click();
 	await page.getByRole('option', { name: '90 days' }).click();
@@ -790,7 +790,7 @@ test('Delete client', async ({ page }) => {
 		.getByRole('button', { name: /^Actions for / })
 		.click();
 
-	await page.getByRole('menuitem', { name: 'Delete…' }).click();
+	await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
 
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete client' }).click();
 
@@ -803,7 +803,7 @@ test('Delete client from the details page', async ({ page }) => {
 	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByRole('button', { name: 'More actions' }).click();
-	await page.getByRole('menuitem', { name: 'Delete client…' }).click();
+	await page.getByRole('menuitem', { name: 'Delete client', exact: true }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Delete client' }).click();
 
 	await expect(page.locator('[data-type="success"]')).toHaveText(`${oidcClient.name} deleted`);
@@ -823,7 +823,7 @@ test('Disable and enable client', async ({ page }) => {
 	await page.goto(`/settings/admin/clients/${oidcClient.id}`);
 
 	await page.getByRole('button', { name: 'More actions' }).click();
-	await page.getByRole('menuitem', { name: 'Disable client…' }).click();
+	await page.getByRole('menuitem', { name: 'Disable client', exact: true }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Disable client' }).click();
 	await expect(page.locator('[data-type="success"]')).toHaveText(`${oidcClient.name} disabled`);
 	await expect(page.getByText('Disabled', { exact: true })).toBeVisible();
@@ -943,7 +943,7 @@ test('Update client allowed user groups', async ({ page }) => {
 
 	await page.getByRole('radio', { name: 'Selected groups' }).click();
 
-	await page.getByRole('button', { name: 'Allow groups…' }).click();
+	await page.getByRole('button', { name: 'Allow groups', exact: true }).click();
 	const picker = page.getByRole('dialog');
 	await picker.getByRole('checkbox', { name: userGroups.designers.friendlyName }).click();
 	await picker.getByRole('checkbox', { name: userGroups.developers.friendlyName }).click();

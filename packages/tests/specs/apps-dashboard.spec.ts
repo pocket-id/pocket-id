@@ -72,7 +72,7 @@ test('Show and revoke an app without a launch link', async ({ page }) => {
 	await expect(clientRow).toBeVisible();
 	await expect(clientRow.getByRole('link')).toHaveCount(0);
 	await clientRow.getByRole('button', { name: `Actions for ${client.name}` }).click();
-	await page.getByRole('menuitem', { name: 'Revoke access…' }).click();
+	await page.getByRole('menuitem', { name: 'Revoke access', exact: true }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
 
 	await expect(page.getByText(`${client.name}’s access revoked`, { exact: true })).toBeVisible();

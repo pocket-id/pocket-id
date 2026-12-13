@@ -13,7 +13,7 @@ test.describe('LDAP Integration', () => {
 		await page.goto('/settings/admin/application-configuration/ldap');
 
 		await expect(page.getByText('Connected', { exact: true })).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Disable LDAP…' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Disable LDAP', exact: true })).toBeVisible();
 		await expect(page.getByLabel('Server URL')).toHaveValue(/ldap:\/\/.*/);
 		await expect(page.getByLabel('Base DN')).not.toBeEmpty();
 
