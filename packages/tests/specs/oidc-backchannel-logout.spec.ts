@@ -315,7 +315,7 @@ test('Saving a logout URL and revoking an app sends a verifiable logout token', 
 
 	await page.goto('/settings/apps');
 	await page.getByRole('button', { name: `Actions for ${client.name}` }).click();
-	await page.getByRole('menuitem', { name: 'Revoke access…' }).click();
+	await page.getByRole('menuitem', { name: 'Revoke access', exact: true }).click();
 	await page.getByRole('alertdialog').getByRole('button', { name: 'Revoke' }).click();
 	// Other specs can leave retries for the seeded URLs, so observe this client's updated endpoint
 	const deliveries = () =>

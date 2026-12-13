@@ -254,7 +254,7 @@ test('Update email configuration', async ({ page }) => {
 	await expect(page.getByLabel('Email verification', { exact: true })).toBeDisabled();
 
 	// Enabling asks for the server fields every email needs
-	await page.getByRole('button', { name: 'Enable emails…' }).click();
+	await page.getByRole('button', { name: 'Enable emails', exact: true }).click();
 	await expect(page.getByLabel('Host')).toHaveAttribute('aria-invalid', 'true');
 
 	await page.getByLabel('Host').fill('smtp.gmail.com');
@@ -262,9 +262,9 @@ test('Update email configuration', async ({ page }) => {
 	await page.getByLabel('Username').fill('test@gmail.com');
 	await page.getByLabel('Password').fill('password');
 	await page.getByLabel('From address').fill('test@gmail.com');
-	await page.getByRole('button', { name: 'Enable emails…' }).click();
 	await page.getByRole('button', { name: 'Enable emails', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Disable emails…' })).toBeVisible();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Enable emails' }).click();
+	await expect(page.getByRole('button', { name: 'Disable emails', exact: true })).toBeVisible();
 
 	await page.getByLabel('Email verification', { exact: true }).click();
 	await page.getByRole('option', { name: /^Required/ }).click();
@@ -290,7 +290,7 @@ test('Canceling enabling emails leaves no unsaved changes', async ({ page }) => 
 	});
 	await page.goto(`${configUrl}/email`);
 
-	await page.getByRole('button', { name: 'Enable emails…' }).click();
+	await page.getByRole('button', { name: 'Enable emails', exact: true }).click();
 	await page.getByRole('button', { name: 'Cancel' }).click();
 	await expect(page.getByRole('alertdialog')).toBeHidden();
 	await expect(unsavedChangesBar(page)).toBeHidden();
@@ -331,10 +331,10 @@ test('Login codes by email need emails', async ({ page }) => {
 	await page.reload();
 
 	// Disabling emails also turns off the login codes, which can't work without them
-	await page.getByRole('button', { name: 'Disable emails…' }).click();
-	await expect(page.getByText('Login codes by email are turned off too.')).toBeVisible();
 	await page.getByRole('button', { name: 'Disable emails', exact: true }).click();
-	await expect(page.getByRole('button', { name: 'Enable emails…' })).toBeVisible();
+	await expect(page.getByText('Login codes by email are turned off too.')).toBeVisible();
+	await page.getByRole('alertdialog').getByRole('button', { name: 'Disable emails' }).click();
+	await expect(page.getByRole('button', { name: 'Enable emails', exact: true })).toBeVisible();
 
 	await page.goto(`${configUrl}/signin`);
 	await expect(loginCodes).toHaveText('Off');
@@ -373,11 +373,11 @@ test('Save LDAP configuration while LDAP remains disabled', async ({ page }) => 
 
 	// isVisible does not wait, so wait for the status region that renders together with its action
 	await expect(page.getByRole('region', { name: 'Status' })).toBeVisible();
-	const disableButton = page.getByRole('button', { name: 'Disable LDAP…' });
+	const disableButton = page.getByRole('button', { name: 'Disable LDAP', exact: true });
 	if (await disableButton.isVisible()) {
 		await disableButton.click();
-		await page.getByRole('button', { name: 'Disable LDAP', exact: true }).click();
-		await expect(page.getByRole('button', { name: 'Enable LDAP…' })).toBeVisible();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Disable LDAP' }).click();
+		await expect(page.getByRole('button', { name: 'Enable LDAP', exact: true })).toBeVisible();
 	}
 
 	const softDeleteUsers = page.getByRole('switch', { name: 'Keep people removed from LDAP' });
@@ -392,7 +392,7 @@ test('Save LDAP configuration while LDAP remains disabled', async ({ page }) => 
 	await saveUnsavedChanges(page);
 
 	await page.reload();
-	await expect(page.getByRole('button', { name: 'Enable LDAP…' })).toBeVisible();
+	await expect(page.getByRole('button', { name: 'Enable LDAP', exact: true })).toBeVisible();
 	await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 	await expect(page.getByRole('switch', { name: 'Keep people removed from LDAP' })).toBeChecked({
 		checked: !originalValue

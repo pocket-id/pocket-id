@@ -83,7 +83,7 @@ test.describe('SCIM Configuration', () => {
 
 		await openScimTab(page);
 
-		await page.getByRole('button', { name: 'Disable provisioning…' }).click();
+		await page.getByRole('button', { name: 'Disable provisioning', exact: true }).click();
 		await page
 			.getByRole('alertdialog')
 			.getByRole('button', { name: 'Disable provisioning' })

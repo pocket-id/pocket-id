@@ -46,7 +46,7 @@ test('Map preferred username to email in the access token of an assigned client'
 
 	// Assign the client to the policy
 	await page.getByRole('tab', { name: 'Clients' }).click();
-	await page.getByRole('button', { name: 'Assign clients…' }).click();
+	await page.getByRole('button', { name: 'Assign clients', exact: true }).click();
 	const picker = page.getByRole('dialog');
 	await picker.getByText(client.name, { exact: true }).click();
 	await picker.getByRole('button', { name: 'Assign 1 client' }).click();

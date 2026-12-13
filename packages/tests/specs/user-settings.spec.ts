@@ -292,7 +292,7 @@ test('Update user group assignments', async ({ page }) => {
 	await page.getByRole('tab', { name: 'Groups' }).click();
 
 	// Memberships save at once: Designers is added through the picker and Developers is removed from the list
-	await page.getByRole('button', { name: 'Add to groups…' }).click();
+	await page.getByRole('button', { name: 'Add to groups', exact: true }).click();
 	const picker = page.getByRole('dialog');
 	await picker.getByRole('checkbox', { name: userGroups.designers.friendlyName }).click();
 	await picker.getByRole('button', { name: 'Add to 1 group' }).click();
