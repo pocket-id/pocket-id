@@ -21,7 +21,7 @@
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
-	import { emptyToUndefined } from '#lib/utils/zod-util.ts';
+	import { emailSchema, emptyToUndefined } from '#lib/utils/zod-util.ts';
 	import ChevronDownIcon from '~icons/solar/alt-arrow-down-linear';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
@@ -48,7 +48,7 @@
 		ttl: z.number(),
 		usageLimit: z.number().min(1).max(100),
 		userGroupIds: z.array(z.string()),
-		email: emptyToUndefined(z.email())
+		email: emptyToUndefined(emailSchema())
 	});
 	const formStore = createForm(formSchema, {
 		ttl: DAY,

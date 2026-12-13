@@ -4,6 +4,14 @@ import { z } from 'zod/v4';
 export const emptyToUndefined = <T>(validation: z.ZodType<T>) =>
 	z.preprocess((v) => (v === '' ? undefined : v), validation.optional());
 
+// Zod's default pattern only allows letter-only top-level domains, which rejects punycode and internationalized addresses like me@xn--9kq.xn--q9jyb4c
+// The backend validates the address too, so this only catches obvious typos
+export const emailSchema = (error?: string) =>
+	z
+		.string()
+		.trim()
+		.pipe(z.email({ pattern: z.regexes.unicodeEmail, error }));
+
 export const optionalUrl = z
 	.url()
 	.optional()

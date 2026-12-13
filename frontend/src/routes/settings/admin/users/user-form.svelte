@@ -12,7 +12,7 @@
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
-	import { emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
+	import { emailSchema, emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
 	import LockIcon from '~icons/solar/lock-bold-duotone';
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
 	import { toast } from 'svelte-sonner';
@@ -31,7 +31,7 @@
 		lastName: emptyToUndefined(z.string().max(50)),
 		displayName: z.string().max(100),
 		username: usernameSchema,
-		email: get(appConfigStore).requireUserEmail ? z.email() : emptyToUndefined(z.email()),
+		email: get(appConfigStore).requireUserEmail ? emailSchema() : emptyToUndefined(emailSchema()),
 		emailVerified: z.boolean(),
 		isAdmin: z.boolean()
 	});

@@ -20,6 +20,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	"github.com/pocket-id/pocket-id/backend/resources"
 )
 
@@ -220,7 +221,7 @@ func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppCon
 	// Send text and HTML together so clients can select the format they support
 	err = emailerService.SendEmail(ctx, emailer.EmailAddress{
 		Name:    singleLine(recipient.name),
-		Address: recipient.email,
+		Address: utils.EmailToASCII(recipient.email),
 	}, singleLine(subject), emailer.SendEmailMessage{
 		Text: text,
 		HTML: html,
@@ -287,7 +288,7 @@ func smtpConnString(dbConfig *appconfig.AppConfigModel) (string, error) {
 	}
 
 	query := url.Values{}
-	query.Set("fromAddress", dbConfig.SmtpFrom.String())
+	query.Set("fromAddress", utils.EmailToASCII(dbConfig.SmtpFrom.String()))
 	query.Set("fromName", singleLine(dbConfig.AppName.String()))
 	query.Set("tls", tlsMode)
 	if dbConfig.SmtpSkipCertVerify.IsTrue() {

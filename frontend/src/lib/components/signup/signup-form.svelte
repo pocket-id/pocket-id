@@ -7,7 +7,7 @@
 	import type { UserSignUp } from '#lib/types/user.type.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
-	import { emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
+	import { emailSchema, emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
 	import { get } from 'svelte/store';
 	import { z } from 'zod/v4';
 
@@ -30,7 +30,9 @@
 		firstName: z.string().max(50),
 		lastName: emptyToUndefined(z.string().max(50).optional()),
 		username: usernameSchema,
-		email: get(appConfigStore).requireUserEmail ? z.email() : emptyToUndefined(z.email().optional())
+		email: get(appConfigStore).requireUserEmail
+			? emailSchema()
+			: emptyToUndefined(emailSchema().optional())
 	});
 	type FormSchema = typeof formSchema;
 

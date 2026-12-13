@@ -18,13 +18,14 @@
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
+	import { emailSchema } from '#lib/utils/zod-util.ts';
 	import { z } from 'zod/v4';
 
 	const { data } = $props();
 
 	const userService = new UserService();
 	const { inputs, ...form } = createForm(
-		z.object({ email: z.email(m.auth_enter_a_full_email_address()) }),
+		z.object({ email: emailSchema(m.auth_enter_a_full_email_address()) }),
 		{ email: emailedLoginCode.sentTo }
 	);
 

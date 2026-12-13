@@ -14,6 +14,7 @@
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { createForm, pickSchemaValues } from '#lib/utils/form-util.ts';
 	import { trackFormChanges } from '#lib/utils/unsaved-changes-util.svelte.ts';
+	import { emailSchema } from '#lib/utils/zod-util.ts';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
 	import AtSignIcon from '~icons/solar/mention-circle-bold-duotone';
 	import BadgeCheckIcon from '~icons/solar/verified-check-bold-duotone';
@@ -80,7 +81,7 @@
 				.optional(),
 			smtpUser: z.string().optional(),
 			smtpPassword: z.string().optional(),
-			smtpFrom: z.email().or(z.literal('')).optional(),
+			smtpFrom: emailSchema().or(z.literal('')).optional(),
 			smtpTls: z.enum(['none', 'starttls', 'tls']),
 			smtpSkipCertVerify: z.boolean(),
 			emailVerification: z.enum(['disabled', 'optional', 'required'])
