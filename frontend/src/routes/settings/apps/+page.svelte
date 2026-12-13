@@ -20,11 +20,13 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
+	import CloseIcon from '~icons/solar/close-linear';
 	import LinkIcon from '~icons/solar/link-round-bold-duotone';
 	import PinIcon from '~icons/solar/pin-bold-duotone';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import SearchIcon from '~icons/solar/magnifier-linear';
 	import SortIcon from '~icons/solar/sort-vertical-linear';
+	import { PersistedState } from 'runed';
 	import { flip } from 'svelte/animate';
 	import { quintOut } from 'svelte/easing';
 	import { toast } from 'svelte-sonner';
@@ -53,6 +55,9 @@
 
 	// Pins are saved with the account, as the IDs of apps with a launch link in the order the user arranged them
 	let pinnedIds = $state(data.pinnedApps);
+	// Users who never pin can close the hint, which hides the pinned row until they pin an app
+	const pinHintDismissed = new PersistedState('pin-hint-dismissed', false);
+	const launchUrlHintDismissed = new PersistedState('launch-url-hint-dismissed', false);
 
 	// The pins change right away, and go back to the previous ones when saving fails
 	function savePins(ids: string[], previous = pinnedIds) {
@@ -303,6 +308,16 @@
 	/>
 {/snippet}
 
+{#snippet dismissButton(onclick: () => void)}
+	<button
+		{onclick}
+		aria-label={m.dismiss()}
+		class="text-fg-muted hover:bg-fill-hover hover:text-fg focus-visible:outline-ring grid size-6 shrink-0 place-items-center rounded-xs transition-colors focus-visible:outline-2"
+	>
+		<CloseIcon class="size-3.5" />
+	</button>
+{/snippet}
+
 {#snippet noMatchesLine()}
 	<p class="text-control text-fg-muted wrap-anywhere">
 		{m.no_apps_match_query({ query: searchValue })}
@@ -423,13 +438,14 @@
 		</div>
 	</div>
 {:else if !hasLaunchableApps}
-	{#if $userStore?.isAdmin}
+	{#if $userStore?.isAdmin && !launchUrlHintDismissed.current}
 		<div
 			class="text-control text-fg-muted border-border-strong mt-10 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border border-dashed px-4 py-5"
 		>
 			<LinkIcon class="size-5 shrink-0" />
 			<p class="min-w-0 flex-1">{m.no_launch_url_admin_hint()}</p>
 			<a class="inline-link shrink-0" href="/settings/admin/clients">{m.clients()}</a>
+			{@render dismissButton(() => (launchUrlHintDismissed.current = true))}
 		</div>
 	{/if}
 	<section class="mt-10" aria-labelledby="apps-other">
@@ -441,7 +457,7 @@
 		{@render otherAppsList()}
 	</section>
 {:else}
-	{#if !searchValue && clients.data.length > 0}
+	{#if !searchValue && clients.data.length > 0 && (pinnedApps.length > 0 || !pinHintDismissed.current)}
 		<section class="mt-10" aria-labelledby="apps-pinned">
 			<h2 id="apps-pinned" class="text-heading text-fg mb-3">{m.pinned()}</h2>
 			<!-- The list stays mounted while empty so the first pin and the last unpin still animate -->
@@ -507,7 +523,8 @@
 					class="text-control text-fg-muted border-border-strong transition-motion flex items-center gap-3 rounded-lg border border-dashed px-4 py-5 duration-(--dur-slow) starting:opacity-0"
 				>
 					<PinIcon class="size-5 shrink-0" />
-					<p>{m.pin_apps_hint()}</p>
+					<p class="min-w-0 flex-1">{m.pin_apps_hint()}</p>
+					{@render dismissButton(() => (pinHintDismissed.current = true))}
 				</div>
 			{/if}
 		</section>
