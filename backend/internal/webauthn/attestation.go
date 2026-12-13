@@ -2,8 +2,6 @@ package webauthn
 
 import (
 	"context"
-	"errors"
-	"fmt"
 	"slices"
 	"time"
 
@@ -80,12 +78,7 @@ func (s *Service) verifyAttestation(ctx context.Context, provider metadata.Provi
 	// Verify the attestation certificate against the roots FIDO publishes for this AAGUID, which also rejects models with a revoked or compromised status
 	err = credential.Verify(provider, s.webAuthn.Config.Attestation, s.webAuthn.Config.Signature)
 	if err != nil {
-		// go-webauthn leaves the message empty for some metadata failures, such as an untrusted chain, and keeps the reason in DevInfo
-		var protocolError *protocol.Error
-		if errors.As(err, &protocolError) {
-			err = fmt.Errorf("%w: %s", err, protocolError.DevInfo)
-		}
-		return apperror.AuthenticatorNotCertified(err)
+		return apperror.AuthenticatorNotCertified(withDevInfo(err))
 	}
 	if minCertification == "" {
 		return nil

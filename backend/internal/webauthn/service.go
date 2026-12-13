@@ -687,7 +687,15 @@ func classifyPasskeyError(err error, fallback func(error) *apperror.Error) *appe
 		return apperror.PasskeyUserVerificationRequired(err)
 	}
 
-	return fallback(err)
+	return fallback(withDevInfo(err))
+}
+
+// withDevInfo appends the reason go-webauthn keeps in DevInfo, because its error message only names the step that failed
+func withDevInfo(err error) error {
+	if protocolError, ok := errors.AsType[*protocol.Error](err); ok && protocolError.DevInfo != "" {
+		return fmt.Errorf("%w: %s", err, protocolError.DevInfo)
+	}
+	return err
 }
 
 func discardUnrequestedFalseAppIDOutput(session protocol.SessionExtensions, credential *protocol.ParsedCredentialAssertionData) {

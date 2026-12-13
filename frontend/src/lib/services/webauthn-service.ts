@@ -3,15 +3,29 @@ import userStore from '#lib/stores/user-store.ts';
 import type { Passkey } from '#lib/types/passkey.type.ts';
 import type { User } from '#lib/types/user.type.ts';
 import { getAxiosErrorCode } from '#lib/utils/error-util.ts';
-import type { AuthenticationResponseJSON, RegistrationResponseJSON } from '@simplewebauthn/browser';
+import {
+	bufferToBase64URLString,
+	type AuthenticationResponseJSON,
+	type RegistrationResponseJSON
+} from '@simplewebauthn/browser';
 import APIService from './api-service';
 import { pathSegment } from '#lib/utils/path-segment-util.ts';
 
 class WebAuthnService extends APIService {
 	getRegistrationOptions = async () => (await this.api.get(`/webauthn/register/start`)).data;
 
+	// The extension results are the raw getClientExtensionResults() object, whose PRF outputs are ArrayBuffers that JSON would turn into {}
+	// They're encoded as base64url like PublicKeyCredential.toJSON() does, because Firefox on macOS returns PRF results even when none were requested
 	finishRegistration = async (body: RegistrationResponseJSON) =>
-		(await this.api.post(`/webauthn/register/finish`, body)).data as Passkey;
+		(
+			await this.api.post(
+				`/webauthn/register/finish`,
+				JSON.stringify(body, (_, value) =>
+					value instanceof ArrayBuffer ? bufferToBase64URLString(value) : value
+				),
+				{ headers: { 'Content-Type': 'application/json' } }
+			)
+		).data as Passkey;
 
 	getLoginOptions = async () => (await this.api.get(`/webauthn/login/start`)).data;
 

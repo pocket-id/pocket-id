@@ -64,7 +64,7 @@ func (h *handler) verifyRegistration(c *gin.Context) error {
 	// The body is read before the service opens its write transaction, so a client that withholds it can't keep the database locked
 	credentialCreationData, err := protocol.ParseCredentialCreationResponseBody(c.Request.Body)
 	if err != nil {
-		return apperror.InvalidWebAuthnResponse(err)
+		return apperror.InvalidWebAuthnResponse(withDevInfo(err))
 	}
 
 	credential, err := h.service.VerifyRegistration(c.Request.Context(), dbConfig, sessionID, authz.PrincipalFrom(c), credentialCreationData, c.ClientIP(), c.Request.UserAgent())
@@ -110,7 +110,7 @@ func (h *handler) verifyLogin(c *gin.Context) error {
 
 	credentialAssertionData, err := protocol.ParseCredentialRequestResponseBody(c.Request.Body)
 	if err != nil {
-		return apperror.InvalidWebAuthnResponse(err)
+		return apperror.InvalidWebAuthnResponse(withDevInfo(err))
 	}
 
 	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
