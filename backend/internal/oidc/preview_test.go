@@ -147,6 +147,38 @@ func TestClientPreviewBuilderReleasesCustomScopeClaims(t *testing.T) {
 	require.Equal(t, "prod", preview.IDToken["cluster"])
 }
 
+// The built-in policy must release the client's groups with their own scope, so a client gets them without a policy of its own
+func TestClientPreviewBuilderReleasesClientGroupsWithTheirScope(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+
+	// #nosec G101
+	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+		BaseURL:           "https://issuer.example.com",
+		TokenBaseURL:      "https://issuer.example.com",
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
+	}, nil)
+	require.NoError(t, err)
+
+	developers := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "developers", FriendlyName: "Developers"}
+	admins := model.UserGroup{Base: model.Base{ID: "group-2"}, Name: "admins", FriendlyName: "Admins"}
+	require.NoError(t, db.Create(&[]model.UserGroup{developers, admins}).Error)
+	user := model.User{Base: model.Base{ID: "test-user"}, Username: "test-user"}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&developers, &admins))
+	client := model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client", IsGroupRestricted: true, AllowedUserGroups: []model.UserGroup{admins}}
+	require.NoError(t, db.Create(&client).Error)
+
+	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
+	preview, err := builder.BuildClientPreview(t.Context(), client, "test-user", []string{"openid", "client_groups"}, "")
+	require.NoError(t, err)
+	require.Equal(t, []string{"admins"}, stringSliceClaim(t, preview.IDToken["client_groups"]))
+	require.NotContains(t, preview.IDToken, "groups")
+}
+
 func TestClientPreviewBuilderWithoutOpenIDScope(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))

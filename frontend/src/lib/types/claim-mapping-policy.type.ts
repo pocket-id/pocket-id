@@ -35,13 +35,21 @@ export const USER_FIELDS = [
 	'username',
 	'locale',
 	'picture',
-	'groups'
+	'groups',
+	'client_groups'
 ] as const;
 
 export type UserField = (typeof USER_FIELDS)[number];
 
 // The built-in scopes a claim can be released with, which custom scopes extend
-export const MAPPING_SCOPES = ['openid', 'profile', 'email', 'groups', 'offline_access'];
+export const MAPPING_SCOPES = [
+	'openid',
+	'profile',
+	'email',
+	'groups',
+	'client_groups',
+	'offline_access'
+];
 
 export type ClaimMappingDto = {
 	claimName: string;

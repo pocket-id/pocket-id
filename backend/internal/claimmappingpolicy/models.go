@@ -87,4 +87,5 @@ const (
 	UserFieldLocale        UserField = "locale"
 	UserFieldPicture       UserField = "picture"
 	UserFieldGroups        UserField = "groups"
+	UserFieldClientGroups  UserField = "client_groups"
 )

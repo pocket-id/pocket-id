@@ -10,6 +10,7 @@
 	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';
 	import UserRoundIcon from '~icons/solar/user-rounded-bold-duotone';
 	import UsersRoundIcon from '~icons/solar/users-group-rounded-bold-duotone';
+	import ClientGroupsIcon from '~icons/solar/users-group-two-rounded-bold-duotone';
 	import ScopeItem from './scope-item.svelte';
 
 	let {
@@ -26,7 +27,14 @@
 		selectedScopes?: string[];
 	} = $props();
 
-	const standardScopes = ['openid', 'profile', 'email', 'groups', 'offline_access'];
+	const standardScopes = [
+		'openid',
+		'profile',
+		'email',
+		'groups',
+		'client_groups',
+		'offline_access'
+	];
 	const infoByKey = $derived(new Map((scopeInfo || []).map((info) => [info.key, info])));
 	const customScopes = $derived((scopes || []).filter((scope) => !standardScopes.includes(scope)));
 	// Only Pocket ID's own scopes carry this risk, since a custom API's permission can share a key without meaning the same
@@ -81,6 +89,14 @@
 			name={m.groups()}
 			description={m.consent_groups_description()}
 			{...selectionProps('groups')}
+		/>
+	{/if}
+	{#if (scopes || []).includes('client_groups')}
+		<ScopeItem
+			icon={ClientGroupsIcon}
+			name={m.consent_client_groups()}
+			description={m.consent_client_groups_description()}
+			{...selectionProps('client_groups')}
 		/>
 	{/if}
 	{#if (scopes || []).includes('offline_access')}

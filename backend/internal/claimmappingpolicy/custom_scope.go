@@ -18,7 +18,7 @@ import (
 )
 
 // builtInScopes are the scopes of Pocket ID's identity layer, which a claim mapping can be released with and a custom scope can't be named after
-var builtInScopes = []string{"openid", "profile", "email", "groups", "offline_access"}
+var builtInScopes = []string{"openid", "profile", "email", "groups", "client_groups", "offline_access"}
 
 // validateMappingScopes rejects mappings released with a scope that is neither built in nor an existing custom scope
 func validateMappingScopes(tx *gorm.DB, mappings []ClaimMappingDto) error {

@@ -38,7 +38,7 @@ func (b *ClientPreviewBuilder) BuildClientPreview(ctx context.Context, client mo
 	}
 
 	// Load the user and the policy once, the three previews are then built from the same data
-	claimsSource, err := b.claimsService.loadUserClaimsSource(ctx, userID, client.ID)
+	claimsSource, err := b.claimsService.loadUserClaimsSource(ctx, userID, client)
 	if err != nil {
 		return nil, err
 	}

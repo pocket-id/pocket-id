@@ -43,7 +43,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.APIsWrite, m.handler.deleteAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "add_api_permissions",
-		Description: "Add permissions to an API. A key is the scope clients request, so it may only contain printable ASCII characters other than space, double quote and backslash, and must be neither a built-in identity scope (openid, profile, email, email_verified, groups, offline_access) nor the key of a custom scope. A key the API already has gets the given name and description. The permissions of the built-in Pocket ID API can't be changed.",
+		Description: "Add permissions to an API. A key is the scope clients request, so it may only contain printable ASCII characters other than space, double quote and backslash, and must be neither a built-in identity scope (openid, profile, email, email_verified, groups, client_groups, offline_access) nor the key of a custom scope. A key the API already has gets the given name and description. The permissions of the built-in Pocket ID API can't be changed.",
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.addAPIPermissionsTool)
 	mcp.AddTool(t, mcp.Tool{

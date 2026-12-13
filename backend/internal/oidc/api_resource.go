@@ -22,7 +22,7 @@ const (
 	SubjectTypeClient SubjectType = "client"
 )
 
-var standardScopes = fosite.Arguments{"openid", "profile", "email", "groups", "offline_access"}
+var standardScopes = fosite.Arguments{"openid", "profile", "email", "groups", "client_groups", "offline_access"}
 
 func isStandardScope(scope string) bool {
 	return slices.Contains(standardScopes, scope)

@@ -173,7 +173,7 @@ func TestClaimsServiceBuildClaims(t *testing.T) {
 	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&group))
 
 	// No client is created, so the default policy is used
-	claimsSource, err := service.loadUserClaimsSource(t.Context(), userID, "client-1")
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), userID, model.Client{})
 	require.NoError(t, err)
 
 	t.Run("openid alone releases no mapped claim in the ID token", func(t *testing.T) {
@@ -222,6 +222,32 @@ func TestClaimsServiceBuildClaims(t *testing.T) {
 	})
 }
 
+func TestClaimsServiceBuildClaimsLimitsClientGroupsToAllowedGroups(t *testing.T) {
+	service := newClaimsService(nil, nil, "", nil, appconfig.StaticResolver{})
+	developers := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "developers"}
+	admins := model.UserGroup{Base: model.Base{ID: "group-2"}, Name: "admins"}
+	src := &userClaimsSource{
+		user: model.User{UserGroups: []model.UserGroup{developers, admins}},
+		policy: claimmappingpolicy.ClaimMappingPolicy{ClaimMappings: claimmappingpolicy.ClaimMappings{
+			{ClaimName: "groups", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "client_groups", Scope: []string{"groups"}, IDToken: true},
+			{ClaimName: "all_groups", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "groups", Scope: []string{"groups"}, IDToken: true},
+		}},
+	}
+
+	// A client that everyone can sign in to has no allowed groups, so it gets none
+	claims := service.buildClaims(src, []string{"groups"}, IDTokenType)
+	require.Equal(t, []string{}, claims["groups"])
+
+	// A client limited to selected groups only gets those the user is a member of, while the plain groups field stays complete
+	src.client = model.Client{
+		IsGroupRestricted: true,
+		AllowedUserGroups: []model.UserGroup{admins, {Base: model.Base{ID: "group-3"}, Name: "finance"}},
+	}
+	claims = service.buildClaims(src, []string{"groups"}, IDTokenType)
+	require.Equal(t, []string{"admins"}, claims["groups"])
+	require.Equal(t, []string{"developers", "admins"}, claims["all_groups"])
+}
+
 // Whoever may edit custom claims must not be able to set the identity a relying party reads from the user's own fields
 func TestClaimsServiceBuildClaimsKeepsUserFieldClaimsOverCustomClaims(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
@@ -236,7 +262,7 @@ func TestClaimsServiceBuildClaimsKeepsUserFieldClaimsOverCustomClaims(t *testing
 	service := newClaimsService(db, customClaims, "https://id.example.com", nil, appconfig.StaticResolver{})
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
 
-	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", "client-1")
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", model.Client{})
 	require.NoError(t, err)
 
 	claims := service.buildClaims(claimsSource, []string{"profile"}, IDTokenType)
@@ -262,7 +288,7 @@ func TestClaimsServiceBuildClaimsKeepsIntegerCustomClaims(t *testing.T) {
 	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
 
 	// No client is created, so the default policy is used
-	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", "client-1")
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", model.Client{})
 	require.NoError(t, err)
 
 	claims := service.buildClaims(claimsSource, []string{"profile"}, IDTokenType)
@@ -289,7 +315,7 @@ func TestClaimsServiceBuildClaimsMergesSameKeyCustomClaims(t *testing.T) {
 	}}
 	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
 
-	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", "client-1")
+	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", model.Client{})
 	require.NoError(t, err)
 
 	claims := service.buildClaims(claimsSource, []string{"profile"}, IDTokenType)

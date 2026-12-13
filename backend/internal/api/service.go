@@ -27,7 +27,7 @@ import (
 // A custom API permission must not reuse one, otherwise its scope string would collide with a standard OIDC scope or claim
 func isPermissionKeyReserved(key string) bool {
 	switch strings.ToLower(key) {
-	case "openid", "profile", "email", "email_verified", "groups", "offline_access":
+	case "openid", "profile", "email", "email_verified", "groups", "client_groups", "offline_access":
 		return true
 	default:
 		return false

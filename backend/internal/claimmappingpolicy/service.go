@@ -28,7 +28,8 @@ func isValidUserFieldSource(field string) bool {
 		UserFieldUsername,
 		UserFieldLocale,
 		UserFieldPicture,
-		UserFieldGroups:
+		UserFieldGroups,
+		UserFieldClientGroups:
 		return true
 	default:
 		return false

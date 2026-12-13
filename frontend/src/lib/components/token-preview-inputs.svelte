@@ -62,10 +62,12 @@
 			<Field.Label>{m.scopes()}</Field.Label>
 			<MultiSelect
 				placeholder={m.no_scopes_selected()}
-				items={['openid', 'email', 'profile', 'groups', ...customScopes].map((scope) => ({
-					value: scope,
-					label: scope
-				}))}
+				items={['openid', 'email', 'profile', 'groups', 'client_groups', ...customScopes].map(
+					(scope) => ({
+						value: scope,
+						label: scope
+					})
+				)}
 				bind:selectedItems={scopes}
 			/>
 		</Field.Field>

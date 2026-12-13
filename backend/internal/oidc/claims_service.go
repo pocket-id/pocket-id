@@ -69,17 +69,24 @@ var errClaimsUserNotFound = errors.New("user not found")
 
 // userClaimsSource holds everything needed to build the claims of a user for a client
 // It is loaded once per request so every token built from it sees the same data and no query is repeated
+// The client comes with its allowed groups and stays empty when a policy is previewed without one
 type userClaimsSource struct {
 	user         model.User
+	client       model.Client
 	policy       claimmappingpolicy.ClaimMappingPolicy
 	customClaims map[string]any
 }
 
 // loadUserClaimsSource reads the user with its groups, the claim mapping policy of the client and, when the policy needs them, the custom claims of the user
-func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string, clientID string) (*userClaimsSource, error) {
-	return s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
-		return claimmappingpolicy.ClientPolicy(ctx, dbFromContext(ctx, s.db), clientID)
+func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string, client model.Client) (*userClaimsSource, error) {
+	src, err := s.loadClaimsSource(ctx, userID, func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error) {
+		return claimmappingpolicy.ClientPolicy(ctx, dbFromContext(ctx, s.db), client.ID)
 	})
+	if err != nil {
+		return nil, err
+	}
+	src.client = client
+	return src, nil
 }
 
 // loadClaimsSource is loadUserClaimsSource with the policy coming from loadPolicy, which runs inside the same transaction
@@ -175,7 +182,7 @@ func (s *ClaimsService) loadGrantClaimsSource(ctx context.Context, userID string
 		return nil, nil
 	}
 
-	src, err := s.loadUserClaimsSource(ctx, userID, client.GetID())
+	src, err := s.loadUserClaimsSource(ctx, userID, client.Client)
 	if errors.Is(err, errClaimsUserNotFound) {
 		return nil, fosite.ErrInvalidGrant.WithHint("The user account no longer exists.")
 	} else if err != nil {
@@ -398,6 +405,20 @@ func (s *ClaimsService) applyUserClaims(claims map[string]any, src *userClaimsSo
 				userGroups[i] = group.Name
 			}
 			claims[mapping.ClaimName] = userGroups
+		case claimmappingpolicy.UserFieldClientGroups:
+			// The allowed groups only count while the client is limited to them, so a client open to all users gets an empty list and never learns the user's memberships through this field
+			clientGroups := []string{}
+			if src.client.IsGroupRestricted {
+				for _, group := range user.UserGroups {
+					allowed := slices.ContainsFunc(src.client.AllowedUserGroups, func(allowedGroup model.UserGroup) bool {
+						return allowedGroup.ID == group.ID
+					})
+					if allowed {
+						clientGroups = append(clientGroups, group.Name)
+					}
+				}
+			}
+			claims[mapping.ClaimName] = clientGroups
 		}
 
 	case claimmappingpolicy.MappingSourceCustomClaim:

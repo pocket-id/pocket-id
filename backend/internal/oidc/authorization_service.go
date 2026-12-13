@@ -225,7 +225,7 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 		}
 
 		// Build the token claims inside the transaction so they see the same data as the grant
-		claimsSource, txErr := s.claimsService.loadUserClaimsSource(ctx, result.Session.Subject, client.GetID())
+		claimsSource, txErr := s.claimsService.loadUserClaimsSource(ctx, result.Session.Subject, client.Client)
 		if txErr != nil {
 			return txErr
 		}

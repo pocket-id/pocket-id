@@ -52,7 +52,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "search_custom_scopes",
-		Description: "Search custom scopes by key or name. Without a query, lists all custom scopes. A custom scope is an OIDC scope claim mappings can be released with besides the built-in openid, profile, email, groups and offline_access, and policies lists the claim mapping policies that release claims with it. A client may only request a custom scope its claim mapping policy releases at least one claim with.",
+		Description: "Search custom scopes by key or name. Without a query, lists all custom scopes. A custom scope is an OIDC scope claim mappings can be released with besides the built-in openid, profile, email, groups, client_groups and offline_access, and policies lists the claim mapping policies that release claims with it. A client may only request a custom scope its claim mapping policy releases at least one claim with.",
 		Effect:      mcp.ReadOnly,
 	}, authz.ClaimMappingPoliciesRead, m.handler.searchCustomScopesTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -85,8 +85,8 @@ type policyIDInput struct {
 type claimMappingInput struct {
 	ClaimName   string   `json:"claimName" jsonschema:"Name of the claim, such as preferred_username, or * together with sourceType custom_claim and sourceValue * to pass every custom claim through under its own name. Claims Pocket ID sets itself can't be mapped: sub, iss, aud, exp, iat, nbf, jti, auth_time, nonce, acr, amr, azp, at_hash, c_hash, rat, sid, scope, scp, client_id and type"`
 	SourceType  string   `json:"sourceType" jsonschema:"Where the value comes from: user_field, custom_claim or static"`
-	SourceValue string   `json:"sourceValue" jsonschema:"For user_field one of id, email, email_verified, first_name, last_name, display_name, full_name, username, locale, picture (URL of the profile picture) or groups (list of the names of the user's groups). For custom_claim the key of a custom claim of the user or of one of their groups, or * for all of them. For static the value itself, which is parsed as JSON when it is valid JSON, such as true, 42 or [\"a\"], and sent as a string otherwise"`
-	Scope       []string `json:"scope" jsonschema:"Scopes that release the claim, at least one, where the claim is sent when the client requested any of them. Built-in scopes are openid, profile, email, groups and offline_access, and any other must be the key of an existing custom scope, see search_custom_scopes and create_custom_scope"`
+	SourceValue string   `json:"sourceValue" jsonschema:"For user_field one of id, email, email_verified, first_name, last_name, display_name, full_name, username, locale, picture (URL of the profile picture), groups (list of the names of the user's groups) or client_groups (only those of the user's groups that are allowed groups of the client, so an empty list for a client that is open to all users). For custom_claim the key of a custom claim of the user or of one of their groups, or * for all of them. For static the value itself, which is parsed as JSON when it is valid JSON, such as true, 42 or [\"a\"], and sent as a string otherwise"`
+	Scope       []string `json:"scope" jsonschema:"Scopes that release the claim, at least one, where the claim is sent when the client requested any of them. Built-in scopes are openid, profile, email, groups, client_groups and offline_access, and any other must be the key of an existing custom scope, see search_custom_scopes and create_custom_scope"`
 	AccessToken bool     `json:"accessToken,omitempty" jsonschema:"Whether the claim goes into the access token. At least one of accessToken, idToken and userInfo must be true"`
 	IDToken     bool     `json:"idToken,omitempty" jsonschema:"Whether the claim goes into the ID token"`
 	UserInfo    bool     `json:"userInfo,omitempty" jsonschema:"Whether the claim is returned by the userinfo endpoint"`

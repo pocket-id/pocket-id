@@ -19,7 +19,8 @@ export function userFieldLabel(field: UserField) {
 		username: m.username,
 		locale: m.locale,
 		picture: m.profile_picture,
-		groups: m.groups
+		groups: m.groups,
+		client_groups: m.groups_the_client_allows
 	};
 	return labels[field]();
 }

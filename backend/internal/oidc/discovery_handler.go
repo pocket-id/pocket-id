@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"slices"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite"
@@ -75,7 +76,7 @@ func (h *discoveryHandler) computeServerMetadata(ctx context.Context) ([]byte, e
 	if err != nil {
 		return nil, fmt.Errorf("failed to load custom scopes: %w", err)
 	}
-	scopesSupported := []string{"openid", "profile", "email", "groups", "offline_access"}
+	scopesSupported := slices.Clone([]string(standardScopes))
 	for _, scope := range customScopes {
 		scopesSupported = append(scopesSupported, scope.Key)
 	}
@@ -97,7 +98,7 @@ func (h *discoveryHandler) computeServerMetadata(ctx context.Context) ([]byte, e
 		"jwks_uri":                                       internalAppUrl + "/.well-known/jwks.json",
 		"grant_types_supported":                          []fosite.GrantType{fosite.GrantTypeAuthorizationCode, fosite.GrantTypeRefreshToken, fosite.GrantTypeDeviceCode, fosite.GrantTypeClientCredentials},
 		"scopes_supported":                               scopesSupported,
-		"claims_supported":                               []string{"sub", "given_name", "family_name", "name", "display_name", "email", "email_verified", "preferred_username", "picture", "groups", "auth_time", "amr"},
+		"claims_supported":                               []string{"sub", "given_name", "family_name", "name", "display_name", "email", "email_verified", "preferred_username", "picture", "groups", "client_groups", "auth_time", "amr"},
 		"response_types_supported":                       []string{"code"},
 		"response_modes_supported":                       []string{"query", "fragment", "form_post"},
 		"subject_types_supported":                        []string{"public"},

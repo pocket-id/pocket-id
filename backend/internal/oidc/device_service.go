@@ -100,7 +100,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 
 	client := request.GetClient().(Client)
 	// Load the user and the claim mapping policy once, they back both the group restriction and the token claims
-	claimsSource, err := s.claimsService.loadUserClaimsSource(ctx, userID, client.GetID())
+	claimsSource, err := s.claimsService.loadUserClaimsSource(ctx, userID, client.Client)
 	if errors.Is(err, errClaimsUserNotFound) {
 		return apperror.UserNotFound()
 	} else if err != nil {

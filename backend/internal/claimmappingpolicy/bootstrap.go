@@ -26,6 +26,7 @@ func builtInClaimMappings() ClaimMappings {
 		{ClaimName: "locale", SourceType: MappingSourceUserField, SourceValue: string(UserFieldLocale), Scope: datatype.StringList{"profile"}, IDToken: true, UserInfo: true},
 		{ClaimName: "picture", SourceType: MappingSourceUserField, SourceValue: string(UserFieldPicture), Scope: datatype.StringList{"profile"}, IDToken: true, UserInfo: true},
 		{ClaimName: "groups", SourceType: MappingSourceUserField, SourceValue: string(UserFieldGroups), Scope: datatype.StringList{"groups"}, IDToken: true, UserInfo: true},
+		{ClaimName: "client_groups", SourceType: MappingSourceUserField, SourceValue: string(UserFieldClientGroups), Scope: datatype.StringList{"client_groups"}, IDToken: true, UserInfo: true},
 		{ClaimName: "*", SourceType: MappingSourceCustomClaim, SourceValue: "*", Scope: datatype.StringList{"profile"}, IDToken: true, UserInfo: true},
 	}
 }

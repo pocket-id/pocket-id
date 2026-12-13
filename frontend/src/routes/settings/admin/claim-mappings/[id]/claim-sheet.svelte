@@ -183,6 +183,9 @@
 							{/each}
 						</Select.Content>
 					</Select.Root>
+					{#if userField === 'client_groups'}
+						<Field.Description>{m.groups_the_client_allows_helper()}</Field.Description>
+					{/if}
 				</Field.Field>
 			{:else if sourceType === 'custom_claim'}
 				<div class="flex flex-col gap-3">
