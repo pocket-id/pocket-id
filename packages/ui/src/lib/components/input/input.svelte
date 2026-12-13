@@ -31,11 +31,12 @@
 	}: Props = $props();
 
 	// Phone inputs use 16px text so iOS does not zoom on focus, and mono values elsewhere use the mono size because mono glyphs run larger than sans ones
+	// iOS WebKit gives native date and time inputs a minimum width unless appearance is none, which also centers their value
 	const inputClass = $derived(
 		cn(
 			filledFieldClass,
 			readOnlyFieldClass,
-			'h-(--h-md) w-full min-w-0 rounded-sm px-3.5 text-body placeholder:text-fg-muted autofill:shadow-[inset_0_0_0_100px_var(--fill-muted)] autofill:[-webkit-text-fill-color:var(--fg)] max-sm:text-[16px] sm:[&.font-mono]:text-mono file:inline-flex file:h-full file:border-0 file:bg-transparent file:font-medium file:text-fg',
+			'h-(--h-md) w-full min-w-0 appearance-none rounded-sm px-3.5 text-body [&::-webkit-date-and-time-value]:text-start placeholder:text-fg-muted autofill:shadow-[inset_0_0_0_100px_var(--fill-muted)] autofill:[-webkit-text-fill-color:var(--fg)] max-sm:text-[16px] sm:[&.font-mono]:text-mono file:inline-flex file:h-full file:border-0 file:bg-transparent file:font-medium file:text-fg',
 			className
 		)
 	);
