@@ -6,5 +6,7 @@ preserve_hierarchy: true
 files:
   - source: /frontend/messages/en.json
     translation: /%original_path%/%two_letters_code%.json
+    update_option: update_as_unapproved
   - source: /backend/resources/i18n/email/en.json
     translation: /%original_path%/%two_letters_code%.json
+    update_option: update_as_unapproved
