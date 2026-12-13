@@ -28,3 +28,10 @@ type WebauthnCredentialDto struct {
 type webauthnCredentialUpdateDto struct {
 	Name string `json:"name" binding:"required,min=1,max=50"`
 }
+
+// passkeyEndpointsDto is the W3C passkey endpoints document, which tells a credential manager where a user adds and manages passkeys
+// See https://www.w3.org/TR/passkey-endpoints/
+type passkeyEndpointsDto struct {
+	Enroll string `json:"enroll,omitempty"`
+	Manage string `json:"manage,omitempty"`
+}

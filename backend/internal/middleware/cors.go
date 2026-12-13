@@ -60,6 +60,7 @@ func isCorsPath(path string) bool {
 		"/.well-known/jwks.json",
 		"/.well-known/openid-configuration",
 		"/.well-known/oauth-authorization-server",
+		"/.well-known/passkey-endpoints",
 		authz.MCPResourceMetadataPath:
 		return true
 	default:

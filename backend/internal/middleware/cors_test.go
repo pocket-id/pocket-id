@@ -14,7 +14,7 @@ func TestCorsMiddlewareAllowsDiscoveryDocuments(t *testing.T) {
 	router := gin.New()
 	router.Use(NewCorsMiddleware().Add())
 
-	paths := []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server"}
+	paths := []string{"/.well-known/openid-configuration", "/.well-known/oauth-authorization-server", "/.well-known/passkey-endpoints"}
 	for _, path := range paths {
 		router.GET(path, func(c *gin.Context) {
 			c.Status(http.StatusOK)
