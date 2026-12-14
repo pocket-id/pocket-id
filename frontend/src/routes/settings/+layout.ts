@@ -26,11 +26,11 @@ export const load: LayoutLoad = async ({ url, depends, parent }) => {
 	// If newestVersion is empty, it means the check is disabled or failed.
 	// In this case, we assume the version is up to date.
 	// Only release builds (e.g. "2.19.1") can need an update, since next builds (e.g. "v2.19.1-next") are built ahead of the latest release and other builds carry their commit.
+	// The latest version is cached on the server, so right after an upgrade it can still name an older release, which must not count as an update
 	const isUpToDate =
-		newestVersion === null ||
-		newestVersion === '' ||
-		newestVersion === currentVersion ||
-		!/^\d+\.\d+\.\d+$/.test(currentVersion);
+		!newestVersion ||
+		!/^\d+\.\d+\.\d+$/.test(currentVersion) ||
+		newestVersion.localeCompare(currentVersion, undefined, { numeric: true }) <= 0;
 
 	const versionInformation: AppVersionInformation = {
 		currentVersion,
