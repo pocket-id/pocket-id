@@ -958,7 +958,7 @@
 	"add_count_users_to_groups": "Adicionar {count, plural, one {# usuário} other {# usuários}} aos grupos",
 	"add_name_to_groups": "Adicionar {name} aos grupos",
 	"add_to_count_groups": "Adicionar a {count, plural, one {# grupo} other {# grupos}}",
-	"add_to_groups_ellipsis": "Adicionar a grupos",
+	"add_to_groups_ellipsis": "Adicionar aos grupos",
 	"admins": "Administradores",
 	"all": "Todos",
 	"clear_selection": "Limpar seleção",
