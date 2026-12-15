@@ -1065,14 +1065,15 @@ func TestTokenHandlerValidateGrantSessionForAuthorizationCode(t *testing.T) {
 	require.NoError(t, handler.validateGrantSession(t.Context(), session, codeRequest("offline_access")))
 }
 
-// fakeSessions reports the session IDs mapped to true as active
+// fakeSessions reports the session IDs mapped to true as active, until they are revoked
 type fakeSessions map[string]bool
 
 func (f fakeSessions) IsActive(_ context.Context, _ string, sessionID string) (bool, error) {
 	return f[sessionID], nil
 }
 
-func (fakeSessions) Revoke(context.Context, string, string, auditlogs.Origin) error {
+func (f fakeSessions) Revoke(_ context.Context, _, sessionID string, _ auditlogs.Origin) error {
+	f[sessionID] = false
 	return nil
 }
 

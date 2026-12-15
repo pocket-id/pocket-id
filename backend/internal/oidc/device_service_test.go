@@ -19,6 +19,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
@@ -55,7 +56,7 @@ func TestDeviceServiceAcceptRequiresReauthenticationTokenWhenClientRequiresIt(t 
 	}
 	service, _, _, userCode, _ := newTestDeviceServiceWithCode(t, clientID, userID, true, reauth)
 
-	err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
 	require.True(t, apperror.IsCode(err, apperror.CodeReauthenticationRequired))
 	require.Zero(t, reauth.calls)
 
@@ -63,7 +64,7 @@ func TestDeviceServiceAcceptRequiresReauthenticationTokenWhenClientRequiresIt(t 
 	require.NoError(t, err)
 	require.True(t, info.ReauthenticationRequired)
 
-	err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, reauth.token, requestMeta{})
+	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, reauth.token, requestMeta{})
 	require.NoError(t, err)
 	require.Equal(t, 1, reauth.calls)
 }
@@ -80,7 +81,8 @@ func TestDeviceServiceInfoIgnoresConsentAndSkipConsent(t *testing.T) {
 	userCode, _ := createTestDeviceCode(t, service, clientID, "openid email")
 	firstInfo, err := service.getDeviceCodeInfo(t.Context(), userCode, userID)
 	require.NoError(t, err)
-	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
+	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	require.NoError(t, err)
 	require.NoError(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error)
 
 	// A second device code for the now consented and skip-consent client is described exactly like the first one
@@ -112,7 +114,7 @@ func TestDeviceServiceAcceptUsesReauthenticationTimeForDeviceSession(t *testing.
 	}
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, true, reauth)
 
-	err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().Add(-time.Hour).UTC(), nil, reauth.token, requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().Add(-time.Hour).UTC(), true, nil, reauth.token, requestMeta{})
 	require.NoError(t, err)
 
 	deviceCodeSignature, err := provider.deviceStrategy.DeviceCodeSignature(t.Context(), deviceCode)
@@ -133,7 +135,8 @@ func TestDeviceServiceAcceptGrantsOnlyApprovedScopes(t *testing.T) {
 	userCode, deviceCode := createTestDeviceCode(t, service, clientID, "openid email groups")
 
 	// The user deselects email and does not send openid, which must still be kept
-	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), []string{"groups"}, "", requestMeta{}))
+	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, []string{"groups"}, "", requestMeta{})
+	require.NoError(t, err)
 
 	// Consent is only recorded for the approved scopes
 	var authorizedClient model.UserAuthorizedClient
@@ -171,7 +174,8 @@ func TestDeviceServiceAcceptDropsScopesTheUserCantHold(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"users:read"}, info.Scope)
 
-	require.NoError(t, service.acceptDeviceCode(t.Context(), authorization.UserCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
+	_, err = service.acceptDeviceCode(t.Context(), authorization.UserCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	require.NoError(t, err)
 
 	response, err := exchangeDeviceCode(t, provider, clientID, authorization.DeviceCode)
 	require.NoError(t, err)
@@ -187,12 +191,13 @@ func TestDeviceServiceAcceptRejectsUnrequestedScopes(t *testing.T) {
 	userCode, _ := createTestDeviceCode(t, service, clientID, "openid email")
 
 	// The approval may only remove scopes, so a scope the device never requested is rejected
-	err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), []string{"email", "groups"}, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, []string{"email", "groups"}, "", requestMeta{})
 	require.Error(t, err)
 
 	// Nothing is consented to and the user code can still be approved
 	require.ErrorIs(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error, gorm.ErrRecordNotFound)
-	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
+	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	require.NoError(t, err)
 }
 
 func TestDeviceServiceCreateRejectsResourceWithoutUserDelegatedGrant(t *testing.T) {
@@ -236,7 +241,8 @@ func TestDeviceServiceAcceptDoesNotResolveClientInsideTransaction(t *testing.T) 
 		return next(ctx, id)
 	})
 
-	require.NoError(t, service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), nil, "", requestMeta{}))
+	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	require.NoError(t, err)
 	require.Positive(t, resolved)
 	require.Zero(t, resolvedInTx, "a metadata document client could be fetched while the database write lock is held")
 }
@@ -304,9 +310,10 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 		clientID = "test-client"
 	)
 	service, _, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
-	handler := newDeviceHandler(provider, service)
+	sessions := fakeSessions{"test-session": true}
+	handler := newDeviceHandler(provider, service, sessions)
 
-	verify := func(body string) (int, *gin.Error) {
+	verify := func(body string) (*httptest.ResponseRecorder, *gin.Error) {
 		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/verify?code="+url.QueryEscape(userCode), strings.NewReader(body))
 		if body != "" {
 			req.Header.Set("Content-Type", "application/json")
@@ -315,12 +322,12 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 		var handlerErr *gin.Error
 		router := gin.New()
 		router.POST("/verify", func(c *gin.Context) {
-			authz.SetPrincipal(c, &authz.Principal{Kind: authz.KindSession, UserID: userID, AuthenticationTime: time.Now().UTC()})
+			authz.SetPrincipal(c, &authz.Principal{Kind: authz.KindSession, UserID: userID, SessionID: "test-session", AuthenticationTime: time.Now().UTC()})
 			handler.verifyDeviceCode(c)
 			handlerErr = c.Errors.Last()
 		})
 		router.ServeHTTP(rec, req)
-		return rec.Code, handlerErr
+		return rec, handlerErr
 	}
 
 	// A forged POST that carries only the user code, like one smuggled through another endpoint's path, must not approve the device
@@ -328,11 +335,16 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 	require.NotNil(t, ginErr)
 	_, err := exchangeDeviceCode(t, provider, clientID, deviceCode)
 	require.ErrorIs(t, err, fosite.ErrAuthorizationPending)
+	require.True(t, sessions["test-session"])
 
 	// The device page always sends a JSON body, and an empty one still approves every requested scope
-	status, ginErr := verify("{}")
+	rec, ginErr := verify("{}")
 	require.Nil(t, ginErr)
-	require.Equal(t, http.StatusNoContent, status)
+	require.Equal(t, http.StatusNoContent, rec.Code)
 	_, err = exchangeDeviceCode(t, provider, clientID, deviceCode)
 	require.NoError(t, err)
+
+	// The user signed in after the device asked and chose not to stay signed in, so approving it signed them out
+	require.False(t, sessions["test-session"])
+	require.Contains(t, rec.Header().Get("Set-Cookie"), cookie.SessionTokenCookieName+"=;")
 }

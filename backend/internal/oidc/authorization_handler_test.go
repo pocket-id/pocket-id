@@ -170,7 +170,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	}, nil)
 	require.NoError(t, err)
 	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
-	handler := newAuthorizationHandler(provider, service)
+	handler := newAuthorizationHandler(provider, service, nil)
 	params := url.Values{
 		"client_id":             {clientID},
 		"response_type":         {"code"},
@@ -333,7 +333,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 			}, nil)
 			require.NoError(t, err)
 			service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
-			handler := newAuthorizationHandler(provider, service)
+			handler := newAuthorizationHandler(provider, service, nil)
 
 			// A signed-out visitor can cancel too, since the sign-in step offers Cancel
 			target := "/authorize?interaction=" + interaction.ID
@@ -406,7 +406,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 	}, nil)
 	require.NoError(t, err)
 	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
-	handler := newAuthorizationHandler(provider, service)
+	handler := newAuthorizationHandler(provider, service, nil)
 
 	form := url.Values{"redirect_uri": {otherCallbackURL}, "state": {"state-from-the-request-body"}}
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/authorize?interaction="+interaction.ID, strings.NewReader(form.Encode()))

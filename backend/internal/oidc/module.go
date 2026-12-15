@@ -186,13 +186,13 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		cimdResolver: cimdResolver,
 		apiAccess:    deps.APIAccess,
 
-		authorizationHandler: newAuthorizationHandler(provider, authorizationService),
+		authorizationHandler: newAuthorizationHandler(provider, authorizationService, deps.Sessions),
 		tokenHandler:         newTokenHandler(provider, claimsService, deps.APIAccess, deps.Sessions),
 		userInfoHandler:      newUserInfoHandler(provider, claimsService, deps.Config.BaseURL),
 		parHandler:           newPARHandler(provider),
 		introspectionHandler: newIntrospectionHandler(provider, authenticator, claimsService, deps.APIAccess, deps.Config.BaseURL),
 		endSessionHandler:    newEndSessionHandler(endSessionService, deps.Sessions, deps.Config.BaseURL),
-		deviceHandler:        newDeviceHandler(provider, deviceService),
+		deviceHandler:        newDeviceHandler(provider, deviceService, deps.Sessions),
 
 		claimMappingsPreviewHandler: &claimMappingsPreviewHandler{claimsService: claimsService},
 		discoveryHandler:            &discoveryHandler{db: deps.DB, keys: deps.Signer, getCIMDURLAllowlist: deps.GetCIMDURLAllowlist},

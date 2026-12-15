@@ -93,6 +93,35 @@ test('Authorize existing client while not signed in', async ({ page }) => {
 	});
 });
 
+test('Not staying signed in during a client sign-in ends the session once the client has its code', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+	const page = await context.newPage();
+	const oidcClient = oidcClients.nextcloud;
+
+	const callbackUrl = await expectCallbackRedirect(page, oidcClient.callbackUrl, async () => {
+		await page.goto(`/authorize?${createUrlParams(oidcClient).toString()}`);
+		await (await passkeyUtil.init(page)).addPasskey();
+		await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+		await page.getByRole('button', { name: 'Don’t stay signed in', exact: true }).click();
+	});
+
+	// The grant outlives the session the user signed in with, so the client can still exchange its code
+	const token = await oidcUtil.exchangeCode(page, {
+		grant_type: 'authorization_code',
+		code: callbackUrl.searchParams.get('code')!,
+		redirect_uri: oidcClient.callbackUrl,
+		client_id: oidcClient.id,
+		client_secret: oidcClient.secret
+	});
+	expect(token.access_token).toBeTruthy();
+
+	await page.goto('/settings/account');
+	await page.waitForURL(/\/login/);
+	await context.close();
+});
+
 test('Authorize existing client after signing in with a login code', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const urlParams = createUrlParams(oidcClient);
@@ -846,6 +875,26 @@ test('Authorize new client with device authorization flow while not signed in', 
 	await page.getByRole('button', { name: 'Approve' }).click();
 
 	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
+});
+
+test('Not staying signed in to approve a device ends the session once it is connected', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+	const page = await context.newPage();
+	const client = oidcClients.immich;
+	const userCode = await oidcUtil.getUserCode(page, client.id, client.secret);
+
+	await page.goto(`/device?user_code=${userCode}`);
+	await (await passkeyUtil.init(page)).addPasskey();
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await page.getByRole('button', { name: 'Don’t stay signed in', exact: true }).click();
+	await page.getByRole('button', { name: 'Approve' }).click();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
+
+	await page.goto('/settings/account');
+	await page.waitForURL(/\/login/);
+	await context.close();
 });
 
 // Whoever started the device request gets the tokens, so the consent screen shows even for a client the user approved before or one that skips consent

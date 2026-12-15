@@ -15,12 +15,14 @@ import (
 type deviceHandler struct {
 	provider      fosite.OAuth2Provider
 	deviceService *deviceService
+	sessions      Sessions
 }
 
-func newDeviceHandler(provider fosite.OAuth2Provider, deviceService *deviceService) *deviceHandler {
+func newDeviceHandler(provider fosite.OAuth2Provider, deviceService *deviceService, sessions Sessions) *deviceHandler {
 	return &deviceHandler{
 		provider:      provider,
 		deviceService: deviceService,
+		sessions:      sessions,
 	}
 }
 
@@ -56,12 +58,13 @@ func (h *deviceHandler) verifyDeviceCode(c *gin.Context) {
 		return
 	}
 
-	err := h.deviceService.acceptDeviceCode(
+	endSession, err := h.deviceService.acceptDeviceCode(
 		c.Request.Context(),
 		userCode,
 		principal.UserID,
 		principal.AuthenticationMethod,
 		principal.AuthenticationTime,
+		principal.SessionRemembered,
 		request.Scopes,
 		reauthenticationToken,
 		requestMetaFromGin(c),
@@ -71,6 +74,9 @@ func (h *deviceHandler) verifyDeviceCode(c *gin.Context) {
 		return
 	}
 
+	if endSession {
+		endSessionAfterGrant(c, h.sessions)
+	}
 	c.Status(http.StatusNoContent)
 }
 

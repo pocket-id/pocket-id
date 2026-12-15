@@ -108,6 +108,7 @@ func (a *SessionAuthenticator) Authenticate(c *gin.Context) (*authz.Principal, e
 		SessionID:            userSession.ID,
 		AuthenticationMethod: userSession.AuthenticationMethod,
 		AuthenticationTime:   userSession.CreatedAt,
+		SessionRemembered:    userSession.IdleTimeout == 0,
 		SudoUntil:            userSession.SudoUntil(),
 	}
 	err = restrictUnverified(c.Request.Context(), a.appConfig, &user, principal)

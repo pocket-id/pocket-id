@@ -11,6 +11,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -22,15 +23,18 @@ const parRequestURIPrefix = "urn:ietf:params:oauth:request_uri:"
 type authorizationHandler struct {
 	provider             fosite.OAuth2Provider
 	authorizationService *authorizationService
+	sessions             Sessions
 }
 
 func newAuthorizationHandler(
 	provider fosite.OAuth2Provider,
 	authorizationService *authorizationService,
+	sessions Sessions,
 ) *authorizationHandler {
 	return &authorizationHandler{
 		provider:             provider,
 		authorizationService: authorizationService,
+		sessions:             sessions,
 	}
 }
 
@@ -100,6 +104,7 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 		sessionID:                     principal.SessionID,
 		authenticationMethod:          principal.AuthenticationMethod,
 		authenticationTime:            principal.AuthenticationTime,
+		sessionRemembered:             principal.SessionRemembered,
 		requester:                     ar,
 		hasPushedAuthorizationRequest: hasPushedAuthorizationRequest,
 		interactionID:                 interactionID,
@@ -122,6 +127,10 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 		slog.ErrorContext(ctx, "Failed to create authorize response", "error", err.Error())
 		h.writeAuthorizeError(ctx, c, ar, err)
 		return
+	}
+
+	if authorization.EndSession {
+		endSessionAfterGrant(c, h.sessions)
 	}
 
 	// fosite renders an auto-submitting HTML page for response_mode=form_post, which needs a relaxed CSP
@@ -253,4 +262,16 @@ func (h *authorizationHandler) relaxCSPForFormPost(c *gin.Context, ar fosite.Aut
 		return
 	}
 	c.Header("Content-Security-Policy", utils.BuildFormPostCSP(utils.GetCSPNonce(c), ar.GetRedirectURI().String(), formPostScriptCSPHash))
+}
+
+// endSessionAfterGrant signs the user out of the session the request was made with, after a grant the user signed in only for
+// It is best effort like signing out through end_session, because the grant has been issued and the cookie is dropped either way
+func endSessionAfterGrant(c *gin.Context, sessions Sessions) {
+	ctx := c.Request.Context()
+	origin := auditlogs.OriginFrom(c)
+	err := sessions.Revoke(ctx, origin.Principal.UserID, origin.Principal.SessionID, origin)
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to end the session after the grant it was started for", "error", err)
+	}
+	cookie.AddSessionTokenCookie(c, 0, "")
 }

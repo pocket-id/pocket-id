@@ -32,6 +32,8 @@ type Principal struct {
 	SessionID            string
 	AuthenticationMethod string
 	AuthenticationTime   time.Time
+	// SessionRemembered is whether the user chose to stay signed in with the session, and is only set for KindSession
+	SessionRemembered bool
 
 	// SudoUntil is when the session's sudo mode ends unless it is used before then, and is only set for KindSession
 	SudoUntil time.Time
