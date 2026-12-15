@@ -20,6 +20,7 @@
 		et: 'Eesti',
 		fi: 'Suomi',
 		fr: 'Français',
+		hr: 'Hrvatski',
 		hu: 'Magyar',
 		it: 'Italiano',
 		ja: '日本語',
