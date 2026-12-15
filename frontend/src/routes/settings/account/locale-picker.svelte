@@ -31,6 +31,7 @@
 		pt: 'Português',
 		'pt-BR': 'Português brasileiro',
 		ru: 'Русский',
+		sl: 'Slovenščina',
 		sv: 'Svenska',
 		tr: 'Türkçe',
 		uk: 'Українська',

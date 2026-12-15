@@ -32,6 +32,7 @@ import (
 	"github.com/go-playground/locales/pt"
 	"github.com/go-playground/locales/pt_BR"
 	"github.com/go-playground/locales/ru"
+	"github.com/go-playground/locales/sl"
 	"github.com/go-playground/locales/sv"
 	"github.com/go-playground/locales/tr"
 	"github.com/go-playground/locales/uk"
@@ -67,6 +68,7 @@ var dateLocales = map[string]locales.Translator{
 	"pt":    pt.New(),
 	"pt-BR": pt_BR.New(),
 	"ru":    ru.New(),
+	"sl":    sl.New(),
 	"sv":    sv.New(),
 	"tr":    tr.New(),
 	"uk":    uk.New(),
