@@ -22,5 +22,5 @@ export async function cleanupBackend({ skipSeed = false, skipLdapSetup = false }
 
 export async function cleanupScimServiceProvider() {
 	if (!process.env.SCIM_SERVICE_PROVIDER_URL) return;
-	await fetch(`${process.env.SCIM_SERVICE_PROVIDER_URL}/reset`, { method: 'POST' });
+	await fetch(new URL('/reset', process.env.SCIM_SERVICE_PROVIDER_URL), { method: 'POST' });
 }
