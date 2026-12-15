@@ -150,7 +150,7 @@ func TestSyncCreatesCompliantUsersBeforeGroups(t *testing.T) {
 	assert.Equal(t, "Example", remoteAlice.Name.FamilyName)
 	assert.Equal(t, alice.DisplayName, remoteAlice.Display)
 	assert.True(t, remoteAlice.Active)
-	require.Equal(t, []ScimEmail{{Value: aliceEmail, Primary: true}}, remoteAlice.Emails)
+	require.Equal(t, []ScimEmail{{Value: aliceEmail, Type: "work", Primary: true}}, remoteAlice.Emails)
 
 	remoteBob := resourceByExternalID(bob.ID, users)
 	require.NotNil(t, remoteBob)
@@ -225,7 +225,7 @@ func TestSyncUpdatesExistingUsersAndGroupsWithPUT(t *testing.T) {
 	assert.Equal(t, user.Username, remoteUser.UserName)
 	assert.Equal(t, user.DisplayName, remoteUser.Display)
 	assert.True(t, remoteUser.Active)
-	require.Equal(t, []ScimEmail{{Value: email, Primary: true}}, remoteUser.Emails)
+	require.Equal(t, []ScimEmail{{Value: email, Type: "work", Primary: true}}, remoteUser.Emails)
 
 	remoteGroup := fixture.transport.group("remote-group")
 	require.NotNil(t, remoteGroup)
@@ -343,7 +343,8 @@ func TestSyncRestrictedClientDeletesDisallowedResources(t *testing.T) {
 
 func TestSyncSkipsUpToDateResourcesAndPaginates(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
-	alice := fixture.createUser(t, "user-alice", "alice", nil, false)
+	aliceEmail := "alice@example.com"
+	alice := fixture.createUser(t, "user-alice", "alice", &aliceEmail, false)
 	bob := fixture.createUser(t, "user-bob", "bob", nil, false)
 	group := fixture.createGroup(t, "group-team", "team", alice, bob)
 	remoteModified := time.Now().Add(time.Hour)
@@ -355,6 +356,8 @@ func TestSyncSkipsUpToDateResourcesAndPaginates(t *testing.T) {
 		Name:             &ScimName{GivenName: alice.FirstName, FamilyName: alice.LastName},
 		Display:          alice.DisplayName,
 		Active:           true,
+		// A provider may store the address under another type than the one it was sent with
+		Emails: []ScimEmail{{Value: aliceEmail, Type: "other", Primary: true}},
 	})
 	fixture.transport.seedUser(ScimUser{
 		ScimResourceData: remoteResourceData("remote-bob", bob.ID, scimUserSchema, "User", remoteModified),

@@ -44,6 +44,7 @@ type ScimName struct {
 
 type ScimEmail struct {
 	Value   string `json:"value"`
+	Type    string `json:"type,omitempty"`
 	Primary bool   `json:"primary,omitempty"`
 }
 

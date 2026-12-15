@@ -559,6 +559,7 @@ func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, p
 	if user.Email != nil {
 		payload.Emails = []ScimEmail{{
 			Value:   *user.Email,
+			Type:    "work",
 			Primary: true,
 		}}
 	}
@@ -652,11 +653,14 @@ func scimUserUpToDate(remote ScimUser, payload ScimUser) bool {
 		payloadName = *payload.Name
 	}
 
+	// The email type isn't compared, so a provider that stores another one isn't sent the same user on every sync
 	return remote.UserName == payload.UserName &&
 		remoteName == payloadName &&
 		remote.Display == payload.Display &&
 		remote.Active == payload.Active &&
-		slices.Equal(remote.Emails, payload.Emails)
+		slices.EqualFunc(remote.Emails, payload.Emails, func(a, b ScimEmail) bool {
+			return a.Value == b.Value && a.Primary == b.Primary
+		})
 }
 
 // scimGroupUpToDate reports whether the provider's copy of a group already has the name and the members the payload would write
