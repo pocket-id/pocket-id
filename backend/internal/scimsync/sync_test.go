@@ -184,6 +184,23 @@ func TestSyncSkipsDisabledClient(t *testing.T) {
 	fixture.requireLastSynced(t, false)
 }
 
+func TestSyncSkipsGroups(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	alice := fixture.createUser(t, "user-alice", "alice", nil, false)
+	fixture.createGroup(t, "group-engineering", "engineering", alice)
+	fixture.transport.groups["remote-group"] = ScimGroup{ScimResourceData: ScimResourceData{ID: "remote-group", ExternalID: "group-removed"}}
+	require.NoError(t, fixture.db.Model(&fixture.provider).Update("skip_groups", true).Error)
+
+	require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
+
+	// The provider may not know the Groups resource type at all, so even listing them would fail the sync
+	require.Len(t, fixture.transport.usersSnapshot(), 1)
+	for _, request := range fixture.transport.requestsSnapshot() {
+		assert.NotContains(t, request.path, "/Groups")
+	}
+	fixture.requireLastSynced(t, true)
+}
+
 func TestSyncUpdatesExistingUsersAndGroupsWithPUT(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
 	email := "updated@example.com"

@@ -20,6 +20,7 @@
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
 	import RefreshCwIcon from '~icons/solar/refresh-bold';
 	import ShieldOffIcon from '~icons/solar/shield-cross-bold-duotone';
+	import GroupsIcon from '~icons/solar/users-group-two-rounded-bold-duotone';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
 
@@ -43,7 +44,8 @@
 	const formSchema = z.object({
 		endpoint: z.url(),
 		token: z.string().optional(),
-		skipCertVerify: z.boolean()
+		skipCertVerify: z.boolean(),
+		skipGroups: z.boolean()
 	});
 	type FormSchema = typeof formSchema;
 
@@ -51,7 +53,8 @@
 		endpoint: existingProvider?.endpoint || '',
 		// The saved token is never sent to the browser, so undefined leaves it out of the request to keep it, while an empty string removes it
 		token: existingProvider?.hasToken ? undefined : '',
-		skipCertVerify: existingProvider?.skipCertVerify ?? false
+		skipCertVerify: existingProvider?.skipCertVerify ?? false,
+		skipGroups: existingProvider?.skipGroups ?? false
 	});
 	const { inputs } = formStore;
 
@@ -195,6 +198,14 @@
 				bind:input={$inputs.token}
 			/>
 		</div>
+		<SettingRow title={m.sync_groups()} description={m.sync_groups_description()} icon={GroupsIcon}>
+			{#snippet control(props)}
+				<Switch
+					{...props}
+					bind:checked={() => !$inputs.skipGroups.value, (v) => ($inputs.skipGroups.value = !v)}
+				/>
+			{/snippet}
+		</SettingRow>
 		<SettingRow
 			title={m.skip_certificate_verification()}
 			description={m.config_self_signed_only()}

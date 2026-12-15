@@ -938,6 +938,8 @@
 	"never_synced": "Never synced",
 	"synced_date": "Synced {date}",
 	"scim_token_saved_placeholder": "Saved, enter a new token to replace it",
+	"sync_groups": "Sync groups",
+	"sync_groups_description": "Turn this off if the app only accepts users. Groups it already has are kept.",
 	"enable_provisioning": "Enable provisioning",
 	"disable_provisioning_ellipsis": "Disable provisioning",
 	"disable_provisioning_question": "Disable provisioning?",

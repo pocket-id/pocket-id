@@ -147,6 +147,7 @@ func (s *Service) CreateServiceProvider(ctx context.Context, input *ScimServiceP
 		Endpoint:       input.Endpoint,
 		ClientID:       input.ClientID,
 		SkipCertVerify: input.SkipCertVerify,
+		SkipGroups:     input.SkipGroups,
 		Disabled:       input.Disabled,
 	}
 	if input.Token != nil {
@@ -184,7 +185,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 
 	// Compute the update from the locked provider without its stored token, so a PATCH that changes the endpoint has to send the token again like a PUT
-	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, ClientID: provider.ClientID, SkipCertVerify: provider.SkipCertVerify, Disabled: provider.Disabled})
+	input, err := update(ScimServiceProviderCreateDTO{Endpoint: provider.Endpoint, ClientID: provider.ClientID, SkipCertVerify: provider.SkipCertVerify, SkipGroups: provider.SkipGroups, Disabled: provider.Disabled})
 	if err != nil {
 		return ServiceProvider{}, err
 	}
@@ -205,6 +206,7 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	}
 	provider.ClientID = input.ClientID
 	provider.SkipCertVerify = input.SkipCertVerify
+	provider.SkipGroups = input.SkipGroups
 	provider.Disabled = input.Disabled
 
 	err = tx.WithContext(ctx).Save(&provider).Error
@@ -287,13 +289,17 @@ func (s *Service) SyncServiceProvider(ctx context.Context, serviceProviderID str
 	)
 
 	// Load users and groups that already exist in the SCIM provider
+	// A provider that only accepts users answers every group request with an error, so its groups are never requested
 	userResources, err := listScimResources[ScimUser](s, ctx, provider, "/Users")
 	if err != nil {
 		return err
 	}
-	groupResources, err := listScimResources[ScimGroup](s, ctx, provider, "/Groups")
-	if err != nil {
-		return err
+	var groupResources ScimListResponse[ScimGroup]
+	if !provider.SkipGroups {
+		groupResources, err = listScimResources[ScimGroup](s, ctx, provider, "/Groups")
+		if err != nil {
+			return err
+		}
 	}
 
 	var errs []error
@@ -304,9 +310,12 @@ func (s *Service) SyncServiceProvider(ctx context.Context, serviceProviderID str
 		errs = append(errs, err)
 	}
 
-	groupStats, err := s.syncGroups(ctx, provider, snapshot.groups, snapshot.groupMembers, groupResources.Resources, userResources.Resources)
-	if err != nil {
-		errs = append(errs, err)
+	var groupStats scimSyncStats
+	if !provider.SkipGroups {
+		groupStats, err = s.syncGroups(ctx, provider, snapshot.groups, snapshot.groupMembers, groupResources.Resources, userResources.Resources)
+		if err != nil {
+			errs = append(errs, err)
+		}
 	}
 
 	if len(errs) > 0 {

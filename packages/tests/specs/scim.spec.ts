@@ -143,6 +143,21 @@ test.describe('SCIM Sync', () => {
 		});
 	});
 
+	test('Sync client without groups', async ({ page }) => {
+		await openScimTab(page);
+		await page.getByRole('switch', { name: 'Sync groups' }).click();
+		await saveUnsavedChanges(page);
+
+		await page.getByRole('button', { name: 'Sync now' }).click();
+		await expect(page.getByText(`${oidcClients.scim.name} synced`, { exact: true })).toBeVisible();
+
+		await expectScimResourceCount('Users', 2);
+		await expectScimResourceCount('Groups', 0);
+
+		await page.reload();
+		await expect(page.getByRole('switch', { name: 'Sync groups' })).not.toBeChecked();
+	});
+
 	test('Remove allowed group and sync', async ({ page }) => {
 		await syncScimServiceProvider(page);
 
