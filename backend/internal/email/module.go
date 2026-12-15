@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	htemplate "html/template"
+	"log/slog"
 	"net"
 	"net/url"
 	"path"
@@ -229,6 +230,10 @@ func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppCon
 	if err != nil {
 		return fmt.Errorf("failed to send email: %w", err)
 	}
+
+	// Log the delivery so its time can be compared with when the recipient received it, without logging the full address
+	_, domain, _ := strings.Cut(recipient.email, "@")
+	slog.DebugContext(ctx, "Sent email", slog.String("template", tmpl.path), slog.String("recipientDomain", domain))
 
 	return nil
 }
