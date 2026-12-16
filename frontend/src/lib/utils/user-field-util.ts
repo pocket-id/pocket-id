@@ -23,6 +23,10 @@ export const customFields = (fields: UserField[]) => fields.filter((f) => !isBui
 
 export const userCanSee = (field: UserField) => accessOf(field) !== 'hidden';
 
+// Built-ins the user can't change are never validated, as the server ignores them
+export const requiredOfUser = (field: UserField) =>
+	!!field.required && accessOf(field) === 'editable';
+
 export const userCanEdit = (field: UserField, allowOwnAccountEdit: boolean) =>
 	allowOwnAccountEdit && accessOf(field) === 'editable';
 

@@ -14,7 +14,8 @@
 		builtinField,
 		configuredFields,
 		customFields,
-		fieldSchema
+		fieldSchema,
+		requiredOfUser
 	} from '#lib/utils/user-field-util.ts';
 	import { get } from 'svelte/store';
 	import { z } from 'zod/v4';
@@ -42,21 +43,20 @@
 	const lastNameField = builtinField(userFields, 'last_name');
 	const emailField = builtinField(userFields, 'email');
 	const editable = (field: UserField) => field.userAccess === 'editable';
-	const required = (field: UserField) => field.required && editable(field);
 	const definedFields = withUserFields ? customFields(userFields).filter(editable) : [];
 
 	// Built-ins that aren't editable are not shown, so they are not validated either
 	const formSchema = z.object({
 		firstName: z
 			.string()
-			.min(required(firstNameField) ? 1 : 0)
+			.min(requiredOfUser(firstNameField) ? 1 : 0)
 			.max(50),
 		lastName: emptyToUndefined(
 			z
 				.string()
 				.max(50)
 				.optional()
-				.refine((v) => !required(lastNameField) || !!v, m.this_field_is_required())
+				.refine((v) => !requiredOfUser(lastNameField) || !!v, m.this_field_is_required())
 		),
 		username: usernameSchema,
 		email:
@@ -96,7 +96,7 @@
 	<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
 		{#if editable(firstNameField)}
 			<FormInput
-				label={firstNameField.label ?? m.first_name()}
+				label={m.first_name()}
 				optional={!firstNameField.required}
 				autocomplete="given-name"
 				inputClass="h-(--h-xl)"
@@ -105,7 +105,7 @@
 		{/if}
 		{#if editable(lastNameField)}
 			<FormInput
-				label={lastNameField.label ?? m.last_name()}
+				label={m.last_name()}
 				optional={!lastNameField.required}
 				autocomplete="family-name"
 				inputClass="h-(--h-xl)"
@@ -121,7 +121,7 @@
 	/>
 	{#if editable(emailField)}
 		<FormInput
-			label={emailField.label ?? m.email_address()}
+			label={m.email_address()}
 			optional={!$appConfigStore.requireUserEmail}
 			type="email"
 			autocomplete="email"

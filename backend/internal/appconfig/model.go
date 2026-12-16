@@ -110,7 +110,6 @@ func appConfigEnvName(jsonName string) (string, bool) {
 	return "", false
 }
 
-// Clone returns a deep copy of the AppConfigModel.
 // ParsedUserFields returns the configured user fields, validation already ran so a parse error yields no fields
 func (m *AppConfigModel) ParsedUserFields() userfields.Fields {
 	fields, err := userfields.Parse(m.UserFields.String())
@@ -121,6 +120,7 @@ func (m *AppConfigModel) ParsedUserFields() userfields.Fields {
 	return fields
 }
 
+// Clone returns a deep copy of the AppConfigModel.
 func (m *AppConfigModel) Clone() *AppConfigModel {
 	if m == nil {
 		return nil

@@ -20,6 +20,7 @@
 		configuredFields,
 		customFields,
 		fieldSchema,
+		requiredOfUser,
 		userCanEdit,
 		userCanSee
 	} from '#lib/utils/user-field-util.ts';
@@ -70,27 +71,23 @@
 	const lastNameField = builtinField(userFields, 'last_name');
 	const displayNameField = builtinField(userFields, 'display_name');
 	const emailField = builtinField(userFields, 'email');
-	const shown = (field: { userAccess?: string }) => field.userAccess !== 'hidden';
-	// Built-ins the user can't change are never validated, as the server ignores them
-	const requiredWhenEditable = (field: UserField) =>
-		!!field.required && field.userAccess === 'editable';
 	const builtinReadonly = (field: UserField) => !!readOnlyReason || field.userAccess !== 'editable';
 
 	const formSchema = z.object({
 		firstName: z
 			.string()
-			.min(requiredWhenEditable(firstNameField) ? 1 : 0)
+			.min(requiredOfUser(firstNameField) ? 1 : 0)
 			.max(50),
 		lastName: emptyToUndefined(
 			z
 				.string()
 				.max(50)
 				.optional()
-				.refine((v) => !requiredWhenEditable(lastNameField) || !!v, m.this_field_is_required())
+				.refine((v) => !requiredOfUser(lastNameField) || !!v, m.this_field_is_required())
 		),
 		displayName: z
 			.string()
-			.min(requiredWhenEditable(displayNameField) ? 1 : 0)
+			.min(requiredOfUser(displayNameField) ? 1 : 0)
 			.max(100),
 		username: usernameSchema,
 		email: get(appConfigStore).requireUserEmail
@@ -183,27 +180,27 @@
 		</p>
 	{/if}
 	<form class="grid gap-4 sm:grid-cols-2">
-		{#if shown(firstNameField)}
+		{#if userCanSee(firstNameField)}
 			<FormInput
-				label={firstNameField.label ?? m.first_name()}
+				label={m.first_name()}
 				optional={!firstNameField.required}
 				bind:input={$inputs.firstName}
 				onInput={onNameInput}
 				readonly={builtinReadonly(firstNameField)}
 			/>
 		{/if}
-		{#if shown(lastNameField)}
+		{#if userCanSee(lastNameField)}
 			<FormInput
-				label={lastNameField.label ?? m.last_name()}
+				label={m.last_name()}
 				optional={!lastNameField.required}
 				bind:input={$inputs.lastName}
 				onInput={onNameInput}
 				readonly={builtinReadonly(lastNameField)}
 			/>
 		{/if}
-		{#if shown(displayNameField)}
+		{#if userCanSee(displayNameField)}
 			<FormInput
-				label={displayNameField.label ?? m.display_name()}
+				label={m.display_name()}
 				optional={!displayNameField.required}
 				bind:input={$inputs.displayName}
 				onInput={() => (hasManualDisplayNameEdit = true)}
@@ -211,9 +208,9 @@
 			/>
 		{/if}
 		<FormInput label={m.username()} bind:input={$inputs.username} readonly={!!readOnlyReason} />
-		{#if shown(emailField)}
+		{#if userCanSee(emailField)}
 			<FormInput
-				label={emailField.label ?? m.email()}
+				label={m.email()}
 				labelFor={emailId}
 				optional={!$appConfigStore.requireUserEmail}
 				readonly={builtinReadonly(emailField)}

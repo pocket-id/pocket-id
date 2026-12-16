@@ -154,8 +154,4 @@ func TestUserAccess(t *testing.T) {
 	require.False(t, editable.UserCanEdit(false))
 	require.False(t, readonly.UserCanEdit(true))
 	require.False(t, hidden.UserCanEdit(true))
-
-	require.True(t, editable.UserCanSee())
-	require.True(t, readonly.UserCanSee())
-	require.False(t, hidden.UserCanSee())
 }

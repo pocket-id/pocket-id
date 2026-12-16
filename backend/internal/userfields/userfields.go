@@ -1,4 +1,4 @@
-// Package userfields defines the admin-configured fields of a user profile.
+// Package userfields defines the admin-configured fields of a user profile
 package userfields
 
 import (
@@ -43,10 +43,10 @@ type Field struct {
 
 type Fields []Field
 
-var BuiltinKeys = []string{"first_name", "last_name", "display_name", "email"}
+var builtinKeys = []string{"first_name", "last_name", "display_name", "email"}
 
 func isBuiltin(key string) bool {
-	return slices.Contains(BuiltinKeys, key)
+	return slices.Contains(builtinKeys, key)
 }
 
 // Parse reads the USER_FIELDS JSON and fills defaults: built-ins are editable, custom fields are hidden text
@@ -229,8 +229,4 @@ func (f Field) ValidateValue(value string) error {
 
 func (f Field) UserCanEdit(allowOwnAccountEdit bool) bool {
 	return f.UserAccess == AccessEditable && allowOwnAccountEdit
-}
-
-func (f Field) UserCanSee() bool {
-	return f.UserAccess == AccessReadonly || f.UserAccess == AccessEditable
 }
