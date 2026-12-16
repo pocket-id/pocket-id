@@ -110,38 +110,53 @@ func upgradeLegacyDatabase(ctx context.Context, sqlDb *sql.DB) error {
 		return fmt.Errorf("failed to decompress the Pocket ID upgrade tool %s: %w", upgradeToolVersion, err)
 	}
 
-	// Write the verified binary to a directory only this user can access, so what runs is what was verified
-	// It goes in the cache folder rather than /tmp because hardened containers often mount /tmp as a noexec tmpfs
-	writableHint := fmt.Sprintf("the user Pocket ID runs as must be able to write to CACHE_PATH (%s)", common.EnvConfig.CachePath)
-	err = os.MkdirAll(common.EnvConfig.CachePath, 0o700)
-	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
+	// Run the tool from the temporary folder first, because in the image every user can write to it, whatever the cache folder's owner
+	// Hardened containers often mount it noexec, so the cache folder is the fallback
+	started, tempErr := runUpgradeTool(ctx, os.TempDir(), name, binary)
+	if started {
+		return tempErr
 	}
-	dir, err := os.MkdirTemp(common.EnvConfig.CachePath, "pocket-id-upgrade-")
+	started, cacheErr := runUpgradeTool(ctx, common.EnvConfig.CachePath, name, binary)
+	if started {
+		return cacheErr
+	}
+	return fmt.Errorf("failed to run the Pocket ID upgrade tool %s from %s (%w) or from CACHE_PATH %s (%w); the user Pocket ID runs as must be able to write to one of them, and it must allow running programs, for example not be a noexec mount", upgradeToolVersion, os.TempDir(), tempErr, common.EnvConfig.CachePath, cacheErr)
+}
+
+// runUpgradeTool writes the verified binary to a new folder in parent that only this user can access, so what runs is what was verified, and runs it from there
+// started is true once the tool ran, after which running it from another folder could apply the upgrade twice
+func runUpgradeTool(ctx context.Context, parent string, name string, binary []byte) (started bool, err error) {
+	// Store the binary in a folder of its own, which is removed again when the tool is done
+	err = os.MkdirAll(parent, 0o700)
 	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
+		return false, err
+	}
+	dir, err := os.MkdirTemp(parent, "pocket-id-upgrade-")
+	if err != nil {
+		return false, err
 	}
 	defer os.RemoveAll(dir)
 	path := filepath.Join(dir, name)
 	err = os.WriteFile(path, binary, 0o700) //nolint:gosec // G306: the file must be executable
 	if err != nil {
-		return fmt.Errorf("failed to store the Pocket ID upgrade tool %s: %w; %s", upgradeToolVersion, err, writableHint)
+		return false, err
 	}
 
 	// Run the tool with the environment and working directory of this process, which is where it reads the same configuration from
 	cmd := exec.CommandContext(ctx, path)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
-	err = cmd.Run()
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		// The tool ran and reported what went wrong, so running it by hand would not help
-		return fmt.Errorf("the Pocket ID upgrade tool %s failed: %w", upgradeToolVersion, err)
-	} else if err != nil {
-		return fmt.Errorf("failed to run the Pocket ID upgrade tool %s: %w; check that CACHE_PATH (%s) allows running programs, for example that it isn't a noexec mount", upgradeToolVersion, err, common.EnvConfig.CachePath)
+	err = cmd.Start()
+	if err != nil {
+		return false, err
 	}
 
-	return nil
+	// The tool reports what went wrong itself, so running it by hand would not help
+	err = cmd.Wait()
+	if err != nil {
+		return true, fmt.Errorf("the Pocket ID upgrade tool %s failed: %w", upgradeToolVersion, err)
+	}
+	return true, nil
 }
 
 // downloadVerified returns the content at the URL, but only if its SHA-256 checksum is the expected one
