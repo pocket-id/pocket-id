@@ -206,3 +206,16 @@ func TestUpdateUserFieldValuesRequiresAllRequiredAtSignup(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"tim#1"}, claimValues(claims))
 }
+
+func TestUserFieldValuesWithoutValuesKeepClaims(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newUserFieldsService(t, db, `[]`)
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	// A reserved key would be rejected if the claims were written again
+	require.NoError(t, db.Create(&model.CustomClaim{Key: "email", Value: "x", UserID: &user.ID}).Error)
+
+	claims, err := service.UpdateUserFieldValues(t.Context(), &appconfig.AppConfigModel{}, user.ID, nil, true, nil)
+	require.NoError(t, err)
+	require.Len(t, claims, 1)
+}

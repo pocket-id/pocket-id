@@ -1,6 +1,7 @@
 package customclaims
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -107,6 +108,10 @@ func (s *Service) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppC
 				return nil, apperror.MissingField(field.Key)
 			}
 		}
+	}
+	if len(values) == 0 {
+		var claims []model.CustomClaim
+		return claims, cmp.Or(tx, s.db).WithContext(ctx).Where("user_id = ?", userID).Find(&claims).Error
 	}
 
 	change := func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error) {
