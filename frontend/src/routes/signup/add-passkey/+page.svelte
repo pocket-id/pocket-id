@@ -14,9 +14,9 @@
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
+	import { startPasskeyRegistration } from '#lib/utils/passkey-registration-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import { goto } from '$app/navigation';
-	import { startRegistration } from '@simplewebauthn/browser';
 	import SkipForwardIcon from '~icons/solar/skip-next-bold';
 	import { fade } from 'svelte/transition';
 
@@ -31,7 +31,7 @@
 		failure = undefined;
 		try {
 			const options = await webauthnService.getRegistrationOptions();
-			const response = await startRegistration({ optionsJSON: options });
+			const response = await startPasskeyRegistration(options);
 			await webauthnService.finishRegistration(response);
 			dismiss();
 			success = true;

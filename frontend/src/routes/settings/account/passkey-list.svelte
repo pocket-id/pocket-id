@@ -5,9 +5,9 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import type { Passkey } from '#lib/types/passkey.type.ts';
+	import { startPasskeyRegistration } from '#lib/utils/passkey-registration-util.ts';
 	import { axiosErrorToast, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
-	import { startRegistration } from '@simplewebauthn/browser';
 	import { toast } from 'svelte-sonner';
 	import RenamePasskeyModal from './rename-passkey-modal.svelte';
 
@@ -24,7 +24,7 @@
 	export async function createPasskey() {
 		try {
 			const opts = await webauthnService.getRegistrationOptions();
-			const attResp = await startRegistration({ optionsJSON: opts });
+			const attResp = await startPasskeyRegistration(opts);
 			const passkey = await webauthnService.finishRegistration(attResp);
 
 			await refresh();
