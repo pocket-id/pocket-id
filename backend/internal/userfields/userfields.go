@@ -98,6 +98,10 @@ func (f Fields) Validate(requireUserEmail bool) error {
 			return fmt.Errorf("user field %q: %w", field.Key, err)
 		}
 	}
+	// Signup fills the display name from the first and last name only
+	if f.Builtin("display_name").Required && !f.Builtin("first_name").Required && !f.Builtin("last_name").Required {
+		return errors.New(`user field "display_name" can only be required while first_name or last_name is required`)
+	}
 	return nil
 }
 
@@ -128,6 +132,9 @@ func (f Field) validateCustom() error {
 	}
 	if !slices.Contains([]Type{TypeText, TypeMultiline, TypeBoolean, TypeSelect}, f.Type) {
 		return fmt.Errorf("unknown type %q", f.Type)
+	}
+	if f.Required && f.Type == TypeBoolean {
+		return errors.New("a boolean field cannot be required")
 	}
 	if f.MaxLength < 0 {
 		return errors.New("maxLength must not be negative")

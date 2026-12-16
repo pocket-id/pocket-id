@@ -90,12 +90,12 @@
 				: null;
 		if (key.error || label.error || optionsError || maxLength.error) return;
 
-		// Only what the server accepts for the type is sent, and a field that is not shown can't be required
+		// Only what the server accepts for the type is sent
 		onSave({
 			key: trimmedKey,
 			label: label.value.trim(),
 			type,
-			...(required && userAccess === 'editable' && { required: true }),
+			...(required && type !== 'boolean' && { required: true }),
 			userAccess,
 			...(type === 'select' && { options: cleanOptions }),
 			...(textual(type) && pattern.value.trim() && { pattern: pattern.value.trim() }),
@@ -195,11 +195,7 @@
 
 			<Field.Field>
 				<Field.Label for="{formId}-access">{m.people_can()}</Field.Label>
-				<Select.Root
-					type="single"
-					bind:value={userAccess}
-					onValueChange={(v) => v !== 'editable' && (required = false)}
-				>
+				<Select.Root type="single" bind:value={userAccess}>
 					<Select.Trigger id="{formId}-access" class="w-full">
 						{accessLabels[userAccess]()}
 					</Select.Trigger>
@@ -211,10 +207,12 @@
 				</Select.Root>
 			</Field.Field>
 
-			<label class="text-control text-fg flex items-center gap-3">
-				<Checkbox bind:checked={required} disabled={userAccess !== 'editable'} />
-				{m.field_required()}
-			</label>
+			{#if type !== 'boolean'}
+				<label class="text-control text-fg flex items-center gap-3">
+					<Checkbox bind:checked={required} />
+					{m.field_required()}
+				</label>
+			{/if}
 		</form>
 		{#snippet footer()}
 			<Button variant="ghost" onclick={() => (open = false)}>{m.cancel()}</Button>

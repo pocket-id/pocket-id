@@ -61,6 +61,8 @@ func TestValidateRejects(t *testing.T) {
 		"email readonly":        `[{"key":"email","userAccess":"readonly"}]`,
 		"email required":        `[{"key":"email","required":true}]`,
 		"unknown access":        `[{"key":"dept","label":"D","userAccess":"write"}]`,
+		"required boolean":      `[{"key":"dept","label":"D","type":"boolean","required":true}]`,
+		"display name required": `[{"key":"display_name","required":true}]`,
 	}
 	for name, raw := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -100,6 +102,10 @@ func TestValidateAccepts(t *testing.T) {
 	require.True(t, ok)
 	_, ok = fields.Lookup("first_name")
 	require.False(t, ok)
+
+	fields, err = Parse(`[{"key":"display_name","required":true},{"key":"last_name","required":true}]`)
+	require.NoError(t, err)
+	require.NoError(t, fields.Validate(false))
 }
 
 func TestBuiltinEmailIgnoresRequired(t *testing.T) {

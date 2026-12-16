@@ -69,11 +69,8 @@
 	const { inputs, ...form } = createForm<FormSchema>(formSchema, initialData);
 
 	let isLoading = $state(false);
-	// A required boolean is shown as an explicit "false", while an optional one only creates a claim once touched
 	let fieldValues = $state<Record<string, string>>(
-		Object.fromEntries(
-			definedFields.map((f) => [f.key, f.type === 'boolean' && f.required ? 'false' : ''])
-		)
+		Object.fromEntries(definedFields.map((f) => [f.key, '']))
 	);
 	let fieldErrors = $state<Record<string, string>>({});
 
