@@ -243,7 +243,7 @@
 						<Button
 							variant="ghost"
 							size="icon-xs"
-							aria-label={m.remove_field_question({ name })}
+							aria-label={m.remove_name({ name })}
 							onclick={() => confirmRemove(i)}
 						>
 							<Trash2Icon />

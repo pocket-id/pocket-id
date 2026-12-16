@@ -1487,6 +1487,7 @@
 	"edit_field": "Edit field",
 	"remove_field": "Remove field",
 	"remove_field_question": "Remove {name}?",
+	"remove_name": "Remove {name}",
 	"remove_field_consequence": "The field disappears from profiles. Values people already entered stay as custom claims.",
 	"move_name_up": "Move {name} up",
 	"move_name_down": "Move {name} down",
