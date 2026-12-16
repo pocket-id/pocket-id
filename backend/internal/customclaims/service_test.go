@@ -66,11 +66,16 @@ func TestGetCustomClaimsForUserWithUserGroupsPrefersGroupValues(t *testing.T) {
 	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&group))
 	_, err = service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "roles", Value: "admin"}})
 	require.NoError(t, err)
+	second := model.UserGroup{Name: "audit", FriendlyName: "audit"}
+	require.NoError(t, db.Create(&second).Error)
+	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&second))
+	_, err = service.UpdateCustomClaimsForUserGroup(t.Context(), second.ID, []CustomClaimCreateDto{{Key: "roles", Value: "auditor"}})
+	require.NoError(t, err)
 
-	// The group value replaces the user value, keys no group sets stay
+	// Both group values replace the user value, keys no group sets stay
 	claims, err := service.GetCustomClaimsForUserWithUserGroups(t.Context(), user.ID, db)
 	require.NoError(t, err)
-	require.ElementsMatch(t, []string{"admin", "red"}, claimValues(claims))
+	require.ElementsMatch(t, []string{"admin", "auditor", "red"}, claimValues(claims))
 }
 
 func claimValues(claims []model.CustomClaim) []string {

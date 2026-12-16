@@ -89,12 +89,15 @@ test('A group override makes a readonly field editable', async ({ page }) => {
 });
 
 test('Group claim values win over user values when preferred', async ({ page }) => {
-	await page.request.put(`/api/admin/custom-claims/user/${users.tim.id}`, {
+	const userResponse = await page.request.put(`/api/admin/custom-claims/user/${users.tim.id}`, {
 		data: [{ key: 'department', value: 'Sales' }]
 	});
-	await page.request.put(`/api/admin/custom-claims/user-group/${userGroups.developers.id}`, {
-		data: [{ key: 'department', value: 'Engineering' }]
-	});
+	expect(userResponse.ok()).toBe(true);
+	const groupResponse = await page.request.put(
+		`/api/admin/custom-claims/user-group/${userGroups.developers.id}`,
+		{ data: [{ key: 'department', value: 'Engineering' }] }
+	);
+	expect(groupResponse.ok()).toBe(true);
 	expect((await userinfoOf(page.request, users.tim.id)).department).toBe('Sales');
 
 	await setAppConfigValues(page.request, { preferGroupCustomClaims: 'true' });
