@@ -13,11 +13,15 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
+	import userStore from '#lib/stores/user-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
+	import { getsLoginCodes } from '#lib/utils/login-code-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import { goto } from '$app/navigation';
 	import SkipForwardIcon from '~icons/solar/skip-next-bold';
 	import { fade } from 'svelte/transition';
+
+	let { data } = $props();
 
 	const webauthnService = new WebAuthnService();
 
@@ -40,8 +44,12 @@
 		isLoading = false;
 	}
 
-	// Skipping leaves the person without a way back in once the session ends, so it asks once
+	// Skipping leaves the person without a way back in once the session ends, so it asks once, unless they get login codes by email
 	function skipForNow() {
+		if (getsLoginCodes($userStore, data.preferences, $appConfigStore)) {
+			skip();
+			return;
+		}
 		openConfirmDialog({
 			title: m.auth_skip_passkey_title(),
 			message: m.auth_skip_passkey_description(),
@@ -49,12 +57,14 @@
 				label: m.skip_for_now(),
 				destructive: true,
 				icon: SkipForwardIcon,
-				action: () => {
-					dismiss();
-					goto('/settings/account');
-				}
+				action: skip
 			}
 		});
+	}
+
+	function skip() {
+		dismiss();
+		goto('/settings/account');
 	}
 
 	function dismiss() {

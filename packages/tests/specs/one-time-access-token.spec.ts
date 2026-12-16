@@ -1,4 +1,4 @@
-import test, { expect, type Browser } from '@playwright/test';
+import test, { expect, type Browser, type Page } from '@playwright/test';
 import { oneTimeAccessTokens } from '../data';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { signedOutState } from '../utils/auth.util';
@@ -20,25 +20,7 @@ test('Sign in with login code', async ({ page }) => {
 });
 
 test('Sign in with login code without a passkey shows passkey setup', async ({ page }) => {
-	// Remove the existing passkey so the login code is the user's only way to sign in
-	await page.goto('/login');
-	await (await passkeyUtil.init(page)).addPasskey();
-	await page.getByRole('button', { name: 'Sign in with passkey' }).click();
-	await page.waitForURL('/settings/account');
-	await page.getByRole('tab', { name: 'Passkeys' }).click();
-	await page
-		.getByRole('button', { name: /^Actions for / })
-		.first()
-		.click();
-	await page.getByRole('menuitem', { name: 'Delete' }).click();
-	await page.getByLabel('Delete Passkey').getByRole('button', { name: 'Delete' }).click();
-	await expect(page.locator('[data-type="success"]')).toHaveText('Passkey deleted successfully');
-
-	// Sign in through the real login-code flow to verify the missing-passkey redirect
-	await page.context().clearCookies();
-	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
-	await page.goto(`/lc/${token.token}`);
-	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+	await deletePasskeyAndSignInWithLoginCode(page);
 	await page.waitForURL('/signup/add-passkey');
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
 
@@ -46,6 +28,20 @@ test('Sign in with login code without a passkey shows passkey setup', async ({ p
 	await page.goto('/settings/apps');
 	await expect(page).toHaveURL('/signup/add-passkey');
 	await expect(page.getByRole('heading', { name: 'Add a passkey' })).toBeVisible();
+});
+
+test('Skipping passkey setup needs no confirmation while the user gets login codes by email', async ({
+	page,
+	browser
+}) => {
+	await setEmailLoginEnabled(browser);
+	await deletePasskeyAndSignInWithLoginCode(page);
+	await page.waitForURL('/signup/add-passkey');
+
+	await page.getByRole('button', { name: 'Skip for now' }).click();
+	await page.waitForURL('/settings/account');
+	await expect(page.getByRole('tab', { name: 'Passkeys' })).toBeVisible();
+	await expect(page.getByRole('status').getByText('Add a passkey')).not.toBeVisible();
 });
 
 test('Login code from a link is not used until the user confirms', async ({ page, context }) => {
@@ -127,6 +123,7 @@ async function setEmailLoginEnabled(browser: Browser) {
 			)
 		);
 		config.emailLoginCodes = 'enabled';
+		config.emailLoginCodesForAdmins = 'true';
 		config.smtpEnabled = 'true';
 		config.smtpHost = 'smtp.example.com';
 		config.smtpFrom = 'id@example.com';
@@ -138,4 +135,26 @@ async function setEmailLoginEnabled(browser: Browser) {
 	} finally {
 		await context.close();
 	}
+}
+
+async function deletePasskeyAndSignInWithLoginCode(page: Page) {
+	// Remove the existing passkey so the login code is the user's only way to sign in
+	await page.goto('/login');
+	await (await passkeyUtil.init(page)).addPasskey();
+	await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+	await page.waitForURL('/settings/account');
+	await page.getByRole('tab', { name: 'Passkeys' }).click();
+	await page
+		.getByRole('button', { name: /^Actions for / })
+		.first()
+		.click();
+	await page.getByRole('menuitem', { name: 'Delete' }).click();
+	await page.getByLabel('Delete Passkey').getByRole('button', { name: 'Delete' }).click();
+	await expect(page.locator('[data-type="success"]')).toHaveText('Passkey deleted successfully');
+
+	// Sign in through the real login-code flow
+	await page.context().clearCookies();
+	const token = oneTimeAccessTokens.find((t) => !t.expired)!;
+	await page.goto(`/lc/${token.token}`);
+	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }

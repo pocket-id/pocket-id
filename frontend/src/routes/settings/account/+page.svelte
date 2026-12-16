@@ -13,6 +13,7 @@
 	import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
+	import { getsLoginCodes } from '#lib/utils/login-code-util.ts';
 	import LanguagesIcon from '~icons/solar/translation-2-bold-duotone';
 	import { toast } from 'svelte-sonner';
 	import AccountForm from './account-form.svelte';
@@ -28,7 +29,7 @@
 	let tab = $state('profile');
 	let passkeys = $state(data.passkeys);
 	let passkeyList = $state<ReturnType<typeof PasskeyList>>();
-	let backupPasskeyReminderDismissedAt = $state(data.preferences.backupPasskeyReminderDismissedAt);
+	let preferences = $state(data.preferences);
 
 	const user = $derived($userStore ?? data.account);
 	const emailRequired = $derived(isEmailVerificationPending(user, $appConfigStore));
@@ -62,21 +63,27 @@
 				action: user.email ? { label: m.send_email(), run: sendEmailVerification } : undefined
 			});
 		}
-		if (passkeys.length === 0) {
-			list.push({
-				tone: 'destructive',
-				title: m.add_a_passkey(),
-				description: m.auth_skip_passkey_description(),
-				action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() }
-			});
-		} else if (passkeys.length === 1 && !isRecentlyDismissed(backupPasskeyReminderDismissedAt)) {
-			list.push({
-				tone: 'warning',
-				title: m.add_backup_passkey(),
-				description: m.add_backup_passkey_description({ name: passkeys[0].name }),
-				action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() },
-				onDismiss: dismissBackupPasskeyReminder
-			});
+		// A user who gets login codes by email can sign in without a passkey, so the passkey tasks would only nag
+		if (!getsLoginCodes(user, preferences, $appConfigStore)) {
+			if (passkeys.length === 0) {
+				list.push({
+					tone: 'destructive',
+					title: m.add_a_passkey(),
+					description: m.auth_skip_passkey_description(),
+					action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() }
+				});
+			} else if (
+				passkeys.length === 1 &&
+				!isRecentlyDismissed(preferences.backupPasskeyReminderDismissedAt)
+			) {
+				list.push({
+					tone: 'warning',
+					title: m.add_backup_passkey(),
+					description: m.add_backup_passkey_description({ name: passkeys[0].name }),
+					action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() },
+					onDismiss: dismissBackupPasskeyReminder
+				});
+			}
 		}
 		// Blocking tasks go ahead of warnings
 		return list.sort((a, b) => Number(b.tone === 'destructive') - Number(a.tone === 'destructive'));
@@ -91,12 +98,15 @@
 	}
 
 	function dismissBackupPasskeyReminder() {
-		const previous = backupPasskeyReminderDismissedAt;
-		backupPasskeyReminderDismissedAt = new Date().toISOString();
-		userService.updateCurrentPreferences({ backupPasskeyReminderDismissedAt }).catch((e) => {
-			backupPasskeyReminderDismissedAt = previous;
-			axiosErrorToast(e);
-		});
+		const previous = preferences.backupPasskeyReminderDismissedAt;
+		const dismissedAt = new Date().toISOString();
+		preferences.backupPasskeyReminderDismissedAt = dismissedAt;
+		userService
+			.updateCurrentPreferences({ backupPasskeyReminderDismissedAt: dismissedAt })
+			.catch((e) => {
+				preferences.backupPasskeyReminderDismissedAt = previous;
+				axiosErrorToast(e);
+			});
 	}
 
 	async function sendEmailVerification() {
@@ -200,11 +210,7 @@
 				{/snippet}
 			</SettingRow>
 			{#await data.apiKeyCount then apiKeyCount}
-				<EmailPreferences
-					account={user}
-					preferences={data.preferences}
-					hasApiKeys={apiKeyCount > 0}
-				/>
+				<EmailPreferences account={user} bind:preferences hasApiKeys={apiKeyCount > 0} />
 			{/await}
 		</Tabs.Content>
 

@@ -7,20 +7,19 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { User, UserPreferences } from '#lib/types/user.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { loginCodesOffered } from '#lib/utils/login-code-util.ts';
 	import AlarmClockIcon from '~icons/solar/alarm-bold-duotone';
 	import BellIcon from '~icons/solar/bell-bold-duotone';
 	import LetterIcon from '~icons/solar/letter-bold-duotone';
 
+	// The page reads the preferences too, so the controls change them in place and go back when saving fails
 	let {
 		account,
-		preferences: initialPreferences,
+		preferences = $bindable(),
 		hasApiKeys
 	}: { account: User; preferences: UserPreferences; hasApiKeys: boolean } = $props();
 
 	const userService = new UserService();
-
-	// The controls save right away, so they keep their own state to go back to when saving fails
-	let preferences = $state({ ...initialPreferences });
 
 	const notificationOptions = [
 		{ value: 'disabled' as const, label: m.never() },
@@ -32,11 +31,8 @@
 		}
 	];
 
-	// Admins can't get login codes by email while they are left out, and a user who never chose gets the admin's default
-	const showLoginCodes = $derived(
-		$appConfigStore.emailLoginCodes !== 'disabled' &&
-			(!account.isAdmin || $appConfigStore.emailLoginCodesForAdmins)
-	);
+	const showLoginCodes = $derived(loginCodesOffered(account, $appConfigStore));
+	// A user who never chose gets the admin's default
 	const loginCodesOn = $derived(
 		preferences.emailLoginCodes ?? $appConfigStore.emailLoginCodes !== 'optIn'
 	);
