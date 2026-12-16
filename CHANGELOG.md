@@ -1,3 +1,29 @@
+## v3.2.0
+
+### Features
+
+- end the session after a sign-in without staying signed in ([7f4243e](https://github.com/pocket-id/pocket-id/commit/7f4243ea6a1bda181994afc51878f0112418332c) by @stonith404)
+- add a switch to sync SCIM users without groups ([439dd9d](https://github.com/pocket-id/pocket-id/commit/439dd9dcd9b8eb866c2a383b150dc8d192f9da23) by @stonith404)
+- show up to 12 apps as tiles on My apps ([8635a64](https://github.com/pocket-id/pocket-id/commit/8635a64ca8f9599661c83f8d08283b0736aa3988) by @stonith404)
+
+### Bug Fixes
+
+- show the update banner only for a newer release ([1021118](https://github.com/pocket-id/pocket-id/commit/10211186e9b22e9a1ef112e3f2bc43371ce48b20) by @stonith404)
+- send SCIM emails with the work type ([011d983](https://github.com/pocket-id/pocket-id/commit/011d983b5ba105c4ac0ea3624760c9c82a8ad93d) by @stonith404)
+- reject API access a client can't hold instead of dropping it ([7126aef](https://github.com/pocket-id/pocket-id/commit/7126aef69e6d4c75c05af5e10feaa5b583d5ad3f) by @stonith404)
+- passkey registration fails in Firefox on Windows ([aa7a8ad](https://github.com/pocket-id/pocket-id/commit/aa7a8adf8b743de642030686a15563489639aca3) by @stonith404)
+- hide the passkey warning from users who get login codes by email ([fc4337d](https://github.com/pocket-id/pocket-id/commit/fc4337d4fd98d4567fb848a7fea223244ab76bae) by @stonith404)
+
+### Other
+
+- keep translations of changed source strings in Crowdin ([43b08a6](https://github.com/pocket-id/pocket-id/commit/43b08a694b3ae1a1194b1afc34eedad1203c4566) by @stonith404)
+- start the Crowdin translation sync job after uploading sources ([18c3e43](https://github.com/pocket-id/pocket-id/commit/18c3e4374e94068aa4c5d19a6037823e68ea3f44) by @stonith404)
+- log successful email sends at debug level ([20e15ec](https://github.com/pocket-id/pocket-id/commit/20e15ecce6d205e7afe3d0f311809ddc2459799c) by @stonith404)
+- add Slovenian language files ([f35a1fb](https://github.com/pocket-id/pocket-id/commit/f35a1fb8a07b376d61d15e512c4adba2a870ce67) by @stonith404)
+- add Croatian language files ([6b6dcb9](https://github.com/pocket-id/pocket-id/commit/6b6dcb91417aaff8f47f74ef9f5a254c698aa1eb) by @stonith404)
+- reset the SCIM test server between e2e tests ([bdd6fa1](https://github.com/pocket-id/pocket-id/commit/bdd6fa1567de686f7d962609d20e1416c71661dd) by @stonith404)
+
+**Full Changelog**: https://github.com/pocket-id/pocket-id/compare/v3.1.0...v3.2.0
 ## v3.1.0
 
 ### Features

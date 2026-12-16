@@ -938,6 +938,8 @@
 	"never_synced": "Még nincs szinkronizálva",
 	"synced_date": "Szinkronizálva: {date}",
 	"scim_token_saved_placeholder": "Mentve, új token megadásával lecserélheted",
+	"sync_groups": "Csoportok szinkronizálása",
+	"sync_groups_description": "Kapcsold ki, ha az alkalmazás csak felhasználókat fogad el. Az alkalmazásban már meglévő csoportok megmaradnak.",
 	"enable_provisioning": "Kiépítés engedélyezése",
 	"disable_provisioning_ellipsis": "Kiépítés letiltása",
 	"disable_provisioning_question": "Letiltod a kiépítést?",

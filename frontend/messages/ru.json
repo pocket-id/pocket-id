@@ -938,6 +938,8 @@
 	"never_synced": "Синхронизация ещё не выполнялась",
 	"synced_date": "Синхронизировано: {date}",
 	"scim_token_saved_placeholder": "Сохранено. Введите новый токен, чтобы заменить его",
+	"sync_groups": "Синхронизировать группы",
+	"sync_groups_description": "Отключи, если приложение принимает только пользователей. Уже существующие в нём группы сохранятся.",
 	"enable_provisioning": "Включить подготовку",
 	"disable_provisioning_ellipsis": "Отключить подготовку",
 	"disable_provisioning_question": "Отключить подготовку?",

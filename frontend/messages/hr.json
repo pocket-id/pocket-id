@@ -938,6 +938,8 @@
 	"never_synced": "Nikad sinkronizirano",
 	"synced_date": "Sinkronizirano {date}",
 	"scim_token_saved_placeholder": "Spremljeno, unesi novi token kako bi ga zamijenio/la",
+	"sync_groups": "Sinkroniziraj grupe",
+	"sync_groups_description": "Isključi ovo ako aplikacija prihvaća samo korisnike. Grupe koje već ima bit će zadržane.",
 	"enable_provisioning": "Omogući provizioniranje",
 	"disable_provisioning_ellipsis": "Onemogući provizioniranje",
 	"disable_provisioning_question": "Onemogućiti provisioning?",

@@ -938,6 +938,8 @@
 	"never_synced": "동기화한 적 없음",
 	"synced_date": "{date}에 동기화됨",
 	"scim_token_saved_placeholder": "저장됨. 새 토큰을 입력해 교체하세요",
+	"sync_groups": "그룹 동기화",
+	"sync_groups_description": "앱이 사용자만 지원한다면 이 설정을 끄세요. 앱에 이미 있는 그룹은 그대로 유지돼요.",
 	"enable_provisioning": "프로비저닝 활성화",
 	"disable_provisioning_ellipsis": "프로비저닝 비활성화",
 	"disable_provisioning_question": "프로비저닝을 비활성화하시겠습니까?",

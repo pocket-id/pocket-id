@@ -938,6 +938,8 @@
 	"never_synced": "Ще не синхронізовано",
 	"synced_date": "Синхронізовано {date}",
 	"scim_token_saved_placeholder": "Збережено, введіть новий токен, щоб замінити його",
+	"sync_groups": "Синхронізувати групи",
+	"sync_groups_description": "Вимкни, якщо застосунок приймає лише користувачів. Групи, які в ньому вже є, залишаться.",
 	"enable_provisioning": "Увімкнути підготовку",
 	"disable_provisioning_ellipsis": "Вимкнути підготовку",
 	"disable_provisioning_question": "Вимкнути підготовку?",

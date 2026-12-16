@@ -938,6 +938,8 @@
 	"never_synced": "Ei koskaan synkronoitu",
 	"synced_date": "Synkronoitu {date}",
 	"scim_token_saved_placeholder": "Tallennettu, korvaa antamalla uusi tunnus",
+	"sync_groups": "Synkronoi ryhmät",
+	"sync_groups_description": "Poista tämä käytöstä, jos sovellus hyväksyy vain käyttäjiä. Sovelluksessa jo olevat ryhmät säilyvät.",
 	"enable_provisioning": "Ota provisiointi käyttöön",
 	"disable_provisioning_ellipsis": "Poista provisiointi käytöstä",
 	"disable_provisioning_question": "Poistetaanko provisiointi käytöstä?",

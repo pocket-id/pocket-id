@@ -938,6 +938,8 @@
 	"never_synced": "Mai sincronitzat",
 	"synced_date": "Sincronitzat el {date}",
 	"scim_token_saved_placeholder": "Desat; introdueix un token nou per substituir-lo",
+	"sync_groups": "Sincronitza els grups",
+	"sync_groups_description": "Desactiva-ho si l'aplicació només accepta usuaris. Els grups que ja té es conservaran.",
 	"enable_provisioning": "Activa l'aprovisionament",
 	"disable_provisioning_ellipsis": "Desactiva l'aprovisionament",
 	"disable_provisioning_question": "Vols desactivar l'aprovisionament?",

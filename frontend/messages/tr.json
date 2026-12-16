@@ -938,6 +938,8 @@
 	"never_synced": "Hiç senkronize edilmedi",
 	"synced_date": "{date} tarihinde senkronize edildi",
 	"scim_token_saved_placeholder": "Kaydedildi, değiştirmek için yeni bir token girin",
+	"sync_groups": "Grupları senkronize et",
+	"sync_groups_description": "Uygulama yalnızca kullanıcıları kabul ediyorsa bunu kapat. Uygulamada zaten bulunan gruplar korunur.",
 	"enable_provisioning": "Sağlamayı etkinleştir",
 	"disable_provisioning_ellipsis": "Sağlamayı devre dışı bırak",
 	"disable_provisioning_question": "Sağlama devre dışı bırakılsın mı?",

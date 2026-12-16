@@ -938,6 +938,8 @@
 	"never_synced": "Nunca se ha sincronizado",
 	"synced_date": "Sincronizado el {date}",
 	"scim_token_saved_placeholder": "Guardado; introduce un token nuevo para reemplazarlo",
+	"sync_groups": "Sincronizar grupos",
+	"sync_groups_description": "Desactívalo si la aplicación solo acepta usuarios. Los grupos que ya tenga se conservarán.",
 	"enable_provisioning": "Activar el aprovisionamiento",
 	"disable_provisioning_ellipsis": "Desactivar el aprovisionamiento",
 	"disable_provisioning_question": "¿Desactivar el aprovisionamiento?",

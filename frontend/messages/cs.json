@@ -938,6 +938,8 @@
 	"never_synced": "Dosud nesynchronizováno",
 	"synced_date": "Synchronizováno {date}",
 	"scim_token_saved_placeholder": "Uloženo – zadáním nového tokenu ho nahradíte",
+	"sync_groups": "Synchronizovat skupiny",
+	"sync_groups_description": "Vypni to, pokud aplikace přijímá pouze uživatele. Skupiny, které už v ní jsou, zůstanou zachovány.",
 	"enable_provisioning": "Povolit zřizování",
 	"disable_provisioning_ellipsis": "Zakázat zřizování",
 	"disable_provisioning_question": "Zakázat zřizování?",

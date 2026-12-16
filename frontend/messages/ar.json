@@ -938,6 +938,8 @@
 	"never_synced": "لم تتم المزامنة قط",
 	"synced_date": "تمت المزامنة {date}",
 	"scim_token_saved_placeholder": "محفوظ، أدخل رمزًا جديدًا لاستبداله",
+	"sync_groups": "مزامنة المجموعات",
+	"sync_groups_description": "أوقف هذا الخيار إذا كان التطبيق يقبل المستخدمين فقط. ستبقى المجموعات الموجودة فيه كما هي.",
 	"enable_provisioning": "تفعيل التزويد",
 	"disable_provisioning_ellipsis": "تعطيل التزويد",
 	"disable_provisioning_question": "تعطيل التزويد؟",

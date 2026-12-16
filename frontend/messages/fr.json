@@ -938,6 +938,8 @@
 	"never_synced": "Jamais synchronisé",
 	"synced_date": "Synchronisé le {date}",
 	"scim_token_saved_placeholder": "Enregistré, saisissez un nouveau jeton pour le remplacer",
+	"sync_groups": "Synchroniser les groupes",
+	"sync_groups_description": "Désactive cette option si l'application n'accepte que des utilisateurs. Les groupes qu'elle contient déjà sont conservés.",
 	"enable_provisioning": "Activer le provisionnement",
 	"disable_provisioning_ellipsis": "Désactiver le provisionnement",
 	"disable_provisioning_question": "Désactiver le provisionnement ?",
