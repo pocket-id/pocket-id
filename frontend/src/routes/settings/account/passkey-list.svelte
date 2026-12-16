@@ -7,7 +7,6 @@
 	import type { Passkey } from '#lib/types/passkey.type.ts';
 	import { axiosErrorToast, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
-	import { startRegistration } from '@simplewebauthn/browser';
 	import { toast } from 'svelte-sonner';
 	import RenamePasskeyModal from './rename-passkey-modal.svelte';
 
@@ -23,9 +22,7 @@
 
 	export async function createPasskey() {
 		try {
-			const opts = await webauthnService.getRegistrationOptions();
-			const attResp = await startRegistration({ optionsJSON: opts });
-			const passkey = await webauthnService.finishRegistration(attResp);
+			const passkey = await webauthnService.createCredential();
 
 			await refresh();
 			passkeyToRename = passkey;

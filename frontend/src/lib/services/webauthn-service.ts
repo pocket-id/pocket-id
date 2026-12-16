@@ -5,27 +5,40 @@ import type { User } from '#lib/types/user.type.ts';
 import { getAxiosErrorCode } from '#lib/utils/error-util.ts';
 import {
 	bufferToBase64URLString,
+	startRegistration,
+	WebAuthnError,
 	type AuthenticationResponseJSON,
-	type RegistrationResponseJSON
+	type PublicKeyCredentialCreationOptionsJSON
 } from '@simplewebauthn/browser';
 import APIService from './api-service';
 import { pathSegment } from '#lib/utils/path-segment-util.ts';
 
 class WebAuthnService extends APIService {
-	getRegistrationOptions = async () => (await this.api.get(`/webauthn/register/start`)).data;
+	// Runs the registration ceremony in the browser and returns the passkey the server stored
+	createCredential = async () => {
+		const options: PublicKeyCredentialCreationOptionsJSON = (
+			await this.api.get(`/webauthn/register/start`)
+		).data;
 
-	// The extension results are the raw getClientExtensionResults() object, whose PRF outputs are ArrayBuffers that JSON would turn into {}
-	// They're encoded as base64url like PublicKeyCredential.toJSON() does, because Firefox on macOS returns PRF results even when none were requested
-	finishRegistration = async (body: RegistrationResponseJSON) =>
-		(
+		// Firefox on Windows rejects a PRF request without an eval before it shows a prompt, so the passkey is created without PRF there (https://bugzilla.mozilla.org/show_bug.cgi?id=2106402)
+		const response = await startRegistration({ optionsJSON: options }).catch((e) => {
+			if (!(e instanceof WebAuthnError) || e.code !== 'ERROR_AUTHENTICATOR_GENERAL_ERROR') throw e;
+			delete options.extensions?.prf;
+			return startRegistration({ optionsJSON: options });
+		});
+
+		// The extension results are the raw getClientExtensionResults() object, whose PRF outputs are ArrayBuffers that JSON would turn into {}
+		// They're encoded as base64url like PublicKeyCredential.toJSON() does, because Firefox on macOS returns PRF results even when none were requested
+		return (
 			await this.api.post(
 				`/webauthn/register/finish`,
-				JSON.stringify(body, (_, value) =>
+				JSON.stringify(response, (_, value) =>
 					value instanceof ArrayBuffer ? bufferToBase64URLString(value) : value
 				),
 				{ headers: { 'Content-Type': 'application/json' } }
 			)
 		).data as Passkey;
+	};
 
 	getLoginOptions = async () => (await this.api.get(`/webauthn/login/start`)).data;
 

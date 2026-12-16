@@ -16,7 +16,6 @@
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import { goto } from '$app/navigation';
-	import { startRegistration } from '@simplewebauthn/browser';
 	import SkipForwardIcon from '~icons/solar/skip-next-bold';
 	import { fade } from 'svelte/transition';
 
@@ -30,9 +29,7 @@
 		isLoading = true;
 		failure = undefined;
 		try {
-			const options = await webauthnService.getRegistrationOptions();
-			const response = await startRegistration({ optionsJSON: options });
-			await webauthnService.finishRegistration(response);
+			await webauthnService.createCredential();
 			dismiss();
 			success = true;
 			await successHold();
