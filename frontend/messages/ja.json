@@ -938,6 +938,8 @@
 	"never_synced": "未同期",
 	"synced_date": "{date} に同期",
 	"scim_token_saved_placeholder": "保存済み。置き換えるには新しいトークンを入力してください",
+	"sync_groups": "グループを同期",
+	"sync_groups_description": "アプリがユーザーのみを受け付ける場合は、これをオフにしてください。アプリにすでにあるグループはそのまま残ります。",
 	"enable_provisioning": "プロビジョニングを有効にする",
 	"disable_provisioning_ellipsis": "プロビジョニングを無効にする",
 	"disable_provisioning_question": "プロビジョニングを無効にしますか？",

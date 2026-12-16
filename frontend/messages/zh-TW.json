@@ -938,6 +938,8 @@
 	"never_synced": "從未同步",
 	"synced_date": "已於 {date} 同步",
 	"scim_token_saved_placeholder": "已儲存，輸入新的權杖即可取代",
+	"sync_groups": "同步群組",
+	"sync_groups_description": "如果應用程式只接受使用者,請關閉此選項。應用程式中已有的群組會被保留。",
 	"enable_provisioning": "啟用佈建",
 	"disable_provisioning_ellipsis": "停用佈建",
 	"disable_provisioning_question": "要停用佈建嗎？",

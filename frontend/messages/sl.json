@@ -938,6 +938,8 @@
 	"never_synced": "Nikoli sinhronizirano",
 	"synced_date": "Sinhronizirano {date}",
 	"scim_token_saved_placeholder": "Shranjeno, vnesi nov žeton, da ga zamenjaš",
+	"sync_groups": "Sinhroniziraj skupine",
+	"sync_groups_description": "Izklopi to, če aplikacija sprejema samo uporabnike. Skupine, ki jih že ima, ostanejo.",
 	"enable_provisioning": "Omogoči provizioniranje",
 	"disable_provisioning_ellipsis": "Onemogoči zagotavljanje",
 	"disable_provisioning_question": "Želiš onemogočiti provisioning?",

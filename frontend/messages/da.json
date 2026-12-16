@@ -938,6 +938,8 @@
 	"never_synced": "Aldrig synkroniseret",
 	"synced_date": "Synkroniseret {date}",
 	"scim_token_saved_placeholder": "Gemt, indtast et nyt token for at erstatte det",
+	"sync_groups": "Synkroniser grupper",
+	"sync_groups_description": "Slå dette fra, hvis appen kun accepterer brugere. Grupper, som den allerede har, bliver beholdt.",
 	"enable_provisioning": "Aktivér klargøring",
 	"disable_provisioning_ellipsis": "Deaktivér klargøring",
 	"disable_provisioning_question": "Deaktivér klargøring?",

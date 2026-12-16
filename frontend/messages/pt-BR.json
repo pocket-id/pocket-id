@@ -938,6 +938,8 @@
 	"never_synced": "Nunca sincronizado",
 	"synced_date": "Sincronizado em {date}",
 	"scim_token_saved_placeholder": "Salvo, digite um novo token para substituí-lo",
+	"sync_groups": "Sincronizar grupos",
+	"sync_groups_description": "Desative isso se o aplicativo aceitar apenas usuários. Os grupos que ele já tiver serão mantidos.",
 	"enable_provisioning": "Ativar provisionamento",
 	"disable_provisioning_ellipsis": "Desativar provisionamento",
 	"disable_provisioning_question": "Desativar provisionamento?",

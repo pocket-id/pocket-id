@@ -938,6 +938,8 @@
 	"never_synced": "Nog nooit gesynchroniseerd",
 	"synced_date": "Gesynchroniseerd op {date}",
 	"scim_token_saved_placeholder": "Opgeslagen, voer een nieuw token in om het te vervangen",
+	"sync_groups": "Groepen synchroniseren",
+	"sync_groups_description": "Schakel dit uit als de app alleen gebruikers accepteert. Groepen die de app al heeft, blijven behouden.",
 	"enable_provisioning": "Provisioning inschakelen",
 	"disable_provisioning_ellipsis": "Provisioning uitschakelen",
 	"disable_provisioning_question": "Provisioning uitschakelen?",

@@ -938,6 +938,8 @@
 	"never_synced": "Chưa từng đồng bộ hóa",
 	"synced_date": "Đã đồng bộ hóa vào {date}",
 	"scim_token_saved_placeholder": "Đã lưu, hãy nhập token mới để thay thế",
+	"sync_groups": "Đồng bộ nhóm",
+	"sync_groups_description": "Hãy tắt tùy chọn này nếu ứng dụng chỉ chấp nhận người dùng. Các nhóm mà ứng dụng đã có sẽ được giữ nguyên.",
 	"enable_provisioning": "Bật cấp phát",
 	"disable_provisioning_ellipsis": "Tắt cấp phát",
 	"disable_provisioning_question": "Tắt cấp phát?",

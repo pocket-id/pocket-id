@@ -938,6 +938,8 @@
 	"never_synced": "Nigdy nie synchronizowano",
 	"synced_date": "Zsynchronizowano {date}",
 	"scim_token_saved_placeholder": "Zapisano, wpisz nowy token, aby go zastąpić",
+	"sync_groups": "Synchronizuj grupy",
+	"sync_groups_description": "Wyłącz tę opcję, jeśli aplikacja akceptuje tylko użytkowników. Grupy, które już w niej istnieją, zostaną zachowane.",
 	"enable_provisioning": "Włącz aprowizację",
 	"disable_provisioning_ellipsis": "Wyłącz aprowizację",
 	"disable_provisioning_question": "Wyłączyć aprowizację?",

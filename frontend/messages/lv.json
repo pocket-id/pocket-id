@@ -938,6 +938,8 @@
 	"never_synced": "Vēl nav sinhronizēts",
 	"synced_date": "Sinhronizēts {date}",
 	"scim_token_saved_placeholder": "Saglabāts, ievadiet jaunu marķieri, lai to aizstātu",
+	"sync_groups": "Sinhronizēt grupas",
+	"sync_groups_description": "Izslēdz to, ja lietotne pieņem tikai lietotājus. Grupas, kas tajā jau ir, tiek saglabātas.",
 	"enable_provisioning": "Iespējot nodrošināšanu",
 	"disable_provisioning_ellipsis": "Atspējot nodrošināšanu",
 	"disable_provisioning_question": "Vai atspējot nodrošināšanu?",

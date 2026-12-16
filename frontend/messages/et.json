@@ -938,6 +938,8 @@
 	"never_synced": "Pole kunagi sünkroonitud",
 	"synced_date": "Sünkroonitud {date}",
 	"scim_token_saved_placeholder": "Salvestatud, asendamiseks sisesta uus tõend",
+	"sync_groups": "Sünkrooni rühmad",
+	"sync_groups_description": "Lülita see välja, kui rakendus aktsepteerib ainult kasutajaid. Rakenduses juba olevad rühmad jäävad alles.",
 	"enable_provisioning": "Lülita ettevalmistus sisse",
 	"disable_provisioning_ellipsis": "Lülita ettevalmistus välja",
 	"disable_provisioning_question": "Kas lülitada ettevalmistus välja?",

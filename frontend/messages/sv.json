@@ -938,6 +938,8 @@
 	"never_synced": "Aldrig synkroniserad",
 	"synced_date": "Synkroniserad {date}",
 	"scim_token_saved_placeholder": "Sparad – ange en ny token för att ersätta den",
+	"sync_groups": "Synkronisera grupper",
+	"sync_groups_description": "Stäng av detta om appen bara accepterar användare. Grupper som appen redan har behålls.",
 	"enable_provisioning": "Aktivera provisionering",
 	"disable_provisioning_ellipsis": "Inaktivera provisionering",
 	"disable_provisioning_question": "Stäng av provisionering?",
