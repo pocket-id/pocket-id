@@ -386,7 +386,7 @@ func validateEnvConfig(config *AppConfigModel) error {
 		failures := make([]error, 0, len(validationErrors))
 		for _, validationError := range validationErrors {
 			// With the UI config enabled, the other properties of a cross-property rule may be saved in the UI, so saving the config checks it instead
-			if !common.EnvConfig.UiConfigDisabled && slices.Contains([]string{"email_verification", "smtp_enabled", "needs_smtp"}, validationError.Tag()) {
+			if !common.EnvConfig.UiConfigDisabled && slices.Contains([]string{"email_verification", "smtp_enabled", "needs_smtp", "user_fields"}, validationError.Tag()) {
 				continue
 			}
 

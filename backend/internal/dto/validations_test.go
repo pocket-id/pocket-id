@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -266,4 +267,49 @@ func TestBackchannelLogoutURLValidation(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestUserFieldsValidation(t *testing.T) {
+	type config struct {
+		RequireUserEmail          string
+		SignupDefaultCustomClaims string
+		UserFields                string `binding:"omitempty,user_fields"`
+	}
+	const claims = `[{"key":"dept","value":"HR"}]`
+	const dept = `{"key":"dept","label":"Department","type":"select","options":["IT"]}`
+
+	for _, test := range []struct {
+		name    string
+		input   config
+		wantErr bool
+	}{
+		{name: "empty list", input: config{UserFields: `[]`}},
+		{name: "valid field", input: config{UserFields: `[` + dept + `]`}},
+		{name: "invalid JSON", input: config{UserFields: `{`}, wantErr: true},
+		{name: "email hidden while required", input: config{RequireUserEmail: "true", UserFields: `[{"key":"email","userAccess":"hidden"}]`}, wantErr: true},
+		{name: "email hidden while optional", input: config{RequireUserEmail: "false", UserFields: `[{"key":"email","userAccess":"hidden"}]`}},
+		{name: "default claim not an option", input: config{SignupDefaultCustomClaims: claims, UserFields: `[` + dept + `]`}, wantErr: true},
+		{name: "default claim is an option", input: config{SignupDefaultCustomClaims: `[{"key":"dept","value":"IT"}]`, UserFields: `[` + dept + `]`}},
+		{name: "default claim without a field", input: config{SignupDefaultCustomClaims: claims, UserFields: `[]`}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			err := binding.Validator.ValidateStruct(test.input)
+			if test.wantErr {
+				require.Error(t, err)
+			} else {
+				require.NoError(t, err)
+			}
+		})
+	}
+
+	code, message := ValidationErrorDetails(validatorErrorFor(t, config{UserFields: `{`}))
+	assert.Equal(t, "invalid_format", code)
+	assert.Equal(t, "must be a valid list of user fields", message)
+}
+
+func validatorErrorFor(t *testing.T, input any) validator.FieldError {
+	t.Helper()
+	var validationErrors validator.ValidationErrors
+	require.ErrorAs(t, binding.Validator.ValidateStruct(input), &validationErrors)
+	return validationErrors[0]
 }

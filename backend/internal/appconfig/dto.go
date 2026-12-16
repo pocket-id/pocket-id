@@ -23,6 +23,7 @@ type AppConfigUpdateDto struct {
 	AllowUserSignups                   string `json:"allowUserSignups" binding:"required,oneof=disabled withToken open"`
 	SignupDefaultUserGroupIDs          string `json:"signupDefaultUserGroupIDs" binding:"omitempty,json_string_array"`
 	SignupDefaultCustomClaims          string `json:"signupDefaultCustomClaims" binding:"omitempty,json_custom_claims"`
+	UserFields                         string `json:"userFields" binding:"omitempty,user_fields"`
 	Appearance                         string `json:"appearance" binding:"omitempty,json"`
 	RequireUserEmail                   string `json:"requireUserEmail" binding:"required,boolean_string"`
 	SmtpEnabled                        string `json:"smtpEnabled" binding:"required,boolean_string,smtp_enabled"`

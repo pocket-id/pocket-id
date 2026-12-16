@@ -12,6 +12,7 @@ import (
 
 	"github.com/pocket-id/fosite"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 
 	"github.com/gin-gonic/gin/binding"
@@ -84,6 +85,10 @@ func init() {
 		"json_custom_claims": func(fl validator.FieldLevel) bool {
 			return validateJSONCustomClaims(fl.Field().String())
 		},
+		"user_fields": func(fl validator.FieldLevel) bool {
+			parent := fl.Parent()
+			return validateUserFields(fl.Field().String(), parent.FieldByName("RequireUserEmail").String() == "true", parent.FieldByName("SignupDefaultCustomClaims").String())
+		},
 		"cimd_url_allowlist": func(fl validator.FieldLevel) bool {
 			return validateCIMDURLAllowlist(fl.Field().String())
 		},
@@ -129,6 +134,22 @@ func init() {
 func validateJSONStringArray(value string) bool {
 	var items []string
 	return json.Unmarshal([]byte(value), &items) == nil && items != nil
+}
+
+// validateUserFields checks the fields and that the default claims of new sign-ups fit the custom fields they fill
+func validateUserFields(value string, requireUserEmail bool, defaultClaims string) bool {
+	fields, err := userfields.Parse(value)
+	if err != nil || fields.Validate(requireUserEmail) != nil {
+		return false
+	}
+	var claims []CustomClaimDto
+	_ = json.Unmarshal([]byte(defaultClaims), &claims)
+	for _, claim := range claims {
+		if field, ok := fields.Lookup(claim.Key); ok && field.ValidateValue(claim.Value) != nil {
+			return false
+		}
+	}
+	return true
 }
 
 // validateJSONCustomClaims requires every claim to contain string key and value properties
@@ -203,6 +224,8 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 		return "invalid_format", "must be a JSON array of strings"
 	case "json_custom_claims":
 		return "invalid_format", `must be a JSON array of objects with string "key" and "value" properties`
+	case "user_fields":
+		return "invalid_format", "must be a valid list of user fields"
 	case "cimd_url_allowlist":
 		return "invalid_format", "must be a JSON array of valid callback URL patterns"
 	case "boolean_string":

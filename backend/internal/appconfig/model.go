@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"path/filepath"
 	"reflect"
 	"strconv"
@@ -13,6 +14,7 @@ import (
 	"github.com/italypaleale/go-kit/utils"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 )
 
 const (
@@ -42,6 +44,7 @@ type AppConfigModel struct {
 
 	SignupDefaultUserGroupIDs AppConfigValue `json:"signupDefaultUserGroupIDs" env:"SIGNUP_DEFAULT_USER_GROUP_IDS"` // JSON-encoded array of strings
 	SignupDefaultCustomClaims AppConfigValue `json:"signupDefaultCustomClaims" env:"SIGNUP_DEFAULT_CUSTOM_CLAIMS"`  // JSON-encoded array of {key:string,value:string}
+	UserFields                AppConfigValue `json:"userFields" env:"USER_FIELDS" public:"true"`                    // JSON-encoded array of userfields.Field
 	// Email
 	RequireUserEmail   AppConfigValue `json:"requireUserEmail" env:"REQUIRE_USER_EMAIL" type:"bool" public:"true"`
 	SmtpEnabled        AppConfigValue `json:"smtpEnabled" env:"SMTP_ENABLED" type:"bool" public:"true"`
@@ -108,6 +111,16 @@ func appConfigEnvName(jsonName string) (string, bool) {
 }
 
 // Clone returns a deep copy of the AppConfigModel.
+// ParsedUserFields returns the configured user fields, validation already ran so a parse error yields no fields
+func (m *AppConfigModel) ParsedUserFields() userfields.Fields {
+	fields, err := userfields.Parse(m.UserFields.String())
+	if err != nil {
+		slog.Error("Failed to parse the user fields", "error", err)
+		return userfields.Fields{}
+	}
+	return fields
+}
+
 func (m *AppConfigModel) Clone() *AppConfigModel {
 	if m == nil {
 		return nil
@@ -152,6 +165,7 @@ func getDefaultConfig() *AppConfigModel {
 		AllowUserSignups:          "disabled",
 		SignupDefaultUserGroupIDs: "[]",
 		SignupDefaultCustomClaims: "[]",
+		UserFields:                "[]",
 		Appearance:                "{}",
 		// Email
 		RequireUserEmail:   "true",

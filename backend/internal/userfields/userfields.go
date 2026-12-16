@@ -208,6 +208,8 @@ func (f Field) ValidateValue(value string) error {
 		if !slices.Contains(f.Options, value) {
 			return fmt.Errorf("%s is not one of the allowed options", f.Key)
 		}
+	case TypeText, TypeMultiline:
+		// Only the length and pattern apply
 	}
 	if f.Pattern != "" {
 		matched, err := regexp.MatchString(f.Pattern, value)

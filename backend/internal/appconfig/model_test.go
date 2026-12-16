@@ -226,3 +226,14 @@ func TestAppConfigModel_ApplyFontPath(t *testing.T) {
 	cfg.applyFontPath()
 	assert.JSONEq(t, `{"font":{"kind":"custom","name":"BrandMono-Regular"}}`, string(cfg.Appearance))
 }
+
+func TestParsedUserFields(t *testing.T) {
+	cfg := getDefaultConfig()
+	assert.Empty(t, cfg.ParsedUserFields())
+
+	cfg.UserFields = `[{"key":"dept","label":"Department"}]`
+	assert.Equal(t, "dept", cfg.ParsedUserFields()[0].Key)
+
+	cfg.UserFields = `{`
+	assert.Empty(t, cfg.ParsedUserFields())
+}
