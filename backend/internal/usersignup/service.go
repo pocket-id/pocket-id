@@ -94,6 +94,18 @@ func (s *Service) SignUp(ctx context.Context, config *appconfig.AppConfigModel, 
 		userGroupIDs = consumeRes.UserGroupIDs
 	}
 
+	// Built-in fields the user may not edit stay empty
+	fields := config.ParsedUserFields()
+	if !fields.Builtin("first_name").UserCanEdit(true) {
+		signupData.FirstName = ""
+	}
+	if !fields.Builtin("last_name").UserCanEdit(true) {
+		signupData.LastName = ""
+	}
+	if !fields.Builtin("email").UserCanEdit(true) {
+		signupData.Email = nil
+	}
+
 	userToCreate := dto.UserCreateDto{
 		Username:      signupData.Username,
 		Email:         signupData.Email,

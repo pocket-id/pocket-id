@@ -40,6 +40,14 @@ func (dbUserCreator) CreateUserInternal(_ context.Context, _ *appconfig.AppConfi
 	return user, err
 }
 
+// recordingUserCreator remembers the input of the created user
+type recordingUserCreator struct{ input *dto.UserCreateDto }
+
+func (r recordingUserCreator) CreateUserInternal(ctx context.Context, config *appconfig.AppConfigModel, input dto.UserCreateDto, isLdapSync bool, tx *gorm.DB) (model.User, error) {
+	*r.input = input
+	return dbUserCreator{}.CreateUserInternal(ctx, config, input, isLdapSync, tx)
+}
+
 type noUserFields struct{}
 
 func (noUserFields) UpdateUserFieldValues(context.Context, *appconfig.AppConfigModel, string, map[string]string, bool, *gorm.DB) ([]model.CustomClaim, error) {
@@ -392,4 +400,18 @@ func TestSignUpCustomFieldOverridesDefault(t *testing.T) {
 	user, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", CustomFields: map[string]string{"lang": "de"}}, "1.2.3.4", "test-agent")
 	require.NoError(t, err)
 	require.Equal(t, map[string]string{"lang": "de"}, userClaims(t, db, user.ID))
+}
+
+func TestSignUpIgnoresLockedBuiltins(t *testing.T) {
+	var input dto.UserCreateDto
+	_, svc, config := newUserFieldsSignup(t, recordingUserCreator{&input}, `[{"key":"first_name","userAccess":"readonly"},{"key":"email","userAccess":"hidden"}]`)
+	config.RequireUserEmail = "false"
+	email := "tim@example.com"
+
+	_, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", FirstName: "Tim", LastName: "Doe", Email: &email}, "1.2.3.4", "test-agent")
+	require.NoError(t, err)
+	require.Empty(t, input.FirstName)
+	require.Equal(t, "Doe", input.LastName)
+	require.Equal(t, "Doe", input.DisplayName)
+	require.Nil(t, input.Email)
 }
