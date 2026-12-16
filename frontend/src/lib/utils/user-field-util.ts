@@ -6,6 +6,10 @@ export const BUILTIN_KEYS = ['first_name', 'last_name', 'display_name', 'email']
 
 const isBuiltin = (key: string) => (BUILTIN_KEYS as readonly string[]).includes(key);
 
+// The config value may be missing or not yet loaded, which counts as no fields
+export const configuredFields = (value: unknown): UserField[] =>
+	Array.isArray(value) ? value : [];
+
 export const accessOf = (field: UserField): UserFieldAccess =>
 	field.userAccess ?? (isBuiltin(field.key) ? 'editable' : 'hidden');
 

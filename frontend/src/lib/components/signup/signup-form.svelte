@@ -5,20 +5,29 @@
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
+	import type { UserField } from '#lib/types/user-field.type.ts';
 	import type { UserSignUp } from '#lib/types/user.type.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { emailSchema, emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
-	import { builtinField, customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
+	import {
+		builtinField,
+		configuredFields,
+		customFields,
+		fieldSchema
+	} from '#lib/utils/user-field-util.ts';
 	import { get } from 'svelte/store';
 	import { z } from 'zod/v4';
 
 	let {
 		callback,
-		submitLabel
+		submitLabel,
+		withUserFields = true
 	}: {
 		callback: (user: UserSignUp) => Promise<void>;
 		submitLabel: string;
+		// The initial admin signup has no custom fields, as the server ignores them there
+		withUserFields?: boolean;
 	} = $props();
 
 	const initialData: UserSignUp = {
@@ -28,14 +37,13 @@
 		username: ''
 	};
 
-	const userFields = get(appConfigStore).userFields;
-	const configuredFields = Array.isArray(userFields) ? userFields : [];
-	const firstNameField = builtinField(configuredFields, 'first_name');
-	const lastNameField = builtinField(configuredFields, 'last_name');
-	const emailField = builtinField(configuredFields, 'email');
-	const editable = (field: typeof emailField) => field.userAccess === 'editable';
-	const required = (field: typeof emailField) => field.required && editable(field);
-	const definedFields = customFields(configuredFields).filter(editable);
+	const userFields = configuredFields(get(appConfigStore).userFields);
+	const firstNameField = builtinField(userFields, 'first_name');
+	const lastNameField = builtinField(userFields, 'last_name');
+	const emailField = builtinField(userFields, 'email');
+	const editable = (field: UserField) => field.userAccess === 'editable';
+	const required = (field: UserField) => field.required && editable(field);
+	const definedFields = withUserFields ? customFields(userFields).filter(editable) : [];
 
 	// Built-ins that aren't editable are not shown, so they are not validated either
 	const formSchema = z.object({

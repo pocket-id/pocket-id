@@ -9,6 +9,7 @@
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
+	import type { UserField } from '#lib/types/user-field.type.ts';
 	import type { AccountUpdate, EmailChange, User } from '#lib/types/user.type.ts';
 	import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
@@ -16,6 +17,7 @@
 	import { trackFormChanges, trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import {
 		builtinField,
+		configuredFields,
 		customFields,
 		fieldSchema,
 		userCanEdit,
@@ -63,18 +65,16 @@
 		return { variant: 'warning' as const, label: m.email_status_unverified() };
 	});
 
-	const userFields = get(appConfigStore).userFields;
-	const configuredFields = Array.isArray(userFields) ? userFields : [];
-	const firstNameField = builtinField(configuredFields, 'first_name');
-	const lastNameField = builtinField(configuredFields, 'last_name');
-	const displayNameField = builtinField(configuredFields, 'display_name');
-	const emailField = builtinField(configuredFields, 'email');
+	const userFields = configuredFields(get(appConfigStore).userFields);
+	const firstNameField = builtinField(userFields, 'first_name');
+	const lastNameField = builtinField(userFields, 'last_name');
+	const displayNameField = builtinField(userFields, 'display_name');
+	const emailField = builtinField(userFields, 'email');
 	const shown = (field: { userAccess?: string }) => field.userAccess !== 'hidden';
 	// Built-ins the user can't change are never validated, as the server ignores them
-	const requiredWhenEditable = (field: typeof firstNameField) =>
+	const requiredWhenEditable = (field: UserField) =>
 		!!field.required && field.userAccess === 'editable';
-	const builtinReadonly = (field: typeof firstNameField) =>
-		!!readOnlyReason || field.userAccess !== 'editable';
+	const builtinReadonly = (field: UserField) => !!readOnlyReason || field.userAccess !== 'editable';
 
 	const formSchema = z.object({
 		firstName: z
@@ -106,7 +106,12 @@
 	const { inputs } = formStore;
 
 	function onNameInput() {
-		if (!hasManualDisplayNameEdit) {
+		// A display name that isn't editable keeps its saved value
+		if (
+			!hasManualDisplayNameEdit &&
+			displayNameField.userAccess === 'editable' &&
+			!readOnlyReason
+		) {
 			$inputs.displayName.value = `${$inputs.firstName.value}${
 				$inputs.lastName?.value ? ' ' + $inputs.lastName.value : ''
 			}`.trim();
@@ -130,7 +135,7 @@
 	);
 
 	// Only the user's own values of fields they can see are shown, and the editable ones are saved separately from the form
-	const definedFields = customFields(configuredFields).filter(userCanSee);
+	const definedFields = customFields(userFields).filter(userCanSee);
 	const editableKeys = definedFields
 		.filter((f) => userCanEdit(f, $appConfigStore.allowOwnAccountEdit))
 		.map((f) => f.key);

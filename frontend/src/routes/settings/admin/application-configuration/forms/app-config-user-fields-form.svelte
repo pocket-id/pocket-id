@@ -15,6 +15,7 @@
 		accessOf,
 		BUILTIN_KEYS,
 		builtinField,
+		configuredFields,
 		customFields
 	} from '#lib/utils/user-field-util.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
@@ -46,7 +47,7 @@
 			})
 		) as Record<BuiltinKey, BuiltinSetting>;
 
-	const savedFields = Array.isArray(appConfig.userFields) ? appConfig.userFields : [];
+	const savedFields = configuredFields(appConfig.userFields);
 	let builtins = $state(toBuiltins(savedFields));
 	let custom = $state(customFields(savedFields));
 	let requireUserEmail = $state(appConfig.requireUserEmail);

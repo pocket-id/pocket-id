@@ -19,7 +19,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
-	import { customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
+	import { configuredFields, customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
@@ -55,9 +55,7 @@
 	const isMe = $derived(user.id === $userStore?.id);
 	const readOnly = $derived(!!user.ldapId && $appConfigStore.ldapEnabled);
 	const firstName = $derived(user.firstName || user.displayName);
-	const definedFields = $derived(
-		customFields(Array.isArray($appConfigStore.userFields) ? $appConfigStore.userFields : [])
-	);
+	const definedFields = $derived(customFields(configuredFields($appConfigStore.userFields)));
 
 	const definedKeys = $derived(definedFields.map((f) => f.key));
 	// Claims of defined fields live in fieldValues and the rest in freeClaims, and both are merged again for saving
