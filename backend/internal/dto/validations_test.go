@@ -302,9 +302,9 @@ func TestUserFieldsValidation(t *testing.T) {
 		})
 	}
 
-	code, message := ValidationErrorDetails(validatorErrorFor(t, config{UserFields: `{`}))
+	code, message := ValidationErrorDetails(validatorErrorFor(t, config{UserFields: `[{"key":"dept"}]`}))
 	assert.Equal(t, "invalid_format", code)
-	assert.Equal(t, "must be a valid list of user fields", message)
+	assert.Equal(t, `must be a valid list of user fields: user field "dept": label is required`, message)
 }
 
 func validatorErrorFor(t *testing.T, input any) validator.FieldError {

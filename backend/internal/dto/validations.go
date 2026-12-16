@@ -152,6 +152,18 @@ func validateUserFields(value string, requireUserEmail bool, defaultClaims strin
 	return true
 }
 
+// userFieldsMessage names the broken field, the rules that depend on other settings get the general message
+func userFieldsMessage(value string) string {
+	fields, err := userfields.Parse(value)
+	if err == nil {
+		err = fields.Validate(false)
+	}
+	if err != nil {
+		return "must be a valid list of user fields: " + err.Error()
+	}
+	return "must be a valid list of user fields"
+}
+
 // validateJSONCustomClaims requires every claim to contain string key and value properties
 func validateJSONCustomClaims(value string) bool {
 	var claims []*struct {
@@ -225,7 +237,7 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 	case "json_custom_claims":
 		return "invalid_format", `must be a JSON array of objects with string "key" and "value" properties`
 	case "user_fields":
-		return "invalid_format", "must be a valid list of user fields"
+		return "invalid_format", userFieldsMessage(fmt.Sprint(validationError.Value()))
 	case "cimd_url_allowlist":
 		return "invalid_format", "must be a JSON array of valid callback URL patterns"
 	case "boolean_string":
