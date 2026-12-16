@@ -729,6 +729,14 @@ func TestService_LoadEnvConfig(t *testing.T) {
 		require.ErrorContains(t, err, "USER_FIELDS")
 	})
 
+	t.Run("rejects malformed user fields with the UI config enabled", func(t *testing.T) {
+		setUIConfigDisabled(t, false)
+		t.Setenv("USER_FIELDS", `{`)
+
+		_, err := loadEnvConfig()
+		require.ErrorContains(t, err, "USER_FIELDS")
+	})
+
 	t.Run("required verification accepts consistent settings", func(t *testing.T) {
 		t.Setenv("EMAIL_VERIFICATION", "required")
 		t.Setenv("SMTP_ENABLED", "true")
