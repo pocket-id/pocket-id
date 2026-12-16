@@ -1,7 +1,6 @@
 <script lang="ts">
 	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
 	import OptionSelect from '#lib/components/form/option-select.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -14,6 +13,7 @@
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import {
 		accessOf,
+		accessOptions,
 		BUILTIN_KEYS,
 		builtinField,
 		configuredFields,
@@ -25,6 +25,7 @@
 	import ArrowUpIcon from '~icons/solar/alt-arrow-up-linear';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
+	import UsersGroupIcon from '~icons/solar/users-group-rounded-bold-duotone';
 	import UserFieldIcon from '~icons/solar/user-id-bold-duotone';
 	import UserFieldSheet from './user-field-sheet.svelte';
 
@@ -67,13 +68,8 @@
 		display_name: m.display_name,
 		email: m.email
 	};
-	const accessOptions = $derived([
-		{ value: 'hidden' as const, label: m.user_access_hidden_short() },
-		{ value: 'readonly' as const, label: m.user_access_readonly_short() },
-		{ value: 'editable' as const, label: m.user_access_editable_short() }
-	]);
-	const accessLabel = (field: UserField) =>
-		accessOptions.find((o) => o.value === accessOf(field))!.label;
+	const options = $derived(accessOptions());
+	const accessLabel = (field: UserField) => options.find((o) => o.value === accessOf(field))!.label;
 	const typeLabels = $derived({
 		text: m.field_type_text(),
 		multiline: m.field_type_multiline(),
@@ -198,7 +194,7 @@
 						</label>
 						<OptionSelect
 							value={builtins[key].userAccess}
-							options={accessOptions}
+							{options}
 							id="user-field-access-{key}"
 							disabled={key === 'email' && emailLocked}
 							onValueChange={(access) => setAccess(key, access)}
@@ -296,15 +292,27 @@
 		</SettingsSection>
 	</fieldset>
 
-	<SettingRow
-		title={m.config_prefer_group_custom_claims()}
-		description={m.config_prefer_group_custom_claims_description()}
-		envOverride={envOverrides.has('preferGroupCustomClaims')}
-	>
-		{#snippet control(props)}
-			<Switch {...props} bind:checked={preferGroupCustomClaims} />
-		{/snippet}
-	</SettingRow>
+	<SettingsSection title={m.custom_claims()}>
+		<ul class="border-t">
+			<li class="flex min-h-(--row-2line) items-center gap-3 border-b px-4 py-2">
+				<UsersGroupIcon class="text-fg-muted size-5 shrink-0" />
+				<label class="flex min-w-0 flex-1 flex-col" for="prefer-group-custom-claims">
+					<span class="text-control text-fg font-medium"
+						>{m.config_prefer_group_custom_claims()}</span
+					>
+					<span class="text-caption text-fg-muted">
+						{m.config_prefer_group_custom_claims_description()}
+					</span>
+				</label>
+				{#if envOverrides.has('preferGroupCustomClaims')}<EnvOverrideLock />{/if}
+				<Switch
+					id="prefer-group-custom-claims"
+					bind:checked={preferGroupCustomClaims}
+					disabled={envOverrides.has('preferGroupCustomClaims')}
+				/>
+			</li>
+		</ul>
+	</SettingsSection>
 </fieldset>
 
 <UserFieldSheet
