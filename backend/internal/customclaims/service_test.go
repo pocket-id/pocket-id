@@ -137,3 +137,72 @@ func TestGroupClaimsNotValidated(t *testing.T) {
 	_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "dept", Value: "HR"}})
 	require.NoError(t, err)
 }
+
+func newUserFieldValuesTest(t *testing.T, fields string) (*Service, *appconfig.AppConfigModel, model.User) {
+	t.Helper()
+	db := testutils.NewDatabaseForTest(t)
+	cfg := appconfig.NewTestConfig(nil)
+	cfg.UserFields = appconfig.AppConfigValue(fields)
+	service := &Service{db: db, appConfig: appconfig.StaticResolver{Config: cfg}}
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	return service, cfg, user
+}
+
+func TestUpdateUserFieldValuesRejectsNotEditable(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, `[{"key":"ssh","label":"SSH","userAccess":"editable"},{"key":"dept","label":"Department","userAccess":"readonly"}]`)
+	require.NoError(t, service.db.Create(&model.CustomClaim{Key: "other", Value: "1", UserID: &user.ID}).Error)
+
+	for _, values := range []map[string]string{{"dept": "IT"}, {"unknown": "x"}, {"ssh": "ssh-ed25519 A", "dept": "IT"}} {
+		_, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, values, false, nil)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), "values %v", values)
+	}
+
+	claims, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": "ssh-ed25519 A"}, false, nil)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"1", "ssh-ed25519 A"}, claimValues(claims))
+}
+
+func TestUpdateUserFieldValuesHonorsAllowOwnAccountEdit(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, `[{"key":"ssh","label":"SSH","userAccess":"editable"}]`)
+	cfg.AllowOwnAccountEdit = "false"
+
+	_, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": "ssh-ed25519 A"}, false, nil)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
+func TestUpdateUserFieldValuesEmptyDeletes(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, `[{"key":"ssh","label":"SSH","userAccess":"editable"}]`)
+	require.NoError(t, service.db.Create(&model.CustomClaim{Key: "ssh", Value: "ssh-ed25519 A", UserID: &user.ID}).Error)
+
+	claims, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": ""}, false, nil)
+	require.NoError(t, err)
+	require.Empty(t, claims)
+
+	service, cfg, user = newUserFieldValuesTest(t, `[{"key":"ssh","label":"SSH","userAccess":"editable","required":true}]`)
+	require.NoError(t, service.db.Create(&model.CustomClaim{Key: "ssh", Value: "ssh-ed25519 A", UserID: &user.ID}).Error)
+
+	_, err = service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": ""}, false, nil)
+	var appErr *apperror.Error
+	require.ErrorAs(t, err, &appErr)
+	require.Equal(t, "required", appErr.Fields()[0].Code)
+}
+
+func TestUpdateUserFieldValuesValidatesValues(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, `[{"key":"lang","label":"Language","type":"select","options":["en"],"userAccess":"editable"}]`)
+
+	_, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"lang": "de"}, false, nil)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
+func TestUpdateUserFieldValuesRequiresAllRequiredAtSignup(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, `[{"key":"discord","label":"Discord","userAccess":"editable","required":true}]`)
+	cfg.AllowOwnAccountEdit = "false"
+
+	_, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{}, true, service.db)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+
+	claims, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"discord": "tim#1"}, true, service.db)
+	require.NoError(t, err)
+	require.Equal(t, []string{"tim#1"}, claimValues(claims))
+}

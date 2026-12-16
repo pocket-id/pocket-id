@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
@@ -45,6 +47,16 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 		tx.Rollback()
 	}()
 
+	updatedClaims, err := s.changeCustomClaimsInTx(ctx, tx, ownerType, ownerID, change)
+	if err != nil {
+		return nil, err
+	}
+
+	return updatedClaims, tx.Commit().Error
+}
+
+// changeCustomClaimsInTx is changeCustomClaims within the caller's transaction
+func (s *Service) changeCustomClaimsInTx(ctx context.Context, tx *gorm.DB, ownerType idType, ownerID string, change func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) ([]model.CustomClaim, error) {
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
 	if err := lockCustomClaimOwner(ctx, tx, ownerType, ownerID); err != nil {
 		return nil, err
@@ -73,19 +85,48 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 			return nil, err
 		}
 	}
-	claims = newClaims
 
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerType, ownerID, claims, tx)
-	if err != nil {
-		return nil, err
+	return s.updateCustomClaimsInternal(ctx, ownerType, ownerID, newClaims, tx)
+}
+
+// UpdateUserFieldValues sets the values of the custom fields a user may edit and keeps the user's other claims, an empty value deletes the claim
+// At signup requireAllRequired demands every required editable field, and ALLOW_OWN_ACCOUNT_EDIT does not apply
+// Without a transaction it runs in one of its own
+func (s *Service) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error) {
+	fields := cfg.ParsedUserFields()
+	allowEdit := cfg.AllowOwnAccountEdit.IsTrue() || requireAllRequired
+	keys := slices.Sorted(maps.Keys(values))
+	for _, key := range keys {
+		if field, ok := fields.Lookup(key); !ok || !field.UserCanEdit(allowEdit) {
+			return nil, apperror.InvalidField(key, "not_editable", "cannot be edited")
+		}
+	}
+	if requireAllRequired {
+		for _, field := range fields.Custom() {
+			if field.Required && field.UserCanEdit(true) && values[field.Key] == "" {
+				return nil, apperror.MissingField(field.Key)
+			}
+		}
 	}
 
-	err = tx.Commit().Error
-	if err != nil {
-		return nil, err
+	change := func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error) {
+		merged := make([]CustomClaimCreateDto, 0, len(claims)+len(values))
+		for _, claim := range claims {
+			if _, ok := values[claim.Key]; !ok {
+				merged = append(merged, claim)
+			}
+		}
+		for _, key := range keys {
+			if values[key] != "" {
+				merged = append(merged, CustomClaimCreateDto{Key: key, Value: values[key]})
+			}
+		}
+		return merged, nil
 	}
-
-	return updatedClaims, nil
+	if tx == nil {
+		return s.changeCustomClaims(ctx, ownerUser, userID, change)
+	}
+	return s.changeCustomClaimsInTx(ctx, tx, ownerUser, userID, change)
 }
 
 // validateUserFields checks the changed values of the defined user fields and that no required field is cleared

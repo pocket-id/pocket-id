@@ -338,6 +338,7 @@ func initServices(
 		Sessions:          svc.sessionModule,
 		AuditLog:          svc.auditLogsModule,
 		UserCreator:       svc.usersModule,
+		UserFields:        svc.customClaimsModule,
 		AppConfig:         svc.appConfigService,
 		ScimSync:          svc.scimSyncModule,
 		UserDeleter:       svc.usersModule,

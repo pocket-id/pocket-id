@@ -38,6 +38,7 @@ type Service struct {
 	db                *gorm.DB
 	actorService      *actor.Service
 	userCreator       UserCreator
+	userFields        UserFieldUpdater
 	sessions          SessionCreator
 	auditLog          AuditLogger
 	scimSync          ScimSyncScheduler
@@ -50,6 +51,7 @@ func newService(deps Dependencies, actorService *actor.Service) *Service {
 		db:                deps.DB,
 		actorService:      actorService,
 		userCreator:       deps.UserCreator,
+		userFields:        deps.UserFields,
 		sessions:          deps.Sessions,
 		auditLog:          deps.AuditLog,
 		scimSync:          deps.ScimSync,
@@ -105,7 +107,7 @@ func (s *Service) SignUp(ctx context.Context, config *appconfig.AppConfigModel, 
 
 	// The token has now been consumed
 	// From this point on, if we hit an error we compensate by releasing the token (best-effort)
-	user, err := s.createSignedUpUser(ctx, config, userToCreate, signupTokenID, ipAddress, userAgent)
+	user, err := s.createSignedUpUser(ctx, config, userToCreate, signupData.CustomFields, signupTokenID, ipAddress, userAgent)
 	if err != nil {
 		if tokenProvided {
 			s.releaseSignupToken(ctx, signupData.Token)
@@ -130,13 +132,19 @@ func (s *Service) SignUp(ctx context.Context, config *appconfig.AppConfigModel, 
 
 // createSignedUpUser creates the user within a single transaction.
 // It performs no actor calls, so it's safe to keep the transaction open for its whole duration.
-func (s *Service) createSignedUpUser(ctx context.Context, config *appconfig.AppConfigModel, userToCreate dto.UserCreateDto, signupTokenID string, ipAddress, userAgent string) (model.User, error) {
+func (s *Service) createSignedUpUser(ctx context.Context, config *appconfig.AppConfigModel, userToCreate dto.UserCreateDto, customFields map[string]string, signupTokenID string, ipAddress, userAgent string) (model.User, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
 	}()
 
 	user, err := s.userCreator.CreateUserInternal(ctx, config, userToCreate, false, tx)
+	if err != nil {
+		return model.User{}, err
+	}
+
+	// The entered values override the signup default claims with the same key
+	user.CustomClaims, err = s.userFields.UpdateUserFieldValues(ctx, config, user.ID, customFields, true, tx)
 	if err != nil {
 		return model.User{}, err
 	}

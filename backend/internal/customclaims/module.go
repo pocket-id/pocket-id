@@ -59,3 +59,8 @@ func (m *Module) UpdateCustomClaimsForUserInternal(ctx context.Context, userID s
 func (m *Module) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	return m.service.GetCustomClaimsForUserWithUserGroups(ctx, userID, tx)
 }
+
+// UpdateUserFieldValues sets the values of the custom fields a user may edit, for the own account and the signup
+func (m *Module) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error) {
+	return m.service.UpdateUserFieldValues(ctx, cfg, userID, values, requireAllRequired, tx)
+}
