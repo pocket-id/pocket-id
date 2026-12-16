@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
+	import UserFieldInput from '#lib/components/form/user-field-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import GroupList from '#lib/components/group-list.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
@@ -17,6 +18,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
@@ -52,12 +54,31 @@
 	const isMe = $derived(user.id === $userStore?.id);
 	const readOnly = $derived(!!user.ldapId && $appConfigStore.ldapEnabled);
 	const firstName = $derived(user.firstName || user.displayName);
+	const definedFields = $derived(
+		customFields(Array.isArray($appConfigStore.userFields) ? $appConfigStore.userFields : [])
+	);
 
 	trackUnsavedValue(
 		() => user.customClaims,
 		(customClaims) => (user.customClaims = customClaims),
 		(customClaims) => customClaimService.updateUserCustomClaims(user.id, customClaims)
 	);
+
+	const claimValue = (key: string) => user.customClaims.find((c) => c.key === key)?.value ?? '';
+
+	// An empty value removes the claim, so an untouched field never creates one
+	function setClaimValue(key: string, value: string) {
+		const exists = user.customClaims.some((c) => c.key === key);
+		if (!value) user.customClaims = user.customClaims.filter((c) => c.key !== key);
+		else if (exists)
+			user.customClaims = user.customClaims.map((c) => (c.key === key ? { key, value } : c));
+		else user.customClaims = [...user.customClaims, { key, value }];
+	}
+
+	const fieldError = (field: (typeof definedFields)[number], value: string) => {
+		const result = fieldSchema(field, false).safeParse(value);
+		return result.success ? undefined : result.error.issues[0].message;
+	};
 
 	async function reloadUser() {
 		user = await userService.get(user.id);
@@ -249,7 +270,21 @@
 
 		<Tabs.Content value="custom-claims">
 			<SettingsSection title={m.custom_claims()} description={m.user_custom_claims_description()}>
-				<CustomClaimsInput bind:customClaims={user.customClaims} />
+				{#if definedFields.length}
+					<div class="mb-6 flex flex-col gap-4">
+						{#each definedFields as field (field.key)}
+							<UserFieldInput
+								{field}
+								bind:value={() => claimValue(field.key), (v) => setClaimValue(field.key, v)}
+								error={fieldError(field, claimValue(field.key))}
+							/>
+						{/each}
+					</div>
+				{/if}
+				<CustomClaimsInput
+					bind:customClaims={user.customClaims}
+					excludeKeys={definedFields.map((f) => f.key)}
+				/>
 			</SettingsSection>
 		</Tabs.Content>
 	</HashTabs>

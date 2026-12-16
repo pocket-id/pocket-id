@@ -9,7 +9,10 @@
 	import { onMount, tick } from 'svelte';
 	import AutoCompleteInput from './auto-complete-input.svelte';
 
-	let { customClaims = $bindable() }: { customClaims: CustomClaim[] } = $props();
+	let {
+		customClaims = $bindable(),
+		excludeKeys = []
+	}: { customClaims: CustomClaim[]; excludeKeys?: string[] } = $props();
 
 	const limit = 20;
 
@@ -17,9 +20,13 @@
 
 	let editor = $state<HTMLElement>();
 	let suggestions: string[] = $state([]);
+	// Claims of defined user fields have their own inputs
+	const rows = $derived(customClaims.filter((claim) => !excludeKeys.includes(claim.key)));
 	let filteredSuggestions: string[] = $derived(
 		suggestions.filter(
-			(suggestion) => !customClaims.some((customClaim) => customClaim.key === suggestion)
+			(suggestion) =>
+				!excludeKeys.includes(suggestion) &&
+				!customClaims.some((customClaim) => customClaim.key === suggestion)
 		)
 	);
 
@@ -38,7 +45,7 @@
 
 <div class="flex flex-col gap-2">
 	<div bind:this={editor} class="rounded-md border">
-		{#if customClaims.length === 0}
+		{#if rows.length === 0}
 			<div class="text-control text-fg-muted flex min-h-(--row-2line) items-center gap-3 px-4">
 				{m.no_custom_claims()}
 				<Button variant="ghost" size="sm" onclick={add}>
@@ -54,7 +61,7 @@
 				<span>{m.key()}</span>
 				<span>{m.value()}</span>
 			</div>
-			{#each customClaims as customClaim, i (customClaim)}
+			{#each rows as customClaim (customClaim)}
 				<div
 					class="grid grid-cols-[1fr_var(--h-xs)] items-center gap-2 border-b px-3 py-2 sm:grid-cols-[1fr_1fr_var(--h-xs)]"
 				>
@@ -75,7 +82,7 @@
 						size="icon-xs"
 						class="max-sm:col-start-2 max-sm:row-start-1"
 						aria-label={m.remove_custom_claim()}
-						onclick={() => (customClaims = customClaims.filter((_, index) => index !== i))}
+						onclick={() => (customClaims = customClaims.filter((claim) => claim !== customClaim))}
 					>
 						<XIcon />
 					</Button>

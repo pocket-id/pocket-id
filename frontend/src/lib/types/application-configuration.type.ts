@@ -20,6 +20,7 @@ export type AppConfig = {
 	tracingEnabled: boolean;
 	iconLibrary: 'default' | 'custom' | 'disabled';
 	smtpEnabled: boolean;
+	userFields: UserField[];
 };
 
 export type AllAppConfig = AppConfig & {
@@ -30,7 +31,6 @@ export type AllAppConfig = AppConfig & {
 	emailsVerified: boolean;
 	signupDefaultUserGroupIDs: string[];
 	signupDefaultCustomClaims: CustomClaim[];
-	userFields: UserField[];
 	// Email
 	smtpHost: string;
 	smtpPort: string;
