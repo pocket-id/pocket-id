@@ -475,6 +475,18 @@ func (s *Service) applyDefaultCustomClaims(ctx context.Context, user *model.User
 }
 
 func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, update dto.Update[dto.UserCreateDto], updateOwnUser bool, isLdapSync bool, origin auditlogs.Origin) (model.User, error) {
+	// An email the user may not edit stays as stored, so the checks below see no email change
+	if updateOwnUser && !isLdapSync && !cfg.ParsedUserFields().Builtin("email").UserCanEdit(true) {
+		inner := update
+		update = func(current any) (dto.UserCreateDto, error) {
+			input, err := inner(current)
+			if stored, ok := current.(model.User); ok {
+				input.Email = stored.Email
+			}
+			return input, err
+		}
+	}
+
 	// The limiters below are actors that write to the database, so they run before the transaction locks it on SQLite, on a preview of the update computed from an unlocked read
 	var current model.User
 	err := s.db.WithContext(ctx).Where("id = ?", userID).First(&current).Error
@@ -638,9 +650,6 @@ func (s *Service) prepareOwnEmailChange(ctx context.Context, cfg *appconfig.AppC
 	}
 
 	// The update ignores an email the user may not edit, so there's nothing to verify then
-	if !cfg.ParsedUserFields().Builtin("email").UserCanEdit(true) {
-		return change, nil
-	}
 	emailChanged := user.Email == nil || *user.Email != *updatedUser.Email
 	if !emailChanged || !canEditProfile(cfg, &user, true, isLdapSync) {
 		return change, nil
@@ -676,7 +685,7 @@ func canEditProfile(cfg *appconfig.AppConfigModel, user *model.User, updateOwnUs
 	return !isLdapUser && (!updateOwnUser || cfg.AllowOwnAccountEdit.IsTrue())
 }
 
-// keepLockedBuiltins replaces the built-in fields the user may not edit with their stored values
+// keepLockedBuiltins replaces the built-in names the user may not edit with their stored values
 func keepLockedBuiltins(fields userfields.Fields, stored model.User, input *dto.UserCreateDto) {
 	if !fields.Builtin("first_name").UserCanEdit(true) {
 		input.FirstName = stored.FirstName
@@ -686,9 +695,6 @@ func keepLockedBuiltins(fields userfields.Fields, stored model.User, input *dto.
 	}
 	if !fields.Builtin("display_name").UserCanEdit(true) {
 		input.DisplayName = stored.DisplayName
-	}
-	if !fields.Builtin("email").UserCanEdit(true) {
-		input.Email = stored.Email
 	}
 }
 

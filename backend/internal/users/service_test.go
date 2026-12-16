@@ -686,3 +686,27 @@ func TestUpdateUserBuiltinsUnchangedWithoutConfig(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"A", "B", "C"}, []string{updated.FirstName, updated.LastName, updated.DisplayName})
 }
+
+// A locked email is ignored, so a principal that may not change emails gets no error for sending one
+func TestUpdateOwnUserIgnoresLockedEmailForAPIKeys(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig(`[{"key":"email","userAccess":"hidden"}]`)
+	config.RequireUserEmail = "false"
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "keyed", Email: new("old@example.com")}, auditlogs.Origin{})
+	require.NoError(t, err)
+	apiKey := auditlogs.Origin{Principal: authz.Principal{Kind: authz.KindAPIKey, UserID: user.ID, Scopes: authz.NewScopeSet(authz.AccountWrite)}}
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "keyed", Email: new("new@example.com")}), true, false, apiKey)
+	require.NoError(t, err)
+	require.Equal(t, "old@example.com", *updated.Email)
+}
+
+func TestCreateUserFromLdapSyncSkipsRequiredBuiltins(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig(`[{"key":"first_name","required":true}]`)
+	tx := userService.db.Begin()
+	defer tx.Rollback()
+
+	_, err := userService.createUserInternal(t.Context(), dto.UserCreateDto{Username: "ldap-user", LastName: "Doe"}, true, tx, config)
+	require.NoError(t, err)
+}
