@@ -78,7 +78,11 @@ func (f *fakeEmailSender) SendOneTimeAccessEmail(_ context.Context, _ *appconfig
 	return nil
 }
 
-func (f *fakeEmailSender) SendLoginCodesOff(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string) error {
+func (f *fakeEmailSender) SendLoginCodesOff(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string, forAdmin bool) error {
+	if forAdmin {
+		f.record("admin codes off to " + userEmail)
+		return nil
+	}
 	f.record("codes off to " + userEmail)
 	return nil
 }
@@ -396,15 +400,15 @@ func TestRequestOneTimeAccessEmailTellsUserWhoTurnedOffEmailCodes(t *testing.T) 
 	require.ElementsMatch(t, []string{"code to allowed@example.com", "codes off to passkeys-only@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
 }
 
-// A user who never chose follows the mode, while an admin gets nothing at all as long as admins are left out
+// A user who never chose follows the mode, while an admin gets the admin notice instead of a code as long as admins are left out
 func TestRequestOneTimeAccessEmailFollowsTheMode(t *testing.T) {
 	for _, tt := range []struct {
 		mode      string
 		forAdmins bool
 		want      []string
 	}{
-		{appconfig.EmailLoginCodesEnabled, false, []string{"code to user@example.com", "code to opted-in@example.com"}},
-		{appconfig.EmailLoginCodesOptIn, false, []string{"codes off to user@example.com", "code to opted-in@example.com"}},
+		{appconfig.EmailLoginCodesEnabled, false, []string{"admin codes off to admin@example.com", "code to user@example.com", "code to opted-in@example.com"}},
+		{appconfig.EmailLoginCodesOptIn, false, []string{"admin codes off to admin@example.com", "codes off to user@example.com", "code to opted-in@example.com"}},
 		{appconfig.EmailLoginCodesOptIn, true, []string{"codes off to admin@example.com", "codes off to user@example.com", "code to opted-in@example.com"}},
 	} {
 		t.Run(fmt.Sprintf("%s for admins %t", tt.mode, tt.forAdmins), func(t *testing.T) {
