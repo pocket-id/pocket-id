@@ -113,11 +113,9 @@ func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, UserDelegatedPermissionKeys: &[]string{"read:orders", "missing"}})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 
-	// The result shows what the service dropped, such as client access for a public client
-	grant, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "spa"}, ClientPermissionKeys: &[]string{"write:orders"}})
-	require.NoError(t, err)
-	require.False(t, grant.ClientAccess)
-	require.Empty(t, grant.ClientPermissionKeys)
+	// Client access for a public client is rejected instead of dropped
+	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "spa"}, ClientPermissionKeys: &[]string{"write:orders"}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }
 
 func TestToolsChangingAccessToTheBuiltInAPIRequireAdminAccess(t *testing.T) {

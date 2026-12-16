@@ -54,6 +54,10 @@ func (f fakeAPIAccess) RequireAdminAccessForClients(context.Context, *gorm.DB, a
 	return nil
 }
 
+func (f fakeAPIAccess) RemoveClientSubjectAccess(context.Context, *gorm.DB, string) error {
+	return nil
+}
+
 func (f fakeAPIAccess) AllowedScopesForAudience(_ context.Context, _ *gorm.DB, _ string, audience string, subjectType SubjectType) ([]string, bool, bool, error) {
 	bySubject, exists := f.allowed[audience]
 	if !exists {

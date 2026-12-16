@@ -105,10 +105,10 @@ func TestClientApiAccessAllowList(t *testing.T) {
 	readID := findPermission(orders, "read:orders").ID
 	writeID := findPermission(orders, "write:orders").ID
 
-	// Unknown IDs are filtered out, the subject types are stored independently, and a permission implies access to its API.
+	// The subject types are stored independently, and a permission implies access to its API.
 	applied, err := svc.SetAPIClientAccess(t.Context(), orders.ID, "client-1", APIClientGrant{
-		UserDelegatedPermissionIDs: []string{readID, "does-not-exist"},
-		ClientPermissionIDs:        []string{writeID, "does-not-exist"},
+		UserDelegatedPermissionIDs: []string{readID},
+		ClientPermissionIDs:        []string{writeID},
 	})
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{readID}, applied.UserDelegatedPermissionIDs)
@@ -164,9 +164,9 @@ func TestClientApiAccessAllowList(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 }
 
-// TestSetAPIClientAccessDropsClientGrantsForPublicClients guards that a machine-to-machine grant cannot be written for a
+// TestSetAPIClientAccessRejectsClientGrantsForPublicClients guards that a machine-to-machine grant cannot be written for a
 // client that can never authenticate for the client credentials grant, even by a direct API call that bypasses the UI.
-func TestSetAPIClientAccessDropsClientGrantsForPublicClients(t *testing.T) {
+func TestSetAPIClientAccessRejectsClientGrantsForPublicClients(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
 
@@ -180,19 +180,21 @@ func TestSetAPIClientAccessDropsClientGrantsForPublicClients(t *testing.T) {
 	require.NoError(t, err)
 	writeID := findPermission(orders, "write:orders").ID
 
-	applied, err := svc.SetAPIClientAccess(t.Context(), orders.ID, "public-1", APIClientGrant{
-		UserDelegatedAccess: true,
-		ClientAccess:        true,
-		ClientPermissionIDs: []string{writeID},
-	})
+	// The whole grant is rejected, so the part the client could hold isn't stored either
+	for _, grant := range []APIClientGrant{
+		{UserDelegatedAccess: true, ClientAccess: true},
+		{UserDelegatedAccess: true, ClientPermissionIDs: []string{writeID}},
+	} {
+		_, err = svc.SetAPIClientAccess(t.Context(), orders.ID, "public-1", grant)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	}
+	grants, err := svc.ListClientAPIs(t.Context(), "public-1")
 	require.NoError(t, err)
-	assert.False(t, applied.ClientAccess)
-	assert.Empty(t, applied.ClientPermissionIDs)
-	assert.True(t, applied.UserDelegatedAccess)
+	assert.Empty(t, grants)
 
-	_, _, hasAccess, err := svc.AllowedScopesForAudience(t.Context(), nil, "public-1", "https://api.orders.example.com", oidc.SubjectTypeClient)
+	applied, err := svc.SetAPIClientAccess(t.Context(), orders.ID, "public-1", APIClientGrant{UserDelegatedPermissionIDs: []string{writeID}})
 	require.NoError(t, err)
-	assert.False(t, hasAccess)
+	assert.Equal(t, APIClientGrant{UserDelegatedAccess: true, UserDelegatedPermissionIDs: []string{writeID}}, applied)
 }
 
 // TestAllowedScopesForAudienceFiltersBySubjectType guards that the scopes resolved for a flow
@@ -454,7 +456,6 @@ func TestCimdClientAccess(t *testing.T) {
 	}})
 	require.NoError(t, err)
 	readID := findPermission(orders, "read:orders").ID
-	writeID := findPermission(orders, "write:orders").ID
 
 	// Before the API opts in, a metadata document client has no more access than any other client.
 	scopes, exists, hasAccess, err := svc.AllowedScopesForAudience(t.Context(), nil, cimdClientID, resource, oidc.SubjectTypeUser)
@@ -463,8 +464,15 @@ func TestCimdClientAccess(t *testing.T) {
 	assert.False(t, hasAccess)
 	assert.Empty(t, scopes)
 
-	// Permissions of other APIs are ignored, the same way unknown client grants are.
-	updated, err := svc.SetCIMDAccess(t.Context(), orders.ID, apiCimdAccessUpdateDto{Enabled: true, PermissionIDs: []string{readID, "does-not-exist"}})
+	// A permission the API doesn't have is rejected, and nothing of the request is stored.
+	_, err = svc.SetCIMDAccess(t.Context(), orders.ID, apiCimdAccessUpdateDto{Enabled: true, PermissionIDs: []string{readID, "does-not-exist"}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	unchanged, err := svc.Get(t.Context(), nil, orders.ID)
+	require.NoError(t, err)
+	assert.False(t, unchanged.AllowCIMDClients)
+	assert.False(t, findPermission(unchanged, "read:orders").AllowedForCIMDClients)
+
+	updated, err := svc.SetCIMDAccess(t.Context(), orders.ID, apiCimdAccessUpdateDto{Enabled: true, PermissionIDs: []string{readID}})
 	require.NoError(t, err)
 	assert.True(t, updated.AllowCIMDClients)
 	assert.True(t, findPermission(updated, "read:orders").AllowedForCIMDClients)
@@ -494,7 +502,7 @@ func TestCimdClientAccess(t *testing.T) {
 	assert.ElementsMatch(t, []string{resource}, audiences)
 
 	// An individual grant of the same permission does not show up twice.
-	_, err = svc.SetAPIClientAccess(t.Context(), orders.ID, cimdClientID, APIClientGrant{UserDelegatedPermissionIDs: []string{readID}, ClientPermissionIDs: []string{writeID}})
+	_, err = svc.SetAPIClientAccess(t.Context(), orders.ID, cimdClientID, APIClientGrant{UserDelegatedPermissionIDs: []string{readID}})
 	require.NoError(t, err)
 	scopes, _, _, err = svc.AllowedScopesForAudience(t.Context(), nil, cimdClientID, resource, oidc.SubjectTypeUser)
 	require.NoError(t, err)
@@ -586,9 +594,21 @@ func TestApiSideClientGrants(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, clients)
 
-	// Permissions of another API cannot be granted through this API, and a permission implies access for its subject type.
+	// A permission of another API is rejected instead of ignored, and nothing of the request is stored.
+	for _, grant := range []APIClientGrant{
+		{UserDelegatedPermissionIDs: []string{readID, invoicesID}},
+		{UserDelegatedPermissionIDs: []string{readID}, ClientPermissionIDs: []string{invoicesID}},
+	} {
+		_, err = svc.SetAPIClientAccess(t.Context(), orders.ID, "client-1", grant)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	}
+	clients, _, err = svc.ListAPIClients(t.Context(), orders.ID, "", utils.ListRequestOptions{})
+	require.NoError(t, err)
+	assert.Empty(t, clients)
+
+	// A permission implies access for its subject type.
 	applied, err := svc.SetAPIClientAccess(t.Context(), orders.ID, "client-1", APIClientGrant{
-		UserDelegatedPermissionIDs: []string{readID, invoicesID},
+		UserDelegatedPermissionIDs: []string{readID},
 		ClientPermissionIDs:        []string{writeID},
 	})
 	require.NoError(t, err)
@@ -696,6 +716,34 @@ func findPermission(api API, key string) *Permission {
 }
 
 // A PATCH fills the update DTO from the current API, so every field must be fillable or the omitted ones would be reset
+func TestRemoveClientSubjectAccessKeepsUserDelegatedAccess(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	m := New(Dependencies{DB: db})
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "other"}, Name: "Other"}).Error)
+
+	orders, err := m.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	orders, err = m.service.UpdatePermissions(t.Context(), orders.ID, apiPermissionsUpdateDto{Permissions: []apiPermissionInputDto{{Key: "read:orders", Name: "Read"}}})
+	require.NoError(t, err)
+	grant := APIClientGrant{
+		UserDelegatedPermissionIDs: []string{orders.Permissions[0].ID},
+		ClientPermissionIDs:        []string{orders.Permissions[0].ID},
+	}
+	for _, clientID := range []string{"shop", "other"} {
+		_, err = m.service.SetAPIClientAccess(t.Context(), orders.ID, clientID, grant)
+		require.NoError(t, err)
+	}
+
+	require.NoError(t, m.RemoveClientSubjectAccess(t.Context(), db, "shop"))
+
+	shop := clientGrantFor(t, m.service, "shop", orders.ID).APIClientGrant
+	assert.Equal(t, APIClientGrant{UserDelegatedAccess: true, UserDelegatedPermissionIDs: grant.UserDelegatedPermissionIDs, ClientPermissionIDs: []string{}}, shop)
+	other := clientGrantFor(t, m.service, "other", orders.ID)
+	assert.True(t, other.ClientAccess)
+	assert.Equal(t, grant.ClientPermissionIDs, other.ClientPermissionIDs)
+}
+
 func TestUpdateDTOIsFilledFromAPI(t *testing.T) {
 	require.Empty(t, testutils.UnmappedFields(API{}, apiUpdateDto{}))
 }

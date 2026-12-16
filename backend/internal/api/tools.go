@@ -58,7 +58,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.APIsRead, m.handler.getClientAPIAccessTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "update_api_client_access",
-		Description: "Set what a client may request from one API, creating its access if it has none. Only the given fields change. A permission implies access for its subject, and access without permissions yields tokens without scopes, so to revoke one subject set its access to false and its permission keys to []. Returns the applied access: a public client gets no client access, and on the built-in Pocket ID API client access keeps only scopes a client-credentials token can hold. " + builtInAPIAccessNote,
+		Description: "Set what a client may request from one API, creating its access if it has none. Only the given fields change. A permission implies access for its subject, and access without permissions yields tokens without scopes, so to revoke one subject set its access to false and its permission keys to []. Client access is rejected for a public client, and on the built-in Pocket ID API for scopes a client-credentials token can't hold. " + builtInAPIAccessNote,
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.updateAPIClientAccessTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -379,7 +379,7 @@ func toPermissionInputs(inputs []permissionInput) ([]apiPermissionInputDto, erro
 	return update.Permissions, httpserver.Validate(&update)
 }
 
-// permissionIDs translates permission keys into IDs, rejecting keys the API doesn't have instead of letting the service ignore them
+// permissionIDs translates permission keys into IDs, rejecting keys the API doesn't have
 func permissionIDs(permissions []Permission, field string, keys []string) ([]string, error) {
 	ids := make([]string, 0, len(keys))
 	for _, key := range keys {

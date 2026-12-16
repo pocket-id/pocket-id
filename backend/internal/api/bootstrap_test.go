@@ -135,14 +135,21 @@ func TestBuiltInAPIGrantsClientsOnlyAdminScopesForThemselves(t *testing.T) {
 	builtIn := loadBuiltInAPI(t, db)
 	usersRead := findPermission(builtIn, string(authz.UsersRead))
 	accountRead := findPermission(builtIn, string(authz.AccountRead))
-	applied, err := svc.SetAPIClientAccess(t.Context(), BuiltInAPIID, "confidential-1", APIClientGrant{
+	// A client acting as itself has no account, so the whole grant is rejected instead of applied without the account scope
+	_, err := svc.SetAPIClientAccess(t.Context(), BuiltInAPIID, "confidential-1", APIClientGrant{
 		UserDelegatedPermissionIDs: []string{accountRead.ID},
 		ClientPermissionIDs:        []string{usersRead.ID, accountRead.ID},
+	})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+
+	applied, err := svc.SetAPIClientAccess(t.Context(), BuiltInAPIID, "confidential-1", APIClientGrant{
+		UserDelegatedPermissionIDs: []string{accountRead.ID},
+		ClientPermissionIDs:        []string{usersRead.ID},
 	})
 	require.NoError(t, err)
 	assert.Equal(t, []string{accountRead.ID}, applied.UserDelegatedPermissionIDs)
 	assert.True(t, applied.ClientAccess)
-	assert.Equal(t, []string{usersRead.ID}, applied.ClientPermissionIDs, "a client acting as itself has no account")
+	assert.Equal(t, []string{usersRead.ID}, applied.ClientPermissionIDs)
 }
 
 func TestListPutsTheBuiltInAPIFirstWithoutASort(t *testing.T) {

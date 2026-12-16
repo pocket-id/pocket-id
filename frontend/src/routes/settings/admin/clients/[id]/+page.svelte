@@ -11,6 +11,7 @@
 	import HashTabs from '#lib/components/hash-tabs.svelte';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
+	import ApisService from '#lib/services/apis-service.ts';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import ScimService from '#lib/services/scim-service.ts';
 	import clientSecretStore, { autoCreatedSecretId } from '#lib/stores/client-secret-store.ts';
@@ -109,7 +110,13 @@
 				? oidcService.updateClientLogo(client, updatedClient.darkLogo, false)
 				: undefined
 		]);
+		const becamePublic = !client.isPublic && savedClient.isPublic;
 		Object.assign(client, savedClient);
+
+		// A client that becomes public loses the API access it held as itself
+		if (becamePublic) {
+			apiGrants = await new ApisService().listClientApis(client.id);
+		}
 
 		if (updatedClient.logoUrl || updatedClient.darkLogoUrl) {
 			cachedClientLogo.bustCache(client.id);

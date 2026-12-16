@@ -72,6 +72,26 @@ func (m *Module) RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, 
 	return principal.RequireAdminAccess()
 }
 
+// RemoveClientSubjectAccess implements the OIDC module's APIAccessProvider interface
+func (m *Module) RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, clientID string) error {
+	err := tx.WithContext(ctx).
+		Where("client_id = ? AND subject_type = ?", clientID, oidc.SubjectTypeClient).
+		Delete(&ClientAllowedAPIPermission{}).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to remove the permissions the client holds as itself: %w", err)
+	}
+
+	err = tx.WithContext(ctx).
+		Where("client_id = ? AND subject_type = ?", clientID, oidc.SubjectTypeClient).
+		Delete(&ClientAllowedAPI{}).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to remove the access the client holds as itself: %w", err)
+	}
+	return nil
+}
+
 // ProtectPocketIDClients returns a handler for routes that change the client named by the path parameter, which rejects a principal without admin access when that client may use Pocket ID's own API
 func (m *Module) ProtectPocketIDClients(param string) gin.HandlerFunc {
 	return func(c *gin.Context) {
@@ -180,7 +200,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 	)
 	protected.PUT("/:id/clients/:clientId", authz.APIsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateClientAccessForApi),
 		option.Summary("Update a client's access to an API"),
-		option.Description("Replace the permissions of this API a single client may request, leaving its grants on other APIs untouched"),
+		option.Description("Replace the permissions of this API a single client may request, leaving its grants on other APIs untouched. A grant the client can't hold is rejected as a whole: a permission of another API, access for itself for a public client, or on Pocket ID's own API a scope a client can't hold as itself"),
 		option.Tags("APIs"),
 		option.Path("id", "API ID"),
 		option.Path("clientId", "Client ID"),

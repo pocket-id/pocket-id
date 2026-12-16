@@ -42,12 +42,13 @@ type clientService struct {
 	scimSyncScheduler ScimSyncScheduler
 	backchannelLogout BackchannelLogout
 	auditLog          AuditLogger
+	apiAccess         APIAccessProvider
 
 	httpClient  *http.Client
 	fileStorage storage.FileStorage
 }
 
-func newClientService(db *gorm.DB, previewBuilder *ClientPreviewBuilder, cimdResolver *cimdClientResolver, scimSyncScheduler ScimSyncScheduler, backchannelLogout BackchannelLogout, auditLog AuditLogger, httpClient *http.Client, fileStorage storage.FileStorage) *clientService {
+func newClientService(db *gorm.DB, previewBuilder *ClientPreviewBuilder, cimdResolver *cimdClientResolver, scimSyncScheduler ScimSyncScheduler, backchannelLogout BackchannelLogout, auditLog AuditLogger, apiAccess APIAccessProvider, httpClient *http.Client, fileStorage storage.FileStorage) *clientService {
 	return &clientService{
 		db:                db,
 		previewBuilder:    previewBuilder,
@@ -55,6 +56,7 @@ func newClientService(db *gorm.DB, previewBuilder *ClientPreviewBuilder, cimdRes
 		scimSyncScheduler: scimSyncScheduler,
 		backchannelLogout: backchannelLogout,
 		auditLog:          auditLog,
+		apiAccess:         apiAccess,
 		httpClient:        httpClient,
 		fileStorage:       fileStorage,
 	}
@@ -250,6 +252,15 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 	if err != nil {
 		return model.Client{}, err
 	}
+
+	// A public client can't use the client credentials grant, so the API access it held as itself could never be used again
+	if !before.IsPublic && client.IsPublic {
+		err = s.apiAccess.RemoveClientSubjectAccess(ctx, tx, client.ID)
+		if err != nil {
+			return model.Client{}, err
+		}
+	}
+
 	if changes := clientChanges(before, client); changes != "" {
 		s.auditLog.Record(ctx, auditlogs.EventClientUpdated, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name, "changes": changes}, tx)
 	}

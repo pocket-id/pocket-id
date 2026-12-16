@@ -46,6 +46,8 @@ type APIAccessProvider interface {
 	HeldScopes(ctx context.Context, tx *gorm.DB, userID, audience string, scopes []string) ([]string, error)
 	// RequireAdminAccessForClients rejects a principal without admin access that changes clients of which any may use Pocket ID's own API
 	RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, principal authz.Principal, clientIDs ...string) error
+	// RemoveClientSubjectAccess removes the access and permissions a client holds on every API as itself, leaving what it holds on behalf of users
+	RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, clientID string) error
 }
 
 // resolveResource maps an RFC 8707 resource, which may be empty, to the audience to stamp on the issued token and the subset of requestedScopes that may be granted

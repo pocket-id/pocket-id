@@ -353,12 +353,10 @@ func (s *Service) ChangeCIMDAccess(ctx context.Context, id string, change func(c
 		return API{}, err
 	}
 
-	// Keep only permission IDs that belong to this API; ignore anything else
-	selected := make([]string, 0, len(input.PermissionIDs))
-	for _, permission := range api.Permissions {
-		if slices.Contains(input.PermissionIDs, permission.ID) {
-			selected = append(selected, permission.ID)
-		}
+	// Reject a permission of another API before anything is written, so a success always means the whole selection was stored
+	err = checkPermissionIDs("permissionIds", api.Permissions, input.PermissionIDs)
+	if err != nil {
+		return API{}, err
 	}
 
 	// Clear the flag on all permissions first, then set it on the selected ones
@@ -371,10 +369,10 @@ func (s *Service) ChangeCIMDAccess(ctx context.Context, id string, change func(c
 		return API{}, err
 	}
 
-	if len(selected) > 0 {
+	if len(input.PermissionIDs) > 0 {
 		err = tx.WithContext(ctx).
 			Model(&Permission{}).
-			Where("api_id = ? AND id IN ?", api.ID, selected).
+			Where("api_id = ? AND id IN ?", api.ID, input.PermissionIDs).
 			Update("allowed_for_cimd_clients", true).
 			Error
 		if err != nil {
@@ -784,7 +782,7 @@ func (s *Service) SetAPIClientAccess(ctx context.Context, apiID, clientID string
 }
 
 // ChangeAPIClientAccess computes a single client's grants on one API from its current grants on the locked API, leaving whatever it was granted on other APIs untouched
-// Permission IDs that do not belong to this API are ignored, and a permission implies access for its subject type
+// A grant the client can't hold is rejected as a whole instead of being applied in part, and a permission implies access for its subject type
 func (s *Service) ChangeAPIClientAccess(ctx context.Context, apiID, clientID string, change func(api API, current APIClientGrant) (APIClientGrant, error)) (applied APIClientGrant, err error) {
 	tx := s.db.Begin()
 	defer func() {
@@ -795,7 +793,8 @@ func (s *Service) ChangeAPIClientAccess(ctx context.Context, apiID, clientID str
 	if err != nil {
 		return APIClientGrant{}, err
 	}
-	client, err := loadClient(ctx, tx, clientID)
+	// Lock the client as well, so it can't become public while a grant for the client itself is written
+	client, err := loadClient(ctx, tx.Clauses(clause.Locking{Strength: "SHARE"}), clientID)
 	if err != nil {
 		return APIClientGrant{}, err
 	}
@@ -811,23 +810,32 @@ func (s *Service) ChangeAPIClientAccess(ctx context.Context, apiID, clientID str
 		return APIClientGrant{}, err
 	}
 
-	applied.UserDelegatedPermissionIDs = intersectIDs(permissionIDs, grant.UserDelegatedPermissionIDs)
+	// Reject a permission of another API before anything is written, so a success always means the whole grant was stored
+	err = checkPermissionIDs("userDelegatedPermissionIds", api.Permissions, grant.UserDelegatedPermissionIDs)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+	err = checkPermissionIDs("clientPermissionIds", api.Permissions, grant.ClientPermissionIDs)
+	if err != nil {
+		return APIClientGrant{}, err
+	}
+
+	// A public client can't use the client credentials grant, so a grant for the client itself could never produce a token
+	if client.IsPublic && (grant.ClientAccess || len(grant.ClientPermissionIDs) > 0) {
+		return APIClientGrant{}, apperror.InvalidField("clientAccess", "public_client", "can't be granted to a public client, which can't act as itself")
+	}
+
 	// A client acting as itself has no account, so on Pocket ID's own API it can only be granted admin scopes
-	clientPermissionIDs := permissionIDs
 	if api.ID == BuiltInAPIID {
-		clientPermissionIDs = nil
 		for _, permission := range api.Permissions {
-			if authz.Scope(permission.Key).GrantableTo(authz.KindOAuthClient) {
-				clientPermissionIDs = append(clientPermissionIDs, permission.ID)
+			if slices.Contains(grant.ClientPermissionIDs, permission.ID) && !authz.Scope(permission.Key).GrantableTo(authz.KindOAuthClient) {
+				return APIClientGrant{}, apperror.InvalidField("clientPermissionIds", "not_grantable", fmt.Sprintf("contains %q, which a client can't hold when it acts as itself", permission.Key))
 			}
 		}
 	}
-	applied.ClientPermissionIDs = intersectIDs(clientPermissionIDs, grant.ClientPermissionIDs)
-	// A public client can't use the client credentials grant, so drop any client-subject grant that could never produce a token
-	if client.IsPublic {
-		grant.ClientAccess = false
-		applied.ClientPermissionIDs = nil
-	}
+
+	applied.UserDelegatedPermissionIDs = intersectIDs(permissionIDs, grant.UserDelegatedPermissionIDs)
+	applied.ClientPermissionIDs = intersectIDs(permissionIDs, grant.ClientPermissionIDs)
 	applied.UserDelegatedAccess = grant.UserDelegatedAccess || len(applied.UserDelegatedPermissionIDs) > 0
 	applied.ClientAccess = grant.ClientAccess || len(applied.ClientPermissionIDs) > 0
 
@@ -937,6 +945,16 @@ func orEmptyIDs(ids []string) []string {
 		return []string{}
 	}
 	return ids
+}
+
+// checkPermissionIDs rejects an ID that is not a permission of the API, naming the request field it came from
+func checkPermissionIDs(field string, permissions []Permission, ids []string) error {
+	for _, id := range ids {
+		if !slices.ContainsFunc(permissions, func(p Permission) bool { return p.ID == id }) {
+			return apperror.InvalidField(field, "unknown", fmt.Sprintf("contains %q, which is not a permission of the API", id))
+		}
+	}
+	return nil
 }
 
 // intersectIDs returns the requested IDs that are part of available, preserving the order of available
