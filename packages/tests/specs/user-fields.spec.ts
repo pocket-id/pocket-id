@@ -38,7 +38,10 @@ test('Save an editable user field and expose it in userinfo', async ({ page }) =
 	const input = page.getByLabel('SSH public key');
 	await input.fill('not-a-key');
 	await page.getByRole('button', { name: 'Save', exact: true }).click();
-	await expect(page.getByText('Changes saved', { exact: true })).toHaveCount(0);
+	await expect(page.getByText('This does not match the required format')).toBeVisible();
+	await expect(input).toHaveAttribute('aria-invalid', 'true');
+	const account = await (await page.request.get('/api/users/me')).json();
+	expect(account.customClaims.map((c: { key: string }) => c.key)).not.toContain('ssh_public_key');
 
 	await input.fill(sshKey);
 	await saveUnsavedChanges(page);
@@ -54,14 +57,14 @@ test('Hidden fields are not shown and readonly fields cannot be edited', async (
 	]);
 	await page.goto('/settings/account');
 
-	await expect(page.getByLabel('Department')).toHaveCount(0);
 	await expect(page.getByLabel('Display Name')).toHaveAttribute('readonly', '');
 	await expect(page.getByLabel('First name')).not.toHaveAttribute('readonly', '');
+	await expect(page.getByLabel('Department')).toHaveCount(0);
 
 	const response = await page.request.put('/api/users/me/custom-fields', {
 		data: { department: 'Sales' }
 	});
-	expect(response.ok()).toBe(false);
+	expect(response.status()).toBe(400);
 });
 
 test('Open signup requires a required editable field', async ({ page }) => {
