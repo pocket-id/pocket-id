@@ -11,7 +11,7 @@
 	import UserGroupService from '#lib/services/user-group-service.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
 	import type { UserField, UserFieldAccess, UserFieldType } from '#lib/types/user-field.type.ts';
-	import { accessOf, BUILTIN_KEYS } from '#lib/utils/user-field-util.ts';
+	import { accessOf, accessOptions, BUILTIN_KEYS } from '#lib/utils/user-field-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import PickerDialog, { groupsConfirmLabel } from '../../user-groups/picker-dialog.svelte';
@@ -63,17 +63,6 @@
 		editable: m.user_access_editable
 	};
 
-	const accessOptions = $derived(
-		(Object.keys(accessLabels) as UserFieldAccess[]).map((value) => ({
-			value,
-			label: {
-				hidden: m.user_access_hidden_short,
-				readonly: m.user_access_readonly_short,
-				editable: m.user_access_editable_short
-			}[value]()
-		}))
-	);
-
 	const loadGroups = (search: string, signal?: AbortSignal) =>
 		userGroupService
 			.list(
@@ -107,7 +96,9 @@
 			pattern = { value: field?.pattern ?? '', error: null };
 			maxLength = { value: field?.maxLength ? String(field.maxLength) : '', error: null };
 			groupAccess = (field?.groupAccess ?? []).map((o) => ({ ...o }));
+			if (!groupAccess.length) return;
 			// The names come once per opening, ids of groups that no longer exist stay as they are
+			// 1000 caps the lookup, as the names are only shown
 			loadGroups('')
 				.then(
 					(groups) => (groupNames = Object.fromEntries(groups.map((g) => [g.id, g.friendlyName])))
@@ -283,7 +274,7 @@
 							<span class="text-control text-fg min-w-0 flex-1 truncate">{name}</span>
 							<OptionSelect
 								value={override.userAccess}
-								options={accessOptions}
+								options={accessOptions()}
 								aria-label={name}
 								onValueChange={(access) => (groupAccess[i].userAccess = access)}
 							/>

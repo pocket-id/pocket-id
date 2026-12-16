@@ -20,7 +20,14 @@ export function builtinField(fields: UserField[], key: (typeof BUILTIN_KEYS)[num
 }
 
 // The access levels from the least to the most permissive
-export const ACCESS_LEVELS: UserFieldAccess[] = ['hidden', 'readonly', 'editable'];
+const ACCESS_LEVELS: UserFieldAccess[] = ['hidden', 'readonly', 'editable'];
+
+// A function, so the labels follow the language
+export const accessOptions = () => [
+	{ value: 'hidden' as const, label: m.user_access_hidden_short() },
+	{ value: 'readonly' as const, label: m.user_access_readonly_short() },
+	{ value: 'editable' as const, label: m.user_access_editable_short() }
+];
 
 // Mirrors the server: the most permissive override of the user's groups replaces the default access
 export const forGroups = (fields: UserField[], groupIds: string[]): UserField[] =>
