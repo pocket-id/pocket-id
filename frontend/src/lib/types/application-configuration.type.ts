@@ -1,6 +1,7 @@
 import type { Appearance } from '#lib/components/appearance/appearance.svelte.ts';
 import type { CustomClaim } from './custom-claim.type';
 import type { Feature } from './feature.type';
+import type { UserField } from './user-field.type';
 
 export type AppConfig = {
 	appName: string;
@@ -29,6 +30,7 @@ export type AllAppConfig = AppConfig & {
 	emailsVerified: boolean;
 	signupDefaultUserGroupIDs: string[];
 	signupDefaultCustomClaims: CustomClaim[];
+	userFields: UserField[];
 	// Email
 	smtpHost: string;
 	smtpPort: string;
