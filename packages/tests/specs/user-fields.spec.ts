@@ -1,5 +1,5 @@
 import test, { expect, type APIRequestContext, type Page } from '@playwright/test';
-import { oidcClients, users } from '../data';
+import { oidcClients, userGroups, users } from '../data';
 import { setAppConfigValues } from '../utils/app-config.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { saveUnsavedChanges } from '../utils/unsaved-changes.util';
@@ -65,6 +65,27 @@ test('Hidden fields are not shown and readonly fields cannot be edited', async (
 		data: { department: 'Sales' }
 	});
 	expect(response.status()).toBe(400);
+});
+
+test('A group override makes a readonly field editable', async ({ page }) => {
+	await setUserFields(page, [
+		{
+			key: 'department',
+			label: 'Department',
+			userAccess: 'readonly',
+			groupAccess: [{ groupId: userGroups.developers.id, userAccess: 'editable' }]
+		}
+	]);
+	await page.goto('/settings/account');
+
+	const input = page.getByLabel('Department');
+	await expect(input).toBeVisible();
+	await expect(input).not.toHaveAttribute('readonly', '');
+	await input.fill('Engineering');
+	await saveUnsavedChanges(page);
+
+	const userinfo = await userinfoOf(page.request, users.tim.id);
+	expect(userinfo.department).toBe('Engineering');
 });
 
 test('Open signup requires a required editable field', async ({ page }) => {
