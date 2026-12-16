@@ -1512,6 +1512,7 @@
 	"add_at_least_one_option": "Add at least one option, each one different.",
 	"enter_a_whole_number": "Enter a whole number above zero.",
 	"this_field_is_required": "This field is required",
+	"claim_key_used_by_a_user_field": "A user field above already uses this key",
 	"field_too_long": "Use at most {max, plural, one {# character} other {# characters}}",
 	"pick_one_of_the_options": "Pick one of the options",
 	"field_has_the_wrong_format": "This does not match the required format"

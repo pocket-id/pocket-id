@@ -5,6 +5,8 @@
 	import GroupList from '#lib/components/group-list.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { SvelteSet } from 'svelte/reactivity';
+	import type { CustomClaim } from '#lib/types/custom-claim.type.ts';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
@@ -61,10 +63,18 @@
 	trackUnsavedValue(
 		() => user.customClaims,
 		(customClaims) => (user.customClaims = customClaims),
-		(customClaims) => customClaimService.updateUserCustomClaims(user.id, customClaims)
+		(customClaims) => customClaimService.updateUserCustomClaims(user.id, customClaims),
+		{
+			validate: () =>
+				!user.customClaims.some((c) => freeClaims.has(c) && definedKeys.includes(c.key))
+		}
 	);
 
-	const claimValue = (key: string) => user.customClaims.find((c) => c.key === key)?.value ?? '';
+	const definedKeys = $derived(definedFields.map((f) => f.key));
+	// Free-form rows can hold a defined key while it is typed, and the defined fields leave them alone
+	let freeClaims = $state(new SvelteSet<CustomClaim>());
+	const isFieldClaim = (key: string) => (c: CustomClaim) => c.key === key && !freeClaims.has(c);
+	const claimValue = (key: string) => user.customClaims.find(isFieldClaim(key))?.value ?? '';
 
 	// An empty value removes the claim, so an untouched field never creates one
 	function setClaimValue(key: string, value: string) {
@@ -283,7 +293,8 @@
 				{/if}
 				<CustomClaimsInput
 					bind:customClaims={user.customClaims}
-					excludeKeys={definedFields.map((f) => f.key)}
+					excludeKeys={definedKeys}
+					bind:freeClaims
 				/>
 			</SettingsSection>
 		</Tabs.Content>

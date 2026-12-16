@@ -6,13 +6,20 @@
 	import type { CustomClaim } from '#lib/types/custom-claim.type.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import XIcon from '~icons/solar/close-linear';
+	import * as Field from '@pocket-id/ui/field';
 	import { onMount, tick } from 'svelte';
+	import { SvelteSet } from 'svelte/reactivity';
 	import AutoCompleteInput from './auto-complete-input.svelte';
 
 	let {
 		customClaims = $bindable(),
-		excludeKeys = []
-	}: { customClaims: CustomClaim[]; excludeKeys?: string[] } = $props();
+		excludeKeys = [],
+		freeClaims = $bindable(new SvelteSet<CustomClaim>())
+	}: {
+		customClaims: CustomClaim[];
+		excludeKeys?: string[];
+		freeClaims?: SvelteSet<CustomClaim>;
+	} = $props();
 
 	const limit = 20;
 
@@ -20,8 +27,9 @@
 
 	let editor = $state<HTMLElement>();
 	let suggestions: string[] = $state([]);
-	// Claims of defined user fields have their own inputs
-	const rows = $derived(customClaims.filter((claim) => !excludeKeys.includes(claim.key)));
+	// Rows are told apart from the claims of defined user fields by identity, so a row stays while its key is typed
+	for (const claim of customClaims) if (!excludeKeys.includes(claim.key)) freeClaims.add(claim);
+	const rows = $derived(customClaims.filter((claim) => freeClaims.has(claim)));
 	let filteredSuggestions: string[] = $derived(
 		suggestions.filter(
 			(suggestion) =>
@@ -37,6 +45,7 @@
 	// The empty state's button disappears once a row exists, so focus moves to the new row's key instead of falling back to the page
 	async function add() {
 		customClaims = [...customClaims, { key: '', value: '' }];
+		freeClaims.add(customClaims[customClaims.length - 1]);
 		await tick();
 		const keyInputs = editor?.querySelectorAll<HTMLInputElement>('[data-claim-key] input');
 		keyInputs?.item(keyInputs.length - 1).focus();
@@ -71,6 +80,10 @@
 							suggestions={filteredSuggestions}
 							bind:value={customClaim.key}
 						/>
+						{#if excludeKeys.includes(customClaim.key)}
+							<Field.Error class="mt-1 text-start">{m.claim_key_used_by_a_user_field()}</Field.Error
+							>
+						{/if}
 					</div>
 					<Input
 						class="h-(--h-sm) max-sm:col-start-1 max-sm:row-start-2"
@@ -89,7 +102,7 @@
 				</div>
 			{/each}
 			<div class="px-2 py-1.5">
-				<Button variant="ghost" size="sm" disabled={customClaims.length >= limit} onclick={add}>
+				<Button variant="ghost" size="sm" disabled={rows.length >= limit} onclick={add}>
 					<PlusIcon />
 					{m.add_another()}
 				</Button>
