@@ -106,7 +106,7 @@
 			userAccess = field ? accessOf(field) : 'hidden';
 			pattern = { value: field?.pattern ?? '', error: null };
 			maxLength = { value: field?.maxLength ? String(field.maxLength) : '', error: null };
-			groupAccess = [...(field?.groupAccess ?? [])];
+			groupAccess = (field?.groupAccess ?? []).map((o) => ({ ...o }));
 			// The names come once per opening, ids of groups that no longer exist stay as they are
 			loadGroups('')
 				.then(
