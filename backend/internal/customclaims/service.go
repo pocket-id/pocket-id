@@ -298,7 +298,9 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 }
 
 // GetCustomClaimsForUserWithUserGroups returns the custom claims of a user followed by those of the user's groups in group name order
-// A key the user sets shadows that key in every group, unless PREFER_GROUP_CUSTOM_CLAIMS is on and the groups shadow the user's value, while a key set by several groups is returned once per group so the caller can merge the values
+// A key the user sets shadows that key in every group
+// With PreferGroupCustomClaims a key any group sets shadows the user's value instead
+// A key several groups set is returned once per group so the caller can merge the values
 func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	// Get the custom claims of the user
 	var customClaims []model.CustomClaim
