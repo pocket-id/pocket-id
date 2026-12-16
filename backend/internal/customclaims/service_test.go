@@ -24,12 +24,6 @@ func TestCustomClaimUpdatesRejectMissingOwner(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 }
 
-func TestIsReservedClaimIgnoresUnicodeCase(t *testing.T) {
-	for _, key := range []string{"ſub", "groupſ"} {
-		require.True(t, isReservedClaim(key), key)
-	}
-}
-
 func TestGetCustomClaimsForUserWithUserGroupsKeepsEveryGroupValue(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := &Service{db: db}

@@ -17,12 +17,6 @@ type Service struct {
 	db *gorm.DB
 }
 
-// isReservedClaim checks if a claim key is reserved e.g. email, preferred_username
-func isReservedClaim(key string) bool {
-	reserved := []string{"given_name", "family_name", "name", "email", "email_verified", "preferred_username", "display_name", "picture", "groups"}
-	return common.ContainsClaimName(reserved, key) || common.IsProtocolClaim(key)
-}
-
 // idType is the type of the id used to identify the user or user group
 type idType string
 
@@ -161,7 +155,7 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 
 	// Reject reserved keys and persist each requested claim
 	for _, claim := range claims {
-		if isReservedClaim(claim.Key) {
+		if common.IsReservedCustomClaim(claim.Key) {
 			return nil, apperror.ReservedClaim(claim.Key)
 		}
 		customClaim := model.CustomClaim{
