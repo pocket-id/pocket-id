@@ -53,6 +53,26 @@ func TestGetCustomClaimsForUserWithUserGroupsKeepsEveryGroupValue(t *testing.T) 
 	require.Equal(t, []string{"viewer"}, claimValues(claims))
 }
 
+func TestGetCustomClaimsForUserWithUserGroupsPrefersGroupValues(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := &Service{db: db, appConfig: appconfig.StaticResolver{Config: &appconfig.AppConfigModel{PreferGroupCustomClaims: "true"}}}
+
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	_, err := service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "roles", Value: "viewer"}, {Key: "team", Value: "red"}})
+	require.NoError(t, err)
+	group := model.UserGroup{Name: "ops", FriendlyName: "ops"}
+	require.NoError(t, db.Create(&group).Error)
+	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&group))
+	_, err = service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "roles", Value: "admin"}})
+	require.NoError(t, err)
+
+	// The group value replaces the user value, keys no group sets stay
+	claims, err := service.GetCustomClaimsForUserWithUserGroups(t.Context(), user.ID, db)
+	require.NoError(t, err)
+	require.ElementsMatch(t, []string{"admin", "red"}, claimValues(claims))
+}
+
 func claimValues(claims []model.CustomClaim) []string {
 	values := make([]string, len(claims))
 	for i, claim := range claims {

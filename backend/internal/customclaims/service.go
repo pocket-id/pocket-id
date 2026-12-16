@@ -298,7 +298,7 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 }
 
 // GetCustomClaimsForUserWithUserGroups returns the custom claims of a user followed by those of the user's groups in group name order
-// A key the user sets shadows that key in every group, while a key set by several groups is returned once per group so the caller can merge the values
+// A key the user sets shadows that key in every group, unless PREFER_GROUP_CUSTOM_CLAIMS is on and the groups shadow the user's value, while a key set by several groups is returned once per group so the caller can merge the values
 func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	// Get the custom claims of the user
 	var customClaims []model.CustomClaim
@@ -324,20 +324,36 @@ func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, user
 		return nil, err
 	}
 
-	// Add the group claims whose key the user does not set
-	userKeys := make(map[string]struct{}, len(customClaims))
-	for _, claim := range customClaims {
-		userKeys[claim.Key] = struct{}{}
-	}
-	for _, userGroup := range userGroupsOfUser {
-		for _, groupClaim := range userGroup.CustomClaims {
-			if _, shadowed := userKeys[groupClaim.Key]; !shadowed {
-				customClaims = append(customClaims, groupClaim)
-			}
+	preferGroups := false
+	if s.appConfig != nil {
+		cfg, err := s.appConfig.GetConfig(ctx)
+		if err != nil {
+			return nil, err
 		}
+		preferGroups = cfg.PreferGroupCustomClaims.IsTrue()
 	}
 
-	return customClaims, nil
+	// Whichever side wins a key, the other side's values for it are dropped
+	var groupClaims []model.CustomClaim
+	for _, userGroup := range userGroupsOfUser {
+		groupClaims = append(groupClaims, userGroup.CustomClaims...)
+	}
+	winners, others := customClaims, groupClaims
+	if preferGroups {
+		winners, others = groupClaims, customClaims
+	}
+	winnerKeys := make(map[string]struct{}, len(winners))
+	for _, claim := range winners {
+		winnerKeys[claim.Key] = struct{}{}
+	}
+	others = slices.DeleteFunc(slices.Clone(others), func(claim model.CustomClaim) bool {
+		_, set := winnerKeys[claim.Key]
+		return set
+	})
+	if preferGroups {
+		return append(others, winners...), nil
+	}
+	return append(winners, others...), nil
 }
 
 // GetSuggestions returns a list of custom claim keys that have been used before

@@ -1474,6 +1474,8 @@
 	"built_in_fields_description": "Name and email are part of every account.",
 	"custom_fields": "Custom fields",
 	"custom_fields_description": "Extra fields on the profile. People's answers are stored as custom claims.",
+	"config_prefer_group_custom_claims": "Prefer group custom claims",
+	"config_prefer_group_custom_claims_description": "When a user and their groups set the same custom claim, use the group value. Otherwise the user's value is used. Affects all custom claims in tokens.",
 	"people_can": "People can",
 	"user_access_hidden": "Not see it",
 	"user_access_readonly": "See it",

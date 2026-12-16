@@ -88,6 +88,19 @@ test('A group override makes a readonly field editable', async ({ page }) => {
 	expect(userinfo.department).toBe('Engineering');
 });
 
+test('Group claim values win over user values when preferred', async ({ page }) => {
+	await page.request.put(`/api/admin/custom-claims/user/${users.tim.id}`, {
+		data: [{ key: 'department', value: 'Sales' }]
+	});
+	await page.request.put(`/api/admin/custom-claims/user-group/${userGroups.developers.id}`, {
+		data: [{ key: 'department', value: 'Engineering' }]
+	});
+	expect((await userinfoOf(page.request, users.tim.id)).department).toBe('Sales');
+
+	await setAppConfigValues(page.request, { preferGroupCustomClaims: 'true' });
+	expect((await userinfoOf(page.request, users.tim.id)).department).toBe('Engineering');
+});
+
 test('Open signup requires a required editable field', async ({ page }) => {
 	await setUserFields(page, [
 		{ key: 'discord_id', label: 'Discord ID', required: true, userAccess: 'editable' }

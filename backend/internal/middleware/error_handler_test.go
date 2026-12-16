@@ -208,6 +208,7 @@ func TestValidationResponseUsesAppConfigTypeMessages(t *testing.T) {
 		HomePageURL:                     "/settings/account",
 		EmailsVerified:                  "false",
 		AllowOwnAccountEdit:             "true",
+		PreferGroupCustomClaims:         "false",
 		AllowUserSignups:                "disabled",
 		RequireUserEmail:                "hello",
 		SmtpEnabled:                     "false",

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
 	import OptionSelect from '#lib/components/form/option-select.svelte';
+	import SettingRow from '#lib/components/setting-row.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
 	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
 	import { Badge } from '@pocket-id/ui/badge';
@@ -55,6 +56,7 @@
 	let builtins = $state(toBuiltins(savedFields));
 	let custom = $state(customFields(savedFields));
 	let requireUserEmail = $state(appConfig.requireUserEmail);
+	let preferGroupCustomClaims = $state(appConfig.preferGroupCustomClaims);
 	let sheetOpen = $state(false);
 	let editing = $state<number | null>(null);
 	let editingBuiltin = $state<BuiltinKey | null>(null);
@@ -97,11 +99,12 @@
 
 	// Email is required through the setting of the same name, which is saved together with the fields so the server checks them against each other
 	trackUnsavedValue(
-		() => ({ userFields: serialize(), requireUserEmail }),
+		() => ({ userFields: serialize(), requireUserEmail, preferGroupCustomClaims }),
 		(value) => {
 			builtins = toBuiltins(value.userFields);
 			custom = customFields(value.userFields);
 			requireUserEmail = value.requireUserEmail;
+			preferGroupCustomClaims = value.preferGroupCustomClaims;
 		},
 		callback
 	);
@@ -292,6 +295,16 @@
 			</ul>
 		</SettingsSection>
 	</fieldset>
+
+	<SettingRow
+		title={m.config_prefer_group_custom_claims()}
+		description={m.config_prefer_group_custom_claims_description()}
+		envOverride={envOverrides.has('preferGroupCustomClaims')}
+	>
+		{#snippet control(props)}
+			<Switch {...props} bind:checked={preferGroupCustomClaims} />
+		{/snippet}
+	</SettingRow>
 </fieldset>
 
 <UserFieldSheet

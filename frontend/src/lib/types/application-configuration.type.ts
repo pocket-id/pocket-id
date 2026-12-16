@@ -24,6 +24,7 @@ export type AppConfig = {
 };
 
 export type AllAppConfig = AppConfig & {
+	preferGroupCustomClaims: boolean;
 	// The names of the asset files set in the environment, keyed by their variable
 	assetEnvFiles: Record<string, string>;
 	// General

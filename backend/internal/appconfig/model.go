@@ -45,6 +45,7 @@ type AppConfigModel struct {
 	SignupDefaultUserGroupIDs AppConfigValue `json:"signupDefaultUserGroupIDs" env:"SIGNUP_DEFAULT_USER_GROUP_IDS"` // JSON-encoded array of strings
 	SignupDefaultCustomClaims AppConfigValue `json:"signupDefaultCustomClaims" env:"SIGNUP_DEFAULT_CUSTOM_CLAIMS"`  // JSON-encoded array of {key:string,value:string}
 	UserFields                AppConfigValue `json:"userFields" env:"USER_FIELDS" public:"true"`                    // JSON-encoded array of userfields.Field
+	PreferGroupCustomClaims   AppConfigValue `json:"preferGroupCustomClaims" env:"PREFER_GROUP_CUSTOM_CLAIMS" type:"bool"`
 	// Email
 	RequireUserEmail   AppConfigValue `json:"requireUserEmail" env:"REQUIRE_USER_EMAIL" type:"bool" public:"true"`
 	SmtpEnabled        AppConfigValue `json:"smtpEnabled" env:"SMTP_ENABLED" type:"bool" public:"true"`
@@ -166,6 +167,7 @@ func getDefaultConfig() *AppConfigModel {
 		SignupDefaultUserGroupIDs: "[]",
 		SignupDefaultCustomClaims: "[]",
 		UserFields:                "[]",
+		PreferGroupCustomClaims:   "false",
 		Appearance:                "{}",
 		// Email
 		RequireUserEmail:   "true",
