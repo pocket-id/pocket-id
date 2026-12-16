@@ -12,10 +12,16 @@
 	import CustomClaimService from '#lib/services/custom-claim-service.ts';
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
+	import type { User } from '#lib/types/user.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
-	import { builtinField, customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
+	import {
+		builtinField,
+		configuredFields,
+		customFields,
+		fieldSchema
+	} from '#lib/utils/user-field-util.ts';
 	import { emailSchema, emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
 	import { toast } from 'svelte-sonner';
 	import { untrack } from 'svelte';
@@ -35,14 +41,15 @@
 	let isLoading = $state(false);
 	let groupIds = $state<string[]>([]);
 
-	const fields = get(appConfigStore).userFields;
-	const configured = Array.isArray(fields) ? fields : [];
+	const configured = configuredFields(get(appConfigStore).userFields);
 	const required = {
 		firstName: !!builtinField(configured, 'first_name').required,
 		lastName: !!builtinField(configured, 'last_name').required,
 		displayName: !!builtinField(configured, 'display_name').required
 	};
-	const definedFields = customClaimsEnabled ? customFields(configured) : [];
+	const definedFields = customClaimsEnabled
+		? customFields(configured).filter((f) => f.required)
+		: [];
 	let claimValues = $state<Record<string, string>>({});
 	let claimErrors = $state<Record<string, string | undefined>>({});
 
@@ -96,26 +103,33 @@
 		const data = formStore.validate();
 		claimErrors = Object.fromEntries(
 			definedFields.map((field) => {
-				const result = fieldSchema(field, !!field.required).safeParse(claimValues[field.key] ?? '');
+				const result = fieldSchema(field, true).safeParse(claimValues[field.key] ?? '');
 				return [field.key, result.success ? undefined : result.error.issues[0].message];
 			})
 		);
 		if (!data || Object.values(claimErrors).some(Boolean)) return;
 		isLoading = true;
+		let user: User | undefined;
 		try {
-			const user = await userService.create({ ...data, disabled: false });
+			user = await userService.create({ ...data, disabled: false });
 			if (groupIds.length) await userService.updateUserGroups(user.id, groupIds);
 			const claims = Object.entries(claimValues)
 				.filter(([, value]) => value)
 				.map(([key, value]) => ({ key, value }));
-			if (claims.length) await customClaimService.updateUserCustomClaims(user.id, claims);
-			open = false;
+			// The default claims of the new user stay next to the entered values
+			const kept = (user.customClaims ?? []).filter((c) => !(c.key in claimValues));
+			if (claims.length)
+				await customClaimService.updateUserCustomClaims(user.id, [...kept, ...claims]);
 			toast.success(m.name_added({ name: user.displayName }));
-			goto(`/settings/admin/users/${user.id}`);
 		} catch (e) {
 			axiosErrorToast(e);
 		} finally {
 			isLoading = false;
+		}
+		// Once the user exists its page shows what was saved, also when a later step failed
+		if (user) {
+			open = false;
+			goto(`/settings/admin/users/${user.id}`);
 		}
 	}
 </script>
