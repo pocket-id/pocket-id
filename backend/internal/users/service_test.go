@@ -43,7 +43,7 @@ func newTestUserServiceOn(t *testing.T, db *gorm.DB) *Service {
 
 	return newService(Dependencies{
 		DB:           db,
-		CustomClaims: customclaims.New(db),
+		CustomClaims: customclaims.New(db, nil),
 		AppAssets:    appAssets,
 		FileStorage:  fileStorage,
 		AuditLog:     &fakeAuditLogger{},

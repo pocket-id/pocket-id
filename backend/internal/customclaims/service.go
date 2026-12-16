@@ -8,6 +8,7 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -15,6 +16,8 @@ import (
 
 type Service struct {
 	db *gorm.DB
+	// appConfig supplies the user field rules, nil skips them
+	appConfig appconfig.AppConfigResolver
 }
 
 // idType is the type of the id used to identify the user or user group
@@ -61,10 +64,16 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 	for i, claim := range currentClaims {
 		claims[i] = CustomClaimCreateDto{Key: claim.Key, Value: claim.Value}
 	}
-	claims, err = change(claims)
+	newClaims, err := change(claims)
 	if err != nil {
 		return nil, err
 	}
+	if ownerType == ownerUser {
+		if err := s.validateUserFields(ctx, claims, newClaims); err != nil {
+			return nil, err
+		}
+	}
+	claims = newClaims
 
 	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerType, ownerID, claims, tx)
 	if err != nil {
@@ -77,6 +86,45 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 	}
 
 	return updatedClaims, nil
+}
+
+// validateUserFields checks the changed values of the defined user fields and that no required field is cleared
+// Unchanged values are kept even when they no longer match the field
+func (s *Service) validateUserFields(ctx context.Context, current, updated []CustomClaimCreateDto) error {
+	if s.appConfig == nil {
+		return nil
+	}
+	cfg, err := s.appConfig.GetConfig(ctx)
+	if err != nil {
+		return err
+	}
+
+	fields := cfg.ParsedUserFields()
+	currentValues := make(map[string]string, len(current))
+	for _, claim := range current {
+		currentValues[claim.Key] = claim.Value
+	}
+	updatedValues := make(map[string]string, len(updated))
+	for _, claim := range updated {
+		updatedValues[claim.Key] = claim.Value
+		field, ok := fields.Lookup(claim.Key)
+		if !ok {
+			continue
+		}
+		if oldValue, exists := currentValues[claim.Key]; exists && oldValue == claim.Value {
+			continue
+		}
+		if err := field.ValidateValue(claim.Value); err != nil {
+			return apperror.InvalidField(claim.Key, "invalid_format", err.Error())
+		}
+	}
+
+	for _, field := range fields.Custom() {
+		if field.Required && currentValues[field.Key] != "" && updatedValues[field.Key] == "" {
+			return apperror.MissingField(field.Key)
+		}
+	}
+	return nil
 }
 
 // lockCustomClaimOwner locks the owner of the claims, so concurrent replacements of its claims run one after the other

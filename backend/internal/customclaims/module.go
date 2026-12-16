@@ -7,6 +7,7 @@ import (
 	"github.com/go-fuego/fuego/option"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -18,8 +19,8 @@ type Module struct {
 	handler *handler
 }
 
-func New(db *gorm.DB) *Module {
-	service := &Service{db: db}
+func New(db *gorm.DB, appConfig appconfig.AppConfigResolver) *Module {
+	service := &Service{db: db, appConfig: appConfig}
 	return &Module{
 		service: service,
 		handler: &handler{service: service},

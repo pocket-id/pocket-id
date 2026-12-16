@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -81,4 +82,58 @@ func TestCustomClaimConcurrentUpdates(t *testing.T) {
 		require.NoError(t, db.Model(&model.CustomClaim{}).Where("user_id = ? AND key = ?", user.ID, "dept").Count(&count).Error)
 		require.EqualValues(t, 1, count)
 	})
+}
+
+func newUserFieldsService(t *testing.T, db *gorm.DB, fields string) *Service {
+	t.Helper()
+	return &Service{db: db, appConfig: appconfig.StaticResolver{Config: &appconfig.AppConfigModel{UserFields: appconfig.AppConfigValue(fields)}}}
+}
+
+func TestUserFieldValueRejected(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newUserFieldsService(t, db, `[{"key":"dept","label":"Department","type":"select","options":["IT"]}]`)
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+
+	_, err := service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "dept", Value: "HR"}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+
+	_, err = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "dept", Value: "IT"}})
+	require.NoError(t, err)
+}
+
+func TestUnchangedInvalidValueKept(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newUserFieldsService(t, db, `[{"key":"dept","label":"Department","type":"select","options":["IT"]}]`)
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.CustomClaim{Key: "dept", Value: "HR", UserID: &user.ID}).Error)
+
+	_, err := service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "dept", Value: "HR"}, {Key: "foo", Value: "bar"}})
+	require.NoError(t, err)
+}
+
+func TestRequiredFieldCannotBeCleared(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newUserFieldsService(t, db, `[{"key":"dept","label":"Department","required":true,"userAccess":"editable"}]`)
+	user := model.User{Username: "tim"}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.CustomClaim{Key: "dept", Value: "IT", UserID: &user.ID}).Error)
+
+	_, err := service.UpdateCustomClaimsForUser(t.Context(), user.ID, nil)
+	require.Error(t, err)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+
+	_, err = service.UpdateCustomClaimsForUser(t.Context(), user.ID, []CustomClaimCreateDto{{Key: "dept", Value: ""}})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
+func TestGroupClaimsNotValidated(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newUserFieldsService(t, db, `[{"key":"dept","label":"Department","type":"select","options":["IT"]}]`)
+	group := model.UserGroup{Name: "g", FriendlyName: "g"}
+	require.NoError(t, db.Create(&group).Error)
+
+	_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "dept", Value: "HR"}})
+	require.NoError(t, err)
 }
