@@ -82,6 +82,11 @@
 	const listedApps = $derived(
 		searchValue ? clients.data : clients.data.filter((client) => !pinnedIds.includes(client.id))
 	);
+	// The tiles lead with the pinned apps in pin order
+	const tileApps = $derived([
+		...pinnedApps,
+		...clients.data.filter((client) => !pinnedIds.includes(client.id))
+	]);
 	const hasMoreApps = $derived(clients.pagination.currentPage < clients.pagination.totalPages);
 	const noMatches = $derived(
 		!!searchValue && clients.pagination.totalItems + authorizedClients.pagination.totalItems === 0
@@ -95,6 +100,9 @@
 	);
 	// Without any app to open the apps without a launch link become the page's list instead of a collapsed footnote
 	let hasLaunchableApps = $state(data.clients.pagination.totalItems > 0);
+	// A few apps fill the page as tiles, so the pinned row and the A–Z list only start above this count
+	const maxTileApps = 12;
+	let showAsTiles = $state(data.clients.pagination.totalItems <= maxTileApps);
 
 	const hour = new Date().getHours();
 	const greeting = (name: string) =>
@@ -124,6 +132,7 @@
 				if (!search) {
 					hasAnyApps = clients.pagination.totalItems + authorizedClients.pagination.totalItems > 0;
 					hasLaunchableApps = clients.pagination.totalItems > 0;
+					showAsTiles = clients.pagination.totalItems <= maxTileApps;
 				}
 			});
 		} catch (e) {
@@ -203,6 +212,9 @@
 		};
 	}
 
+	const tileClass =
+		'group/app bg-surface hover:shadow-popover relative flex flex-col gap-6 rounded-lg p-4 shadow-[inset_0_0_0_1px_var(--border)] transition-[box-shadow,translate,scale,opacity] duration-(--dur-base) hover:-translate-y-0.5 has-[a:active]:scale-(--press-scale)';
+
 	const slide = () => ({ duration: cssMs('--dur-unfold'), easing: quintOut });
 
 	function togglePin(client: AccessibleClient) {
@@ -242,7 +254,8 @@
 				y >= li.offsetTop &&
 				y < li.offsetTop + li.offsetHeight
 		)?.dataset.id;
-		if (!target || target === draggedId) return;
+		// In the tile grid only pinned apps take part, so a pinned tile never moves among the unpinned ones
+		if (!target || target === draggedId || !pinnedIds.includes(target)) return;
 
 		// Moving within the full list keeps the hidden pins of unlisted apps in place
 		const ids = pinnedIds.filter((id) => id !== draggedId);
@@ -306,6 +319,49 @@
 		onRevoke={revoke}
 		class="opacity-0 group-focus-within/app:opacity-100 group-hover/app:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
 	/>
+{/snippet}
+
+<!-- In the pinned row every tile is pinned, while the tile grid marks the pinned ones -->
+{#snippet appTile(client: AccessibleClient, inPinnedRow: boolean)}
+	{@const pinned = inPinnedRow || pinnedIds.includes(client.id)}
+	<div class="flex items-start justify-between">
+		<ClientAvatar
+			id={client.id}
+			name={client.name}
+			hasLogo={client.hasLogo || client.hasDarkLogo}
+			size={40}
+		/>
+		<AppMenu
+			{client}
+			{pinned}
+			onTogglePin={() => togglePin(client)}
+			onRevoke={revoke}
+			class="-me-1.5 -mt-1.5 opacity-0 group-focus-within/app:opacity-100 group-hover/app:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
+		/>
+	</div>
+	<div class="flex min-w-0 flex-col">
+		<div class="flex min-w-0 items-center gap-1.5">
+			<!-- The name link stretches over the whole tile so the tile is one hit target, and the menu button sits above it -->
+			<!-- It is not draggable itself so a drag on it moves the tile instead of the link -->
+			<a
+				href={client.launchURL}
+				draggable="false"
+				target="_blank"
+				rel="noopener noreferrer"
+				class="text-control text-fg focus-visible:after:outline-ring truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2"
+			>
+				{client.name}
+			</a>
+			{#if pinned && !inPinnedRow}
+				<PinIcon role="img" aria-label={m.pinned()} class="text-fg-muted size-3.5 shrink-0" />
+			{/if}
+		</div>
+		<span class="text-caption text-fg-muted truncate">
+			{client.lastUsedAt
+				? m.app_used_ago({ time: formatRelativeTime(client.lastUsedAt) })
+				: m.not_signed_in_yet()}
+		</span>
+	</div>
 {/snippet}
 
 {#snippet dismissButton(onclick: () => void)}
@@ -457,108 +513,98 @@
 		{@render otherAppsList()}
 	</section>
 {:else}
-	{#if !searchValue && clients.data.length > 0 && (pinnedApps.length > 0 || !pinHintDismissed.current)}
-		<section class="mt-10" aria-labelledby="apps-pinned">
-			<h2 id="apps-pinned" class="text-heading text-fg mb-3">{m.pinned()}</h2>
-			<!-- The list stays mounted while empty so the first pin and the last unpin still animate -->
+	{#if showAsTiles}
+		<section class="mt-10">
+			{#if noMatches}
+				{@render noMatchesLine()}
+			{/if}
 			<ul
+				aria-label={m.all_apps()}
 				class="relative grid grid-cols-2 gap-3 lg:grid-cols-4"
 				ondragover={onPinDragOver}
 				ondrop={(e) => e.preventDefault()}
 			>
-				{#each pinnedApps as client (client.id)}
+				{#each tileApps as client (client.id)}
 					<li
-						in:receive={{ key: client.id }}
-						out:send={{ key: client.id }}
 						animate:flip={slide()}
 						data-id={client.id}
-						draggable={pinnedApps.length > 1}
+						draggable={pinnedApps.length > 1 && pinnedIds.includes(client.id)}
 						ondragstart={(e) => onPinDragStart(e, client)}
 						ondragend={onPinDragEnd}
-						class={[
-							'group/app bg-surface hover:shadow-popover relative flex flex-col gap-6 rounded-lg p-4 shadow-[inset_0_0_0_1px_var(--border)] transition-[box-shadow,translate,scale,opacity] duration-(--dur-base) hover:-translate-y-0.5 has-[a:active]:scale-(--press-scale)',
-							placeholderId === client.id && 'opacity-40'
-						]}
+						class={[tileClass, placeholderId === client.id && 'opacity-40']}
 					>
-						<div class="flex items-start justify-between">
-							<ClientAvatar
-								id={client.id}
-								name={client.name}
-								hasLogo={client.hasLogo || client.hasDarkLogo}
-								size={40}
-							/>
-							<AppMenu
-								{client}
-								pinned
-								onTogglePin={() => togglePin(client)}
-								onRevoke={revoke}
-								class="-me-1.5 -mt-1.5 opacity-0 group-focus-within/app:opacity-100 group-hover/app:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:opacity-100"
-							/>
-						</div>
-						<div class="flex min-w-0 flex-col">
-							<!-- The name link stretches over the whole tile so the tile is one hit target, and the menu button sits above it -->
-							<!-- It is not draggable itself so a drag on it moves the tile instead of the link -->
-							<a
-								href={client.launchURL}
-								draggable="false"
-								target="_blank"
-								rel="noopener noreferrer"
-								class="text-control text-fg focus-visible:after:outline-ring truncate font-medium outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2"
-							>
-								{client.name}
-							</a>
-							<span class="text-caption text-fg-muted truncate">
-								{client.lastUsedAt
-									? m.app_used_ago({
-											time: formatRelativeTime(client.lastUsedAt)
-										})
-									: m.not_signed_in_yet()}
-							</span>
-						</div>
+						{@render appTile(client, false)}
 					</li>
 				{/each}
 			</ul>
-			{#if pinnedApps.length === 0}
-				<div
-					class="text-control text-fg-muted border-border-strong transition-motion flex items-center gap-3 rounded-lg border border-dashed px-4 py-5 duration-(--dur-slow) starting:opacity-0"
+		</section>
+	{:else}
+		{#if !searchValue && clients.data.length > 0 && (pinnedApps.length > 0 || !pinHintDismissed.current)}
+			<section class="mt-10" aria-labelledby="apps-pinned">
+				<h2 id="apps-pinned" class="text-heading text-fg mb-3">{m.pinned()}</h2>
+				<!-- The list stays mounted while empty so the first pin and the last unpin still animate -->
+				<ul
+					class="relative grid grid-cols-2 gap-3 lg:grid-cols-4"
+					ondragover={onPinDragOver}
+					ondrop={(e) => e.preventDefault()}
 				>
-					<PinIcon class="size-5 shrink-0" />
-					<p class="min-w-0 flex-1">{m.pin_apps_hint()}</p>
-					{@render dismissButton(() => (pinHintDismissed.current = true))}
-				</div>
-			{/if}
-		</section>
-	{/if}
-
-	{#if searchValue || listedApps.length > 0 || hasMoreApps}
-		<section class="mt-10" aria-labelledby="apps-all">
-			<h2 id="apps-all" class="text-heading text-fg mb-3">{m.all_apps()}</h2>
-
-			{#if noMatches}
-				{@render noMatchesLine()}
-			{/if}
-
-			<ul
-				aria-label={m.all_apps()}
-				class="relative grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3"
-			>
-				{#each listedApps as client (client.id)}
-					<li
-						in:receive={{ key: client.id }}
-						out:send={{ key: client.id }}
-						animate:flip={slide()}
-						class="group/app hover:bg-fill-hover relative -mx-2 flex min-h-14 items-center gap-3 rounded-md px-2"
+					{#each pinnedApps as client (client.id)}
+						<li
+							in:receive={{ key: client.id }}
+							out:send={{ key: client.id }}
+							animate:flip={slide()}
+							data-id={client.id}
+							draggable={pinnedApps.length > 1}
+							ondragstart={(e) => onPinDragStart(e, client)}
+							ondragend={onPinDragEnd}
+							class={[tileClass, placeholderId === client.id && 'opacity-40']}
+						>
+							{@render appTile(client, true)}
+						</li>
+					{/each}
+				</ul>
+				{#if pinnedApps.length === 0}
+					<div
+						class="text-control text-fg-muted border-border-strong transition-motion flex items-center gap-3 rounded-lg border border-dashed px-4 py-5 duration-(--dur-slow) starting:opacity-0"
 					>
-						{@render appRow(client)}
-					</li>
-				{/each}
-			</ul>
-			{#if hasMoreApps}
-				<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreApps}>
-					{m.show_more_apps()}
-				</Button>
-			{/if}
-		</section>
+						<PinIcon class="size-5 shrink-0" />
+						<p class="min-w-0 flex-1">{m.pin_apps_hint()}</p>
+						{@render dismissButton(() => (pinHintDismissed.current = true))}
+					</div>
+				{/if}
+			</section>
+		{/if}
+
+		{#if searchValue || listedApps.length > 0 || hasMoreApps}
+			<section class="mt-10" aria-labelledby="apps-all">
+				<h2 id="apps-all" class="text-heading text-fg mb-3">{m.all_apps()}</h2>
+
+				{#if noMatches}
+					{@render noMatchesLine()}
+				{/if}
+
+				<ul
+					aria-label={m.all_apps()}
+					class="relative grid grid-cols-1 gap-x-3 sm:grid-cols-2 lg:grid-cols-3"
+				>
+					{#each listedApps as client (client.id)}
+						<li
+							in:receive={{ key: client.id }}
+							out:send={{ key: client.id }}
+							animate:flip={slide()}
+							class="group/app hover:bg-fill-hover relative -mx-2 flex min-h-14 items-center gap-3 rounded-md px-2"
+						>
+							{@render appRow(client)}
+						</li>
+					{/each}
+				</ul>
+				{#if hasMoreApps}
+					<Button variant="ghost" class="-ms-3 mt-3" onclick={loadMoreApps}>
+						{m.show_more_apps()}
+					</Button>
+				{/if}
+			</section>
+		{/if}
 	{/if}
 
 	{#if otherApps.length > 0}
