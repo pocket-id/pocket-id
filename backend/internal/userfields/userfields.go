@@ -3,9 +3,11 @@ package userfields
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -53,7 +55,9 @@ func Parse(raw string) (Fields, error) {
 		return Fields{}, nil
 	}
 	var fields Fields
-	if err := json.Unmarshal([]byte(raw), &fields); err != nil {
+	decoder := json.NewDecoder(strings.NewReader(raw))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&fields); err != nil {
 		return nil, fmt.Errorf("invalid user fields: %w", err)
 	}
 	for i := range fields {
@@ -99,46 +103,49 @@ func (f Fields) Validate(requireUserEmail bool) error {
 
 func (f Field) validateBuiltin(requireUserEmail bool) error {
 	if f.Label != "" || f.Type != "" || f.Options != nil || f.Pattern != "" || f.MaxLength != 0 {
-		return fmt.Errorf("built-in fields only support required and userAccess")
+		return errors.New("built-in fields only support required and userAccess")
 	}
 	if f.Key == "email" {
 		if f.Required {
-			return fmt.Errorf("email is required through REQUIRE_USER_EMAIL")
+			return errors.New("email is required through REQUIRE_USER_EMAIL")
 		}
 		if requireUserEmail && f.UserAccess != AccessEditable {
-			return fmt.Errorf("email must be editable while REQUIRE_USER_EMAIL is set")
+			return errors.New("email must be editable while REQUIRE_USER_EMAIL is set")
 		}
 	}
 	if f.Required && f.UserAccess != AccessEditable {
-		return fmt.Errorf("a required field must be editable")
+		return errors.New("a required field must be editable")
 	}
 	return nil
 }
 
 func (f Field) validateCustom() error {
 	if f.Key == "" || common.IsReservedCustomClaim(f.Key) {
-		return fmt.Errorf("key is empty or reserved")
+		return errors.New("key is empty or reserved")
 	}
 	if f.Label == "" {
-		return fmt.Errorf("label is required")
+		return errors.New("label is required")
 	}
 	if !slices.Contains([]Type{TypeText, TypeMultiline, TypeBoolean, TypeSelect}, f.Type) {
 		return fmt.Errorf("unknown type %q", f.Type)
 	}
 	if f.MaxLength < 0 {
-		return fmt.Errorf("maxLength must not be negative")
+		return errors.New("maxLength must not be negative")
+	}
+	if f.MaxLength != 0 && (f.Type == TypeBoolean || f.Type == TypeSelect) {
+		return fmt.Errorf("maxLength is not allowed for %s", f.Type)
 	}
 	if f.Type == TypeSelect {
 		if len(f.Options) == 0 {
-			return fmt.Errorf("select needs options")
+			return errors.New("select needs options")
 		}
 		for i, option := range f.Options {
 			if option == "" || slices.Contains(f.Options[:i], option) {
-				return fmt.Errorf("options must be unique and not empty")
+				return errors.New("options must be unique and not empty")
 			}
 		}
 	} else if f.Options != nil {
-		return fmt.Errorf("options are only allowed for select")
+		return errors.New("options are only allowed for select")
 	}
 	if f.Pattern != "" {
 		if f.Type == TypeBoolean || f.Type == TypeSelect {

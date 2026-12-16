@@ -33,6 +33,11 @@ func TestParseInvalidJSON(t *testing.T) {
 	require.Error(t, err)
 }
 
+func TestParseRejectsUnknownKeys(t *testing.T) {
+	_, err := Parse(`[{"key":"dept","label":"D","userAcess":"editable"}]`)
+	require.Error(t, err)
+}
+
 func TestValidateRejects(t *testing.T) {
 	tests := map[string]string{
 		"duplicate key":         `[{"key":"a","label":"A"},{"key":"a","label":"B"}]`,
@@ -46,6 +51,8 @@ func TestValidateRejects(t *testing.T) {
 		"options on text":       `[{"key":"dept","label":"D","options":["a"]}]`,
 		"bad pattern":           `[{"key":"dept","label":"D","pattern":"("}]`,
 		"pattern on boolean":    `[{"key":"dept","label":"D","type":"boolean","pattern":"x"}]`,
+		"maxLength on boolean":  `[{"key":"dept","label":"D","type":"boolean","maxLength":5}]`,
+		"maxLength on select":   `[{"key":"dept","label":"D","type":"select","options":["a"],"maxLength":5}]`,
 		"negative maxLength":    `[{"key":"dept","label":"D","maxLength":-1}]`,
 		"builtin with label":    `[{"key":"first_name","label":"F"}]`,
 		"builtin with type":     `[{"key":"first_name","type":"text"}]`,
