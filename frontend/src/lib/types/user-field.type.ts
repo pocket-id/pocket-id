@@ -11,4 +11,6 @@ export type UserField = {
 	options?: string[];
 	pattern?: string;
 	maxLength?: number;
+	// Overrides userAccess for the members of a group
+	groupAccess?: { groupId: string; userAccess: UserFieldAccess }[];
 };

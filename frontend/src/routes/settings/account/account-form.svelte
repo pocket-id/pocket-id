@@ -20,6 +20,7 @@
 		configuredFields,
 		customFields,
 		fieldSchema,
+		forGroups,
 		requiredOfUser,
 		userCanEdit,
 		userCanSee
@@ -66,7 +67,10 @@
 		return { variant: 'warning' as const, label: m.email_status_unverified() };
 	});
 
-	const userFields = configuredFields(get(appConfigStore).userFields);
+	const userFields = forGroups(
+		configuredFields(get(appConfigStore).userFields),
+		account.userGroups.map((g) => g.id)
+	);
 	const firstNameField = builtinField(userFields, 'first_name');
 	const lastNameField = builtinField(userFields, 'last_name');
 	const displayNameField = builtinField(userFields, 'display_name');

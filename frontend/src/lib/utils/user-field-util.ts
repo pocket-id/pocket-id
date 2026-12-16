@@ -19,6 +19,24 @@ export function builtinField(fields: UserField[], key: (typeof BUILTIN_KEYS)[num
 	return { ...field, userAccess: accessOf(field), required: key !== 'email' && !!field.required };
 }
 
+// The access levels from the least to the most permissive
+export const ACCESS_LEVELS: UserFieldAccess[] = ['hidden', 'readonly', 'editable'];
+
+// Mirrors the server: the most permissive override of the user's groups replaces the default access
+export const forGroups = (fields: UserField[], groupIds: string[]): UserField[] =>
+	fields.map((field) => {
+		const matching = (field.groupAccess ?? [])
+			.filter((o) => groupIds.includes(o.groupId))
+			.map((o) => o.userAccess);
+		if (!matching.length) return field;
+		return {
+			...field,
+			userAccess: matching.reduce((a, b) =>
+				ACCESS_LEVELS.indexOf(b) > ACCESS_LEVELS.indexOf(a) ? b : a
+			)
+		};
+	});
+
 export const customFields = (fields: UserField[]) => fields.filter((f) => !isBuiltin(f.key));
 
 export const userCanSee = (field: UserField) => accessOf(field) !== 'hidden';

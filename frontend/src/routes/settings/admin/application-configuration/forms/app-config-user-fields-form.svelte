@@ -18,6 +18,7 @@
 		configuredFields,
 		customFields
 	} from '#lib/utils/user-field-util.ts';
+	import EditIcon from '~icons/solar/pen-bold';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import ArrowDownIcon from '~icons/solar/alt-arrow-down-linear';
 	import ArrowUpIcon from '~icons/solar/alt-arrow-up-linear';
@@ -27,7 +28,7 @@
 	import UserFieldSheet from './user-field-sheet.svelte';
 
 	type BuiltinKey = (typeof BUILTIN_KEYS)[number];
-	type BuiltinSetting = { required: boolean; userAccess: UserFieldAccess };
+	type BuiltinSetting = Required<Pick<UserField, 'required' | 'userAccess' | 'groupAccess'>>;
 
 	let {
 		appConfig,
@@ -42,8 +43,11 @@
 	const toBuiltins = (fields: UserField[]) =>
 		Object.fromEntries(
 			BUILTIN_KEYS.map((key) => {
-				const { required, userAccess } = builtinField(fields, key);
-				return [key, { required: !!required, userAccess: userAccess! }];
+				const { required, userAccess, groupAccess } = builtinField(fields, key);
+				return [
+					key,
+					{ required: !!required, userAccess: userAccess!, groupAccess: groupAccess ?? [] }
+				];
 			})
 		) as Record<BuiltinKey, BuiltinSetting>;
 
@@ -53,6 +57,7 @@
 	let requireUserEmail = $state(appConfig.requireUserEmail);
 	let sheetOpen = $state(false);
 	let editing = $state<number | null>(null);
+	let editingBuiltin = $state<BuiltinKey | null>(null);
 
 	const builtinLabels: Record<BuiltinKey, () => string> = {
 		first_name: m.first_name,
@@ -78,11 +83,14 @@
 	const serialize = (): UserField[] => [
 		...BUILTIN_KEYS.filter(
 			(key) =>
-				(key !== 'email' && builtins[key].required) || builtins[key].userAccess !== 'editable'
+				(key !== 'email' && builtins[key].required) ||
+				builtins[key].userAccess !== 'editable' ||
+				builtins[key].groupAccess.length > 0
 		).map((key) => ({
 			key,
 			...(key !== 'email' && builtins[key].required && { required: true }),
-			...(builtins[key].userAccess !== 'editable' && { userAccess: builtins[key].userAccess })
+			...(builtins[key].userAccess !== 'editable' && { userAccess: builtins[key].userAccess }),
+			...(builtins[key].groupAccess.length > 0 && { groupAccess: builtins[key].groupAccess })
 		})),
 		...custom
 	];
@@ -120,12 +128,19 @@
 		key === 'email' ? requireUserEmail : builtins[key].required;
 
 	function openSheet(index: number | null) {
+		editingBuiltin = null;
 		editing = index;
 		sheetOpen = true;
 	}
 
+	function openBuiltinSheet(key: BuiltinKey) {
+		editingBuiltin = key;
+		sheetOpen = true;
+	}
+
 	function saveField(field: UserField) {
-		if (editing === null) custom = [...custom, field];
+		if (editingBuiltin) builtins[editingBuiltin].groupAccess = field.groupAccess ?? [];
+		else if (editing === null) custom = [...custom, field];
 		else custom[editing] = field;
 	}
 
@@ -185,6 +200,19 @@
 							disabled={key === 'email' && emailLocked}
 							onValueChange={(access) => setAccess(key, access)}
 						/>
+						{#if builtins[key].groupAccess.length}
+							<Badge variant="mono">
+								{m.group_overrides_count({ count: builtins[key].groupAccess.length })}
+							</Badge>
+						{/if}
+						<Button
+							variant="ghost"
+							size="icon-xs"
+							aria-label={m.edit_name({ name })}
+							onclick={() => openBuiltinSheet(key)}
+						>
+							<EditIcon />
+						</Button>
 					</li>
 				{/each}
 			</ul>
@@ -218,6 +246,11 @@
 							<span class="flex flex-wrap items-center justify-end gap-1">
 								<Badge variant="mono">{typeLabels[field.type ?? 'text']}</Badge>
 								{#if field.required}<Badge variant="mono">{m.field_required()}</Badge>{/if}
+								{#if field.groupAccess?.length}
+									<Badge variant="mono">
+										{m.group_overrides_count({ count: field.groupAccess.length })}
+									</Badge>
+								{/if}
 								<span class="text-caption text-fg-muted ps-1">{accessLabel(field)}</span>
 							</span>
 							<ChevronRightIcon class="text-fg-subtle size-4 shrink-0 rtl:-scale-x-100" />
@@ -263,7 +296,11 @@
 
 <UserFieldSheet
 	bind:open={sheetOpen}
-	field={editing === null ? null : custom[editing]}
+	field={editingBuiltin
+		? { key: editingBuiltin, label: builtinLabels[editingBuiltin](), ...builtins[editingBuiltin] }
+		: editing === null
+			? null
+			: custom[editing]}
 	otherKeys={custom.filter((_, i) => i !== editing).map((f) => f.key)}
 	onSave={saveField}
 />
