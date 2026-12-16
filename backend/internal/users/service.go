@@ -29,6 +29,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	profilepicture "github.com/pocket-id/pocket-id/backend/internal/utils/image"
 )
@@ -334,6 +335,12 @@ func (s *Service) createUserInternal(ctx context.Context, input dto.UserCreateDt
 	if cfg.RequireUserEmail.IsTrue() && input.Email == nil {
 		return model.User{}, apperror.MissingField("email")
 	}
+	if !isLdapSync {
+		err := checkRequiredBuiltins(cfg.ParsedUserFields(), input, nil)
+		if err != nil {
+			return model.User{}, err
+		}
+	}
 
 	// Lock the groups the user joins, like a change of a group's members does, so that change cannot remove the new membership
 	var userGroups []model.UserGroup
@@ -631,6 +638,9 @@ func (s *Service) prepareOwnEmailChange(ctx context.Context, cfg *appconfig.AppC
 	}
 
 	// The update ignores an email the user may not edit, so there's nothing to verify then
+	if !cfg.ParsedUserFields().Builtin("email").UserCanEdit(true) {
+		return change, nil
+	}
 	emailChanged := user.Email == nil || *user.Email != *updatedUser.Email
 	if !emailChanged || !canEditProfile(cfg, &user, true, isLdapSync) {
 		return change, nil
@@ -664,6 +674,42 @@ func canEditProfile(cfg *appconfig.AppConfigModel, user *model.User, updateOwnUs
 
 	isLdapUser := user.LdapID != nil && cfg.LdapEnabled.IsTrue()
 	return !isLdapUser && (!updateOwnUser || cfg.AllowOwnAccountEdit.IsTrue())
+}
+
+// keepLockedBuiltins replaces the built-in fields the user may not edit with their stored values
+func keepLockedBuiltins(fields userfields.Fields, stored model.User, input *dto.UserCreateDto) {
+	if !fields.Builtin("first_name").UserCanEdit(true) {
+		input.FirstName = stored.FirstName
+	}
+	if !fields.Builtin("last_name").UserCanEdit(true) {
+		input.LastName = stored.LastName
+	}
+	if !fields.Builtin("display_name").UserCanEdit(true) {
+		input.DisplayName = stored.DisplayName
+	}
+	if !fields.Builtin("email").UserCanEdit(true) {
+		input.Email = stored.Email
+	}
+}
+
+// checkRequiredBuiltins rejects an empty required built-in field
+// For an existing user, stored is set and a field that is already empty there stays allowed
+func checkRequiredBuiltins(fields userfields.Fields, input dto.UserCreateDto, stored *model.User) error {
+	var current model.User
+	if stored != nil {
+		current = *stored
+	}
+	checks := []struct{ key, name, value, storedValue string }{
+		{"first_name", "firstName", input.FirstName, current.FirstName},
+		{"last_name", "lastName", input.LastName, current.LastName},
+		{"display_name", "displayName", input.DisplayName, current.DisplayName},
+	}
+	for _, c := range checks {
+		if fields.Builtin(c.key).Required && c.value == "" && (stored == nil || c.storedValue != "") {
+			return apperror.MissingField(c.name)
+		}
+	}
+	return nil
 }
 
 // canEditOwnProfilePicture reports whether a user may change their own profile picture
@@ -704,6 +750,16 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		user.Locale = updatedUser.Locale
 	} else {
 		// Full update: Allow updating all personal fields
+		fields := cfg.ParsedUserFields()
+		if updateOwnUser && !isLdapSync {
+			keepLockedBuiltins(fields, user, &updatedUser)
+		}
+		if !isLdapSync {
+			err = checkRequiredBuiltins(fields, updatedUser, &user)
+			if err != nil {
+				return model.User{}, err
+			}
+		}
 		user.FirstName = updatedUser.FirstName
 		user.LastName = updatedUser.LastName
 		user.DisplayName = updatedUser.DisplayName

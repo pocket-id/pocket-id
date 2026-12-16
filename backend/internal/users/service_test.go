@@ -608,3 +608,81 @@ func TestUpdatePreferencesMergesOntoTheDefaults(t *testing.T) {
 	_, err = userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": "ipAndUserAgent"}))
 	require.Error(t, err)
 }
+
+func newUserFieldsConfig(userFields string) *appconfig.AppConfigModel {
+	config := appconfig.NewTestConfig(nil)
+	config.UserFields = appconfig.AppConfigValue(userFields)
+	config.AllowOwnAccountEdit = "true"
+	config.RequireUserEmail = "false"
+	return config
+}
+
+func TestCreateUserRequiresBuiltinField(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig(`[{"key":"first_name","required":true}]`)
+
+	_, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "nameless", LastName: "Doe"}, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+	require.ErrorContains(t, err, "firstName")
+
+	_, err = userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "named", FirstName: "Tim"}, auditlogs.Origin{})
+	require.NoError(t, err)
+}
+
+func TestUpdateOwnUserIgnoresLockedBuiltins(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig(`[{"key":"display_name","userAccess":"readonly"},{"key":"last_name","userAccess":"hidden"}]`)
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "locked", FirstName: "Old", LastName: "Last", DisplayName: "Old Last"}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "locked", FirstName: "New", LastName: "Changed", DisplayName: "Changed"}), true, false, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.Equal(t, "New", updated.FirstName)
+	require.Equal(t, "Last", updated.LastName)
+	require.Equal(t, "Old Last", updated.DisplayName)
+}
+
+func TestUpdateOwnUserKeepsEmailItCannotEdit(t *testing.T) {
+	session := auditlogs.Origin{Principal: authz.Principal{Kind: authz.KindSession}}
+	userService := newTestUserService(t)
+	sender := &recordingEmailVerificationSender{}
+	userService.emailVerification = sender
+	config := newUserFieldsConfig(`[{"key":"email","userAccess":"readonly"}]`)
+	config.EmailVerification = appconfig.EmailVerificationRequired
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "mailer", Email: new("old@example.com"), EmailVerified: true}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "mailer", Email: new("new@example.com")}), true, false, session)
+	require.NoError(t, err)
+	require.Equal(t, "old@example.com", *updated.Email)
+	require.Empty(t, sender.sent)
+	require.Empty(t, sender.requested)
+}
+
+func TestUpdateUserKeepsEmptyRequiredBuiltin(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig(`[{"key":"first_name","required":true}]`)
+	user := model.User{Username: "empty-first"}
+	require.NoError(t, userService.db.Create(&user).Error)
+
+	_, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "empty-first", LastName: "Doe"}), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	_, err = userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "empty-first", FirstName: "Tim"}), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	_, err = userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "empty-first"}), false, false, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+	require.ErrorContains(t, err, "firstName")
+}
+
+func TestUpdateUserBuiltinsUnchangedWithoutConfig(t *testing.T) {
+	userService := newTestUserService(t)
+	config := newUserFieldsConfig("")
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "plain", FirstName: "Old", LastName: "Last", DisplayName: "Old Last"}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "plain", FirstName: "A", LastName: "B", DisplayName: "C"}), true, false, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.Equal(t, []string{"A", "B", "C"}, []string{updated.FirstName, updated.LastName, updated.DisplayName})
+}
