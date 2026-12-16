@@ -2,6 +2,7 @@
 package userfields
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -9,6 +10,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf8"
+
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
@@ -20,6 +23,9 @@ const (
 	AccessReadonly Access = "readonly"
 	AccessEditable Access = "editable"
 )
+
+// accessLevels lists the accesses from the least to the most permissive
+var accessLevels = []Access{AccessHidden, AccessReadonly, AccessEditable}
 
 type Type string
 
@@ -39,6 +45,13 @@ type Field struct {
 	Options    []string `json:"options,omitempty"`
 	Pattern    string   `json:"pattern,omitempty"`
 	MaxLength  int      `json:"maxLength,omitempty"`
+	// GroupAccess overrides UserAccess for the members of a group
+	GroupAccess []GroupAccess `json:"groupAccess,omitempty"`
+}
+
+type GroupAccess struct {
+	GroupID    string `json:"groupId"`
+	UserAccess Access `json:"userAccess"`
 }
 
 type Fields []Field
@@ -84,11 +97,14 @@ func (f Fields) Validate(requireUserEmail bool) error {
 		}
 		seen[field.Key] = true
 
-		if !slices.Contains([]Access{AccessHidden, AccessReadonly, AccessEditable}, field.UserAccess) {
+		if !slices.Contains(accessLevels, field.UserAccess) {
 			return fmt.Errorf("user field %q has unknown userAccess %q", field.Key, field.UserAccess)
 		}
 
-		var err error
+		err := field.validateGroupAccess()
+		if err != nil {
+			return fmt.Errorf("user field %q: %w", field.Key, err)
+		}
 		if isBuiltin(field.Key) {
 			err = field.validateBuiltin(requireUserEmail)
 		} else {
@@ -105,9 +121,21 @@ func (f Fields) Validate(requireUserEmail bool) error {
 	return nil
 }
 
+func (f Field) validateGroupAccess() error {
+	for i, override := range f.GroupAccess {
+		if override.GroupID == "" || slices.ContainsFunc(f.GroupAccess[:i], func(x GroupAccess) bool { return x.GroupID == override.GroupID }) {
+			return errors.New("groupAccess needs a unique, non-empty groupId per group")
+		}
+		if !slices.Contains(accessLevels, override.UserAccess) {
+			return fmt.Errorf("groupAccess of group %q has unknown userAccess %q", override.GroupID, override.UserAccess)
+		}
+	}
+	return nil
+}
+
 func (f Field) validateBuiltin(requireUserEmail bool) error {
 	if f.Label != "" || f.Type != "" || f.Options != nil || f.Pattern != "" || f.MaxLength != 0 {
-		return errors.New("built-in fields only support required and userAccess")
+		return errors.New("built-in fields only support required, userAccess and groupAccess")
 	}
 	if f.Key == "email" {
 		if f.Required {
@@ -175,6 +203,38 @@ func (f Fields) Builtin(key string) Field {
 		field.Required = false
 	}
 	return field
+}
+
+// ForGroups returns a copy whose UserAccess is the most permissive override of the given groups, or the default without a matching override
+func (f Fields) ForGroups(groupIDs []string) Fields {
+	resolved := slices.Clone(f)
+	for i := range resolved {
+		field := &resolved[i]
+		matched := false
+		for _, override := range field.GroupAccess {
+			if !slices.Contains(groupIDs, override.GroupID) {
+				continue
+			}
+			if !matched || slices.Index(accessLevels, override.UserAccess) > slices.Index(accessLevels, field.UserAccess) {
+				field.UserAccess = override.UserAccess
+			}
+			matched = true
+		}
+	}
+	return resolved
+}
+
+// ForUser resolves the fields for the groups of a user, which are only loaded when a field has an override
+func (f Fields) ForUser(ctx context.Context, db *gorm.DB, userID string) (Fields, error) {
+	if !slices.ContainsFunc(f, func(field Field) bool { return len(field.GroupAccess) > 0 }) {
+		return f, nil
+	}
+	var groupIDs []string
+	err := db.WithContext(ctx).Table("user_groups_users").Where("user_id = ?", userID).Pluck("user_group_id", &groupIDs).Error
+	if err != nil {
+		return nil, fmt.Errorf("failed to load the user's groups: %w", err)
+	}
+	return f.ForGroups(groupIDs), nil
 }
 
 // Custom returns the custom fields in config order

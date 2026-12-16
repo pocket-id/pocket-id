@@ -219,3 +219,26 @@ func TestUserFieldValuesWithoutValuesKeepClaims(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, claims, 1)
 }
+
+func TestUpdateUserFieldValuesResolvesGroupAccess(t *testing.T) {
+	service, cfg, user := newUserFieldValuesTest(t, "")
+	editors := model.UserGroup{Name: "editors", FriendlyName: "Editors"}
+	readers := model.UserGroup{Name: "readers", FriendlyName: "Readers"}
+	require.NoError(t, service.db.Create(&editors).Error)
+	require.NoError(t, service.db.Create(&readers).Error)
+	cfg.UserFields = appconfig.AppConfigValue(`[{"key":"dept","label":"Department","groupAccess":[{"groupId":"` + editors.ID + `","userAccess":"editable"}]},{"key":"ssh","label":"SSH","userAccess":"editable","groupAccess":[{"groupId":"` + readers.ID + `","userAccess":"readonly"}]}]`)
+	require.NoError(t, service.db.Model(&user).Association("UserGroups").Append(&editors, &readers))
+
+	claims, err := service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"dept": "IT"}, false, nil)
+	require.NoError(t, err)
+	require.Equal(t, []string{"IT"}, claimValues(claims))
+
+	_, err = service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": "ssh-ed25519 A"}, false, nil)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+
+	// Signup uses the defaults
+	_, err = service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"dept": "Sales"}, true, service.db)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+	_, err = service.UpdateUserFieldValues(t.Context(), cfg, user.ID, map[string]string{"ssh": "ssh-ed25519 A"}, true, service.db)
+	require.NoError(t, err)
+}

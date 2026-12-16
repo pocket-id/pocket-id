@@ -1,6 +1,7 @@
 package userfields
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -63,6 +64,10 @@ func TestValidateRejects(t *testing.T) {
 		"unknown access":        `[{"key":"dept","label":"D","userAccess":"write"}]`,
 		"required boolean":      `[{"key":"dept","label":"D","type":"boolean","required":true}]`,
 		"display name required": `[{"key":"display_name","required":true}]`,
+		"empty groupId":         `[{"key":"first_name","groupAccess":[{"groupId":"","userAccess":"readonly"}]}]`,
+		"duplicate groupId":     `[{"key":"dept","label":"D","groupAccess":[{"groupId":"g","userAccess":"readonly"},{"groupId":"g","userAccess":"editable"}]}]`,
+		"unknown group access":  `[{"key":"dept","label":"D","groupAccess":[{"groupId":"g","userAccess":"write"}]}]`,
+		"missing group access":  `[{"key":"dept","label":"D","groupAccess":[{"groupId":"g"}]}]`,
 	}
 	for name, raw := range tests {
 		t.Run(name, func(t *testing.T) {
@@ -154,4 +159,45 @@ func TestUserAccess(t *testing.T) {
 	require.False(t, editable.UserCanEdit(false))
 	require.False(t, readonly.UserCanEdit(true))
 	require.False(t, hidden.UserCanEdit(true))
+}
+
+func TestValidateAcceptsGroupAccess(t *testing.T) {
+	// Cross rules check only the default, so a required field may be readonly for a group
+	fields, err := Parse(`[{"key":"first_name","required":true,"groupAccess":[{"groupId":"g","userAccess":"readonly"}]},{"key":"dept","label":"D","groupAccess":[{"groupId":"g","userAccess":"editable"},{"groupId":"h","userAccess":"hidden"}]}]`)
+	require.NoError(t, err)
+	require.NoError(t, fields.Validate(true))
+}
+
+func TestForGroups(t *testing.T) {
+	field := Field{Key: "dept", UserAccess: AccessReadonly, GroupAccess: []GroupAccess{
+		{GroupID: "hide", UserAccess: AccessHidden},
+		{GroupID: "edit", UserAccess: AccessEditable},
+		{GroupID: "read", UserAccess: AccessReadonly},
+	}}
+	tests := []struct {
+		name     string
+		groupIDs []string
+		want     Access
+	}{
+		{"no groups keeps the default", nil, AccessReadonly},
+		{"one match replaces the default", []string{"edit"}, AccessEditable},
+		{"two matches take the most permissive", []string{"hide", "edit"}, AccessEditable},
+		{"an override restricts the default", []string{"hide"}, AccessHidden},
+		{"unknown ids are ignored", []string{"unknown"}, AccessReadonly},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			fields := Fields{field}
+			resolved := fields.ForGroups(tt.groupIDs)
+			require.Equal(t, tt.want, resolved[0].UserAccess)
+			require.Equal(t, field.GroupAccess, resolved[0].GroupAccess)
+			require.Equal(t, AccessReadonly, fields[0].UserAccess)
+		})
+	}
+}
+
+func TestGroupAccessOmittedWhenEmpty(t *testing.T) {
+	raw, err := json.Marshal(Field{Key: "dept"})
+	require.NoError(t, err)
+	require.NotContains(t, string(raw), "groupAccess")
 }

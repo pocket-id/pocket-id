@@ -95,6 +95,13 @@ func (s *Service) changeCustomClaimsInTx(ctx context.Context, tx *gorm.DB, owner
 // Without a transaction it runs in one of its own
 func (s *Service) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error) {
 	fields := cfg.ParsedUserFields()
+	if !requireAllRequired {
+		var err error
+		fields, err = fields.ForUser(ctx, cmp.Or(tx, s.db), userID)
+		if err != nil {
+			return nil, err
+		}
+	}
 	allowEdit := cfg.AllowOwnAccountEdit.IsTrue() || requireAllRequired
 	keys := slices.Sorted(maps.Keys(values))
 	for _, key := range keys {

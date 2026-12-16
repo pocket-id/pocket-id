@@ -710,3 +710,16 @@ func TestCreateUserFromLdapSyncSkipsRequiredBuiltins(t *testing.T) {
 	_, err := userService.createUserInternal(t.Context(), dto.UserCreateDto{Username: "ldap-user", LastName: "Doe"}, true, tx, config)
 	require.NoError(t, err)
 }
+
+func TestUpdateOwnUserResolvesGroupAccess(t *testing.T) {
+	userService := newTestUserService(t)
+	group := createTestGroup(t, userService.db, "staff", "Staff")
+	config := newUserFieldsConfig(`[{"key":"last_name","groupAccess":[{"groupId":"` + group.ID + `","userAccess":"readonly"}]},{"key":"email","userAccess":"readonly","groupAccess":[{"groupId":"` + group.ID + `","userAccess":"editable"}]}]`)
+	user, err := userService.CreateUser(t.Context(), config, dto.UserCreateDto{Username: "member", LastName: "Last", Email: new("old@example.com"), UserGroupIds: []string{group.ID}}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	updated, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", LastName: "Changed", Email: new("new@example.com")}), true, false, auditlogs.Origin{Principal: authz.Principal{Kind: authz.KindSession}})
+	require.NoError(t, err)
+	require.Equal(t, "Last", updated.LastName)
+	require.Equal(t, "new@example.com", *updated.Email)
+}

@@ -476,14 +476,20 @@ func (s *Service) applyDefaultCustomClaims(ctx context.Context, user *model.User
 
 func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, update dto.Update[dto.UserCreateDto], updateOwnUser bool, isLdapSync bool, origin auditlogs.Origin) (model.User, error) {
 	// An email the user may not edit stays as stored, so the checks below see no email change
-	if updateOwnUser && !isLdapSync && !cfg.ParsedUserFields().Builtin("email").UserCanEdit(true) {
-		inner := update
-		update = func(current any) (dto.UserCreateDto, error) {
-			input, err := inner(current)
-			if stored, ok := current.(model.User); ok {
-				input.Email = stored.Email
+	if updateOwnUser && !isLdapSync {
+		fields, err := cfg.ParsedUserFields().ForUser(ctx, s.db, userID)
+		if err != nil {
+			return model.User{}, err
+		}
+		if !fields.Builtin("email").UserCanEdit(true) {
+			inner := update
+			update = func(current any) (dto.UserCreateDto, error) {
+				input, err := inner(current)
+				if stored, ok := current.(model.User); ok {
+					input.Email = stored.Email
+				}
+				return input, err
 			}
-			return input, err
 		}
 	}
 
@@ -758,6 +764,10 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		// Full update: Allow updating all personal fields
 		fields := cfg.ParsedUserFields()
 		if updateOwnUser && !isLdapSync {
+			fields, err = fields.ForUser(ctx, tx, userID)
+			if err != nil {
+				return model.User{}, err
+			}
 			keepLockedBuiltins(fields, user, &updatedUser)
 		}
 		if !isLdapSync {
