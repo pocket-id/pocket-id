@@ -220,6 +220,7 @@ func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppCon
 	}
 
 	// Send text and HTML together so clients can select the format they support
+	start := time.Now()
 	err = emailerService.SendEmail(ctx, emailer.EmailAddress{
 		Name:    singleLine(recipient.name),
 		Address: utils.EmailToASCII(recipient.email),
@@ -227,13 +228,29 @@ func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppCon
 		Text: text,
 		HTML: html,
 	})
+
+	// Log the delivery without personal data or secrets, so its time can be compared with when the recipient received it
+	_, recipientDomain, _ := strings.Cut(recipient.email, "@")
+	_, senderDomain, _ := strings.Cut(dbConfig.SmtpFrom.String(), "@")
+	logAttrs := []any{
+		slog.String("template", tmpl.path),
+		slog.String("locale", loc.Locale),
+		slog.String("recipientDomain", recipientDomain),
+		slog.String("senderDomain", senderDomain),
+		slog.Group("smtp",
+			slog.String("host", dbConfig.SmtpHost.String()),
+			slog.String("port", dbConfig.SmtpPort.String()),
+			slog.String("tls", dbConfig.SmtpTls.String()),
+			slog.Bool("auth", dbConfig.SmtpUser.String() != "" || dbConfig.SmtpPassword.String() != ""),
+			slog.Bool("skipCertVerify", dbConfig.SmtpSkipCertVerify.IsTrue()),
+		),
+		slog.Duration("duration", time.Since(start)),
+	}
 	if err != nil {
+		slog.DebugContext(ctx, "Failed to send email", logAttrs...)
 		return fmt.Errorf("failed to send email: %w", err)
 	}
-
-	// Log the delivery so its time can be compared with when the recipient received it, without logging the full address
-	_, domain, _ := strings.Cut(recipient.email, "@")
-	slog.DebugContext(ctx, "Sent email", slog.String("template", tmpl.path), slog.String("recipientDomain", domain))
+	slog.DebugContext(ctx, "Sent email", logAttrs...)
 
 	return nil
 }
