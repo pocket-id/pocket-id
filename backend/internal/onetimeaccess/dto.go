@@ -14,7 +14,7 @@ type tokenCreatedDto struct {
 
 type emailAsUnauthenticatedUserDto struct {
 	Email        string `json:"email" binding:"required,email" unorm:"nfc"`
-	RedirectPath string `json:"redirectPath"`
+	RedirectPath string `json:"redirectPath" binding:"max=2048"`
 }
 
 type exchangeTokenDto struct {
