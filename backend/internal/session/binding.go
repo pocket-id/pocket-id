@@ -119,7 +119,7 @@ func (h *handler) refreshBinding(c *gin.Context) error {
 	// Chrome sends the session identifier bare although the spec asks for a structured-field string, so quotes are optional
 	id := strings.Trim(c.GetHeader("Sec-Secure-Session-Id"), `"`)
 	userID, sessionID, _ := strings.Cut(id, ".")
-	if userID == "" || sessionID == "" {
+	if !isUserID(userID) || sessionID == "" {
 		endBinding(c, id)
 		return nil
 	}

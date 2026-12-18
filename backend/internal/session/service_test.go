@@ -105,25 +105,32 @@ func newServiceWithNotifier(t *testing.T, notifier EndNotifier, hostOpts ...loca
 	return service
 }
 
+func TestParseTokenRequiresAUserIDUUID(t *testing.T) {
+	_, _, _, ok := parseToken(testutils.UserID("user-1") + ".session.secret")
+	require.True(t, ok)
+	_, _, _, ok = parseToken("user-1.session.secret")
+	require.False(t, ok, "a user ID that isn't a UUID must not reach an actor")
+}
+
 func TestValidate(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
-	token, err := service.Create(t.Context(), "user-1", "phr", "198.51.100.1", "test-agent", time.Hour, true)
+	token, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", time.Hour, true)
 	require.NoError(t, err)
-	expiredToken, err := service.Create(t.Context(), "user-1", "phr", "198.51.100.1", "test-agent", -time.Minute, true)
+	expiredToken, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", -time.Minute, true)
 	require.NoError(t, err)
 
 	t.Run("accepts a token of an active session", func(t *testing.T) {
 		userID, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
-		require.Equal(t, "user-1", userID)
+		require.Equal(t, testutils.UserID("user-1"), userID)
 		require.Equal(t, "phr", session.AuthenticationMethod)
 		require.Equal(t, "Zurich", session.City)
 	})
 
 	for name, invalid := range map[string]string{
 		"rejects a token with a wrong secret":   token + "x",
-		"rejects a token of another user":       "user-2" + token[len("user-1"):],
+		"rejects a token of another user":       testutils.UserID("user-2") + token[len(testutils.UserID("user-1")):],
 		"rejects a token of an expired session": expiredToken,
 		"rejects a malformed token":             "not-a-session-token",
 	} {
@@ -179,12 +186,12 @@ func TestRevoke(t *testing.T) {
 	}
 
 	t.Run("signs out of one session", func(t *testing.T) {
-		token, session := createSession("revoke-one")
-		otherToken, _ := createSession("revoke-one")
+		token, session := createSession(testutils.UserID("revoke-one"))
+		otherToken, _ := createSession(testutils.UserID("revoke-one"))
 
 		auditLog.events = nil
-		require.NoError(t, service.Revoke(t.Context(), "revoke-one", session.ID, auditlogs.Origin{Principal: authz.Principal{UserID: "admin", SessionID: session.ID}}))
-		require.Equal(t, []string{"ended", "revoke-one", session.ID}, ended.next(t))
+		require.NoError(t, service.Revoke(t.Context(), testutils.UserID("revoke-one"), session.ID, auditlogs.Origin{Principal: authz.Principal{UserID: "admin", SessionID: session.ID}}))
+		require.Equal(t, []string{"ended", testutils.UserID("revoke-one"), session.ID}, ended.next(t))
 
 		_, _, err := service.Validate(t.Context(), token)
 		require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
@@ -194,36 +201,36 @@ func TestRevoke(t *testing.T) {
 	})
 
 	t.Run("audits revoking the current session as signing out", func(t *testing.T) {
-		_, session := createSession("sign-out")
+		_, session := createSession(testutils.UserID("sign-out"))
 
 		auditLog.events = nil
-		require.NoError(t, service.Revoke(t.Context(), "sign-out", session.ID, auditlogs.Origin{Principal: authz.Principal{UserID: "sign-out", SessionID: session.ID}}))
+		require.NoError(t, service.Revoke(t.Context(), testutils.UserID("sign-out"), session.ID, auditlogs.Origin{Principal: authz.Principal{UserID: testutils.UserID("sign-out"), SessionID: session.ID}}))
 		require.Equal(t, []recordedEvent{{event: auditlogs.EventSignedOut}}, auditLog.events)
-		require.Equal(t, []string{"ended", "sign-out", session.ID}, ended.next(t))
+		require.Equal(t, []string{"ended", testutils.UserID("sign-out"), session.ID}, ended.next(t))
 	})
 
 	t.Run("reports an unknown session", func(t *testing.T) {
-		_, session := createSession("revoke-unknown")
+		_, session := createSession(testutils.UserID("revoke-unknown"))
 
-		err := service.Revoke(t.Context(), "another-user", session.ID, auditlogs.Origin{})
+		err := service.Revoke(t.Context(), testutils.UserID("another-user"), session.ID, auditlogs.Origin{})
 		require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 	})
 
 	t.Run("signs out everywhere except the kept session", func(t *testing.T) {
-		keptToken, kept := createSession("revoke-all")
-		otherToken, other := createSession("revoke-all")
+		keptToken, kept := createSession(testutils.UserID("revoke-all"))
+		otherToken, other := createSession(testutils.UserID("revoke-all"))
 
 		auditLog.events = nil
-		require.NoError(t, service.RevokeAll(t.Context(), "revoke-all", kept.ID, auditlogs.Origin{}))
+		require.NoError(t, service.RevokeAll(t.Context(), testutils.UserID("revoke-all"), kept.ID, auditlogs.Origin{}))
 		require.Equal(t, []recordedEvent{{event: auditlogs.EventSessionRevoked, data: auditlogs.Data{"sessionCount": "1", "exceptCurrent": "true"}}}, auditLog.events)
-		require.Equal(t, []string{"ended", "revoke-all", other.ID}, ended.next(t))
+		require.Equal(t, []string{"ended", testutils.UserID("revoke-all"), other.ID}, ended.next(t))
 
 		_, _, err := service.Validate(t.Context(), keptToken)
 		require.NoError(t, err)
 		_, _, err = service.Validate(t.Context(), otherToken)
 		require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
 
-		sessions, err := service.List(t.Context(), "revoke-all")
+		sessions, err := service.List(t.Context(), testutils.UserID("revoke-all"))
 		require.NoError(t, err)
 		require.Len(t, sessions, 1)
 		require.Equal(t, kept.ID, sessions[0].ID)
@@ -234,13 +241,13 @@ func TestRemember(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
 	t.Run("drops the idle timeout of the session", func(t *testing.T) {
-		token, err := service.Create(t.Context(), "remember", "phr", "", "", time.Hour, false)
+		token, err := service.Create(t.Context(), testutils.UserID("remember"), "phr", "", "", time.Hour, false)
 		require.NoError(t, err)
 		_, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
 		require.Equal(t, idleTimeout, session.IdleTimeout)
 
-		remembered, err := service.Remember(t.Context(), "remember", session.ID)
+		remembered, err := service.Remember(t.Context(), testutils.UserID("remember"), session.ID)
 		require.NoError(t, err)
 		require.Zero(t, remembered.IdleTimeout)
 
@@ -250,7 +257,7 @@ func TestRemember(t *testing.T) {
 	})
 
 	t.Run("reports an unknown session", func(t *testing.T) {
-		_, err := service.Remember(t.Context(), "remember", "unknown")
+		_, err := service.Remember(t.Context(), testutils.UserID("remember"), "unknown")
 		require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 	})
 }
@@ -262,7 +269,7 @@ func TestSudo(t *testing.T) {
 	// seed stores a session whose sudo mode started and was last used that long ago
 	seed := func(t *testing.T, sessionID string, started, used time.Duration) {
 		t.Helper()
-		_, err := service.actorService.Invoke(t.Context(), ActorType, "sudo", MethodCreate, Session{
+		_, err := service.actorService.Invoke(t.Context(), ActorType, testutils.UserID("sudo"), MethodCreate, Session{
 			ID:            sessionID,
 			LastActiveAt:  now,
 			ExpiresAt:     now.Add(time.Hour),
@@ -273,7 +280,7 @@ func TestSudo(t *testing.T) {
 	}
 	sudoUntil := func(t *testing.T, sessionID string) time.Time {
 		t.Helper()
-		sessions, err := service.List(t.Context(), "sudo")
+		sessions, err := service.List(t.Context(), testutils.UserID("sudo"))
 		require.NoError(t, err)
 		for _, session := range sessions {
 			if session.ID == sessionID {
@@ -285,13 +292,13 @@ func TestSudo(t *testing.T) {
 	}
 
 	t.Run("only a passkey sign-in starts sudo mode", func(t *testing.T) {
-		token, err := service.Create(t.Context(), "sudo", "phr", "", "", time.Hour, true)
+		token, err := service.Create(t.Context(), testutils.UserID("sudo"), "phr", "", "", time.Hour, true)
 		require.NoError(t, err)
 		_, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
 		require.WithinDuration(t, now.Add(sudoIdleTimeout), session.SudoUntil(), time.Minute)
 
-		token, err = service.Create(t.Context(), "sudo", "otp", "", "", time.Hour, true)
+		token, err = service.Create(t.Context(), testutils.UserID("sudo"), "otp", "", "", time.Hour, true)
 		require.NoError(t, err)
 		_, session, err = service.Validate(t.Context(), token)
 		require.NoError(t, err)
@@ -300,22 +307,22 @@ func TestSudo(t *testing.T) {
 
 	t.Run("using sudo mode keeps it from ending for being unused", func(t *testing.T) {
 		seed(t, "used", 5*time.Minute, 5*time.Minute)
-		service.KeepSudo(t.Context(), "sudo", "used")
+		service.KeepSudo(t.Context(), testutils.UserID("sudo"), "used")
 		require.WithinDuration(t, now.Add(sudoIdleTimeout), sudoUntil(t, "used"), time.Minute)
 	})
 
 	t.Run("sudo mode ends after its maximum duration however much it is used", func(t *testing.T) {
 		seed(t, "long", sudoDuration-time.Minute, time.Minute)
-		service.KeepSudo(t.Context(), "sudo", "long")
+		service.KeepSudo(t.Context(), testutils.UserID("sudo"), "long")
 		require.WithinDuration(t, now.Add(time.Minute), sudoUntil(t, "long"), time.Second)
 	})
 
 	t.Run("only proving the passkey again restarts sudo mode that has ended", func(t *testing.T) {
 		seed(t, "ended", 30*time.Minute, sudoIdleTimeout+time.Minute)
-		service.KeepSudo(t.Context(), "sudo", "ended")
+		service.KeepSudo(t.Context(), testutils.UserID("sudo"), "ended")
 		require.False(t, sudoUntil(t, "ended").After(time.Now()))
 
-		require.NoError(t, service.StartSudo(t.Context(), "sudo", "ended"))
+		require.NoError(t, service.StartSudo(t.Context(), testutils.UserID("sudo"), "ended"))
 		require.WithinDuration(t, now.Add(sudoIdleTimeout), sudoUntil(t, "ended"), time.Minute)
 	})
 }
@@ -323,36 +330,36 @@ func TestSudo(t *testing.T) {
 func TestSignOutEverywhere(t *testing.T) {
 	service, ended := newServiceForTest(t)
 
-	token, err := service.Create(t.Context(), "everywhere", "phr", "", "", time.Hour, true)
+	token, err := service.Create(t.Context(), testutils.UserID("everywhere"), "phr", "", "", time.Hour, true)
 	require.NoError(t, err)
 	_, sessionID, _, _ := parseToken(token)
 
-	require.NoError(t, service.SignOutEverywhere(t.Context(), "everywhere", auditlogs.Origin{}))
-	require.Equal(t, []string{"ended", "everywhere", sessionID}, ended.next(t))
-	require.Equal(t, []string{"everywhere", "everywhere"}, ended.next(t))
+	require.NoError(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"ended", testutils.UserID("everywhere"), sessionID}, ended.next(t))
+	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 
 func TestExpiry(t *testing.T) {
 	t.Run("reports the expired session", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), "expiring", "phr", "", "", -time.Minute, true)
+		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
-		require.Equal(t, []string{"expired", "expiring", sessionID}, ended.next(t))
+		require.Equal(t, []string{"expired", testutils.UserID("expiring"), sessionID}, ended.next(t))
 	})
 
 	t.Run("retries a failed cleanup", func(t *testing.T) {
 		recorder := &failingOnceRecorder{endRecorder: make(endRecorder, 16)}
 		service := newServiceWithNotifier(t, recorder)
 
-		token, err := service.Create(t.Context(), "expiring", "phr", "", "", -time.Minute, true)
+		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
-		require.Equal(t, []string{"expired", "expiring", sessionID}, recorder.next(t))
-		require.Equal(t, []string{"expired", "expiring", sessionID}, recorder.next(t))
+		require.Equal(t, []string{"expired", testutils.UserID("expiring"), sessionID}, recorder.next(t))
+		require.Equal(t, []string{"expired", testutils.UserID("expiring"), sessionID}, recorder.next(t))
 	})
 
 	t.Run("reports sessions that expire on the SQLite provider", func(t *testing.T) {
@@ -362,7 +369,7 @@ func TestExpiry(t *testing.T) {
 
 		const count = 40
 		for i := range count {
-			_, err := service.Create(t.Context(), "expiring-"+strconv.Itoa(i), "phr", "", "", 200*time.Millisecond+time.Duration(i)*time.Millisecond, true)
+			_, err := service.Create(t.Context(), testutils.UserID("expiring-"+strconv.Itoa(i)), "phr", "", "", 200*time.Millisecond+time.Duration(i)*time.Millisecond, true)
 			require.NoError(t, err)
 		}
 
@@ -374,12 +381,12 @@ func TestExpiry(t *testing.T) {
 	t.Run("waits for a session that is still in use", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), "in-use", "phr", "", "", time.Hour, false)
+		token, err := service.Create(t.Context(), testutils.UserID("in-use"), "phr", "", "", time.Hour, false)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
 		// The alarm fires early when the session was used or remembered after it was set
-		require.NoError(t, service.actorService.SetAlarm(t.Context(), ActorType, "in-use", sessionID, actor.AlarmProperties{DueTime: time.Now()}))
+		require.NoError(t, service.actorService.SetAlarm(t.Context(), ActorType, testutils.UserID("in-use"), sessionID, actor.AlarmProperties{DueTime: time.Now()}))
 
 		select {
 		case event := <-ended:
@@ -393,11 +400,11 @@ func TestExpiry(t *testing.T) {
 	t.Run("doesn't fire for a revoked session", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), "revoked", "phr", "", "", time.Second, true)
+		token, err := service.Create(t.Context(), testutils.UserID("revoked"), "phr", "", "", time.Second, true)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
-		require.NoError(t, service.Revoke(t.Context(), "revoked", sessionID, auditlogs.Origin{}))
-		require.Equal(t, []string{"ended", "revoked", sessionID}, ended.next(t))
+		require.NoError(t, service.Revoke(t.Context(), testutils.UserID("revoked"), sessionID, auditlogs.Origin{}))
+		require.Equal(t, []string{"ended", testutils.UserID("revoked"), sessionID}, ended.next(t))
 
 		select {
 		case event := <-ended:

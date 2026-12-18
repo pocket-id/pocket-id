@@ -113,7 +113,7 @@ func requireEnded(t *testing.T, recorder *httptest.ResponseRecorder, id string) 
 
 func TestBind(t *testing.T) {
 	b := newBindingTest(t)
-	token, principal := b.newSession(t, "user-1")
+	token, principal := b.newSession(t, testutils.UserID("user-1"))
 	challenge := registrationChallenge(token)
 
 	t.Run("rejects a proof over another challenge", func(t *testing.T) {
@@ -130,7 +130,7 @@ func TestBind(t *testing.T) {
 		recorder := b.register(t, token, principal, testutils.DBSCProof(t, b.deviceKey, challenge, b.deviceKey))
 		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
 
-		id := "user-1." + principal.SessionID
+		id := principal.UserID + "." + principal.SessionID
 		requireChallenge(t, recorder, id)
 		require.Empty(t, recorder.Result().Cookies())
 
@@ -165,8 +165,8 @@ func TestVerifyProofRejectsOversizedRSAKey(t *testing.T) {
 
 func TestRefreshBinding(t *testing.T) {
 	b := newBindingTest(t)
-	token, principal := b.newSession(t, "user-1")
-	id := "user-1." + principal.SessionID
+	token, principal := b.newSession(t, testutils.UserID("user-1"))
+	id := principal.UserID + "." + principal.SessionID
 	recorder := b.register(t, token, principal, testutils.DBSCProof(t, b.deviceKey, registrationChallenge(token), b.deviceKey))
 	require.Equal(t, http.StatusOK, recorder.Code)
 	challenge := requireChallenge(t, recorder, id)
@@ -216,23 +216,24 @@ func TestRefreshBinding(t *testing.T) {
 	})
 
 	t.Run("ends the session of a browser that signed in to another one", func(t *testing.T) {
-		otherToken, _ := b.newSession(t, "user-1")
+		otherToken, _ := b.newSession(t, testutils.UserID("user-1"))
 		requireEnded(t, b.refresh(t, id, testutils.DBSCProof(t, b.deviceKey, nextChallenge, nil), otherToken), id)
 	})
 
 	t.Run("ends an unknown session", func(t *testing.T) {
-		requireEnded(t, b.refresh(t, "user-1.unknown", "", ""), "user-1.unknown")
+		unknownID := testutils.UserID("user-1") + ".unknown"
+		requireEnded(t, b.refresh(t, unknownID, "", ""), unknownID)
 		requireEnded(t, b.refresh(t, "malformed", "", ""), "malformed")
 	})
 
 	t.Run("ends an unbound session", func(t *testing.T) {
-		_, unbound := b.newSession(t, "user-1")
-		unboundID := "user-1." + unbound.SessionID
+		_, unbound := b.newSession(t, testutils.UserID("user-1"))
+		unboundID := unbound.UserID + "." + unbound.SessionID
 		requireEnded(t, b.refresh(t, unboundID, "", ""), unboundID)
 	})
 
 	t.Run("ends a revoked session", func(t *testing.T) {
-		require.NoError(t, b.service.Revoke(t.Context(), "user-1", principal.SessionID, auditlogs.Origin{}))
+		require.NoError(t, b.service.Revoke(t.Context(), testutils.UserID("user-1"), principal.SessionID, auditlogs.Origin{}))
 		requireEnded(t, b.refresh(t, id, testutils.DBSCProof(t, b.deviceKey, nextChallenge, nil), ""), id)
 	})
 }
