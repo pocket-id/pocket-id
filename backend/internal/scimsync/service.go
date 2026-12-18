@@ -39,8 +39,17 @@ const (
 	scimErrorBodyLimit      = 4 << 10 // 4KB
 	syncProviderConcurrency = 4
 
-	// scimBodyLimit caps what Pocket ID reads from a provider's response to a write, or from all pages of one listing together
+	// scimBodyLimit caps what Pocket ID reads from all pages of one listing together
 	scimBodyLimit = 64 << 20 // 64MB
+
+	// scimPageSize is how many resources Pocket ID asks for per page of a listing
+	scimPageSize = 1000
+
+	// maxScimListedResources caps the resources of one listing, far above any directory Pocket ID syncs, because the byte budget alone admits millions of empty ones that take far more memory than their JSON
+	maxScimListedResources = 250_000
+
+	// scimResourceBodyLimit caps the provider's copy of a created user, which is kept for the whole sync
+	scimResourceBodyLimit = 1 << 20 // 1MB
 
 	// scimListTimeout caps how long one listing may take, because a provider decides how many pages there are
 	scimListTimeout = 10 * time.Minute
@@ -581,16 +590,16 @@ func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, p
 		}
 
 		path := "/Users/" + url.PathEscape(userResource.GetID())
-		userResource, err := updateScimResource(s, ctx, provider, path, payload)
+		err := s.writeScimResource(ctx, provider, http.MethodPut, path, payload)
 		if err != nil {
 			return scimActionNone, nil, err
 		}
 
-		return scimActionUpdated, userResource, nil
+		return scimActionUpdated, nil, nil
 	}
 
 	// Otherwise, create a new SCIM user
-	userResource, err := createScimResource(s, ctx, provider, "/Users", payload)
+	userResource, err := s.createScimUser(ctx, provider, payload)
 	if err != nil {
 		return scimActionNone, nil, err
 	}
@@ -626,7 +635,7 @@ func (s *Service) syncGroup(ctx context.Context, provider ServiceProvider, group
 		}
 
 		path := "/Groups/" + url.PathEscape(groupResource.GetID())
-		_, err := updateScimResource(s, ctx, provider, path, groupPayload)
+		err := s.writeScimResource(ctx, provider, http.MethodPut, path, groupPayload)
 		if err != nil {
 			return scimActionNone, err
 		}
@@ -635,7 +644,7 @@ func (s *Service) syncGroup(ctx context.Context, provider ServiceProvider, group
 	}
 
 	// Otherwise, create a new SCIM group
-	_, err := createScimResource(s, ctx, provider, "/Groups", groupPayload)
+	err := s.writeScimResource(ctx, provider, http.MethodPost, "/Groups", groupPayload)
 	if err != nil {
 		return scimActionNone, err
 	}
@@ -780,7 +789,13 @@ func listScimResources[T any](s *Service, ctx context.Context, provider ServiceP
 		if startIndex == 1 {
 			result.TotalResults = page.TotalResults
 		}
+		if len(page.Resources) > scimPageSize {
+			return ScimListResponse[T]{}, fmt.Errorf("SCIM provider returned %d resources on a page of %d", len(page.Resources), scimPageSize)
+		}
 		result.Resources = append(result.Resources, page.Resources...)
+		if len(result.Resources) > maxScimListedResources {
+			return ScimListResponse[T]{}, fmt.Errorf("SCIM listing exceeds %d resources", maxScimListedResources)
+		}
 		if len(result.Resources) >= result.TotalResults || len(page.Resources) == 0 {
 			break
 		}
@@ -796,7 +811,7 @@ func listScimResources[T any](s *Service, ctx context.Context, provider ServiceP
 func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceProvider, path string, startIndex int, body *io.LimitedReader) (page ScimListResponse[T], err error) {
 	queryParams := map[string]string{
 		"startIndex": strconv.Itoa(startIndex),
-		"count":      "1000",
+		"count":      strconv.Itoa(scimPageSize),
 	}
 	resp, err := s.scimRequest(ctx, provider, http.MethodGet, path, nil, queryParams)
 	if err != nil {
@@ -820,8 +835,9 @@ func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceP
 	return page, nil
 }
 
-func createScimResource[T ScimResource](s *Service, ctx context.Context, provider ServiceProvider, path string, payload T) (*T, error) {
-	resp, err := s.scimRequest(ctx, provider, http.MethodPost, path, payload, nil)
+// createScimUser creates a user and returns the provider's copy, whose ID the group memberships of this sync refer to
+func (s *Service) createScimUser(ctx context.Context, provider ServiceProvider, payload ScimUser) (*ScimUser, error) {
+	resp, err := s.scimRequest(ctx, provider, http.MethodPost, "/Users", payload, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -832,8 +848,8 @@ func createScimResource[T ScimResource](s *Service, ctx context.Context, provide
 		return nil, err
 	}
 
-	var resource T
-	err = json.NewDecoder(io.LimitReader(resp.Body, scimBodyLimit)).Decode(&resource)
+	var resource ScimUser
+	err = json.NewDecoder(io.LimitReader(resp.Body, scimResourceBodyLimit)).Decode(&resource)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode SCIM create response: %w", err)
 	}
@@ -841,25 +857,15 @@ func createScimResource[T ScimResource](s *Service, ctx context.Context, provide
 	return &resource, nil
 }
 
-func updateScimResource[T ScimResource](s *Service, ctx context.Context, provider ServiceProvider, path string, payload T) (*T, error) {
-	resp, err := s.scimRequest(ctx, provider, http.MethodPut, path, payload, nil)
+// writeScimResource creates or replaces a resource without reading the provider's copy of it, which nothing uses
+func (s *Service) writeScimResource(ctx context.Context, provider ServiceProvider, method, path string, payload any) error {
+	resp, err := s.scimRequest(ctx, provider, method, path, payload, nil)
 	if err != nil {
-		return nil, err
+		return err
 	}
 	defer resp.Body.Close()
 
-	err = ensureScimStatus(ctx, resp, provider, http.StatusOK, http.StatusCreated)
-	if err != nil {
-		return nil, err
-	}
-
-	var resource T
-	err = json.NewDecoder(io.LimitReader(resp.Body, scimBodyLimit)).Decode(&resource)
-	if err != nil {
-		return nil, fmt.Errorf("failed to decode SCIM update response: %w", err)
-	}
-
-	return &resource, nil
+	return ensureScimStatus(ctx, resp, provider, http.StatusOK, http.StatusCreated)
 }
 
 func (s *Service) deleteScimResource(ctx context.Context, provider ServiceProvider, path string) error {
