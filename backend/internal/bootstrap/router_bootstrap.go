@@ -216,6 +216,7 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 	svc.apiKeyModule.RegisterRoutes(apiRouter)
 	svc.sessionModule.RegisterRoutes(apiRouter, protectAdmins)
 	svc.webauthnModule.RegisterRoutes(baseRouter, apiRouter,
+		rateLimitMiddleware.Add(middleware.RateLimitWebauthnLoginStart),
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnLogin),
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnReauthenticate),
 	)
@@ -243,7 +244,7 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 		rateLimitMiddleware.Add(middleware.RateLimitOneTimeAccessEmail),
 	)
 	svc.emailVerificationModule.RegisterRoutes(apiRouter, rateLimitMiddleware.Add(middleware.RateLimitVerifyEmail))
-	svc.oidcModule.RegisterRoutes(baseRouter, apiRouter, fileSizeLimitMiddleware.Add(2<<20), svc.apiModule.ProtectPocketIDClients("id"))
+	svc.oidcModule.RegisterRoutes(baseRouter, apiRouter, fileSizeLimitMiddleware.Add(2<<20), svc.apiModule.ProtectPocketIDClients("id"), rateLimitMiddleware.Add(middleware.RateLimitAuthorizationRequest))
 	svc.mcpModule.RegisterRoutes(baseRouter)
 
 	if svc.testModule != nil {

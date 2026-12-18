@@ -224,13 +224,14 @@ func (m *Module) VerifyAccessToken(ctx context.Context, token string) (fosite.Ac
 
 // RegisterRoutes mounts the OIDC endpoints and the admin endpoints for clients
 // protectPocketIDClients guards the routes that change a client, which need admin access when that client may use Pocket ID's own API
-func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectPocketIDClients gin.HandlerFunc) {
+func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectPocketIDClients, authorizationRequestRateLimit gin.HandlerFunc) {
 	// Fosite splits and decodes the values of a protocol request before anything is known about the caller, at a multiple of their size in memory
 	// Their bodies therefore get the limit that the URL and the headers of a request already have
 	protocol := api.With(limitProtocolBody)
 
 	// Browsers reach the authorize endpoint through a redirect, so authorization errors are shown on the interaction error page instead of as JSON
-	authorize := root.Use(m.authorizationHandler.redirectAuthorizationErrors).Optional()
+	// Anonymous authorization requests each store a row, so they get a limit of their own
+	authorize := root.Use(m.authorizationHandler.redirectAuthorizationErrors).With(authorizationRequestRateLimit).Optional()
 	authorize.GET("/authorize", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.authorizationHandler.authorize})
 	authorize.With(limitProtocolBody).POST("/authorize", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.authorizationHandler.authorize})
 
@@ -257,7 +258,7 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 	api.Optional().GET("/oidc/interactions/:id", authz.Authenticated, httpserver.Endpoint{Handler: m.authorizationHandler.getInteractionSession})
 	api.POST("/oidc/interactions/:id/complete", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.authorizationHandler.completeInteraction})
 
-	protocol.POST("/oidc/par", authz.Public, httpserver.Endpoint{Handler: m.parHandler.pushedAuthorizationRequest})
+	protocol.With(authorizationRequestRateLimit).POST("/oidc/par", authz.Public, httpserver.Endpoint{Handler: m.parHandler.pushedAuthorizationRequest})
 
 	protocol.POST("/oidc/token", authz.Public, httpserver.Endpoint{Handler: m.tokenHandler.token})
 
@@ -282,7 +283,7 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 	api.Optional().GET("/oidc/end-session/request", authz.AccountSession, httpserver.Endpoint{Handler: m.endSessionHandler.getEndSessionRequest})
 	protocol.Optional().POST("/oidc/end-session/confirm", authz.AccountSession, httpserver.Endpoint{Handler: m.endSessionHandler.confirmEndSession})
 
-	protocol.POST("/oidc/device/authorize", authz.Public, httpserver.Endpoint{Handler: m.deviceHandler.authorizeDevice})
+	protocol.With(authorizationRequestRateLimit).POST("/oidc/device/authorize", authz.Public, httpserver.Endpoint{Handler: m.deviceHandler.authorizeDevice})
 	api.POST("/oidc/device/verify", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.verifyDeviceCode})
 	api.GET("/oidc/device/info", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.deviceCodeInfo})
 

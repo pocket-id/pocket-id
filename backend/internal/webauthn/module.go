@@ -104,7 +104,7 @@ func New(deps Dependencies) (*Module, error) {
 }
 
 // RegisterRoutes mounts the WebAuthn registration, login and reauthentication endpoints and the passkey endpoints document
-func (m *Module) RegisterRoutes(root, r *authz.Router, loginRateLimit, reauthRateLimit gin.HandlerFunc) {
+func (m *Module) RegisterRoutes(root, r *authz.Router, loginStartRateLimit, loginRateLimit, reauthRateLimit gin.HandlerFunc) {
 	root.GET("/.well-known/passkey-endpoints", authz.Public, httpserver.JSON(http.StatusOK, m.handler.passkeyEndpoints),
 		option.Summary("Get passkey endpoints"),
 		option.Description("Returns the W3C passkey endpoints document, which tells credential managers where a user adds and manages passkeys"),
@@ -114,7 +114,7 @@ func (m *Module) RegisterRoutes(root, r *authz.Router, loginRateLimit, reauthRat
 	r.GET("/webauthn/register/start", authz.AccountPasskeysEnroll, httpserver.Handle(m.handler.beginRegistration))
 	r.POST("/webauthn/register/finish", authz.AccountPasskeysEnroll, httpserver.Handle(m.handler.verifyRegistration))
 
-	r.GET("/webauthn/login/start", authz.Public, httpserver.Handle(m.handler.beginLogin))
+	r.With(loginStartRateLimit).GET("/webauthn/login/start", authz.Public, httpserver.Handle(m.handler.beginLogin))
 	r.With(loginRateLimit).POST("/webauthn/login/finish", authz.Public, httpserver.Handle(m.handler.verifyLogin))
 
 	r.POST("/webauthn/logout", authz.AccountSession, httpserver.Handle(m.handler.logout))
