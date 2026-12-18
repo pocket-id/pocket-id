@@ -371,8 +371,13 @@ func TestLoginCodesForAdminsRequireSudoModeFromSessions(t *testing.T) {
 	session := auditlogs.Origin{Principal: authz.Principal{Kind: authz.KindSession, Scopes: authz.NewScopeSet(authz.UsersLoginCodes, authz.AdminAccessWrite)}}
 	_, err := svc.CreateToken(t.Context(), admin.ID, time.Minute, session)
 	require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired), err)
-	_, err = svc.CreateToken(t.Context(), member.ID, time.Minute, session)
+	token, err := svc.CreateToken(t.Context(), member.ID, time.Minute, session)
 	require.NoError(t, err)
+
+	// Without sudo mode the code for a regular user stops working once they become an admin
+	require.NoError(t, db.Model(&member).Update("is_admin", true).Error)
+	_, _, err = svc.ExchangeToken(t.Context(), appconfig.NewTestConfig(nil), token, "", "1.2.3.4", "test-agent", "", false)
+	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired), err)
 
 	session.Principal.SudoUntil = time.Now().Add(time.Minute)
 	_, err = svc.CreateToken(t.Context(), admin.ID, time.Minute, session)
