@@ -202,14 +202,9 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		}
 	}
 
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
-
-	// Load & delete the session row
+	// Consume the challenge on its own, so a failed verification can't restore it for another attempt
 	var storedSession WebauthnSession
-	result := tx.
+	result := s.db.
 		WithContext(ctx).
 		Clauses(clause.Returning{}).
 		Delete(&storedSession, "id = ?", sessionID)
@@ -229,7 +224,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		UserID:           []byte(principal.UserID),
 	}
 
-	user, err := loadPasskeyUser(ctx, tx, principal.UserID)
+	user, err := loadPasskeyUser(ctx, s.db, principal.UserID)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return WebauthnCredential{}, apperror.UserNotFound()
 	}
@@ -285,6 +280,12 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		// The attestation was verified above whenever it is required
 		AttestationVerified: attestationRequired,
 	}
+
+	// Store the passkey with its audit log entry in a transaction that starts only now, because a SQLite transaction holds the database's write lock from its start
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
 	err = tx.
 		WithContext(ctx).
 		Create(&credentialToStore).

@@ -237,9 +237,10 @@ func TestService_UpdateAppConfig(t *testing.T) {
 		require.NoError(t, err)
 
 		for key, value := range map[string]string{
-			"ldapAdminGroupName": "admins",
-			"smtpHost":           "smtp.attacker.example",
-			"cimdUrlAllowlist":   `["https://attacker.example/*"]`,
+			"ldapAdminGroupName":       "admins",
+			"smtpHost":                 "smtp.attacker.example",
+			"emailLoginCodesForAdmins": "true",
+			"cimdUrlAllowlist":         `["https://attacker.example/*"]`,
 		} {
 			_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{key: value}), authz.Principal{})
 			require.True(t, apperror.IsCode(err, apperror.CodeForbidden), key)

@@ -118,6 +118,16 @@ func (s *Service) Create(ctx context.Context, input apiCreateDto) (api API, err 
 		return API{}, apperror.InvalidField("resource", "reserved", "is reserved by Pocket ID and cannot be used for a custom API")
 	}
 
+	// A client's login tokens carry its ID as their audience, so an API on that ID would accept them without an API grant
+	var clients int64
+	err = s.db.WithContext(ctx).Model(&model.Client{}).Where("RTRIM(id, '/') = ?", input.Resource).Count(&clients).Error
+	if err != nil {
+		return API{}, fmt.Errorf("failed to check the client IDs: %w", err)
+	}
+	if clients > 0 {
+		return API{}, apperror.InvalidField("resource", "clientID", "must not be the ID of a client")
+	}
+
 	api = API{
 		Name:     input.Name,
 		Audience: input.Resource,

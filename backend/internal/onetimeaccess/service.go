@@ -103,26 +103,24 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 		return err
 	}
 
-	// An admin gets nothing while admins are left out, since no user setting could turn codes on for them
-	if recipient.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue() {
-		return nil
-	}
+	// An admin gets no code while admins are left out, whatever their own setting says
+	excludedAdmin := recipient.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue()
 
 	// A user who never chose gets what the admin made the default
 	allowed := dbConfig.EmailLoginCodes.String() != appconfig.EmailLoginCodesOptIn
 	if recipient.EmailLoginCodes != nil {
 		allowed = *recipient.EmailLoginCodes
 	}
-	if allowed {
+	if allowed && !excludedAdmin {
 		return s.requestOneTimeAccessEmailInternal(ctx, recipient.ID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
 	}
 
-	// A user without login codes gets no code, but learns that someone asked for one and how to turn them on
+	// Without a code the user still learns that someone asked for one and how codes could be turned on for them
 	user, err := s.userProvider.GetUser(ctx, recipient.ID)
 	if err != nil {
 		return err
 	}
-	return s.emailSender.SendLoginCodesOff(ctx, dbConfig, user.FullName(), *user.Email, user.Locale)
+	return s.emailSender.SendLoginCodesOff(ctx, dbConfig, user.FullName(), *user.Email, user.Locale, excludedAdmin)
 }
 
 // byAdmin marks a code an admin requests for the user, as opposed to one the user requests for themselves

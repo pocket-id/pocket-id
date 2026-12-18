@@ -16,12 +16,33 @@ import (
 // AdminPathPrefix is the path below which every route requiring an admin scope lives, and nothing else, so a reverse proxy can keep the admin API private with a single rule
 const AdminPathPrefix = "/api/admin/"
 
-// Access is what a route requires of its caller: a Scope, or Authenticated or Public for routes that check no scope
+// Access is what a route requires of its caller: a Scope, AllOf several scopes, or Authenticated or Public for routes that check no scope
 type Access interface {
 	access()
 }
 
 func (Scope) access() {}
+
+// AllOf is the access of a route that requires every one of the scopes
+func AllOf(scopes ...Scope) Access {
+	return allScopes(scopes)
+}
+
+type allScopes []Scope
+
+func (allScopes) access() {}
+
+// requiredScopes returns the scopes the access requires, which are none for routes that check no scope
+func requiredScopes(access Access) []Scope {
+	switch access := access.(type) {
+	case Scope:
+		return []Scope{access}
+	case allScopes:
+		return access
+	default:
+		return nil
+	}
+}
 
 // routeAccess is the access of a route that checks no scope
 type routeAccess string
@@ -92,13 +113,15 @@ func (r *Router) Handle(method, relativePath string, access Access, handler http
 	docs = slices.Concat(handler.Docs, docs)
 
 	// An unknown scope can never be granted, so it is a programming error just like a duplicate route in gin
-	scope, scoped := access.(Scope)
-	if scoped && !scope.Known() {
-		panic(fmt.Sprintf("route %s %s requires unknown scope %q", method, fullPath, scope))
+	isAdmin := false
+	for _, scope := range requiredScopes(access) {
+		if !scope.Known() {
+			panic(fmt.Sprintf("route %s %s requires unknown scope %q", method, fullPath, scope))
+		}
+		isAdmin = isAdmin || definitions[scope].category == CategoryAdmin
 	}
 
 	// A route outside the admin prefix that needs an admin scope, or the other way round, would slip past a proxy that blocks the prefix or be blocked by it
-	isAdmin := scoped && definitions[scope].category == CategoryAdmin
 	if isAdmin != strings.HasPrefix(fullPath, AdminPathPrefix) {
 		panic(fmt.Sprintf("route %s %s requires %q, so it must be registered below %s if and only if that is an admin scope", method, fullPath, access, AdminPathPrefix))
 	}

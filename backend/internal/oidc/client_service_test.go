@@ -593,6 +593,20 @@ func TestClientService_CreateClient_byClientActingForItself(t *testing.T) {
 	assert.Nil(t, fetched.CreatedByID)
 }
 
+// A client's login tokens carry its ID as their audience, so the ID must not name an API
+func TestClientService_CreateClient_rejectsAPIResourceAsID(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: userAccess(map[string][]string{"api://orders": nil})}
+
+	for _, id := range []string{"api://orders", "api://orders/"} {
+		_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: id, ClientUpdateDto: dto.ClientUpdateDto{Name: "Orders"}}, auditlogs.Origin{}, false)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), "client ID %q: %v", id, err)
+	}
+
+	_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: "api://photos", ClientUpdateDto: dto.ClientUpdateDto{Name: "Photos"}}, auditlogs.Origin{}, false)
+	require.NoError(t, err)
+}
+
 func TestClientService_CreateClient_initialSecret(t *testing.T) {
 	for _, test := range []struct {
 		name             string

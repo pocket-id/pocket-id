@@ -22,7 +22,7 @@ import (
 // EmailSender sends the one-time access email, or the notice that login codes are off
 type EmailSender interface {
 	SendOneTimeAccessEmail(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, code, loginLink, loginLinkWithCode string, expiration time.Duration) error
-	SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string) error
+	SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, forAdmin bool) error
 }
 
 type SessionCreator interface {

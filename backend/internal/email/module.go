@@ -126,13 +126,18 @@ func (m *Module) SendOneTimeAccessEmail(ctx context.Context, dbConfig *appconfig
 	})
 }
 
-// SendLoginCodesOff tells a user who turned off login codes by email that someone asked for one
-func (m *Module) SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string) error {
+// SendLoginCodesOff tells a user without login codes by email that someone asked for one
+// forAdmin picks the notice for an admin, whose codes are off because admins are left out rather than by their own choice
+func (m *Module) SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, forAdmin bool) error {
+	tmpl := loginCodesOffTemplate
+	if forAdmin {
+		tmpl = adminLoginCodesOffTemplate
+	}
 	return send(ctx, m, dbConfig, address{
 		name:   userFullName,
 		email:  userEmail,
 		locale: userLocale,
-	}, loginCodesOffTemplate, nil)
+	}, tmpl, nil)
 }
 
 // SendSignupInvitation sends in the language of the admin who invites, as the recipient has no account to take a language from

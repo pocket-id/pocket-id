@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -970,6 +971,24 @@ func TestAuthorizationServiceAuthorizeReusesInteractionWhileNotSignedIn(t *testi
 	var count int64
 	require.NoError(t, db.Model(&InteractionSession{}).Count(&count).Error)
 	require.Equal(t, int64(1), count)
+}
+
+func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+
+	const clientID = "test-client"
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
+
+	_, err := service.authorize(t.Context(), authorizeInput{
+		requester:     newTestAuthorizeRequester("oversized-request", clientID, ""),
+		requestParams: map[string]string{"client_id": clientID, "state": strings.Repeat("a", maxInteractionParametersSize)},
+	})
+	require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+
+	var count int64
+	require.NoError(t, db.Model(&InteractionSession{}).Count(&count).Error)
+	require.Zero(t, count)
 }
 
 func TestAuthorizationServiceAuthorizeRequiresLoginForUserBoundInteraction(t *testing.T) {

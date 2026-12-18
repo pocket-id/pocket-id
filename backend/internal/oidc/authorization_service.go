@@ -506,6 +506,15 @@ func (r interactionRequirements) any() bool {
 }
 
 func (s *authorizationService) createInteractionSession(ctx context.Context, requester fosite.AuthorizeRequester, requestParams map[string]string, sessionID string, requirements interactionRequirements) (InteractionSession, error) {
+	// Anyone can start an interaction, which keeps its parameters for an hour, so they are bounded like the URL most proxies accept
+	var size int
+	for key, value := range requestParams {
+		size += len(key) + len(value)
+	}
+	if size > maxInteractionParametersSize {
+		return InteractionSession{}, fosite.ErrInvalidRequest.WithHint("The authorization request is too large.")
+	}
+
 	parameters := make(map[string]string, len(requestParams))
 	maps.Copy(parameters, requestParams)
 

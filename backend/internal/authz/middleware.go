@@ -80,11 +80,15 @@ func routeKey(method, path string) string {
 // require returns the handler that enforces the access of a route that is not public
 // An optional route lets requests without a usable credential through as anonymous instead of rejecting them
 func (m *Middleware) require(access Access, optional bool) gin.HandlerFunc {
-	// Authenticated routes accept every kind of credential and check no scope
-	scope, scoped := access.(Scope)
-	accepts := func(PrincipalKind) bool { return true }
-	if scoped {
-		accepts = scope.GrantableTo
+	// Only kinds that can hold every required scope are accepted, which are all kinds on authenticated routes
+	scopes := requiredScopes(access)
+	accepts := func(kind PrincipalKind) bool {
+		for _, scope := range scopes {
+			if !scope.GrantableTo(kind) {
+				return false
+			}
+		}
+		return true
 	}
 
 	return func(c *gin.Context) {
@@ -107,8 +111,11 @@ func (m *Middleware) require(access Access, optional bool) gin.HandlerFunc {
 			return
 		}
 
-		// A valid credential without the scope is forbidden even on optional routes, so a caller is never silently downgraded to anonymous
-		if scoped && !principal.Scopes.Has(scope) {
+		// A valid credential without a required scope is forbidden even on optional routes, so a caller is never silently downgraded to anonymous
+		for _, scope := range scopes {
+			if principal.Scopes.Has(scope) {
+				continue
+			}
 			c.Abort()
 			// A scope that is only withheld until the email is verified tells the user how to regain it
 			if principal.WithheldUntilVerified.Has(scope) {

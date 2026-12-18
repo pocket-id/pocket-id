@@ -2,8 +2,9 @@ package oidc
 
 import (
 	"context"
-	"errors"
+	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
@@ -239,8 +240,21 @@ func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, inp
 	if err != nil {
 		return nil, err
 	}
-	if err := errors.Join(logoErrors...); err != nil {
-		result.LogoError = "The client was created, but its logo could not be set: " + err.Error()
+
+	// The logo errors reach the model, so they are reduced like every other tool error and only logged in full
+	var logoMessages []string
+	for _, err := range logoErrors {
+		if err == nil {
+			continue
+		}
+		classified := httpserver.ClassifyError(err)
+		if classified.Code == apperror.CodeInternal {
+			slog.ErrorContext(ctx, "Failed to set the logo of a client created by an MCP tool", slog.String("client_id", client.ID), slog.Any("error", err))
+		}
+		logoMessages = append(logoMessages, classified.Message)
+	}
+	if len(logoMessages) > 0 {
+		result.LogoError = "The client was created, but its logo could not be set: " + strings.Join(logoMessages, "; ")
 	}
 	return result, nil
 }

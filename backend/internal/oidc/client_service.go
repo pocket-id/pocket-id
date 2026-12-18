@@ -147,6 +147,17 @@ func (s *clientService) CreateClient(ctx context.Context, input dto.ClientCreate
 		return model.Client{}, "", err
 	}
 
+	// A client ID is also the audience of the client's login tokens, so one that names an API would let them pass as that API's tokens without an API grant
+	if input.ID != "" && s.apiAccess != nil {
+		_, apiExists, _, err := s.apiAccess.AllowedScopesForAudience(ctx, nil, input.ID, canonicalResource(input.ID), SubjectTypeUser)
+		if err != nil {
+			return model.Client{}, "", err
+		}
+		if apiExists {
+			return model.Client{}, "", apperror.InvalidField("id", "apiResource", "must not be the resource of an API")
+		}
+	}
+
 	// Generate the initial credential before saving so a failed generation cannot leave a client without its expected secret
 	var createdSecret string
 	if autoCreateSecret && !client.IsPublic {

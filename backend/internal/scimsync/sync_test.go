@@ -1159,3 +1159,26 @@ func TestListScimResourcesStopsAtBodyLimit(t *testing.T) {
 	require.ErrorContains(t, err, "SCIM listing exceeds")
 	assert.LessOrEqual(t, requests, scimBodyLimit>>20+1)
 }
+
+// Empty resources cost far more memory than their JSON, so the byte budget alone doesn't bound a listing
+func TestListScimResourcesCapsResourceCount(t *testing.T) {
+	list := func(t *testing.T, pageSize int) error {
+		fixture := newSCIMSyncFixture(t, false)
+		fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
+			return mockSCIMJSONResponse(req, http.StatusOK, ScimListResponse[ScimUser]{
+				Resources:    make([]ScimUser, pageSize),
+				TotalResults: 1_000_000_000,
+			}), nil
+		})}
+		_, err := listScimResources[ScimUser](fixture.service, t.Context(), fixture.provider, "/Users")
+		return err
+	}
+
+	t.Run("rejects a page larger than requested", func(t *testing.T) {
+		require.ErrorContains(t, list(t, scimPageSize+1), "resources on a page")
+	})
+
+	t.Run("rejects a listing with too many resources", func(t *testing.T) {
+		require.ErrorContains(t, list(t, scimPageSize), "SCIM listing exceeds 250000 resources")
+	})
+}

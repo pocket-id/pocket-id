@@ -1,6 +1,7 @@
 package iplocation
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -20,6 +21,9 @@ func TestCloudflareLocation(t *testing.T) {
 		{name: "country only", countryCode: "US", country: "United States"},
 		{name: "city only", city: "London", wantCity: "London"},
 		{name: "normalized headers", countryCode: " gb ", city: " London ", country: "United Kingdom", wantCity: "London"},
+		{name: "invalid UTF-8 is removed", city: "Z\xffürich", wantCity: "Zürich"},
+		{name: "control characters drop the city", city: "London\x00"},
+		{name: "long city is shortened to the column size", city: strings.Repeat("ü", maxCityLength+1), wantCity: strings.Repeat("ü", maxCityLength)},
 		{name: "missing headers"},
 		{name: "unknown country", countryCode: "XX"},
 		{name: "Tor country", countryCode: "T1"},

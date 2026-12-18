@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/italypaleale/francis/actor"
 
@@ -340,8 +341,14 @@ func (s *Service) find(ctx context.Context, userID, sessionID string) (Session, 
 
 func parseToken(token string) (userID, sessionID, secret string, ok bool) {
 	parts := strings.Split(token, ".")
-	if len(parts) != 3 || parts[0] == "" || parts[1] == "" || parts[2] == "" {
+	if len(parts) != 3 || !isUserID(parts[0]) || parts[1] == "" || parts[2] == "" {
 		return "", "", "", false
 	}
 	return parts[0], parts[1], parts[2], true
+}
+
+// isUserID checks the user ID of a token or session identifier before it names an actor, because activating one for any string a client sends stores a placement row for it
+func isUserID(userID string) bool {
+	_, err := uuid.Parse(userID)
+	return err == nil
 }

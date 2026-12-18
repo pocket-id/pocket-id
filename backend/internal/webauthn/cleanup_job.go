@@ -12,7 +12,8 @@ import (
 
 const (
 	// cleanupJobInterval is how often each of the WebAuthn cleanup jobs runs
-	cleanupJobInterval = 24 * time.Hour
+	// Anonymous requests store rows that expire within minutes, so a daily cleanup would let them pile up
+	cleanupJobInterval = 30 * time.Minute
 	// cleanupJobJitter spreads each occurrence around its scheduled time, so the cleanup jobs don't all hit the database at once
 	cleanupJobJitter = 5 * time.Minute
 )
@@ -40,7 +41,7 @@ func newCleanupJobs(db *gorm.DB) ([]*cronjob.CronJob, error) {
 	return []*cronjob.CronJob{clearWebauthnSessions, clearReauthenticationTokens}, nil
 }
 
-// newCleanupJob creates a cron job actor that runs one of the WebAuthn cleanups on a daily schedule
+// newCleanupJob creates a cron job actor that runs one of the WebAuthn cleanups every half hour
 func newCleanupJob(name string, fn func(ctx context.Context) error) (*cronjob.CronJob, error) {
 	cronActor, err := cronjob.New(
 		name,

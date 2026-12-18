@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"strings"
 	"time"
@@ -118,7 +119,7 @@ func (h *handler) refreshBinding(c *gin.Context) error {
 	// Chrome sends the session identifier bare although the spec asks for a structured-field string, so quotes are optional
 	id := strings.Trim(c.GetHeader("Sec-Secure-Session-Id"), `"`)
 	userID, sessionID, _ := strings.Cut(id, ".")
-	if userID == "" || sessionID == "" {
+	if !isUserID(userID) || sessionID == "" {
 		endBinding(c, id)
 		return nil
 	}
@@ -179,6 +180,9 @@ func (h *handler) refreshBinding(c *gin.Context) error {
 	return nil
 }
 
+// maxBindingRSAKeyBits bounds device keys well above the 2048 bits browsers use for RS256
+const maxBindingRSAKeyBits = 4096
+
 // verifyProof verifies the JWT a browser signs with its device key, and returns the key it was verified with and the challenge it signed
 // A registration proof carries its key in its header, while a refresh proof must be verified with the key the session is bound to, so key is nil only for a registration
 func verifyProof(header string, key jwk.Key) (jwk.Key, string, error) {
@@ -208,6 +212,14 @@ func verifyProof(header string, key jwk.Key) (jwk.Key, string, error) {
 		key, err = jwk.PublicKeyOf(headerKey)
 		if err != nil {
 			return nil, "", err
+		}
+	}
+
+	// Neither jwx nor Go bounds an RSA key, and verifying with a huge modulus takes seconds, also on the unauthenticated refresh
+	if rsaKey, ok := key.(jwk.RSAPublicKey); ok {
+		modulus, _ := rsaKey.N()
+		if new(big.Int).SetBytes(modulus).BitLen() > maxBindingRSAKeyBits {
+			return nil, "", fmt.Errorf("RSA device key is larger than %d bits", maxBindingRSAKeyBits)
 		}
 	}
 

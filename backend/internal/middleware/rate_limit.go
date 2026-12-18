@@ -31,6 +31,8 @@ const (
 	RateLimitSendEmailVerification   = "send-email-verification"
 	RateLimitVerifyEmail             = "verify-email"
 	RateLimitInternal                = "internal"
+	RateLimitAuthorizationRequest    = "authorization-request"
+	RateLimitWebauthnLoginStart      = "webauthn-login-start"
 )
 
 // RateLimitPolicy is the configuration for a single rate-limit actor
@@ -64,6 +66,8 @@ func RateLimitPolicies() []RateLimitPolicy {
 		{Name: RateLimitSendEmailVerification, Rate: 2, Per: 10 * time.Minute, Burst: 3},
 		{Name: RateLimitVerifyEmail, Rate: 1, Per: 10 * time.Second, Burst: 5},
 		{Name: RateLimitInternal, Rate: 20, Per: time.Second, Burst: 20},
+		{Name: RateLimitAuthorizationRequest, Rate: 10, Per: time.Second, Burst: 100},
+		{Name: RateLimitWebauthnLoginStart, Rate: 1, Per: time.Second, Burst: 20},
 	}
 }
 

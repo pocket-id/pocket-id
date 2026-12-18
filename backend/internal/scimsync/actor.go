@@ -23,8 +23,6 @@ const (
 	// alarmScheduledSync runs the cluster-wide synchronization requested after a local change
 	alarmScheduledSync = "scheduled-sync"
 
-	// methodScheduleSync moves the debounced synchronization five minutes past the latest change
-	methodScheduleSync = "schedule-sync"
 	// methodSyncProvider synchronizes the service provider whose ID it receives right away and returns its error
 	methodSyncProvider = "sync-provider"
 
@@ -124,8 +122,6 @@ func (a *syncActor) Bootstrap(parentCtx context.Context, _ actor.Envelope) error
 // Invoke implements actor.ActorInvoke
 func (a *syncActor) Invoke(ctx context.Context, method string, data actor.Envelope) (any, error) {
 	switch method {
-	case methodScheduleSync:
-		return nil, a.scheduleSync(ctx)
 	case methodSyncProvider:
 		// A manual sync runs in the actor's turn like the scheduled ones, so a provider never gets the same changes twice from two syncs at once
 		var serviceProviderID string
@@ -137,23 +133,6 @@ func (a *syncActor) Invoke(ctx context.Context, method string, data actor.Envelo
 	default:
 		return nil, common.ErrUnsupportedActorMethod{Method: method}
 	}
-}
-
-// scheduleSync moves the debounced synchronization five minutes past the latest change
-func (a *syncActor) scheduleSync(ctx context.Context) error {
-	if a.scheduleDisabled {
-		return nil
-	}
-
-	// Setting the same alarm replaces its due time, which debounces changes across every replica
-	err := a.client.SetAlarm(ctx, alarmScheduledSync, actor.AlarmProperties{
-		DueTime: time.Now().Add(scheduledSyncDelay),
-	})
-	if err != nil {
-		return fmt.Errorf("error setting the scheduled SCIM sync alarm: %w", err)
-	}
-
-	return nil
 }
 
 // Alarm implements actor.ActorAlarm

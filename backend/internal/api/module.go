@@ -61,8 +61,23 @@ func (m *Module) RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, 
 		tx = m.service.db
 	}
 
+	// Clients reach the API through an access row of their own
 	var count int64
 	err := tx.WithContext(ctx).Model(&ClientAllowedAPI{}).Where("api_id = ? AND client_id IN ?", BuiltInAPIID, clientIDs).Count(&count).Error
+	if err != nil {
+		return fmt.Errorf("failed to check the clients' access to Pocket ID's API: %w", err)
+	}
+	if count > 0 {
+		return principal.RequireAdminAccess()
+	}
+
+	// CIMD clients reach it without one while the API admits them
+	err = tx.WithContext(ctx).
+		Model(&model.Client{}).
+		Joins("JOIN apis ON apis.id = ? AND apis.allow_cimd_clients = ?", BuiltInAPIID, true).
+		Where("clients.id IN ? AND clients.client_type = ?", clientIDs, model.ClientTypeCIMD).
+		Count(&count).
+		Error
 	if err != nil {
 		return fmt.Errorf("failed to check the clients' access to Pocket ID's API: %w", err)
 	}

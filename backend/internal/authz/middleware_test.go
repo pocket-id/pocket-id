@@ -75,8 +75,10 @@ func serve(t *testing.T, m *Middleware, access Access, optional bool, headers ma
 
 	// Routes with an admin scope must live below the admin prefix
 	base := "/api"
-	if scope, ok := access.(Scope); ok && definitions[scope].category == CategoryAdmin {
-		base = "/api/admin"
+	for _, scope := range requiredScopes(access) {
+		if definitions[scope].category == CategoryAdmin {
+			base = "/api/admin"
+		}
 	}
 	r := m.Router(router.Group(base))
 	if optional {
@@ -125,6 +127,23 @@ func TestMiddlewareAuthorizes(t *testing.T) {
 		require.ErrorAs(t, result.err, &appErr)
 		require.Equal(t, apperror.CodeForbidden, appErr.Code())
 		require.Equal(t, string(UsersRead), appErr.Details()["required_scope"])
+	})
+
+	t.Run("requires every scope of the route and names the missing one", func(t *testing.T) {
+		result := serve(t, m, AllOf(AccountRead, UsersRead), false, map[string]string{"X-Session": "1"})
+
+		var appErr *apperror.Error
+		require.ErrorAs(t, result.err, &appErr)
+		require.Equal(t, string(UsersRead), appErr.Details()["required_scope"])
+
+		result = serve(t, m, AllOf(AccountRead, AccountWrite), false, map[string]string{"X-Session": "1"})
+		require.Equal(t, http.StatusNoContent, result.status)
+	})
+
+	t.Run("rejects a credential kind that can never hold one of the scopes", func(t *testing.T) {
+		result := serve(t, m, AllOf(AccountRead, AccountSession), false, map[string]string{"X-Key": "1"})
+
+		require.True(t, apperror.IsCode(result.err, apperror.CodeAPIKeyAuthNotAllowed))
 	})
 
 	t.Run("the first authenticator that resolves wins", func(t *testing.T) {

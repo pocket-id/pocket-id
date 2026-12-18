@@ -246,4 +246,12 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos"))
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}, "automation"))
+
+	// A CIMD client reaches the API through its opt-in, without an access row
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "https://agent.example.com/client.json"}, Name: "Agent", ClientType: model.ClientTypeCIMD}).Error)
+	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "https://agent.example.com/client.json"))
+	require.NoError(t, db.Model(&API{}).Where("id = ?", BuiltInAPIID).Update("allow_cimd_clients", true).Error)
+	err = m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos", "https://agent.example.com/client.json")
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos"))
 }
