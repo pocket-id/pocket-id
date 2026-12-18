@@ -139,13 +139,17 @@ func TestUpdateServiceProviderToken(t *testing.T) {
 	})
 	require.NoError(t, err)
 
-	update := func(endpoint string, token *string) error {
+	updateWith := func(endpoint string, token *string, skipCertVerify bool) error {
 		_, err := service.UpdateServiceProvider(t.Context(), provider.ID, dto.Replace(ScimServiceProviderCreateDTO{
-			Endpoint: endpoint,
-			Token:    token,
-			ClientID: "client",
+			Endpoint:       endpoint,
+			Token:          token,
+			ClientID:       "client",
+			SkipCertVerify: skipCertVerify,
 		}))
 		return err
+	}
+	update := func(endpoint string, token *string) error {
+		return updateWith(endpoint, token, false)
 	}
 	requireToken := func(expected string) {
 		t.Helper()
@@ -159,6 +163,14 @@ func TestUpdateServiceProviderToken(t *testing.T) {
 
 	err = update("https://attacker.example.com", nil)
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), "expected a validation error, got %v", err)
+	requireToken("stored-token")
+
+	// Without certificate checks anyone on the network path could read the stored token
+	err = updateWith("https://scim.example.com", nil, true)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), "expected a validation error, got %v", err)
+	require.NoError(t, updateWith("https://scim.example.com", new("stored-token"), true))
+	require.NoError(t, updateWith("https://scim.example.com", nil, true))
+	require.NoError(t, update("https://scim.example.com", nil))
 	requireToken("stored-token")
 
 	require.NoError(t, update("https://scim2.example.com", new("new-token")))

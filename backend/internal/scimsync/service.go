@@ -207,9 +207,10 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 		return ServiceProvider{}, err
 	}
 
-	// Keeping the stored token for a new endpoint would let anyone with write access send it to a server they control
-	if input.Token == nil && provider.Token != "" && input.Endpoint != provider.Endpoint {
-		return ServiceProvider{}, apperror.ValidationMessage("Enter the token again when you change the endpoint")
+	// Keeping the stored token for a new endpoint, or without certificate checks, would let anyone with write access send it to a server they control
+	sendsTokenElsewhere := input.Endpoint != provider.Endpoint || (input.SkipCertVerify && !provider.SkipCertVerify)
+	if input.Token == nil && provider.Token != "" && sendsTokenElsewhere {
+		return ServiceProvider{}, apperror.ValidationMessage("Enter the token again when you change the endpoint or turn off certificate checks")
 	}
 
 	provider.Endpoint = input.Endpoint
