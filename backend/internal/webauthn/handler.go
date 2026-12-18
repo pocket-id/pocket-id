@@ -23,6 +23,10 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 )
 
+// maxRegistrationResponseSize is a few times the size of the largest attestation authenticators send
+// It also bounds the RSA keys in the attestation's certificates, which go-webauthn verifies at a cost that grows with the square of their size
+const maxRegistrationResponseSize = 32 << 10
+
 type handler struct {
 	service   *Service
 	appConfig appconfig.AppConfigResolver
@@ -65,7 +69,7 @@ func (h *handler) verifyRegistration(c *gin.Context) error {
 	}
 
 	// The body is read before the service opens its write transaction, so a client that withholds it can't keep the database locked
-	credentialCreationData, err := protocol.ParseCredentialCreationResponseBody(c.Request.Body)
+	credentialCreationData, err := protocol.ParseCredentialCreationResponseBody(http.MaxBytesReader(c.Writer, c.Request.Body, maxRegistrationResponseSize))
 	if err != nil {
 		return apperror.InvalidWebAuthnResponse(withDevInfo(err))
 	}
