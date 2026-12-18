@@ -297,6 +297,7 @@ func initServices(
 		GroupMembers:      svc.userGroupsModule,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
+		Sessions:          svc.sessionModule,
 		EmailVerification: svc.emailVerificationModule,
 		OwnAccountLimiter: ownAccountLimiter,
 		AuditLog:          svc.auditLogsModule,
@@ -312,6 +313,7 @@ func initServices(
 		AppConfig:         svc.appConfigService,
 		ScimSync:          svc.scimSyncModule,
 		BackchannelLogout: backchannelLogoutService,
+		Sessions:          svc.sessionModule,
 		// Disable in test environment
 		ScheduleDisabled: common.EnvConfig.AppEnv.IsTest(),
 	})

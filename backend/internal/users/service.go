@@ -39,6 +39,7 @@ type Service struct {
 	appAssets         AppAssetProvider
 	scimSyncScheduler ScimSyncScheduler
 	backchannelLogout *backchannellogout.Service
+	sessions          SessionTerminator
 	fileStorage       storage.FileStorage
 	cacheStorage      storage.FileStorage
 	emailVerification EmailVerificationSender
@@ -61,6 +62,7 @@ func newService(deps Dependencies) *Service {
 		appAssets:         deps.AppAssets,
 		scimSyncScheduler: deps.ScimSync,
 		backchannelLogout: deps.BackchannelLogout,
+		sessions:          deps.Sessions,
 		fileStorage:       deps.FileStorage,
 		cacheStorage:      deps.CacheStorage,
 		emailVerification: deps.EmailVerification,
@@ -546,7 +548,6 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 	}
 
 	// Only an admin setting the flag can disable a user, so the previous state is only needed to detect that transition
-	canDisable := s.backchannelLogout != nil && !updateOwnUser && updatedUser.Disabled
 	wasDisabled := locked.Disabled
 
 	// A user's own email change may have to be confirmed first, so that's decided before the update is applied
@@ -582,9 +583,9 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 		s.scimSyncScheduler.ScheduleSync(ctx)
 	}
 
-	// A disabled user cannot sign in again, so tell their clients to end the sessions as well
-	if canDisable && !wasDisabled && user.Disabled {
-		s.backchannelLogout.NotifyUser(ctx, userID)
+	// A disabled user cannot sign in again, so end their sessions and grants, which re-enabling the user must not bring back, and tell their clients
+	if !updateOwnUser && !wasDisabled && user.Disabled {
+		s.signOutDisabledUser(ctx, userID, origin)
 	}
 
 	// The verified email stays in effect until the user confirms the new address through the emailed link
@@ -963,6 +964,20 @@ func (s *Service) ResetProfilePicture(ctx context.Context, userID string) error 
 		return fmt.Errorf("failed to delete profile picture: %w", err)
 	}
 	return nil
+}
+
+// signOutDisabledUser ends every session and grant of a user who was just disabled and tells their clients
+// It must be called after the disable has been committed, and logs instead of failing because the user is already disabled
+func (s *Service) signOutDisabledUser(ctx context.Context, userID string, origin auditlogs.Origin) {
+	if s.sessions != nil {
+		err := s.sessions.SignOutEverywhere(ctx, userID, origin)
+		if err != nil {
+			slog.ErrorContext(ctx, "Failed to end the sessions of a disabled user", slog.String("userID", userID), slog.Any("error", err))
+		}
+	}
+	if s.backchannelLogout != nil {
+		s.backchannelLogout.NotifyUser(ctx, userID)
+	}
 }
 
 // disableUserInternal disables a user within an existing transaction

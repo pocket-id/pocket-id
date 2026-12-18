@@ -50,6 +50,15 @@ func newTestUserServiceOn(t *testing.T, db *gorm.DB) *Service {
 	})
 }
 
+type fakeSessionTerminator struct {
+	signedOut []string
+}
+
+func (f *fakeSessionTerminator) SignOutEverywhere(_ context.Context, userID string, _ auditlogs.Origin) error {
+	f.signedOut = append(f.signedOut, userID)
+	return nil
+}
+
 type fakeAuditLogger struct {
 	events map[auditlogs.Event][]auditlogs.Data
 }
@@ -425,6 +434,21 @@ func TestMarkingEmailVerifiedClearsSignupDeadline(t *testing.T) {
 	stored, err := userService.GetUser(t.Context(), user.ID)
 	require.NoError(t, err)
 	require.Nil(t, stored.EmailVerificationDeadline)
+}
+
+func TestUpdateUserEndsTheSessionsOfADisabledUser(t *testing.T) {
+	userService := newTestUserService(t)
+	sessions := &fakeSessionTerminator{}
+	userService.sessions = sessions
+	user := model.User{Username: "member"}
+	require.NoError(t, userService.db.Create(&user).Error)
+
+	// Only disabling the user ends their sessions, not saving them while already disabled or enabling them again
+	for _, disabled := range []bool{true, true, false} {
+		_, err := userService.UpdateUser(t.Context(), &appconfig.AppConfigModel{}, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", Disabled: disabled}), false, false, auditlogs.Origin{})
+		require.NoError(t, err)
+	}
+	assert.Equal(t, []string{user.ID}, sessions.signedOut)
 }
 
 // The setting can be turned on while users without an email exist, and an admin must still be able to change or disable them

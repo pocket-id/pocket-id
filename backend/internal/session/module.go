@@ -142,3 +142,9 @@ func (m *Module) IsActive(ctx context.Context, userID, sessionID string) (bool, 
 func (m *Module) Revoke(ctx context.Context, userID, sessionID string, origin auditlogs.Origin) error {
 	return m.service.Revoke(ctx, userID, sessionID, origin)
 }
+
+// SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions
+// It invokes an actor, so it must not be called while a database transaction is open
+func (m *Module) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
+	return m.service.SignOutEverywhere(ctx, userID, origin)
+}

@@ -11,6 +11,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
@@ -53,6 +54,11 @@ type BackchannelLogoutNotifier interface {
 	NotifyLostGroupAccess(ctx context.Context, userIDs []string, clientID string)
 }
 
+// SessionTerminator ends every session and grant of a user the sync disables
+type SessionTerminator interface {
+	SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error
+}
+
 type Dependencies struct {
 	DB          *gorm.DB
 	Actors      francishost.Host
@@ -64,6 +70,7 @@ type Dependencies struct {
 	AppConfig         appconfig.AppConfigResolver
 	ScimSync          ScimSyncScheduler
 	BackchannelLogout BackchannelLogoutNotifier
+	Sessions          SessionTerminator
 
 	// ScheduleDisabled keeps the recurring sync from being armed
 	// It's set in the test environment, where syncs are driven explicitly by the end-to-end tests

@@ -26,6 +26,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/i18n"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -42,6 +43,7 @@ type Service struct {
 	groups            GroupSyncer
 	scimSync          ScimSyncScheduler
 	backchannelLogout BackchannelLogoutNotifier
+	sessions          SessionTerminator
 	fileStorage       storage.FileStorage
 	clientFactory     func(dbConfig *appconfig.AppConfigModel) (ldapClient, error)
 }
@@ -91,6 +93,7 @@ func newService(deps Dependencies) *Service {
 		groups:            deps.Groups,
 		scimSync:          deps.ScimSync,
 		backchannelLogout: deps.BackchannelLogout,
+		sessions:          deps.Sessions,
 		fileStorage:       deps.FileStorage,
 	}
 
@@ -142,7 +145,7 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 	defer tx.Rollback()
 
 	// Reconcile users
-	savePictures, deleteFiles, notifyLogout, err := s.reconcileUsers(ctx, tx, desiredState.users, desiredState.userIDs, dbConfig)
+	savePictures, deleteFiles, endSessions, err := s.reconcileUsers(ctx, tx, desiredState.users, desiredState.userIDs, dbConfig)
 	if err != nil {
 		return fmt.Errorf("failed to sync users: %w", err)
 	}
@@ -164,8 +167,8 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 		s.scimSync.ScheduleSync(ctx)
 	}
 
-	// Tell clients to end the sessions of users the sync deprovisioned or removed from a group, now that the transaction has committed
-	notifyLogout()
+	// End the sessions of users the sync deprovisioned or removed from a group, now that the transaction has committed
+	endSessions()
 	if s.backchannelLogout != nil {
 		s.backchannelLogout.NotifyLostGroupAccess(ctx, usersRemovedFromGroups, "")
 	}
@@ -577,8 +580,8 @@ func (s *Service) loadGroupMembers(ctx context.Context, tx *gorm.DB, groups []mo
 }
 
 //nolint:gocognit
-func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) (savePictures []savePicture, deleteFiles []string, notifyLogout func(), err error) {
-	notifyLogout = func() {}
+func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) (savePictures []savePicture, deleteFiles []string, endSessions func(), err error) {
+	notifyLogout := func() {}
 
 	// Load the current LDAP-managed state from the database
 	ldapUsersInDB, ldapUsersByID, err := s.loadLDAPUsersInDB(ctx, tx)
@@ -659,6 +662,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 	// Disable or delete users that are no longer present in LDAP
 	deleteFiles = make([]string, 0, len(ldapUsersInDB))
+	var disabledUserIDs []string
 	for _, user := range ldapUsersInDB {
 		if !isDeprovisioned(user, ldapUserIDs) {
 			continue
@@ -668,6 +672,9 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 			err = s.users.DisableUserInternal(ctx, tx, user.ID)
 			if err != nil {
 				return nil, nil, nil, fmt.Errorf("failed to disable user %s: %w", user.Username, err)
+			}
+			if !user.Disabled {
+				disabledUserIDs = append(disabledUserIDs, user.ID)
 			}
 
 			slog.Info("Disabled user", slog.String("username", user.Username))
@@ -686,7 +693,21 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		deleteFiles = append(deleteFiles, path.Join("profile-pictures", user.ID+".png"))
 	}
 
-	return savePictures, deleteFiles, notifyLogout, nil
+	// Sessions are ended through actors, which must not be invoked while the transaction is open
+	endSessions = func() {
+		// Re-enabling a user in LDAP must not bring back the sessions and grants they had before they were disabled
+		if s.sessions != nil {
+			for _, userID := range disabledUserIDs {
+				err := s.sessions.SignOutEverywhere(ctx, userID, auditlogs.LDAPSync)
+				if err != nil {
+					slog.ErrorContext(ctx, "Failed to end the sessions of a disabled LDAP user", slog.String("userID", userID), slog.Any("error", err))
+				}
+			}
+		}
+		notifyLogout()
+	}
+
+	return savePictures, deleteFiles, endSessions, nil
 }
 
 // keepRejectedFields replaces each attribute that is invalid, missing while required or already used by another user with the user's stored value, which is empty for a new user
