@@ -12,6 +12,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -278,4 +279,26 @@ func TestSignInFlagsNewBrowser(t *testing.T) {
 			require.Equal(t, tt.want, result.AuditLog.Data["newBrowser"] == "true")
 		})
 	}
+}
+
+func TestSignInComparesOnlyRecentBrowsers(t *testing.T) {
+	const firefox = "Mozilla/5.0 (Macintosh; Intel Mac OS X 15.1; rv:144.0) Gecko/20100101 Firefox/144.0"
+
+	db := testutils.NewDatabaseForTest(t)
+	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
+	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+	testutils.CreateUser(t, db, &user)
+
+	// Firefox was used before as many other browsers as the comparison covers
+	entry, created := s.Create(t.Context(), EventSignIn, "192.0.2.1", firefox, user.ID, Data{}, db)
+	require.True(t, created)
+	require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", entry.ID).Update("created_at", datatype.DateTime(time.Now().Add(-time.Hour))).Error)
+	for i := range maxComparedBrowsers {
+		_, created := s.Create(t.Context(), EventSignIn, "192.0.2.1", "browser/"+strconv.Itoa(i), user.ID, Data{}, db)
+		require.True(t, created)
+	}
+
+	result := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", firefox, user.ID, "", db)
+	require.True(t, result.Created)
+	require.Equal(t, "true", result.AuditLog.Data["newBrowser"])
 }

@@ -76,13 +76,18 @@ func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, user
 
 var signInEvents = []Event{EventSignIn, EventOneTimeAccessTokenSignIn, EventRemoteSignIn}
 
+const maxComparedBrowsers = 50
+
 // isNewBrowser reports whether the user has signed in before, but never with this browser on this operating system
 // It ignores versions, so a browser update is not a new browser, and it never flags an account's first sign-in
 func (s *service) isNewBrowser(ctx context.Context, tx *gorm.DB, userID, userAgent string) bool {
+	// Only the most recent browsers count, so a user who signed in with many User-Agents can't slow down later sign-ins that run in the login transaction
 	var agents []string
 	err := tx.WithContext(ctx).Model(&AuditLog{}).
 		Where("user_id = ? AND event IN ?", userID, signInEvents).
-		Distinct().
+		Group("user_agent").
+		Order("MAX(created_at) DESC").
+		Limit(maxComparedBrowsers).
 		Pluck("user_agent", &agents).
 		Error
 	if err != nil {
