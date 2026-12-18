@@ -920,6 +920,7 @@ func TestMatchCallbackURL_ColonIsNotAWildcard(t *testing.T) {
 		{"path segment matches itself", "https://app.example.com/a:b", "https://app.example.com/a:b", true},
 		{"userinfo is literal", "https://user:pass@app.example.com/cb", "https://user:other@app.example.com/cb", false},
 		{"userinfo matches itself", "https://user:pass@app.example.com/cb", "https://user:pass@app.example.com/cb", true},
+		{"scheme is literal", "h:ttps://id.example.com/cb", "https://id.example.com/cb", false},
 
 		// Structural colons must keep working
 		{"port is matched exactly", "https://app.example.com:8080/cb", "https://app.example.com:8080/cb", true},
@@ -979,7 +980,7 @@ func TestMatchCallbackURL_InvalidPatternWarningIsShort(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
 	t.Cleanup(func() { slog.SetDefault(previous) })
 
-	matches, err := matchCallbackURL("myapp:1"+strings.Repeat("a", 4400)+":2", "myapp:x")
+	matches, err := matchCallbackURL("https://:"+strings.Repeat("a", 4400)+"/cb", "https://x/cb")
 	require.NoError(t, err)
 	assert.False(t, matches)
 	assert.Contains(t, logs.String(), "invalid callback URL pattern")

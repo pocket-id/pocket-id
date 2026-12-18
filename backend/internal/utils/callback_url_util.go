@@ -293,6 +293,9 @@ func writeNormalizedBase(result *strings.Builder, patternBase string) {
 			if i > 3 && patternBase[i] == '/' && patternBase[i-1] == '/' && patternBase[i-2] == ':' {
 				// We just passed the scheme
 				step = 1
+			} else if patternBase[i] == ':' && !strings.HasPrefix(patternBase[i+1:], "/") {
+				// A scheme ends at its first colon, so one followed by a name would be read by urlpattern as a wildcard inside the scheme
+				result.WriteByte('\\')
 			}
 		case 1:
 			switch patternBase[i] {
