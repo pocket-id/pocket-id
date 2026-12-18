@@ -2,6 +2,8 @@ package oidc
 
 import (
 	"context"
+	"errors"
+	"net/http"
 	"slices"
 	"testing"
 
@@ -194,6 +196,21 @@ func TestCreateClientToolRejectsUnknownGroups(t *testing.T) {
 	var count int64
 	require.NoError(t, db.Model(&model.Client{}).Count(&count).Error)
 	require.Zero(t, count)
+}
+
+// The logo error reaches the model, so internal details such as resolved addresses stay in the log
+func TestCreateClientToolHidesInternalLogoErrors(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	transport := &testutils.MockRoundTripper{Err: errors.New("dial tcp 10.0.0.5:443: blocked by OUTBOUND_ALLOWED_HOSTS_LOGOS")}
+	h := clientHandler{service: &clientService{db: db, auditLog: &fakeAuditLogger{}, httpClient: &http.Client{Transport: transport}}, apiAccess: fakeAPIAccess{}}
+
+	output, err := h.createClientTool(t.Context(), mcp.Call{}, createClientInput{Name: "Photos", LogoURL: new("https://logo.example.com/logo.png")})
+	require.NoError(t, err)
+
+	logoError := output.(createdClientResult).LogoError
+	require.NotEmpty(t, logoError)
+	require.NotContains(t, logoError, "10.0.0.5")
+	require.NotContains(t, logoError, "OUTBOUND_ALLOWED_HOSTS")
 }
 
 func TestSearchClientsToolFilters(t *testing.T) {
