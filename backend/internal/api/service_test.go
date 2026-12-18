@@ -392,6 +392,19 @@ func TestCreateRejectsReservedResources(t *testing.T) {
 	require.NoError(t, err)
 }
 
+// A client's login tokens carry its ID as their audience, so an API must not take a client's ID as its resource
+func TestCreateRejectsClientIDResources(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc := New(Dependencies{DB: db}).service
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "api://orders/"}, Name: "Orders"}).Error)
+
+	_, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "api://orders"})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+
+	_, err = svc.Create(t.Context(), apiCreateDto{Name: "Photos", Resource: "api://photos"})
+	require.NoError(t, err)
+}
+
 func TestCreateAcceptsAbsoluteResourceURIs(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db}).service
