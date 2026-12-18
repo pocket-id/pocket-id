@@ -224,7 +224,8 @@ func (m *Module) VerifyAccessToken(ctx context.Context, token string) (fosite.Ac
 
 // RegisterRoutes mounts the OIDC endpoints and the admin endpoints for clients
 // protectPocketIDClients guards the routes that change a client, which need admin access when that client may use Pocket ID's own API
-func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectPocketIDClients, authorizationRequestRateLimit gin.HandlerFunc) {
+// userCodeRateLimit throttles the routes that look up a device flow's user code, which is short enough to guess otherwise
+func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectPocketIDClients, authorizationRequestRateLimit, userCodeRateLimit gin.HandlerFunc) {
 	// Fosite splits and decodes the values of a protocol request before anything is known about the caller, at a multiple of their size in memory
 	// Their bodies therefore get the limit that the URL and the headers of a request already have
 	protocol := api.With(limitProtocolBody)
@@ -284,8 +285,8 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 	protocol.Optional().POST("/oidc/end-session/confirm", authz.AccountSession, httpserver.Endpoint{Handler: m.endSessionHandler.confirmEndSession})
 
 	protocol.With(authorizationRequestRateLimit).POST("/oidc/device/authorize", authz.Public, httpserver.Endpoint{Handler: m.deviceHandler.authorizeDevice})
-	api.POST("/oidc/device/verify", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.verifyDeviceCode})
-	api.GET("/oidc/device/info", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.deviceCodeInfo})
+	api.With(userCodeRateLimit).POST("/oidc/device/verify", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.verifyDeviceCode})
+	api.With(userCodeRateLimit).GET("/oidc/device/info", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.deviceCodeInfo})
 
 	admin := api.Group("/admin")
 	// A client with access to Pocket ID's own API can act with admin scopes, so changing it also needs admin access
