@@ -76,33 +76,63 @@ func TestActorBootstrapRemovesAutomaticAlarmsWhenDisabled(t *testing.T) {
 	}
 }
 
-func TestActorSchedulesDebouncedSync(t *testing.T) {
-	host, act := newSyncActorForTest(t, &fakeSyncer{}, false)
+func TestScheduleSyncDebounces(t *testing.T) {
+	host := testutils.NewActorHostForTest(t, nil)
+	m := &Module{actors: host.Service()}
 
-	_, err := act.Invoke(t.Context(), methodScheduleSync, nil)
-	require.NoError(t, err)
-
+	m.ScheduleSync(t.Context())
 	first, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.NoError(t, err)
 	assert.WithinDuration(t, time.Now().Add(scheduledSyncDelay), first.DueTime, time.Second)
 	assert.Empty(t, first.Interval)
 
-	_, err = act.Invoke(t.Context(), methodScheduleSync, nil)
-	require.NoError(t, err)
-
+	m.ScheduleSync(t.Context())
 	second, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.NoError(t, err)
 	assert.False(t, second.DueTime.Before(first.DueTime))
 }
 
-func TestActorDoesNotScheduleDebouncedSyncWhenDisabled(t *testing.T) {
-	host, act := newSyncActorForTest(t, &fakeSyncer{}, true)
+func TestScheduleSyncDoesNothingWhenDisabled(t *testing.T) {
+	host := testutils.NewActorHostForTest(t, nil)
 
-	_, err := act.Invoke(t.Context(), methodScheduleSync, nil)
-	require.NoError(t, err)
+	(&Module{actors: host.Service(), scheduleDisabled: true}).ScheduleSync(t.Context())
 
-	_, err = host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
+	_, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.ErrorIs(t, err, actor.ErrAlarmNotFound)
+}
+
+// blockingSyncer holds the actor's turn in a sync until released
+type blockingSyncer struct {
+	started, release chan struct{}
+}
+
+func (s *blockingSyncer) SyncAll(context.Context) error { return nil }
+
+func (s *blockingSyncer) SyncServiceProvider(context.Context, string) error {
+	close(s.started)
+	<-s.release
+	return nil
+}
+
+// Changes to users and groups schedule a sync, so a sync that is running must not stall them
+func TestScheduleSyncDoesNotWaitForARunningSync(t *testing.T) {
+	syncer := &blockingSyncer{started: make(chan struct{}), release: make(chan struct{})}
+	host := testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+		require.NoError(t, h.RegisterSingletonActor(ActorType, newActor(syncer, true)))
+	})
+	t.Cleanup(func() { close(syncer.release) })
+
+	go func() {
+		_, _ = host.Service().Invoke(context.Background(), ActorType, actor.SingletonActorID, methodSyncProvider, "provider")
+	}()
+	<-syncer.started
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	(&Module{actors: host.Service()}).ScheduleSync(ctx)
+
+	_, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
+	require.NoError(t, err)
 }
 
 func TestActorAlarmsRunSync(t *testing.T) {

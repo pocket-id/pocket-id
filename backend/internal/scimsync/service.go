@@ -51,6 +51,9 @@ const (
 	// scimResourceBodyLimit caps the provider's copy of a created user, which is kept for the whole sync
 	scimResourceBodyLimit = 1 << 20 // 1MB
 
+	// scimSyncTimeout caps how long one provider's sync may hold the sync actor's turn, because the provider decides how long its requests take
+	scimSyncTimeout = time.Hour
+
 	// scimListTimeout caps how long one listing may take, because a provider decides how many pages there are
 	scimListTimeout = 10 * time.Minute
 
@@ -269,6 +272,8 @@ func (s *Service) SyncAll(ctx context.Context) error {
 
 func (s *Service) SyncServiceProvider(ctx context.Context, serviceProviderID string) error {
 	start := time.Now()
+	ctx, cancel := context.WithTimeout(ctx, scimSyncTimeout)
+	defer cancel()
 
 	// The configuration decides which accounts are waiting for their email to be verified
 	cfg, err := s.appConfig.GetConfig(ctx)

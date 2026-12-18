@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"time"
 
 	"github.com/go-fuego/fuego/option"
 	"github.com/italypaleale/francis/actor"
@@ -96,7 +97,11 @@ func (m *Module) ScheduleSync(ctx context.Context) {
 		return
 	}
 
-	_, err := m.actors.Invoke(ctx, ActorType, actor.SingletonActorID, methodScheduleSync, nil)
+	// The alarm is set without the actor, because a running sync holds its turn and would stall every caller until it ends
+	// Setting the same alarm replaces its due time, which debounces changes across every replica
+	err := m.actors.SetAlarm(ctx, ActorType, actor.SingletonActorID, alarmScheduledSync, actor.AlarmProperties{
+		DueTime: time.Now().Add(scheduledSyncDelay),
+	})
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to schedule SCIM sync", slog.Any("error", err))
 	}
