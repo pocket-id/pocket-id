@@ -88,7 +88,8 @@ func newDocsIndex(httpClient *http.Client, url string) *docsIndex {
 }
 
 type searchDocsInput struct {
-	Query string `json:"query" binding:"required" jsonschema:"What to look for, such as a setting, an error message or the name of an app to connect to Pocket ID"`
+	// Every term of the query is scored against every section, so its length bounds the work of a search
+	Query string `json:"query" binding:"required,max=500" jsonschema:"What to look for, such as a setting, an error message or the name of an app to connect to Pocket ID"`
 	Limit int    `json:"limit,omitempty" jsonschema:"Number of sections to return, at most 10, 5 by default"`
 }
 

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -71,6 +72,8 @@ func TestSearchDocsTool(t *testing.T) {
 
 	_, err = index.search(t.Context(), Call{}, searchDocsInput{})
 	require.Error(t, err, "an empty query is rejected")
+	_, err = index.search(t.Context(), Call{}, searchDocsInput{Query: strings.Repeat("a ", 251)})
+	require.Error(t, err, "an overlong query is rejected")
 
 	t.Run("reports an unreachable website", func(t *testing.T) {
 		available = false
