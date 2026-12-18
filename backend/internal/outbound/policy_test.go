@@ -100,6 +100,7 @@ func TestPolicyAllowURL(t *testing.T) {
 		{url: "https://evilinternal/jwks", allowed: false},
 		{url: "https://scim-app.example.com/", allowed: false},
 		{url: "http://10.0.0.1/", allowed: false},
+		{url: "http://[::1%25x.internal]/", allowed: false},
 	}
 
 	for _, tt := range tests {
