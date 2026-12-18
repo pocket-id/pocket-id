@@ -6,10 +6,14 @@ import (
 	"net"
 	"net/netip"
 	"strings"
+	"unicode"
 
 	"golang.org/x/text/language"
 	"golang.org/x/text/language/display"
 )
+
+// maxCityLength is the size of the audit log's city column, where a longer value would make Postgres drop the whole entry
+const maxCityLength = 100
 
 type cloudflareLocationKey struct{}
 
@@ -22,7 +26,16 @@ type cloudflareLocation struct {
 // WithCloudflareLocation captures the client's location while the originating HTTP request is available
 // Callers must only use this when the deployment explicitly trusts Cloudflare's location headers
 func WithCloudflareLocation(ctx context.Context, ipAddress, countryCode, city string) context.Context {
-	location := cloudflareLocation{ipAddress: ipAddress, city: strings.TrimSpace(city)}
+	location := cloudflareLocation{ipAddress: ipAddress}
+
+	// Whoever reaches the origin directly can send the header, so a city the audit log can't store is dropped or shortened instead of keeping their actions out of the log
+	city = strings.TrimSpace(strings.ToValidUTF8(city, ""))
+	if !strings.ContainsFunc(city, unicode.IsControl) {
+		if runes := []rune(city); len(runes) > maxCityLength {
+			city = string(runes[:maxCityLength])
+		}
+		location.city = city
+	}
 
 	// Cloudflare supplies an ISO country code, while audit logs and notification emails display English country names
 	code := strings.ToUpper(strings.TrimSpace(countryCode))
