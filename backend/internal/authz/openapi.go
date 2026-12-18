@@ -67,21 +67,26 @@ func SecuritySchemes() openapi3.SecuritySchemes {
 	}
 }
 
-// security returns the alternative credentials that may call a route, each with the scope it must hold
+// security returns the alternative credentials that may call a route, each with the scopes it must hold
 func security(access Access, optional bool) openapi3.SecurityRequirements {
 	if access == Public {
 		return nil
 	}
 
-	// Authenticated routes accept every kind of credential without a scope
-	scope, scoped := access.(Scope)
+	// A credential is offered only if its kinds can hold every required scope, and authenticated routes require none
+	scopes := requiredScopes(access)
+	names := make([]string, 0, len(scopes))
+	for _, scope := range scopes {
+		names = append(names, string(scope))
+	}
 	var requirements openapi3.SecurityRequirements
 	for _, scheme := range securitySchemes {
-		switch {
-		case !scoped:
-			requirements = append(requirements, openapi3.SecurityRequirement{scheme.name: {}})
-		case definitions[scope].grantableTo&scheme.kinds != 0:
-			requirements = append(requirements, openapi3.SecurityRequirement{scheme.name: {string(scope)}})
+		kinds := scheme.kinds
+		for _, scope := range scopes {
+			kinds &= definitions[scope].grantableTo
+		}
+		if kinds != 0 {
+			requirements = append(requirements, openapi3.SecurityRequirement{scheme.name: names})
 		}
 	}
 

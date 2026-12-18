@@ -63,12 +63,14 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	admin.POST("/scim/service-provider", authz.ClientsWrite, httpserver.BodyJSON(http.StatusCreated, m.handler.createServiceProvider),
+	// A sync sends every user and group to the endpoint, so whoever chooses it or starts a sync must also be able to read them
+	sendsDirectory := authz.AllOf(authz.ClientsWrite, authz.UsersRead, authz.GroupsRead)
+	admin.POST("/scim/service-provider", sendsDirectory, httpserver.BodyJSON(http.StatusCreated, m.handler.createServiceProvider),
 		option.Summary("Create SCIM service provider"),
 		option.Description("Create a new SCIM service provider"),
 		option.Tags("SCIM"),
 	)
-	admin.POST("/scim/service-provider/:id/sync", authz.ClientsWrite, httpserver.Handle(m.handler.syncServiceProvider),
+	admin.POST("/scim/service-provider/:id/sync", sendsDirectory, httpserver.Handle(m.handler.syncServiceProvider),
 		option.Summary("Sync SCIM service provider"),
 		option.Description("Trigger synchronization for a SCIM service provider"),
 		option.Tags("SCIM"),
@@ -81,8 +83,8 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Tags("SCIM"),
 		option.Path("id", "Service Provider ID"),
 	)
-	admin.PUT("/scim/service-provider/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.handler.updateServiceProvider), updateServiceProviderDocs)
-	admin.PATCH("/scim/service-provider/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.handler.updateServiceProvider), updateServiceProviderDocs)
+	admin.PUT("/scim/service-provider/:id", sendsDirectory, httpserver.UpdateJSON(m.handler.updateServiceProvider), updateServiceProviderDocs)
+	admin.PATCH("/scim/service-provider/:id", sendsDirectory, httpserver.UpdateJSON(m.handler.updateServiceProvider), updateServiceProviderDocs)
 	admin.DELETE("/scim/service-provider/:id", authz.ClientsWrite, httpserver.NoContent(m.handler.deleteServiceProvider),
 		option.Summary("Delete SCIM service provider"),
 		option.Description("Delete a SCIM service provider by ID"),
