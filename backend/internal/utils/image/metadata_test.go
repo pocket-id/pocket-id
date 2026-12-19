@@ -77,6 +77,15 @@ func TestStripMetadata(t *testing.T) {
 
 		assert.Equal(t, input, output)
 	})
+
+	t.Run("leaves chunks longer than the file unchanged", func(t *testing.T) {
+		// A length near the uint32 limit wraps to a negative int on 32-bit builds
+		pngInput := []byte("\x89PNG\r\n\x1a\n\xff\xff\xff\xf4IDAT")
+		assert.Equal(t, pngInput, stripReader(t, pngInput, "png"))
+
+		webpInput := webpFile([]byte("VP8 \xf8\xff\xff\xff"))
+		assert.Equal(t, webpInput, stripReader(t, webpInput, "webp"))
+	})
 }
 
 func stripReader(t *testing.T, input []byte, ext string) []byte {
