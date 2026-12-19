@@ -144,6 +144,11 @@ func matchRedirectURI(rawurl string, client fosite.Client) (*url.URL, error) {
 		return redirectURI, err
 	}
 
+	// A metadata document's redirect URIs contain no wildcards, so fosite's exact match, which accepts any port on loopback hosts, is all they get
+	if pocketIDClient, ok := client.(Client); ok && pocketIDClient.IsMetadataDocument() {
+		return nil, err
+	}
+
 	invalidRedirectErr := err
 	matchedURL, matchErr := utils.GetCallbackURLFromList(client.GetRedirectURIs(), rawurl)
 	if matchErr != nil || matchedURL == "" {

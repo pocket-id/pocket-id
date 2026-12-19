@@ -47,7 +47,7 @@
 	<title>{m.welcome_question()}</title>
 </svelte:head>
 
-<SignInWrapper wide>
+<SignInWrapper wide sheetWidth="760px">
 	<AuthTile />
 	<AuthHeading title={m.welcome_question()}>{m.welcome_description()}</AuthHeading>
 

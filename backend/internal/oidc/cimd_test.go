@@ -750,6 +750,23 @@ func TestMatchRedirectURI_MetadataClientExactMatchSucceeds(t *testing.T) {
 	assert.Equal(t, "https://app.example.com/callback", matched.String())
 }
 
+func TestMatchRedirectURI_MetadataClientIsNotAPattern(t *testing.T) {
+	metadataClient := Client{Client: model.Client{
+		Base:         model.Base{ID: "https://app.example.com/oauth/client"},
+		ClientType:   model.ClientTypeCIMD,
+		CallbackURLs: datatype.StringList{"https://@id.example.com:8443@evil.example/callback", "http://localhost:3000/callback"},
+	}}
+
+	// As a callback URL pattern, the URI's userinfo would end at the first @ and leave Pocket ID's own host
+	_, err := matchRedirectURI("https://id.example.com:8443/callback", metadataClient)
+	require.Error(t, err)
+
+	// Loopback redirect URIs still match on any port
+	matched, err := matchRedirectURI("http://localhost:4000/callback", metadataClient)
+	require.NoError(t, err)
+	assert.Equal(t, "http://localhost:4000/callback", matched.String())
+}
+
 // A document declaring only authorization_code must not silently receive refresh_token and device_code
 func TestClient_DeclaredCapabilitiesAreEnforced(t *testing.T) {
 	t.Run("grant types are restricted to the declaration", func(t *testing.T) {

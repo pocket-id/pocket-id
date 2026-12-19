@@ -25,6 +25,7 @@
 		side,
 		actions,
 		wide = false,
+		sheetWidth = '560px',
 		done = false
 	}: {
 		children: Snippet;
@@ -34,6 +35,8 @@
 		actions?: Snippet;
 		// Steps with scopes or technical details grow the desktop card
 		wide?: boolean;
+		// How wide the side content may get as a sheet on the photo, which a smaller photo still limits
+		sheetWidth?: string;
 		// The step has finished, so side content that only keeps a wide card from shrinking is dropped where the card would not resize anyway
 		done?: boolean;
 	} = $props();
@@ -290,7 +293,8 @@
 			{#if sheet}
 				<div
 					out:fade={{ duration: cssMs('--dur-base') }}
-					class="bg-surface shadow-overlay inset-ring-border transition-motion absolute inset-0 m-auto grid h-fit max-h-[calc(100%-64px)] w-[min(560px,100%-64px)] grid-rows-[minmax(0,1fr)] rounded-2xl inset-ring duration-(--dur-slow) ease-(--ease-out) starting:[translate:0_32px] starting:opacity-0"
+					class="bg-surface shadow-overlay inset-ring-border transition-motion absolute inset-0 m-auto grid h-fit max-h-[calc(100%-64px)] w-[min(var(--sheet-width),100%-64px)] grid-rows-[minmax(0,1fr)] rounded-2xl inset-ring duration-(--dur-slow) ease-(--ease-out) starting:[translate:0_32px] starting:opacity-0"
+					style:--sheet-width={sheetWidth}
 				>
 					<!-- The decision stays in the panel, so the side content's spacing before it has nothing to separate here -->
 					<ScrollArea viewportClass="p-10">

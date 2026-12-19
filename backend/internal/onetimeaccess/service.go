@@ -15,7 +15,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
-	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -337,7 +336,7 @@ func adminCodeRestriction(user model.User, origin auditlogs.Origin) (forbidAdmin
 	if user.IsAdmin {
 		return false, origin.Principal.RequireAdminAccess()
 	}
-	return !origin.Principal.Scopes.Has(authz.AdminAccessWrite), nil
+	return origin.Principal.RequireAdminAccess() != nil, nil
 }
 
 // generateToken generates the random token value for a one-time access token.
