@@ -6,10 +6,14 @@
 	import type { CustomClaim } from '#lib/types/custom-claim.type.ts';
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import XIcon from '~icons/solar/close-linear';
+	import * as Field from '@pocket-id/ui/field';
 	import { onMount, tick } from 'svelte';
 	import AutoCompleteInput from './auto-complete-input.svelte';
 
-	let { customClaims = $bindable() }: { customClaims: CustomClaim[] } = $props();
+	let {
+		customClaims = $bindable(),
+		reservedKeys = []
+	}: { customClaims: CustomClaim[]; reservedKeys?: string[] } = $props();
 
 	const limit = 20;
 
@@ -19,7 +23,9 @@
 	let suggestions: string[] = $state([]);
 	let filteredSuggestions: string[] = $derived(
 		suggestions.filter(
-			(suggestion) => !customClaims.some((customClaim) => customClaim.key === suggestion)
+			(suggestion) =>
+				!reservedKeys.includes(suggestion) &&
+				!customClaims.some((customClaim) => customClaim.key === suggestion)
 		)
 	);
 
@@ -54,7 +60,7 @@
 				<span>{m.key()}</span>
 				<span>{m.value()}</span>
 			</div>
-			{#each customClaims as customClaim, i (customClaim)}
+			{#each customClaims as customClaim (customClaim)}
 				<div
 					class="grid grid-cols-[1fr_var(--h-xs)] items-center gap-2 border-b px-3 py-2 sm:grid-cols-[1fr_1fr_var(--h-xs)]"
 				>
@@ -64,6 +70,10 @@
 							suggestions={filteredSuggestions}
 							bind:value={customClaim.key}
 						/>
+						{#if reservedKeys.includes(customClaim.key)}
+							<Field.Error class="mt-1 text-start">{m.claim_key_used_by_a_user_field()}</Field.Error
+							>
+						{/if}
 					</div>
 					<Input
 						class="h-(--h-sm) max-sm:col-start-1 max-sm:row-start-2"
@@ -75,7 +85,7 @@
 						size="icon-xs"
 						class="max-sm:col-start-2 max-sm:row-start-1"
 						aria-label={m.remove_custom_claim()}
-						onclick={() => (customClaims = customClaims.filter((_, index) => index !== i))}
+						onclick={() => (customClaims = customClaims.filter((claim) => claim !== customClaim))}
 					>
 						<XIcon />
 					</Button>

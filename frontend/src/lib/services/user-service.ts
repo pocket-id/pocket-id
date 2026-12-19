@@ -2,6 +2,7 @@ import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 import userStore from '#lib/stores/user-store.ts';
 import type { ListRequestOptions, Paginated } from '#lib/types/list-request.type.ts';
 import type { Passkey } from '#lib/types/passkey.type.ts';
+import type { CustomClaim } from '#lib/types/custom-claim.type.ts';
 import type { SignupToken } from '#lib/types/signup-token.type.ts';
 import type { UserGroup } from '#lib/types/user-group.type.ts';
 import type {
@@ -56,6 +57,11 @@ export default class UserService extends APIService {
 	updateCurrent = async (user: Partial<AccountUpdate>) => {
 		const res = await this.api.patch('/users/me', user);
 		return res.data as User;
+	};
+
+	updateCurrentUserFields = async (values: Record<string, string>) => {
+		const res = await this.api.put('/users/me/custom-fields', values);
+		return res.data as CustomClaim[];
 	};
 
 	getCurrentPreferences = async () => {

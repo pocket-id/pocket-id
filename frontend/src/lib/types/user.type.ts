@@ -45,4 +45,5 @@ export type UserSignUp = Omit<
 	'isAdmin' | 'disabled' | 'displayName' | 'emailVerified'
 > & {
 	token?: string;
+	customFields?: Record<string, string>;
 };

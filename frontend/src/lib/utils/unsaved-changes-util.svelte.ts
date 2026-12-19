@@ -88,7 +88,8 @@ export function trackFormChanges<T>(
 export function trackUnsavedValue<T>(
 	read: () => T,
 	write: (value: T) => void,
-	save: (value: T) => Promise<unknown>
+	save: (value: T) => Promise<unknown>,
+	options: { validate?: () => boolean } = {}
 ) {
 	let saved = $state.raw(deepCopy(read()));
 
@@ -113,7 +114,8 @@ export function trackUnsavedValue<T>(
 			await save(deepCopy(read()));
 			markSaved();
 		},
-		() => write(deepCopy(saved))
+		() => write(deepCopy(saved)),
+		options
 	);
 
 	return { markSaved };

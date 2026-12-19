@@ -192,6 +192,22 @@ func (h *handler) updateCurrentUserHandler(c *gin.Context, update dto.Update[dto
 	return h.updateUser(c, update, true)
 }
 
+func (h *handler) updateCurrentUserCustomFieldsHandler(c *gin.Context, values map[string]string) ([]dto.CustomClaimDto, error) {
+	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return nil, fmt.Errorf("error loading app configuration: %w", err)
+	}
+
+	claims, err := h.service.customClaims.UpdateUserFieldValues(c.Request.Context(), dbConfig, authz.PrincipalFrom(c).UserID, values, false, nil)
+	if err != nil {
+		return nil, err
+	}
+
+	customClaimsDto := []dto.CustomClaimDto{}
+	err = dto.MapStructList(claims, &customClaimsDto)
+	return customClaimsDto, err
+}
+
 func (h *handler) getUserProfilePictureHandler(c *gin.Context) error {
 	userID := c.Param("id")
 

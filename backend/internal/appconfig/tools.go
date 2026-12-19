@@ -10,6 +10,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 )
 
 // RegisterTools registers the MCP tools for reading and changing the application configuration
@@ -39,6 +40,8 @@ type updateConfigInput struct {
 	AllowUserSignups                   *string               `json:"allowUserSignups,omitempty" jsonschema:"Who may sign up: disabled, withToken (with a sign-up link) or open (anyone)"`
 	SignupDefaultUserGroupIDs          *[]string             `json:"signupDefaultUserGroupIDs,omitempty" jsonschema:"IDs of the groups new sign-ups join, replacing the current ones"`
 	SignupDefaultCustomClaims          *[]dto.CustomClaimDto `json:"signupDefaultCustomClaims,omitempty" jsonschema:"Custom claims new sign-ups get, replacing the current ones"`
+	UserFields                         *[]userfields.Field   `json:"userFields,omitempty" jsonschema:"Fields of the user profile, replacing the current ones. The built-in keys first_name, last_name, display_name and email take only required, userAccess (hidden, readonly or editable) and groupAccess, a list of groupId and userAccess that overrides userAccess for the members of a group, where the most permissive match wins and which replaces userAccess, so it can also restrict. Other keys are custom fields that need a label and may have a type (text, multiline, boolean or select), options, pattern and maxLength"`
+	PreferGroupCustomClaims            *bool                 `json:"preferGroupCustomClaims,omitempty" jsonschema:"Whether the custom claim values of a user's groups win over the user's own value for the same key in tokens"`
 	RequireUserEmail                   *bool                 `json:"requireUserEmail,omitempty" jsonschema:"Whether every user must have an email address"`
 	SmtpEnabled                        *bool                 `json:"smtpEnabled,omitempty" jsonschema:"Whether Pocket ID sends emails, which needs smtpHost and smtpFrom"`
 	SmtpHost                           *string               `json:"smtpHost,omitempty"`
