@@ -76,6 +76,22 @@ func TestUserCreateDto_Validate(t *testing.T) {
 			wantErr: "Field validation for 'username' failed on the 'username' tag",
 		},
 		{
+			name: "unknown locale",
+			input: UserCreateDto{
+				Username: "testuser",
+				Locale:   new("xx"),
+			},
+			wantErr: "Field validation for 'locale' failed on the 'locale' tag",
+		},
+		{
+			name: "known locale",
+			input: UserCreateDto{
+				Username: "testuser",
+				Locale:   new("pt-BR"),
+			},
+			wantErr: "",
+		},
+		{
 			name: "invalid email",
 			input: UserCreateDto{
 				Username:    "testuser",

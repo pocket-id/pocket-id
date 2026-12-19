@@ -6,11 +6,13 @@ import (
 	"net/url"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/pocket-id/backend/internal/i18n"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 
@@ -45,6 +47,9 @@ func init() {
 	validators := map[string]validator.Func{
 		"username": func(fl validator.FieldLevel) bool {
 			return ValidateUsername(fl.Field().String())
+		},
+		"locale": func(fl validator.FieldLevel) bool {
+			return slices.Contains(i18n.Locales, fl.Field().String())
 		},
 		"client_id": func(fl validator.FieldLevel) bool {
 			return ValidateClientID(fl.Field().String())
@@ -187,6 +192,8 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 		return "required", "is required"
 	case "email":
 		return "invalid_format", "must be a valid email address"
+	case "locale":
+		return "oneof", "must be one of " + strings.Join(i18n.Locales, ", ")
 	case "username":
 		return "invalid_format", "must only contain letters, numbers, underscores, dots, hyphens, and '@' symbols and not start or end with a special character"
 	case "url":
