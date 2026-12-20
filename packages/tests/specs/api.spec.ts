@@ -52,8 +52,7 @@ test('Create API', async ({ page }) => {
 	await page.waitForURL('/settings/admin/apis/*');
 
 	await expect(page.getByLabel('Name', { exact: true })).toHaveValue('Billing API');
-	// The resource can't change after creation, so it is shown as an identifier
-	await expect(page.getByRole('definition').first()).toContainText('https://api.billing.test');
+	await expect(page.getByLabel('Resource URI')).toHaveValue('https://api.billing.test');
 });
 
 test('Cannot create an API with the issuer as resource', async ({ page }) => {
@@ -81,6 +80,19 @@ test('Edit the name of an API', async ({ page }) => {
 
 	await page.reload();
 	await expect(name).toHaveValue('Orders API renamed');
+});
+
+test('Change the resource URI of an API', async ({ page }) => {
+	await page.goto(`/settings/admin/apis/${apis.orders.id}`);
+
+	await page.getByLabel('Resource URI').fill('https://api.orders.test/v2/');
+	await expect(page.getByText('Clients must switch to the new URI')).toHaveCSS('opacity', '1');
+	await saveUnsavedChanges(page);
+
+	// Pocket ID drops the trailing slash, so the saved URI no longer counts as a change
+	await expect(page.getByText('Clients must switch to the new URI')).toHaveCSS('opacity', '0');
+	const api = await (await page.request.get(`/api/admin/apis/${apis.orders.id}`)).json();
+	expect(api.resource).toBe('https://api.orders.test/v2');
 });
 
 test('Change the signing algorithm of an API', async ({ page }) => {

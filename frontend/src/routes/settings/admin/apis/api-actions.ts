@@ -5,8 +5,14 @@ import type { Api } from '#lib/types/api.type.ts';
 import { axiosErrorToast } from '#lib/utils/error-util.ts';
 import { formatNames } from '#lib/utils/locale.util.ts';
 import { toast } from 'svelte-sonner';
+import { z } from 'zod/v4';
 
 const apisService = new ApisService();
+
+export const resourceSchema = z
+	.url()
+	.max(350)
+	.refine((value) => !/[#\s]/.test(value), { message: m.resource_no_whitespace_or_fragment() });
 
 // The consequence names the clients that lose access, so it is looked up before the dialog opens
 export async function confirmDeleteApi(api: Api, onDeleted: () => unknown) {

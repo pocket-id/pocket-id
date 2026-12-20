@@ -28,17 +28,17 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.APIsRead, m.handler.getAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "create_api",
-		Description: "Create an API, a resource server clients can request access tokens for. The resource can never be changed later. Add its permissions with add_api_permissions and grant clients access with update_api_client_access.",
+		Description: "Create an API, a resource server clients can request access tokens for. Add its permissions with add_api_permissions and grant clients access with update_api_client_access.",
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.createAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "update_api",
-		Description: "Update an API. Only the given fields change. The built-in Pocket ID API keeps its name and signing algorithm, and changing its metadata document client access needs admin-access:write, since its permissions are admin scopes.",
+		Description: "Update an API. Only the given fields change. Changing the resource ends every grant issued for the old one, so clients must request tokens for the new resource and users sign in to them again. The built-in Pocket ID API keeps its name, resource and signing algorithm, and changing its metadata document client access needs admin-access:write, since its permissions are admin scopes.",
 		Effect:      mcp.Write,
 	}, authz.APIsWrite, m.handler.updateAPITool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "delete_api",
-		Description: "Delete an API permanently, together with its permissions and every client's access to it, so clients can no longer get tokens for it. The built-in Pocket ID API can't be deleted.",
+		Description: "Delete an API permanently, together with its permissions, every client's access to it and the grants issued for it, so clients can no longer get or refresh tokens for it. The built-in Pocket ID API can't be deleted.",
 		Effect:      mcp.Destructive,
 	}, authz.APIsWrite, m.handler.deleteAPITool)
 	mcp.AddTool(t, mcp.Tool{
@@ -91,6 +91,7 @@ type createAPIInput struct {
 type updateAPIInput struct {
 	ID                    string    `json:"id" jsonschema:"ID of the API"`
 	Name                  *string   `json:"name,omitempty" jsonschema:"Name of the API"`
+	Resource              *string   `json:"resource,omitempty" jsonschema:"Absolute URI that identifies the API, which clients send as the resource parameter and access tokens carry as audience"`
 	AccessTokenSigningAlg *string   `json:"accessTokenSigningAlg,omitempty" jsonschema:"Algorithm that signs the access tokens issued for the API: RS256, PS256, ES256, ES384, ML-DSA-65 or ML-DSA-87, or an empty string for the default key's algorithm"`
 	AllowCIMDClients      *bool     `json:"allowCimdClients,omitempty" jsonschema:"Whether every client registered through a Client ID Metadata Document may request user-delegated tokens for the API without access of its own"`
 	CIMDPermissionKeys    *[]string `json:"cimdPermissionKeys,omitempty" jsonschema:"Keys of the permissions metadata document clients may request, replacing the current ones, which are kept while their access is off"`
@@ -207,16 +208,18 @@ func (h *handler) updateAPITool(ctx context.Context, call mcp.Call, input update
 		}
 	}
 
-	// Update the name and algorithm only when asked, because the built-in API refuses that but allows changing its metadata document client access
+	// Update the name, resource and algorithm only when asked, because the built-in API refuses that but allows changing its metadata document client access
 	var api API
 	var err error
-	if input.Name != nil || input.AccessTokenSigningAlg != nil {
+	changesAPI := input.Name != nil || input.Resource != nil || input.AccessTokenSigningAlg != nil
+	if changesAPI {
 		api, err = h.service.Update(ctx, input.ID, func(current any) (apiUpdateDto, error) {
 			var updateDto apiUpdateDto
 			if err := dto.MapStruct(current, &updateDto); err != nil {
 				return updateDto, err
 			}
 			mcp.SetIfPresent(&updateDto.Name, input.Name)
+			mcp.SetIfPresent(&updateDto.Resource, input.Resource)
 			mcp.SetIfPresent(&updateDto.AccessTokenSigningAlg, input.AccessTokenSigningAlg)
 			return updateDto, httpserver.Validate(&updateDto)
 		})
@@ -249,7 +252,7 @@ func (h *handler) updateAPITool(ctx context.Context, call mcp.Call, input update
 		}
 	}
 
-	if input.Name == nil && input.AccessTokenSigningAlg == nil && !changesCIMDAccess {
+	if !changesAPI && !changesCIMDAccess {
 		api, err = h.service.Get(ctx, nil, input.ID)
 		if err != nil {
 			return nil, err

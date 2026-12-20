@@ -111,37 +111,60 @@ func (s *Service) Get(ctx context.Context, tx *gorm.DB, id string) (api API, err
 }
 
 func (s *Service) Create(ctx context.Context, input apiCreateDto) (api API, err error) {
-	// Store one canonical resource identifier so trailing-slash variants cannot create separate audiences
-	input.Resource = strings.TrimRight(input.Resource, "/")
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
 
-	if isReservedAudience(input.Resource, s.issuer) {
-		return API{}, apperror.InvalidField("resource", "reserved", "is reserved by Pocket ID and cannot be used for a custom API")
-	}
-
-	// A client's login tokens carry its ID as their audience, so an API on that ID would accept them without an API grant
-	var clients int64
-	err = s.db.WithContext(ctx).Model(&model.Client{}).Where("RTRIM(id, '/') = ?", input.Resource).Count(&clients).Error
+	resource, err := s.checkResource(ctx, tx, input.Resource)
 	if err != nil {
-		return API{}, fmt.Errorf("failed to check the client IDs: %w", err)
-	}
-	if clients > 0 {
-		return API{}, apperror.InvalidField("resource", "clientID", "must not be the ID of a client")
+		return API{}, err
 	}
 
 	api = API{
 		Name:     input.Name,
-		Audience: input.Resource,
+		Audience: resource,
+	}
+	err = tx.WithContext(ctx).Create(&api).Error
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return API{}, apperror.AlreadyInUse("resource")
+	}
+	if err != nil {
+		return API{}, err
 	}
 
-	err = s.db.WithContext(ctx).Create(&api).Error
-	if err != nil {
-		if errors.Is(err, gorm.ErrDuplicatedKey) {
-			return API{}, apperror.AlreadyInUse("resource")
-		}
+	// Grants and consents a former API with this resource left behind must not carry over to the new one
+	if err = oidc.RetireAudience(ctx, tx, resource, ""); err != nil {
+		return API{}, err
+	}
+
+	if err = tx.Commit().Error; err != nil {
 		return API{}, err
 	}
 
 	return api, nil
+}
+
+// checkResource returns the canonical form of a resource a custom API wants to claim, or an error when it may not
+func (s *Service) checkResource(ctx context.Context, db *gorm.DB, resource string) (string, error) {
+	// Store one canonical resource identifier so trailing-slash variants cannot create separate audiences
+	resource = strings.TrimRight(resource, "/")
+
+	if isReservedAudience(resource, s.issuer) {
+		return "", apperror.InvalidField("resource", "reserved", "is reserved by Pocket ID and cannot be used for a custom API")
+	}
+
+	// A client's login tokens carry its ID as their audience, so an API on that ID would accept them without an API grant
+	var clients int64
+	err := db.WithContext(ctx).Model(&model.Client{}).Where("RTRIM(id, '/') = ?", resource).Count(&clients).Error
+	if err != nil {
+		return "", fmt.Errorf("failed to check the client IDs: %w", err)
+	}
+	if clients > 0 {
+		return "", apperror.InvalidField("resource", "clientID", "must not be the ID of a client")
+	}
+
+	return resource, nil
 }
 
 func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUpdateDto]) (api API, err error) {
@@ -164,13 +187,38 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 		return API{}, err
 	}
 
+	// A changed resource is checked like a new one, because the API gives up its old audience
+	previousResource := api.Audience
+	resource := strings.TrimRight(input.Resource, "/")
+	if resource != previousResource {
+		resource, err = s.checkResource(ctx, tx, resource)
+		if err != nil {
+			return API{}, err
+		}
+	}
+
 	api.Name = input.Name
+	api.Audience = resource
 	api.AccessTokenSigningAlg = input.AccessTokenSigningAlg
 	api.UpdatedAt = new(datatype.DateTime(time.Now()))
 
 	err = tx.WithContext(ctx).Save(&api).Error
+	if errors.Is(err, gorm.ErrDuplicatedKey) {
+		return API{}, apperror.AlreadyInUse("resource")
+	}
 	if err != nil {
 		return API{}, err
+	}
+
+	// Tokens issued for the old resource name an audience the API no longer answers to, so their grants end while the consents follow the API
+	// Whatever a former API with the new resource left behind is cleared first, so it doesn't carry over
+	if resource != previousResource {
+		if err = oidc.RetireAudience(ctx, tx, resource, ""); err != nil {
+			return API{}, err
+		}
+		if err = oidc.RetireAudience(ctx, tx, previousResource, resource); err != nil {
+			return API{}, err
+		}
 	}
 
 	if err = tx.Commit().Error; err != nil {
@@ -199,6 +247,11 @@ func (s *Service) Delete(ctx context.Context, id string) error {
 	}
 
 	if err = tx.WithContext(ctx).Delete(&API{}, "id = ?", id).Error; err != nil {
+		return err
+	}
+
+	// End the grants and drop the consents of the API, so an API that later claims its resource inherits neither
+	if err = oidc.RetireAudience(ctx, tx, api.Audience, ""); err != nil {
 		return err
 	}
 
