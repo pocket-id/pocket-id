@@ -22,28 +22,21 @@ func newProxyProtocolListener(listener net.Listener, trustedProxies []string) (n
 		return nil, fmt.Errorf("PROXY protocol requires a TCP listener, got %q", network)
 	}
 
-	// Require headers from configured network proxies and reject every other network peer
-	trustedProxyPolicy, err := proxyproto.TrustProxyHeaderFromRanges(trustedProxies)
+	// Require headers from configured proxies and serve every other peer directly, so clients can still connect without going through the proxy
+	// A direct peer's connection is passed through unparsed, so a PROXY header it sends can't spoof its address
+	trustedProxyPolicy, err := proxyproto.PolicyFromRanges(trustedProxies, proxyproto.REQUIRE, proxyproto.SKIP)
 	if err != nil {
 		return nil, fmt.Errorf("failed to configure PROXY protocol trusted proxies: %w", err)
 	}
 
-	// We need to add another policy for loopback connections because healthcheck requests are made from the same host
-	// loopbackPolicy handles requests from trusted loopback like normal, but it also allows untrusted loopback connections to be accepted
-	// untrusted loopback connections aren't allowed to send PROXY headers though
-	loopbackPolicy, err := proxyproto.PolicyFromRanges(trustedProxies, proxyproto.USE, proxyproto.SKIP)
-	if err != nil {
-		return nil, fmt.Errorf("failed to configure PROXY protocol loopback proxies: %w", err)
-	}
-
-	// Create a policy which decides which of the two policies to use based on the upstream address
+	// Make the header optional for trusted loopback peers because the healthcheck connects from the same host without one
 	policy := func(options proxyproto.ConnPolicyOptions) (proxyproto.Policy, error) {
+		p, err := trustedProxyPolicy(options)
 		upstream, ok := options.Upstream.(*net.TCPAddr)
-		if ok && upstream.IP.IsLoopback() {
-			return loopbackPolicy(options)
+		if p == proxyproto.REQUIRE && ok && upstream.IP.IsLoopback() {
+			return proxyproto.USE, nil
 		}
-
-		return trustedProxyPolicy(options)
+		return p, err
 	}
 
 	slog.Info("PROXY protocol enabled")
