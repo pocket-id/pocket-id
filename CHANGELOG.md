@@ -1,3 +1,55 @@
+## v3.3.0
+
+### Features
+
+- log more details about sent emails ([afa0f63](https://github.com/pocket-id/pocket-id/commit/afa0f63f8cfb56f184e46aae21fb63e0462f43eb) by @stonith404)
+- tell admins that login codes are off for admins when they ask for one ([c2e0edb](https://github.com/pocket-id/pocket-id/commit/c2e0edb57b0b246f2a1d6e0fb23c462cc46fc184) by @stonith404)
+- widen the feature selection sheet when the photo has room ([4bd6e8e](https://github.com/pocket-id/pocket-id/commit/4bd6e8e1d3bb2f39eef9674b13451dce0680b87d) by @stonith404)
+- allow changing the resource URI of an API ([f35f7c7](https://github.com/pocket-id/pocket-id/commit/f35f7c79647bb58c9ce80dd2ca3cd0fde9794866) by @stonith404)
+- prefix generated tokens, API keys and client secrets with pid ([5f37aa1](https://github.com/pocket-id/pocket-id/commit/5f37aa1e4151a6382b595dc45f3e5fe3e519d49a) by @stonith404)
+- show the device sign-in QR code on phones ([cebcc8f](https://github.com/pocket-id/pocket-id/commit/cebcc8fca9f4a98d990065a77ec932c2833eb4ef) by @stonith404)
+
+### Bug Fixes
+
+- run the upgrade tool from /tmp first and fall back to the cache folder ([31c2e7b](https://github.com/pocket-id/pocket-id/commit/31c2e7b2fcbb74d4de867a8c9fab1f53026a78bd) by @stonith404)
+- cap the size of a passkey registration response ([f25db37](https://github.com/pocket-id/pocket-id/commit/f25db373ac155cd9605b9c6b32f208c32551f154) by @stonith404)
+- require admin access to change CIMD clients that may use Pocket ID's API ([bbdee9a](https://github.com/pocket-id/pocket-id/commit/bbdee9aa1eca57e3a8b316c9d5807acf1d197ac2) by @stonith404)
+- reject oversized RSA device keys in session binding proofs ([f8c61d2](https://github.com/pocket-id/pocket-id/commit/f8c61d27a90bd41c22802ee4c4686b69c7518f6f) by @stonith404)
+- reject session identifiers whose user ID isn't a UUID before activating an actor ([a1fa75a](https://github.com/pocket-id/pocket-id/commit/a1fa75a9db27f3610f90854e70063414ce888caa) by @stonith404)
+- limit and clean up the rows anonymous authorization and passkey requests store ([f05337f](https://github.com/pocket-id/pocket-id/commit/f05337f00bcdd22e71a32fe0b4b53bb3dafc091f) by @stonith404)
+- bound the memory SCIM listings and write responses can take ([3f871f3](https://github.com/pocket-id/pocket-id/commit/3f871f30eed28ac51e56641b862264bb79ace2df) by @stonith404)
+- stop a running SCIM sync from stalling the changes that schedule the next one ([10d1c56](https://github.com/pocket-id/pocket-id/commit/10d1c564a342a7b91ad82f6e275ce0cc1a3a9e48) by @stonith404)
+- keep client IDs and API resources from naming the same audience ([94cde8a](https://github.com/pocket-id/pocket-id/commit/94cde8a74f54181cba40aad6d8db7f8978b46d48) by @stonith404)
+- require admin access to turn on login codes for admins ([9027ef1](https://github.com/pocket-id/pocket-id/commit/9027ef19b6073068ee4a96493d3c572b409b7327) by @stonith404)
+- require the SCIM token again when certificate checks are turned off ([41e4e8f](https://github.com/pocket-id/pocket-id/commit/41e4e8f5956916207d1ffdaa6556a0e2331f6c41) by @stonith404)
+- require users:read and groups:read to choose a SCIM endpoint or start a sync ([0d63c4d](https://github.com/pocket-id/pocket-id/commit/0d63c4d33cc208afafbdbfa2900feeea5a977cb6) by @stonith404)
+- keep a Cloudflare city header the audit log can't store from dropping the entry ([55b7596](https://github.com/pocket-id/pocket-id/commit/55b75963e5d1362ed2089bdea7e6ac858ae6aba2) by @stonith404)
+- hide internal details of logo errors from the create_client tool ([dd23288](https://github.com/pocket-id/pocket-id/commit/dd232887aaddecb897894cb23cd421dba4979fa6) by @stonith404)
+- cap the length of a search_docs query ([9cc8049](https://github.com/pocket-id/pocket-id/commit/9cc8049b9a519f60c1b7684d3e43c9d92a1aed2c) by @stonith404)
+- compare a sign-in only with the user's recent browsers ([dec4f08](https://github.com/pocket-id/pocket-id/commit/dec4f08462eed6581cb160666a838c76c830dde3) by @stonith404)
+- match CIMD redirect URIs exactly instead of as callback URL patterns ([7ea4559](https://github.com/pocket-id/pocket-id/commit/7ea455985e6695ce691abe7adecf3f32e7f563b1) by @stonith404)
+- stop login codes from sessions without sudo mode from signing in as a later-promoted admin ([442c6bf](https://github.com/pocket-id/pocket-id/commit/442c6bfe1bbd304f9b1374b3a13da285c1c5e77a) by @stonith404)
+- never follow redirects from a SCIM provider ([8f8451e](https://github.com/pocket-id/pocket-id/commit/8f8451ef4877f6bab0ca7725bf354a5b71d15680) by @stonith404)
+- never let a wildcard outbound host match an IPv6 literal ([b8f5e79](https://github.com/pocket-id/pocket-id/commit/b8f5e7992fd3f071658cef7500f1703eb54f8f34) by @stonith404)
+- let admins preview appearance options while the configuration is read-only ([8402b75](https://github.com/pocket-id/pocket-id/commit/8402b7589b7c35b5cf1ae5c036c3b26497d9f821) by @stonith404)
+- end a user's sessions and grants when they are disabled ([1d43091](https://github.com/pocket-id/pocket-id/commit/1d43091dfc8dec6f79b92aa1c8ab504b0cdfb92f) by @stonith404)
+- cap the redirect path of login code emails ([1c37d6f](https://github.com/pocket-id/pocket-id/commit/1c37d6f78848a3f876ce4591a281e9f9c9dd5c8f) by @stonith404)
+- rate-limit guessing a device flow's user code ([ec62def](https://github.com/pocket-id/pocket-id/commit/ec62def018f6e5c71bef9f5f961533ade03e0a9d) by @stonith404)
+- accept only supported locales on sign-up and user updates ([1256c25](https://github.com/pocket-id/pocket-id/commit/1256c25f84b0370c990ae6c95b51942f2d2cc74d) by @stonith404)
+- stop image metadata stripping from looping on huge chunk lengths on 32-bit builds ([aa7ea78](https://github.com/pocket-id/pocket-id/commit/aa7ea78305d330ba962cc0eb957d769a4502c271) by @stonith404)
+- consume the WebAuthn challenge even when login or reauthentication fails ([b48fcfb](https://github.com/pocket-id/pocket-id/commit/b48fcfbbd48c49498449254fae6e6c442b1a916f) by @stonith404)
+- raise the WebAuthn ceremony timeout to 5 minutes ([0c255df](https://github.com/pocket-id/pocket-id/commit/0c255df38774a4783e7d58926908454fb251615c) by @stonith404)
+- allow direct connections when PROXY_PROTOCOL is set ([d99c2be](https://github.com/pocket-id/pocket-id/commit/d99c2bee69406f8f3d8ac08ac71e48a38b66cedd) by @stonith404)
+- draw the backdrop layout's scrollbar in the gap beside the content card ([f812662](https://github.com/pocket-id/pocket-id/commit/f812662e9f97d23747cf540871efbc0b122b8fef) by @stonith404)
+
+### Other
+
+- stop the actor host cleanup from hanging after an early host failure ([032e5df](https://github.com/pocket-id/pocket-id/commit/032e5df81846afd48e29849c535ce90f85728a5d) by @stonith404)
+- rename the dependabot group to reset its server-side state ([4a1a676](https://github.com/pocket-id/pocket-id/commit/4a1a676d508e0973129bec88a1cbf0fc242c0137) by @stonith404)
+- expect the pid_ak\_ prefix on created API keys ([0338dd3](https://github.com/pocket-id/pocket-id/commit/0338dd388b1f81bbbf6fe67f55482c1f9c55a6f5) by @stonith404)
+- Bump the "dependencies" group with 4 updates across multiple ecosystems ([\#2031](https://github.com/pocket-id/pocket-id/pull/2031) by @dependabot\[bot\])
+
+**Full Changelog**: https://github.com/pocket-id/pocket-id/compare/v3.2.0...v3.3.0
 ## v3.2.0
 
 ### Features
