@@ -1,7 +1,7 @@
 version: 2
 
 multi-ecosystem-groups:
-  all-dependencies:
+  dependencies:
     schedule:
       interval: "weekly"
       day: "friday"
@@ -20,7 +20,7 @@ updates:
   - package-ecosystem: "github-actions"
     directory: "/"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -30,7 +30,7 @@ updates:
   - package-ecosystem: "gomod"
     directory: "/backend"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -40,7 +40,7 @@ updates:
   - package-ecosystem: "npm"
     directory: "/"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     versioning-strategy: "increase-if-necessary"
     ignore:
       - dependency-name: "*"
@@ -53,7 +53,7 @@ updates:
       - "/docker"
       - "/packages/tests/setup"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -65,7 +65,7 @@ updates:
       - "/"
       - "/packages/tests/setup"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
@@ -75,7 +75,7 @@ updates:
   - package-ecosystem: "devcontainers"
     directory: "/"
     patterns: ["*"]
-    multi-ecosystem-group: "all-dependencies"
+    multi-ecosystem-group: "dependencies"
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-major"]
