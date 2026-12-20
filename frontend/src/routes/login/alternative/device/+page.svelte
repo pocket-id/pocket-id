@@ -25,6 +25,7 @@
 	import CheckIcon from '~icons/solar/check-linear';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import { fade } from 'svelte/transition';
+	import { MediaQuery } from 'svelte/reactivity';
 
 	let { data } = $props();
 
@@ -51,6 +52,10 @@
 	const expired = $derived(!!ended || (!!request && secondsLeft === 0));
 	const remaining = $derived(expired ? 0 : (secondsLeft * 1000) / lifetime);
 	const active = $derived(!!request && !expired && !success);
+	// Phones and short landscape windows put the code beside its text so it does not push the way back far below, while the narrowest phones have no room beside it
+	const compactScan = new MediaQuery(
+		'(width >= 360px) and ((width < 640px) or ((width < 1024px) and (height < 640px)))'
+	);
 	const verificationUrl = $derived(request?.verificationUri.replace(/^https?:\/\//, '') ?? '');
 	let requestController: AbortController | undefined;
 
@@ -172,13 +177,23 @@
 {/snippet}
 
 {#snippet scan()}
-	<!-- A phone cannot scan its own screen, and on narrow cards this column follows the typing instructions -->
+	<!-- On narrow cards this column follows the typing instructions, and phones keep it so another phone can scan it -->
 	<div
-		class="bg-surface-sunken mb-6 flex flex-col items-center gap-4 rounded-xl p-6 text-center max-sm:hidden lg:mb-0 lg:h-full lg:justify-center"
+		class={cn(
+			'bg-surface-sunken mb-6 flex gap-4 rounded-xl lg:mb-0 lg:h-full lg:justify-center',
+			compactScan.current
+				? 'items-center p-4'
+				: 'flex-col items-center p-6 text-center max-[360px]:px-4'
+		)}
 		out:fade={{ duration: cssMs('--dur-fast') }}
 	>
-		<!-- The ring drains over the code's lifetime -->
-		<div class="relative grid size-58 place-items-center">
+		<!-- The ring drains over the code's lifetime and shrinks with the code on the narrowest phones -->
+		<div
+			class={cn(
+				'relative grid aspect-square place-items-center',
+				compactScan.current ? 'w-32 shrink-0' : 'w-full max-w-58'
+			)}
+		>
 			<svg class="absolute inset-0" viewBox="0 0 232 232" aria-hidden="true">
 				<rect
 					x="2"
@@ -208,10 +223,11 @@
 			</svg>
 			<Qrcode
 				value={request!.verificationUriComplete}
-				size={144}
 				role="img"
 				aria-label={m.device_login_qr_code()}
-				class="rounded-[calc(18px*var(--tile-radius-scale,1))] p-4"
+				class={compactScan.current
+					? 'w-[68%] rounded-[calc(10px*var(--tile-radius-scale,1))] p-2'
+					: 'w-[62%] rounded-[calc(18px*var(--tile-radius-scale,1))] p-4'}
 			/>
 		</div>
 		<div class="flex max-w-64 flex-col gap-1">
