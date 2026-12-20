@@ -47,7 +47,7 @@ type UserCreateDto struct {
 	LastName      string   `json:"lastName" binding:"max=50" unorm:"nfc"`
 	DisplayName   string   `json:"displayName" binding:"max=100" unorm:"nfc"`
 	IsAdmin       bool     `json:"isAdmin"`
-	Locale        *string  `json:"locale"`
+	Locale        *string  `json:"locale" binding:"omitempty,locale"`
 	Disabled      bool     `json:"disabled"`
 	UserGroupIds  []string `json:"userGroupIds"`
 	LdapID        string   `json:"-"`

@@ -25,6 +25,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
@@ -569,6 +570,7 @@ func newClientSecret(input dto.ClientSecretCreateDto) (model.ClientSecret, strin
 		if err != nil {
 			return model.ClientSecret{}, "", fmt.Errorf("failed to generate client secret: %w", err)
 		}
+		clientSecret = clientSecretTokenPrefix + clientSecret
 	}
 
 	secret := model.ClientSecret{
@@ -621,13 +623,22 @@ func (s *clientService) DeleteClientSecret(ctx context.Context, clientID string,
 	return nil
 }
 
+// clientSecretTokenPrefix starts every client secret Pocket ID generates
+const clientSecretTokenPrefix = common.TokenPrefix + "_cs_"
+
 // clientSecretPrefix returns the leading characters of a secret that are stored in clear text to help admins tell secrets apart
 func clientSecretPrefix(clientSecret string) string {
-	if len(clientSecret) <= model.ClientSecretPrefixLength {
+	// The token prefix is the same for every generated secret, so the kept characters follow it
+	length := model.ClientSecretPrefixLength
+	if strings.HasPrefix(clientSecret, clientSecretTokenPrefix) {
+		length += len(clientSecretTokenPrefix)
+	}
+
+	if len(clientSecret) <= length {
 		return ""
 	}
 
-	return clientSecret[:model.ClientSecretPrefixLength]
+	return clientSecret[:length]
 }
 
 func (s *clientService) GetClientLogo(ctx context.Context, clientID string, light bool) (io.ReadCloser, int64, string, error) {

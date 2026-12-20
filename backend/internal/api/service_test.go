@@ -3,6 +3,7 @@ package api
 import (
 	"testing"
 
+	"github.com/pocket-id/fosite"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -59,14 +60,14 @@ func TestAPICrudAndPermissionDiff(t *testing.T) {
 	require.NoError(t, db.Model(&ClientAllowedAPIPermission{}).Where("api_permission_id = ?", readPerm.ID).Count(&grantCount).Error)
 	assert.Equal(t, int64(0), grantCount)
 
-	renamed, err := svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders", AccessTokenSigningAlg: "ES384"}))
+	renamed, err := svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: created.Audience, AccessTokenSigningAlg: "ES384"}))
 	require.NoError(t, err)
 	assert.Equal(t, "Orders", renamed.Name)
 	assert.Equal(t, "ES384", renamed.AccessTokenSigningAlg)
 	require.NotNil(t, renamed.UpdatedAt)
 
 	// An empty algorithm goes back to the default key
-	renamed, err = svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders"}))
+	renamed, err = svc.Update(t.Context(), created.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: created.Audience}))
 	require.NoError(t, err)
 	assert.Empty(t, renamed.AccessTokenSigningAlg)
 
@@ -426,6 +427,70 @@ func TestCreateTrimsResourceTrailingSlashes(t *testing.T) {
 	// A trailing-slash variant must conflict with the canonical resource instead of creating a second audience
 	_, err = svc.Create(t.Context(), apiCreateDto{Name: "Duplicate", Resource: "https://api.orders.example.com/"})
 	require.True(t, apperror.IsCode(err, apperror.CodeAlreadyInUse))
+}
+
+func TestUpdateChangesResource(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc := newService(db, "https://id.example.com")
+
+	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	_, err = svc.Create(t.Context(), apiCreateDto{Name: "Billing", Resource: "https://billing.example.com"})
+	require.NoError(t, err)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "https://client.example.com"}, Name: "Client"}).Error)
+
+	// A changed resource is checked like a new one
+	for resource, code := range map[string]apperror.Code{
+		"https://billing.example.com/": apperror.CodeAlreadyInUse,
+		"https://id.example.com/api":   apperror.CodeValidationFailed,
+		"https://client.example.com":   apperror.CodeValidationFailed,
+	} {
+		_, err = svc.Update(t.Context(), orders.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: resource}))
+		require.True(t, apperror.IsCode(err, code), "resource %q: %v", resource, err)
+	}
+
+	updated, err := svc.Update(t.Context(), orders.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: "https://orders.example.com/v2/"}))
+	require.NoError(t, err)
+	assert.Equal(t, "https://orders.example.com/v2", updated.Audience)
+}
+
+// The grants of an API end when it gives up its resource, so a refresh can't mint tokens for the next API that claims it
+func TestRenameAndDeleteRevokeGrants(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc := newService(db, "")
+	store := oidc.NewStore(db, nil)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+
+	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	grant := func(id, audience string) {
+		request := fosite.NewRequest()
+		request.ID = id
+		request.Client = &fosite.DefaultClient{ID: "client-1"}
+		request.Session = &oidc.Session{}
+		request.GrantAudience(audience)
+		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), id, "", request))
+	}
+	active := func(id string) bool {
+		var session oidc.OAuth2Session
+		require.NoError(t, db.First(&session, "request_id = ?", id).Error)
+		return session.Active
+	}
+
+	grant("before-rename", "https://orders.example.com")
+	_, err = svc.Update(t.Context(), orders.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: "https://orders.example.com/v2"}))
+	require.NoError(t, err)
+	assert.False(t, active("before-rename"))
+
+	grant("before-delete", "https://orders.example.com/v2")
+	require.NoError(t, svc.Delete(t.Context(), orders.ID))
+	assert.False(t, active("before-delete"))
+
+	// A grant left behind for a resource no API holds, such as by a delete before grants were retired, ends when an API claims the resource
+	grant("orphan", "https://billing.example.com")
+	_, err = svc.Create(t.Context(), apiCreateDto{Name: "Billing", Resource: "https://billing.example.com"})
+	require.NoError(t, err)
+	assert.False(t, active("orphan"))
 }
 
 func TestDescribePermissions(t *testing.T) {

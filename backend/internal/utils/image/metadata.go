@@ -104,13 +104,15 @@ func stripPNGMetadata(data []byte) []byte {
 	var out bytes.Buffer
 	out.WriteString(signature)
 
-	for pos := len(signature); pos < len(data); {
+	// Positions are int64, so adding a uint32 chunk length can't overflow them on 32-bit builds
+	size := int64(len(data))
+	for pos := int64(len(signature)); pos < size; {
 		// Each chunk has a 4 byte length, a 4 byte type, the payload and a 4 byte CRC
-		if pos+8 > len(data) {
+		if pos+8 > size {
 			return data
 		}
-		chunkEnd := pos + 12 + int(binary.BigEndian.Uint32(data[pos:pos+4]))
-		if chunkEnd > len(data) || chunkEnd < pos {
+		chunkEnd := pos + 12 + int64(binary.BigEndian.Uint32(data[pos:pos+4]))
+		if chunkEnd > size {
 			return data
 		}
 
@@ -139,15 +141,17 @@ func stripWEBPMetadata(data []byte) []byte {
 	out.Write([]byte{0, 0, 0, 0}) // Size will be filled at the end
 	out.WriteString("WEBP")
 
-	for pos := 12; pos < len(data); {
+	// Positions are int64, so adding a uint32 chunk size can't overflow them on 32-bit builds
+	size := int64(len(data))
+	for pos := int64(12); pos < size; {
 		// Each RIFF chunk needs an 8 byte header
-		if pos+8 > len(data) {
+		if pos+8 > size {
 			return data
 		}
 
 		// Read the chunk type and payload size from the header
 		chunkType := string(data[pos : pos+4])
-		chunkSize := int(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
+		chunkSize := int64(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
 		chunkEnd := pos + 8 + chunkSize
 		// Chunks with odd payload sizes include one additional byte at the end
 		if chunkSize%2 == 1 {
@@ -155,7 +159,7 @@ func stripWEBPMetadata(data []byte) []byte {
 		}
 
 		// End of chunk can't be more than the actual image data length
-		if chunkEnd > len(data) {
+		if chunkEnd > size {
 			return data
 		}
 

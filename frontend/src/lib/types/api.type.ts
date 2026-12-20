@@ -28,6 +28,7 @@ export type ApiCreate = {
 
 export type ApiUpdate = {
 	name: string;
+	resource: string;
 	accessTokenSigningAlg: string;
 };
 

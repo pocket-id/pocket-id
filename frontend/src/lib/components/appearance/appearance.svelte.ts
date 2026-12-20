@@ -287,15 +287,18 @@ class AppearanceDraft {
 	fontFile = $state<File>();
 	// The names of the asset files set in the environment, keyed by their variable, which can't be changed here
 	envFiles = $state<Record<string, string>>({});
+	// Set while UI_CONFIG_DISABLED or APPEARANCE holds the appearance, so its options can be tried in the previews but never saved
+	locked = $state(false);
 
 	saved = $derived(withDefaults(config.current?.appearance ?? {}));
 
 	changes = $derived(
-		(Object.keys(defaultAppearance) as (keyof Appearance)[]).filter(
-			(key) => !deepEqual(this.value[key], this.saved[key])
-		).length +
-			Object.keys(this.images).length +
-			(this.value.font.kind === 'custom' && this.fontFile ? 1 : 0)
+		(this.locked
+			? 0
+			: (Object.keys(defaultAppearance) as (keyof Appearance)[]).filter(
+					(key) => !deepEqual(this.value[key], this.saved[key])
+				).length + (this.value.font.kind === 'custom' && this.fontFile ? 1 : 0)) +
+			Object.keys(this.images).length
 	);
 
 	// The custom font to offer: the one uploaded into the draft, the one FONT_PATH sets, or else the saved one
@@ -350,8 +353,9 @@ class AppearanceDraft {
 	async save(update: (config: Partial<AllAppConfig>) => Promise<void>) {
 		const { logoLight, logoDark, background, emailLogo, favicon, defaultProfilePicture } =
 			this.images;
-		const font =
-			this.value.font.kind === 'custom'
+		const font = this.locked
+			? undefined
+			: this.value.font.kind === 'custom'
 				? this.fontFile
 				: this.saved.font.kind === 'custom'
 					? null
@@ -374,9 +378,12 @@ class AppearanceDraft {
 				? appConfigService.deleteBackgroundImage()
 				: background && appConfigService.updateBackgroundImage(background)
 		]);
-		await update({ appearance: $state.snapshot(this.value) });
+		// A locked appearance keeps its draft, including the uploaded font, so the previews still show what was tried
+		if (!this.locked) {
+			await update({ appearance: $state.snapshot(this.value) });
+			this.fontFile = undefined;
+		}
 		this.images = {};
-		this.fontFile = undefined;
 	}
 
 	discard() {
@@ -419,9 +426,11 @@ export const previewClass = () => `appearance-draft ${previewMode.current}`;
 // Leaving the form takes saving or discarding the draft, so the form starts it from the saved appearance, which only arrives with the app config
 export function trackAppearance(
 	update: (config: Partial<AllAppConfig>) => Promise<void>,
-	envFiles: Record<string, string>
+	envFiles: Record<string, string>,
+	locked: boolean
 ) {
 	appearance.envFiles = envFiles;
+	appearance.locked = locked;
 	appearance.discard();
 	trackUnsavedSection(
 		() => appearance.changes,

@@ -167,6 +167,11 @@ func (p Policy) AllowURL(u *url.URL) bool {
 	if slices.Contains(p.allowedHosts, host) {
 		return true
 	}
+
+	// An IPv6 literal's zone is free text, so a host suffix must never match an IP address
+	if _, err := netip.ParseAddr(host); err == nil {
+		return false
+	}
 	for _, suffix := range p.allowedHostSuffixes {
 		if strings.HasSuffix(host, suffix) {
 			return true

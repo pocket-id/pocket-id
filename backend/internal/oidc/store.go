@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/url"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/pocket-id/fosite"
@@ -498,6 +499,82 @@ func RevokeUserGrants(ctx context.Context, db *gorm.DB, userID string) error {
 		return err
 	}
 	return s.revokeRequestIDs(ctx, requestIDs)
+}
+
+// RetireAudience ends every grant whose tokens carry the audience, which an API gives up when its resource URI changes or the API is deleted
+// The consents given for the audience move to replacement, or are dropped when it is empty, so an API that later claims the audience inherits neither
+func RetireAudience(ctx context.Context, tx *gorm.DB, audience, replacement string) error {
+	var grantCondition, consentCondition string
+	switch tx.Name() {
+	case "sqlite":
+		grantCondition = "EXISTS (SELECT 1 FROM json_each(CAST(request_data AS TEXT), '$.granted_audience') WHERE value = ?)"
+		consentCondition = "EXISTS (SELECT 1 FROM json_each(CAST(scope AS TEXT)) WHERE instr(value, ?) = 1)"
+	case "postgres":
+		grantCondition = "request_data -> 'granted_audience' @> jsonb_build_array(?::text)"
+		consentCondition = "EXISTS (SELECT 1 FROM jsonb_array_elements_text(scope) AS s WHERE starts_with(s, ?))"
+	default:
+		return fmt.Errorf("unsupported database dialect: %s", tx.Name())
+	}
+
+	// Revoke the usable grants through their codes and tokens, so a refresh can't mint tokens for an audience no API answers to anymore, or for the next API that claims it
+	var requestIDs []string
+	err := tx.WithContext(ctx).
+		Model(&OAuth2Session{}).
+		Distinct("request_id").
+		Where("kind = ? OR (kind IN ? AND (active = ? OR rotated_at > ?))", sessionKindAccessToken, []string{sessionKindAuthorizeCode, sessionKindDeviceCode, sessionKindRefreshToken}, true, datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod))).
+		Where(grantCondition, audience).
+		Pluck("request_id", &requestIDs).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to find the grants of the audience: %w", err)
+	}
+	// A busy API can have more grants than one statement may bind parameters
+	store := NewStore(tx, nil)
+	for chunk := range slices.Chunk(requestIDs, 1000) {
+		if err = store.revokeRequestIDs(ctx, chunk); err != nil {
+			return fmt.Errorf("failed to revoke the grants of the audience: %w", err)
+		}
+	}
+
+	// Consent keys are qualified by the audience, so rewrite the ones that name it
+	// The rows are locked like a consent locks them, so a concurrent consent or retirement can't overwrite the rewrite or be overwritten by it
+	prefix := consentAudienceKey(audience)
+	var consents []model.UserAuthorizedClient
+	err = tx.WithContext(ctx).
+		Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).
+		Select("user_id", "client_id", "scope").
+		Where(consentCondition, prefix).
+		Order("user_id, client_id").
+		Find(&consents).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to find the consents of the audience: %w", err)
+	}
+	for _, consent := range consents {
+		scope := make(datatype.StringList, 0, len(consent.Scope))
+		for _, key := range consent.Scope {
+			if strings.HasPrefix(key, prefix) {
+				if replacement == "" {
+					continue
+				}
+				key = consentAudienceKey(replacement) + strings.TrimPrefix(key, prefix)
+			}
+			if !slices.Contains(scope, key) {
+				scope = append(scope, key)
+			}
+		}
+		// A consent that was only given for the audience is gone with it, so the client no longer counts as authorized
+		row := tx.WithContext(ctx).Where("user_id = ? AND client_id = ?", consent.UserID, consent.ClientID)
+		if len(scope) == 0 {
+			err = row.Delete(&model.UserAuthorizedClient{}).Error
+		} else {
+			err = row.Model(&model.UserAuthorizedClient{}).Update("scope", scope).Error
+		}
+		if err != nil {
+			return fmt.Errorf("failed to update the consent of the audience: %w", err)
+		}
+	}
+	return nil
 }
 
 // findGrantRequestIDs returns the request IDs of the usable grants of the user and the optional client, plus the subset matching the optional ID token JTI

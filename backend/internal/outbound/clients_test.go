@@ -87,6 +87,32 @@ func TestSCIMSkipCertVerifyClient(t *testing.T) {
 	assert.True(t, blocked)
 }
 
+func TestSCIMClientsDontFollowRedirects(t *testing.T) {
+	followed := false
+	mux := http.NewServeMux()
+	mux.HandleFunc("/Users", func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, "/internal", http.StatusTemporaryRedirect)
+	})
+	mux.HandleFunc("/internal", func(http.ResponseWriter, *http.Request) {
+		followed = true
+	})
+	server := httptest.NewServer(mux)
+	t.Cleanup(server.Close)
+
+	clients, err := New(&common.EnvConfigSchema{OutboundAllowedHostsSCIM: "loopback"})
+	require.NoError(t, err)
+
+	for _, client := range []*http.Client{clients.Client(PurposeSCIM), clients.SCIMSkipCertVerifyClient()} {
+		req, err := http.NewRequestWithContext(t.Context(), http.MethodDelete, server.URL+"/Users", nil)
+		require.NoError(t, err)
+		resp, err := client.Do(req)
+		require.NoError(t, err)
+		resp.Body.Close()
+		assert.Equal(t, http.StatusTemporaryRedirect, resp.StatusCode)
+	}
+	assert.False(t, followed)
+}
+
 func TestNewNamesTheInvalidVariable(t *testing.T) {
 	_, err := New(&common.EnvConfigSchema{OutboundAllowedHostsBackchannelLogout: "10.0.0.0/99"})
 	require.ErrorContains(t, err, "OUTBOUND_ALLOWED_HOSTS_BACKCHANNEL_LOGOUT")

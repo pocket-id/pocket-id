@@ -62,6 +62,11 @@ type OwnAccountLimiter interface {
 	Allow(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
 }
 
+// SessionTerminator ends every session and grant of a user
+type SessionTerminator interface {
+	SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error
+}
+
 type AuditLogger interface {
 	Record(ctx context.Context, event auditlogs.Event, origin auditlogs.Origin, userID string, data auditlogs.Data, tx *gorm.DB)
 	KeepUsername(ctx context.Context, userID, username string, tx *gorm.DB) error
@@ -78,6 +83,7 @@ type Dependencies struct {
 	GroupMembers      GroupMemberCounter
 	ScimSync          ScimSyncScheduler
 	BackchannelLogout *backchannellogout.Service
+	Sessions          SessionTerminator
 	EmailVerification EmailVerificationSender
 	OwnAccountLimiter OwnAccountLimiter
 	AuditLog          AuditLogger

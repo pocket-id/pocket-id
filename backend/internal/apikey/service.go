@@ -14,10 +14,14 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
+
+// tokenPrefix starts every generated API key
+const tokenPrefix = common.TokenPrefix + "_ak_"
 
 // Service holds the business logic for managing user API keys
 type Service struct {
@@ -66,6 +70,7 @@ func (s *Service) CreateApiKey(ctx context.Context, userID string, grantable aut
 	if err != nil {
 		return ApiKey{}, "", fmt.Errorf("error generating API key token: %w", err)
 	}
+	token = tokenPrefix + token
 
 	apiKey := ApiKey{
 		Name:        input.Name,
@@ -198,6 +203,7 @@ func (s *Service) RenewApiKey(ctx context.Context, userID, apiKeyID string, expi
 	if err != nil {
 		return ApiKey{}, "", fmt.Errorf("error generating API key token: %w", err)
 	}
+	token = tokenPrefix + token
 
 	// Keep the old token working during the grace period so its integrations can switch over without downtime
 	apiKey.PreviousKey = nil

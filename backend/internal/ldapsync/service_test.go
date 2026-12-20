@@ -29,6 +29,15 @@ type fakeLDAPClient struct {
 	searchFn func(searchRequest *ldap.SearchRequest) (*ldap.SearchResult, error)
 }
 
+type fakeSessionTerminator struct {
+	signedOut []string
+}
+
+func (f *fakeSessionTerminator) SignOutEverywhere(_ context.Context, userID string, _ auditlogs.Origin) error {
+	f.signedOut = append(f.signedOut, userID)
+	return nil
+}
+
 type nopAuditLogger struct{}
 
 func (nopAuditLogger) Record(context.Context, auditlogs.Event, auditlogs.Origin, string, auditlogs.Data, *gorm.DB) {
@@ -167,6 +176,9 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 		LdapID:       &oldGroupLdapID,
 	}).Error)
 
+	sessions := &fakeSessionTerminator{}
+	service.sessions = sessions
+
 	err := service.SyncAll(t.Context(), defaultTestLDAPAppConfig())
 	require.NoError(t, err)
 
@@ -188,6 +200,11 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 	var missing model.User
 	require.NoError(t, db.First(&missing, "ldap_id = ?", missingLdapID).Error)
 	assert.True(t, missing.Disabled)
+
+	// Only the sync that disables a user ends their sessions
+	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
 
 	var oldGroupCount int64
 	require.NoError(t, db.Model(&model.UserGroup{}).Where("ldap_id = ?", oldGroupLdapID).Count(&oldGroupCount).Error)

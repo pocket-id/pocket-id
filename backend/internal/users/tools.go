@@ -3,7 +3,6 @@ package users
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
@@ -11,7 +10,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
-	"github.com/pocket-id/pocket-id/backend/internal/i18n"
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
@@ -162,10 +160,6 @@ func (h *handler) getUserTool(ctx context.Context, _ mcp.Call, input userIDInput
 }
 
 func (h *handler) createUserTool(ctx context.Context, call mcp.Call, input createUserInput) (any, error) {
-	if err := validateLocale(input.Locale); err != nil {
-		return nil, err
-	}
-
 	dbConfig, err := h.appConfig.GetConfig(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error loading app configuration: %w", err)
@@ -199,10 +193,6 @@ func (h *handler) createUserTool(ctx context.Context, call mcp.Call, input creat
 }
 
 func (h *handler) updateUserTool(ctx context.Context, call mcp.Call, input updateUserInput) (any, error) {
-	if err := validateLocale(input.Locale); err != nil {
-		return nil, err
-	}
-
 	dbConfig, err := h.appConfig.GetConfig(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("error loading app configuration: %w", err)
@@ -256,14 +246,6 @@ func (h *handler) deleteUserTool(ctx context.Context, call mcp.Call, input userI
 		return nil, err
 	}
 	return mcp.Deleted, nil
-}
-
-// validateLocale rejects a locale the UI isn't translated into, since the DTO accepts any value
-func validateLocale(locale *string) error {
-	if locale != nil && !slices.Contains(i18n.Locales, *locale) {
-		return apperror.InvalidField("locale", "oneof", "must be one of "+strings.Join(i18n.Locales, ", "))
-	}
-	return nil
 }
 
 func toUserResult(user model.User) (userResult, error) {

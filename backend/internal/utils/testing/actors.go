@@ -49,37 +49,40 @@ func NewActorHostForTest(t *testing.T, register func(t *testing.T, h *local.Host
 	}
 
 	// Run the host in the background and stop it when the test ends
+	// The result is kept beside a closed channel rather than sent once, so every wait below and the cleanup can all observe it
 	ctx, cancel := context.WithCancel(context.Background())
-	errCh := make(chan error, 1)
+	var runErr error
+	done := make(chan struct{})
 	go func() {
-		errCh <- h.Run(ctx)
+		runErr = h.Run(ctx)
+		close(done)
 	}()
 
 	t.Cleanup(func() {
 		cancel()
-		err := <-errCh
-		if err != nil && !errors.Is(err, context.Canceled) {
-			t.Errorf("actor host stopped with an error: %v", err)
+		<-done
+		if runErr != nil && !errors.Is(runErr, context.Canceled) {
+			t.Errorf("actor host stopped with an error: %v", runErr)
 		}
 	})
 
 	// Wait until the host is ready before returning, so callers can invoke actors immediately
 	select {
 	case <-h.Ready():
-	case err = <-errCh:
-		t.Fatalf("actor host stopped before becoming ready: %v", err)
+	case <-done:
+		t.Fatalf("actor host stopped before becoming ready: %v", runErr)
 	case <-time.After(10 * time.Second):
 		t.Fatal("timed out waiting for the actor host to become ready")
 	}
 
 	// Francis signals host readiness before starting the peer server, so wait for a remote TLS response before a fast test can trigger cleanup
-	waitForActorHostPeerServer(t, address, errCh)
+	waitForActorHostPeerServer(t, address, done, &runErr)
 
 	return h
 }
 
 // waitForActorHostPeerServer waits until the WebTransport listener has passed the startup point that races with shutdown
-func waitForActorHostPeerServer(t *testing.T, address string, errCh <-chan error) {
+func waitForActorHostPeerServer(t *testing.T, address string, done <-chan struct{}, runErr *error) {
 	t.Helper()
 
 	// The probe intentionally omits the Francis client certificate because a remote TLS rejection is enough to prove the peer server is accepting connections
@@ -105,8 +108,8 @@ func waitForActorHostPeerServer(t *testing.T, address string, errCh <-chan error
 		}
 
 		select {
-		case runErr := <-errCh:
-			t.Fatalf("actor host stopped before its peer server became ready: %v", runErr)
+		case <-done:
+			t.Fatalf("actor host stopped before its peer server became ready: %v", *runErr)
 		case <-time.After(10 * time.Millisecond):
 		}
 	}

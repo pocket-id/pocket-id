@@ -641,9 +641,9 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 
 			require.Len(t, fetched.Credentials.Secrets, 1)
 			require.Len(t, client.Credentials.Secrets, 1)
-			assert.Len(t, value, 32)
+			assert.Len(t, value, len(clientSecretTokenPrefix)+32)
 			assert.Equal(t, utils.CreateSha256Hash(value), fetched.Credentials.Secrets[0].Hash)
-			assert.Equal(t, value[:model.ClientSecretPrefixLength], fetched.Credentials.Secrets[0].Prefix)
+			assert.Equal(t, value[:len(clientSecretTokenPrefix)+model.ClientSecretPrefixLength], fetched.Credentials.Secrets[0].Prefix)
 			assert.Nil(t, fetched.Credentials.Secrets[0].ExpiresAt)
 		})
 	}

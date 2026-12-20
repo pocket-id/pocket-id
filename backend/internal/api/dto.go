@@ -25,16 +25,16 @@ type apiPermissionResponseDto struct {
 }
 
 // apiCreateDto is the payload for creating an API
-// The resource identifier is only accepted here because changing it later would invalidate every token already minted for the API
 type apiCreateDto struct {
 	Name     string `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
 	Resource string `json:"resource" binding:"required,resource_uri,max=350" unorm:"nfc"`
 }
 
 // apiUpdateDto is the payload for updating an API
-// The resource identifier is intentionally not updatable
+// Changing the resource ends every grant issued for the old one, because those tokens carry it as their audience
 type apiUpdateDto struct {
 	Name                  string `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
+	Resource              string `json:"resource" binding:"required,resource_uri,max=350" unorm:"nfc" copier:"Audience"`
 	AccessTokenSigningAlg string `json:"accessTokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
 }
 

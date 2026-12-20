@@ -47,7 +47,7 @@ func TestNewProxyProtocolListenerRequiresTCP(t *testing.T) {
 	assert.ErrorContains(t, err, "PROXY protocol requires a TCP listener")
 }
 
-func TestNewProxyProtocolListenerUsesStrictTrustedProxyPolicy(t *testing.T) {
+func TestNewProxyProtocolListenerPolicy(t *testing.T) {
 	listener, _ := newProxyProtocolTestConnection(t, "192.0.2.10")
 
 	wrapped, err := newProxyProtocolListener(listener, []string{"192.0.2.0/24"})
@@ -61,10 +61,11 @@ func TestNewProxyProtocolListenerUsesStrictTrustedProxyPolicy(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, proxyproto.REQUIRE, policy)
 
-	_, err = proxyListener.ConnPolicy(proxyproto.ConnPolicyOptions{
+	policy, err = proxyListener.ConnPolicy(proxyproto.ConnPolicyOptions{
 		Upstream: &net.TCPAddr{IP: net.ParseIP("198.51.100.10"), Port: 12345},
 	})
-	require.ErrorIs(t, err, proxyproto.ErrInvalidUpstream)
+	require.NoError(t, err)
+	assert.Equal(t, proxyproto.SKIP, policy)
 
 	policy, err = proxyListener.ConnPolicy(proxyproto.ConnPolicyOptions{
 		Upstream: &net.TCPAddr{IP: net.ParseIP("127.0.0.1"), Port: 12345},
@@ -146,47 +147,35 @@ func TestProxyProtocolListenerAllowsTrustedLoopbackWithoutHeader(t *testing.T) {
 	assert.Equal(t, "[::1]:12345", serverConn.RemoteAddr().String())
 }
 
-func TestProxyProtocolListenerDropsUntrustedPeerAndContinues(t *testing.T) {
-	untrustedServerConn, untrustedClientConn := newAddressedPipe("198.51.100.10")
-	trustedServerConn, trustedClientConn := newAddressedPipe("192.0.2.10")
-	listener := &queuedConnListener{
-		conns: []net.Conn{untrustedServerConn, trustedServerConn},
-		addr:  trustedServerConn.LocalAddr(),
-	}
-	t.Cleanup(func() {
-		_ = listener.Close()
-		_ = untrustedServerConn.Close()
-		_ = trustedServerConn.Close()
-		_ = untrustedClientConn.Close()
-		_ = trustedClientConn.Close()
-	})
-
+func TestProxyProtocolListenerServesUntrustedPeerDirectly(t *testing.T) {
+	listener, clientConn := newProxyProtocolTestConnection(t, "198.51.100.10")
 	wrapped, err := newProxyProtocolListener(listener, []string{"192.0.2.0/24"})
 	require.NoError(t, err)
-	serverConn, err := wrapped.Accept()
-	require.NoError(t, err)
 
+	// Close the listener if the connection is dropped, so a regression fails instead of blocking in Accept
+	closeTimer := time.AfterFunc(5*time.Second, func() { _ = listener.Close() })
+	serverConn, err := wrapped.Accept()
+	closeTimer.Stop()
+	require.NoError(t, err)
+	require.NoError(t, serverConn.SetReadDeadline(time.Now().Add(5*time.Second)))
+
+	// An untrusted peer's PROXY header must reach the server as plain bytes instead of changing its address
 	source := &net.TCPAddr{IP: net.ParseIP("203.0.113.15"), Port: 42300}
 	dest := &net.TCPAddr{IP: net.ParseIP("192.0.2.20"), Port: 443}
+	header, err := proxyproto.HeaderProxyFromAddrs(1, source, dest).Format()
+	require.NoError(t, err)
 	writeErr := make(chan error, 1)
 	go func() {
-		header := proxyproto.HeaderProxyFromAddrs(1, source, dest)
-		if _, err := header.WriteTo(trustedClientConn); err != nil {
-			writeErr <- err
-			return
-		}
-		_, err := trustedClientConn.Write([]byte("payload"))
+		_, err := clientConn.Write(header)
 		writeErr <- err
 	}()
 
-	payload := make([]byte, len("payload"))
+	payload := make([]byte, len(header))
 	_, err = io.ReadFull(serverConn, payload)
 	require.NoError(t, err)
 	require.NoError(t, <-writeErr)
-	assert.Equal(t, source.String(), serverConn.RemoteAddr().String())
-
-	_, err = untrustedClientConn.Write([]byte("payload"))
-	require.Error(t, err)
+	assert.Equal(t, header, payload)
+	assert.Equal(t, "198.51.100.10:12345", serverConn.RemoteAddr().String())
 }
 
 func TestProxyProtocolListenerExtractsClientAddress(t *testing.T) {
@@ -457,30 +446,4 @@ func (c *addressedConn) LocalAddr() net.Addr {
 
 func (c *addressedConn) RemoteAddr() net.Addr {
 	return c.remoteAddr
-}
-
-type queuedConnListener struct {
-	conns []net.Conn
-	addr  net.Addr
-}
-
-func (l *queuedConnListener) Accept() (net.Conn, error) {
-	if len(l.conns) == 0 {
-		return nil, net.ErrClosed
-	}
-
-	conn := l.conns[0]
-	l.conns = l.conns[1:]
-	return conn, nil
-}
-
-func (l *queuedConnListener) Close() error {
-	for _, conn := range l.conns {
-		_ = conn.Close()
-	}
-	return nil
-}
-
-func (l *queuedConnListener) Addr() net.Addr {
-	return l.addr
 }

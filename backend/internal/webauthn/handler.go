@@ -27,6 +27,10 @@ import (
 // It also bounds the RSA keys in the attestation's certificates, which go-webauthn verifies at a cost that grows with the square of their size
 const maxRegistrationResponseSize = 32 << 10
 
+// sessionCookieMaxAge outlives the ceremony a little, because browsers may keep a prompt open past its timeout
+// A late response then still carries the session ID and fails with the clearer expired-session error
+const sessionCookieMaxAge = int((ceremonyTimeout + 30*time.Second) / time.Second)
+
 type handler struct {
 	service   *Service
 	appConfig appconfig.AppConfigResolver
@@ -52,7 +56,7 @@ func (h *handler) beginRegistration(c *gin.Context) error {
 		return err
 	}
 
-	cookie.AddSessionIdCookie(c, int(options.Timeout.Seconds()), options.SessionID)
+	cookie.AddSessionIdCookie(c, sessionCookieMaxAge, options.SessionID)
 	c.JSON(http.StatusOK, options.Response)
 	return nil
 }
@@ -99,7 +103,7 @@ func (h *handler) beginLogin(c *gin.Context) error {
 		return err
 	}
 
-	cookie.AddSessionIdCookie(c, int(options.Timeout.Seconds()), options.SessionID)
+	cookie.AddSessionIdCookie(c, sessionCookieMaxAge, options.SessionID)
 	c.JSON(http.StatusOK, options.Response)
 	return nil
 }

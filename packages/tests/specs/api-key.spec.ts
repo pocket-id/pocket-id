@@ -34,7 +34,7 @@ test.describe('API Key Management', () => {
 		await expect(sheet).toBeVisible();
 		await expect(sheet.getByText(name)).toBeVisible();
 		const token = await sheet.getByRole('textbox', { name: 'API key' }).textContent();
-		expect(token?.trim().length).toBe(32);
+		expect(token?.trim()).toMatch(/^pid_ak_[A-Za-z0-9]{32}$/);
 
 		await sheet.getByRole('button', { name: 'Done' }).click();
 

@@ -1,6 +1,5 @@
 <script lang="ts">
 	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
-	import CopyRows from '#lib/components/copy-rows.svelte';
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import OptionSelect from '#lib/components/form/option-select.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
@@ -22,17 +21,18 @@
 	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import { scopeLabel } from '#lib/utils/api-key-scopes.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
+	import { cn } from '@pocket-id/ui/utils';
 	import { signingAlgorithmOptions } from '#lib/utils/signing-algorithm-util.ts';
 	import { trackFormChanges, trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
-	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 	import LockIcon from '~icons/solar/lock-bold-duotone';
+	import WarningIcon from '~icons/solar/danger-triangle-bold-duotone';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
 	import { backNavigate } from '../../users/navigate-back-util';
-	import { confirmDeleteApi } from '../api-actions';
+	import { confirmDeleteApi, resourceSchema } from '../api-actions';
 	import ApiCimdAccessTab from './api-cimd-access-tab.svelte';
 	import ApiClientsTab from './api-clients-tab.svelte';
 	import ApiPermissionsInput from './api-permissions-input.svelte';
@@ -64,14 +64,23 @@
 		!p.key.trim() && !p.name.trim() && !p.description.trim();
 
 	const formStore = createForm(
-		z.object({ name: z.string().min(1).max(50), accessTokenSigningAlg: z.string() }),
-		{ name: api.name, accessTokenSigningAlg: api.accessTokenSigningAlg }
+		z.object({
+			name: z.string().min(1).max(50),
+			resource: resourceSchema,
+			accessTokenSigningAlg: z.string()
+		}),
+		{ name: api.name, resource: api.resource, accessTokenSigningAlg: api.accessTokenSigningAlg }
 	);
 	const { inputs } = formStore;
+	// Pocket ID drops a trailing slash, so a saved URI typed with one is still the current one
+	const resourceChanged = $derived($inputs.resource.value.replace(/\/+$/, '') !== api.resource);
 	trackFormChanges(
 		() => formStore,
 		async (update) => {
-			api = { ...api, ...(await apisService.update(api.id, update)) };
+			api = {
+				...api,
+				...(await apisService.update(api.id, update))
+			};
 		}
 	);
 	const signingAlgorithms = signingAlgorithmOptions(data.defaultSigningAlgorithm);
@@ -182,19 +191,39 @@
 						readonly={builtIn}
 						bind:input={$inputs.name}
 					/>
-					<div class="flex flex-col gap-1">
-						<p class="text-caption text-fg-muted mb-1 font-medium">{m.identifiers()}</p>
-						<CopyRows
-							rows={[
-								{ label: m.api_resource_uri(), value: api.resource },
-								{ label: m.api_id(), value: api.id }
-							].map((row) => ({ ...row, copyLabel: m.copy_name({ name: row.label }) }))}
-						/>
-						<p class="text-caption text-fg-muted flex items-start gap-1.5">
-							<InfoIcon class="mt-[3px] size-3 shrink-0" />
-							{m.resource_uris_cant_be_changed()}
-						</p>
-					</div>
+					<FormInput
+						class="max-w-150"
+						label={m.api_resource_uri()}
+						placeholder="https://api.example.com"
+						inputClass="font-mono"
+						readonly={builtIn}
+						bind:input={$inputs.resource}
+					>
+						{#snippet description()}
+							<!-- Both texts share one cell and crossfade, so the field below keeps its place -->
+							<span class="grid">
+								<span
+									aria-hidden={resourceChanged}
+									class={cn(
+										'transition-opacity duration-(--dur-slow) [grid-area:1/1]',
+										resourceChanged && 'opacity-0'
+									)}
+								>
+									{m.api_resource_description()}
+								</span>
+								<span
+									aria-hidden={!resourceChanged}
+									class={cn(
+										'flex items-start gap-1.5 transition-opacity duration-(--dur-slow) [grid-area:1/1]',
+										!resourceChanged && 'opacity-0'
+									)}
+								>
+									<WarningIcon class="text-warning-solid mt-0.5 size-3.5 shrink-0" />
+									{m.change_resource_uri_consequence()}
+								</span>
+							</span>
+						{/snippet}
+					</FormInput>
 				</div>
 			</SettingsCard>
 			<AdvancedDisclosure

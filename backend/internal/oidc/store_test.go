@@ -464,6 +464,54 @@ func TestRevokeUserGrants(t *testing.T) {
 	assert.Equal(t, map[string]bool{sessionKey("a-refresh"): false, sessionKey("b-offline"): false, sessionKey("other-user"): true, sessionKey("unexchanged-code"): false}, activeByKey)
 }
 
+func TestRetireAudience(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		const (
+			userID  = "00000000-0000-0000-0000-000000000001"
+			retired = "https://old.example.com"
+			kept    = "https://other.example.com"
+		)
+		store := NewStore(db, nil)
+		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "user"}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "client-a"}).Error)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-b"}, Name: "client-b"}).Error)
+
+		// One grant for the retired audience with a refresh and an access token, one for another audience
+		retiredGrant := newBrowserSessionRequester("retired", "client-a", userID, "")
+		retiredGrant.GrantAudience(retired)
+		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "retired-refresh", "retired-access", retiredGrant))
+		require.NoError(t, store.CreateAccessTokenSession(t.Context(), "retired-access", retiredGrant))
+		keptGrant := newBrowserSessionRequester("kept", "client-a", userID, "")
+		keptGrant.GrantAudience(kept)
+		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "kept-refresh", "", keptGrant))
+
+		consent := datatype.StringList{"openid", consentScopeKey(retired, "read"), consentAudienceKey(retired), consentScopeKey(kept, "read")}
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: "client-a", Scope: consent}).Error)
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: "client-b", Scope: datatype.StringList{consentAudienceKey(retired)}}).Error)
+
+		// Moving the audience ends its grants and carries its consents over
+		require.NoError(t, RetireAudience(t.Context(), db, retired, "https://new.example.com"))
+
+		var sessions []OAuth2Session
+		require.NoError(t, db.Find(&sessions).Error)
+		activeByKey := map[string]bool{}
+		for _, session := range sessions {
+			activeByKey[session.Key] = session.Active
+		}
+		assert.Equal(t, map[string]bool{sessionKey("retired-refresh"): false, sessionKey("kept-refresh"): true}, activeByKey)
+
+		var stored model.UserAuthorizedClient
+		require.NoError(t, db.First(&stored, "user_id = ? AND client_id = ?", userID, "client-a").Error)
+		assert.Equal(t, datatype.StringList{"openid", consentScopeKey("https://new.example.com", "read"), consentAudienceKey("https://new.example.com"), consentScopeKey(kept, "read")}, stored.Scope)
+
+		// Retiring without a replacement drops the consents, and a consent given only for the audience goes entirely
+		require.NoError(t, RetireAudience(t.Context(), db, "https://new.example.com", ""))
+		require.NoError(t, db.First(&stored, "user_id = ? AND client_id = ?", userID, "client-a").Error)
+		assert.Equal(t, datatype.StringList{"openid", consentScopeKey(kept, "read")}, stored.Scope)
+		require.ErrorIs(t, db.First(&stored, "user_id = ? AND client_id = ?", userID, "client-b").Error, gorm.ErrRecordNotFound)
+	})
+}
+
 // An ML-DSA signature is longer than a Postgres index entry may be, so the store must still keep and find its access token
 func TestStoreKeepsAccessTokensWithLongSignatures(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {

@@ -355,24 +355,81 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 		assert.True(t, apperror.IsCode(err, apperror.CodeInvalidWebAuthnSession))
 	})
 
-	// The reauthentication query filters expired rows out in SQL, so an expired session matches no row
-	// and previously produced the same zero-valued session as an unknown one
-	t.Run("reauthentication rejects an expired session", func(t *testing.T) {
-		service := setupService(t)
+	// An expired session must report the expired passkey request rather than a generic verification failure
+	expiredCeremonies := map[string]func(service *Service, sessionID string) error{
+		"registration": func(service *Service, sessionID string) error {
+			_, err := service.VerifyRegistration(t.Context(), &appconfig.AppConfigModel{}, sessionID, authz.Principal{UserID: userID}, nil, "127.0.0.1", "")
+			return err
+		},
+		"login": func(service *Service, sessionID string) error {
+			_, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, nil, "127.0.0.1", "test-agent", "", true)
+			return err
+		},
+		"reauthentication": func(service *Service, sessionID string) error {
+			_, err := service.CreateReauthenticationTokenWithWebauthn(t.Context(), sessionID, authz.Principal{}, nil)
+			return err
+		},
+	}
+	for name, verify := range expiredCeremonies {
+		t.Run(name+" rejects an expired session", func(t *testing.T) {
+			service := setupService(t)
 
-		expiredSession := WebauthnSession{
-			Challenge:        "expired-challenge",
-			ExpiresAt:        datatype.DateTime(time.Now().Add(-time.Minute)),
-			UserVerification: string(protocol.VerificationRequired),
-		}
-		require.NoError(t, service.db.Create(&expiredSession).Error)
+			expiredSession := WebauthnSession{
+				Challenge:        "expired-challenge",
+				ExpiresAt:        datatype.DateTime(time.Now().Add(-time.Minute)),
+				UserVerification: string(protocol.VerificationRequired),
+			}
+			require.NoError(t, service.db.Create(&expiredSession).Error)
 
-		token, err := service.CreateReauthenticationTokenWithWebauthn(t.Context(), expiredSession.ID, authz.Principal{}, nil)
+			err := verify(service, expiredSession.ID)
 
-		assert.Empty(t, token)
-		require.Error(t, err)
-		assert.True(t, apperror.IsCode(err, apperror.CodeInvalidWebAuthnSession))
-	})
+			require.Error(t, err)
+			assert.True(t, apperror.IsCode(err, apperror.CodeInvalidWebAuthnSession))
+		})
+	}
+}
+
+func TestFailedCeremonyConsumesTheChallenge(t *testing.T) {
+	tests := []struct {
+		name   string
+		verify func(service *Service, sessionID string) error
+	}{
+		{
+			name: "login",
+			verify: func(service *Service, sessionID string) error {
+				_, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, &protocol.ParsedCredentialAssertionData{}, "127.0.0.1", "test-agent", "", true)
+				return err
+			},
+		},
+		{
+			name: "reauthentication",
+			verify: func(service *Service, sessionID string) error {
+				_, err := service.CreateReauthenticationTokenWithWebauthn(t.Context(), sessionID, authz.Principal{}, &protocol.ParsedCredentialAssertionData{})
+				return err
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testutils.NewDatabaseForTest(t)
+			service, err := newService(Dependencies{
+				DB:     db,
+				AppURL: "https://example.com",
+			})
+			require.NoError(t, err)
+
+			login, err := service.BeginLogin(t.Context(), &appconfig.AppConfigModel{})
+			require.NoError(t, err)
+
+			// An assertion without a user handle fails verification after the challenge was loaded
+			require.Error(t, tc.verify(service, login.SessionID))
+
+			var count int64
+			require.NoError(t, db.Model(&WebauthnSession{}).Where("id = ?", login.SessionID).Count(&count).Error)
+			assert.Zero(t, count)
+		})
+	}
 }
 
 func TestConsumeReauthenticationTokenReturnsTokenCreationTime(t *testing.T) {

@@ -10,6 +10,7 @@
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
+	import { resourceSchema } from './api-actions';
 
 	let { open = $bindable() }: { open: boolean } = $props();
 
@@ -19,10 +20,7 @@
 
 	const formSchema = z.object({
 		name: z.string().min(1).max(50),
-		resource: z
-			.url()
-			.max(350)
-			.refine((value) => !/[#\s]/.test(value), { message: m.resource_no_whitespace_or_fragment() })
+		resource: resourceSchema
 	});
 	const formStore = createForm(formSchema, { name: '', resource: '' });
 	const { inputs } = formStore;

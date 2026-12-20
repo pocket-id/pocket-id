@@ -68,10 +68,14 @@ func TestUpdateUserToolRejectsProfileChangesOfLdapUsers(t *testing.T) {
 }
 
 func TestUserToolsRejectUnknownLocales(t *testing.T) {
-	h := &handler{}
+	service := newTestUserService(t)
+	h := &handler{service: service, appConfig: fakeAppConfigResolver{config: &appconfig.AppConfigModel{}}}
 
 	_, err := h.createUserTool(t.Context(), mcp.Call{}, createUserInput{Username: "alice", Locale: new("klingon")})
-	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
-	_, err = h.updateUserTool(t.Context(), mcp.Call{}, updateUserInput{ID: "any", Locale: new("pt-br")})
-	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	require.ErrorContains(t, err, "'locale' tag")
+
+	user := model.User{Username: "bob"}
+	require.NoError(t, service.db.Create(&user).Error)
+	_, err = h.updateUserTool(t.Context(), mcp.Call{}, updateUserInput{ID: user.ID, Locale: new("pt-br")})
+	require.ErrorContains(t, err, "'locale' tag")
 }

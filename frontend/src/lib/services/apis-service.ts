@@ -37,8 +37,8 @@ export default class ApisService extends APIService {
 		return res.data as Api;
 	};
 
-	update = async (id: string, api: ApiUpdate) => {
-		const res = await this.api.put(`/admin/apis/${pathSegment(id)}`, api);
+	update = async (id: string, api: Partial<ApiUpdate>) => {
+		const res = await this.api.patch(`/admin/apis/${pathSegment(id)}`, api);
 		return res.data as Api;
 	};
 
