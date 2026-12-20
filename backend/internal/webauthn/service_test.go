@@ -375,6 +375,49 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 	})
 }
 
+func TestFailedCeremonyConsumesTheChallenge(t *testing.T) {
+	tests := []struct {
+		name   string
+		verify func(service *Service, sessionID string) error
+	}{
+		{
+			name: "login",
+			verify: func(service *Service, sessionID string) error {
+				_, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, &protocol.ParsedCredentialAssertionData{}, "127.0.0.1", "test-agent", "", true)
+				return err
+			},
+		},
+		{
+			name: "reauthentication",
+			verify: func(service *Service, sessionID string) error {
+				_, err := service.CreateReauthenticationTokenWithWebauthn(t.Context(), sessionID, authz.Principal{}, &protocol.ParsedCredentialAssertionData{})
+				return err
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			db := testutils.NewDatabaseForTest(t)
+			service, err := newService(Dependencies{
+				DB:     db,
+				AppURL: "https://example.com",
+			})
+			require.NoError(t, err)
+
+			login, err := service.BeginLogin(t.Context(), &appconfig.AppConfigModel{})
+			require.NoError(t, err)
+
+			// An assertion without a user handle fails verification after the challenge was loaded
+			require.Error(t, tc.verify(service, login.SessionID))
+
+			var count int64
+			require.NoError(t, db.Model(&WebauthnSession{}).Where("id = ?", login.SessionID).Count(&count).Error)
+			assert.Zero(t, count)
+		})
+	}
+}
+
 func TestConsumeReauthenticationTokenReturnsTokenCreationTime(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := &Service{db: db}

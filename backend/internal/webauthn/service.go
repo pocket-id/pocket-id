@@ -361,14 +361,9 @@ func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigM
 }
 
 func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, credentialAssertionData *protocol.ParsedCredentialAssertionData, ipAddress, userAgent, browserToken string, remember bool) (model.User, model.LoginTokens, error) {
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
-
-	// Load & delete the session row
+	// Consume the challenge on its own, so a failed verification can't restore it for another attempt
 	var storedSession WebauthnSession
-	result := tx.
+	result := s.db.
 		WithContext(ctx).
 		Clauses(clause.Returning{}).
 		Delete(&storedSession, "id = ?", sessionID)
@@ -378,6 +373,11 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 	if result.RowsAffected == 0 {
 		return model.User{}, model.LoginTokens{}, apperror.InvalidWebAuthnSession()
 	}
+
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
 
 	session := gowebauthn.SessionData{
 		Challenge:        storedSession.Challenge,
@@ -569,14 +569,9 @@ func (s *Service) CreateReauthenticationTokenWithSession(ctx context.Context, pr
 
 // CreateReauthenticationTokenWithWebauthn verifies a passkey of the signed-in user, which also puts their session into sudo mode
 func (s *Service) CreateReauthenticationTokenWithWebauthn(ctx context.Context, sessionID string, principal authz.Principal, credentialAssertionData *protocol.ParsedCredentialAssertionData) (string, error) {
-	tx := s.db.Begin()
-	defer func() {
-		tx.Rollback()
-	}()
-
-	// Retrieve and delete the session
+	// Consume the challenge on its own, so a failed verification can't restore it for another attempt
 	var storedSession WebauthnSession
-	result := tx.
+	result := s.db.
 		WithContext(ctx).
 		Clauses(clause.Returning{}).
 		Delete(&storedSession, "id = ? AND expires_at > ?", sessionID, datatype.DateTime(time.Now()))
@@ -586,6 +581,11 @@ func (s *Service) CreateReauthenticationTokenWithWebauthn(ctx context.Context, s
 	if result.RowsAffected == 0 {
 		return "", apperror.InvalidWebAuthnSession()
 	}
+
+	tx := s.db.Begin()
+	defer func() {
+		tx.Rollback()
+	}()
 
 	session := gowebauthn.SessionData{
 		Challenge:        storedSession.Challenge,
