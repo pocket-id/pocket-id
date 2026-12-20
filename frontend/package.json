@@ -33,7 +33,7 @@
 	"devDependencies": {
 		"@iconify-json/solar": "^1.2.13",
 		"@inlang/paraglide-js": "^3.2.2",
-		"@inlang/plugin-icu1": "1.3.11",
+		"@inlang/plugin-icu1": "1.3.12",
 		"@inlang/plugin-m-function-matcher": "^2.2.6",
 		"@internationalized/date": "^3.12.1",
 		"@sveltejs/adapter-static": "^4.0.0",
