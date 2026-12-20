@@ -35,6 +35,10 @@ const authenticationMethodPhishingResistant = "phr"
 // enrollmentWindow is how long after a sign-in without a passkey an admin may enrol one without proving an existing passkey
 const enrollmentWindow = 10 * time.Minute
 
+// ceremonyTimeout is how long a passkey prompt may stay open, the default WebAuthn recommends when user verification is required
+// Slower users need it for steps such as unlocking a password manager or scanning a QR code with their phone
+const ceremonyTimeout = 5 * time.Minute
+
 const defaultRPDisplayName = "Pocket ID"
 
 // maxRSAKeyBits bounds passkey RSA keys, because go-webauthn sets no upper limit and verifying with a huge modulus takes minutes
@@ -71,16 +75,8 @@ func newService(deps Dependencies) (*Service, error) {
 			UserVerification: protocol.VerificationRequired,
 		},
 		Timeouts: gowebauthn.TimeoutsConfig{
-			Login: gowebauthn.TimeoutConfig{
-				Enforce:    true,
-				Timeout:    time.Second * 60,
-				TimeoutUVD: time.Second * 60,
-			},
-			Registration: gowebauthn.TimeoutConfig{
-				Enforce:    true,
-				Timeout:    time.Second * 60,
-				TimeoutUVD: time.Second * 60,
-			},
+			Login:        gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
+			Registration: gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
 		},
 	})
 	if err != nil {
@@ -186,7 +182,6 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 	return &PublicKeyCredentialCreationOptions{
 		Response:  options.Response,
 		SessionID: sessionToStore.ID,
-		Timeout:   s.webAuthn.Config.Timeouts.Registration.Timeout,
 	}, nil
 }
 
@@ -207,7 +202,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 	result := s.db.
 		WithContext(ctx).
 		Clauses(clause.Returning{}).
-		Delete(&storedSession, "id = ?", sessionID)
+		Delete(&storedSession, "id = ? AND expires_at > ?", sessionID, datatype.DateTime(time.Now()))
 	if result.Error != nil {
 		return WebauthnCredential{}, fmt.Errorf("failed to load WebAuthn session: %w", result.Error)
 	}
@@ -356,7 +351,6 @@ func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigM
 	return &PublicKeyCredentialRequestOptions{
 		Response:  options.Response,
 		SessionID: sessionToStore.ID,
-		Timeout:   s.webAuthn.Config.Timeouts.Registration.Timeout,
 	}, nil
 }
 
@@ -366,7 +360,7 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 	result := s.db.
 		WithContext(ctx).
 		Clauses(clause.Returning{}).
-		Delete(&storedSession, "id = ?", sessionID)
+		Delete(&storedSession, "id = ? AND expires_at > ?", sessionID, datatype.DateTime(time.Now()))
 	if result.Error != nil {
 		return model.User{}, model.LoginTokens{}, fmt.Errorf("failed to load WebAuthn session: %w", result.Error)
 	}
