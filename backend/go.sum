@@ -322,8 +322,8 @@ github.com/pires/go-proxyproto v0.16.0/go.mod h1:n7yhg8yIfNl3KgYDCwBzmeUHNpKTVnU
 github.com/pkg/errors v0.9.1 h1:FEBLx1zS214owpjy7qsBeixbURkuhQAwrK5UwLGTwt4=
 github.com/pkg/errors v0.9.1/go.mod h1:bwawxfHBFNV+L2hUp1rHADufV3IMtnDRdf1r5NINEl0=
 github.com/pmezard/go-difflib v1.0.0/go.mod h1:iKH77koFhYxTK1pcRnkKkqfTogsbg7gZNVY4sRDYZ/4=
-github.com/pocket-id/fosite v1.10.0 h1:gPBONqEp7kN0I/LJ/0mF6aVcoMZws87hDircBxw/Fj0=
-github.com/pocket-id/fosite v1.10.0/go.mod h1:8kwVNMPJ/15uY0o4qJaovwLxJTCoJxlEyoFavPf3i1s=
+github.com/pocket-id/fosite v1.11.0 h1:RzXVmhADNZmwz4LwpucV3DYwWq1V4hCXEbPRhBS5Cx0=
+github.com/pocket-id/fosite v1.11.0/go.mod h1:8kwVNMPJ/15uY0o4qJaovwLxJTCoJxlEyoFavPf3i1s=
 github.com/pressly/goose/v3 v3.30.2 h1:BybLz+oUOSFZcyEa5J8Mn8CCafx9/9pG7ga9bAHCgM4=
 github.com/pressly/goose/v3 v3.30.2/go.mod h1:zyvw7RV7IZ56Q7Rh0uk59I45vy/RYbsUnbXZd87kMmk=
 github.com/prometheus/client_golang v1.25.0 h1:cDtW1TcFsMi1RJc8khwCKB4VhzwV04aKqbYtNOXuiK0=

@@ -1,6 +1,10 @@
 package oidc
 
 import (
+	"context"
+	"strings"
+
+	"github.com/pocket-id/fosite"
 	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
 	"github.com/pocket-id/fosite/handler/openid"
 	"github.com/pocket-id/fosite/handler/rfc8628"
@@ -37,7 +41,20 @@ func (s *strategyProvider) AccessTokenStrategy() fositeoauth2.AccessTokenStrateg
 }
 
 func (s *strategyProvider) RefreshTokenStrategy() fositeoauth2.RefreshTokenStrategy {
-	return s.opaque
+	return legacyRefreshTokenStrategy{s.opaque}
+}
+
+// legacyRefreshTokenPrefix started refresh tokens before they took the pid prefix
+const legacyRefreshTokenPrefix = "pocket_id_rt_" // #nosec G101 -- token prefix, not a credential
+
+// legacyRefreshTokenStrategy keeps refresh tokens issued with the legacy prefix working until they are rotated or expire
+type legacyRefreshTokenStrategy struct {
+	fositeoauth2.RefreshTokenStrategy
+}
+
+func (s legacyRefreshTokenStrategy) ValidateRefreshToken(ctx context.Context, r fosite.Requester, token string) error {
+	// Fosite also accepts a token without any prefix, so removing the legacy one is enough
+	return s.RefreshTokenStrategy.ValidateRefreshToken(ctx, r, strings.TrimPrefix(token, legacyRefreshTokenPrefix))
 }
 
 func (s *strategyProvider) OpenIDConnectTokenStrategy() openid.OpenIDConnectTokenStrategy {

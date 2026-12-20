@@ -154,3 +154,18 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 		})
 	}
 }
+
+func TestRefreshTokenWithLegacyPrefix(t *testing.T) {
+	globalSecret, err := DeriveGlobalSecret([]byte("test-secret"))
+	require.NoError(t, err)
+	legacy := compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret, TokenPrefix: "pocket_id"})
+	current := legacyRefreshTokenStrategy{compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret})}
+
+	request := newTestRequester("legacy-request", "legacy-client", "legacy-user", "legacy-jti")
+	request.GetSession().SetExpiresAt(fosite.RefreshToken, time.Now().UTC().Add(time.Hour))
+	token, _, err := legacy.GenerateRefreshToken(t.Context(), request)
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(token, legacyRefreshTokenPrefix))
+
+	require.NoError(t, current.ValidateRefreshToken(t.Context(), request, token))
+}

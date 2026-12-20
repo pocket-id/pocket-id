@@ -48,7 +48,7 @@ test.describe('Create client', () => {
 
 		const resolvedClientId = (await page.getByTestId('client-id').innerText()).trim();
 		const createdSecret = (await page.getByTestId('created-client-secret').innerText()).trim();
-		expect(createdSecret).toMatch(/^\w{32}$/);
+		expect(createdSecret).toMatch(/^pid_cs_[A-Za-z0-9]{32}$/);
 
 		if (clientId) {
 			expect(resolvedClientId).toBe(clientId);
@@ -72,7 +72,7 @@ test.describe('Create client', () => {
 		await page.getByRole('tab', { name: 'Credentials' }).click();
 		await expect(page.getByTestId('client-secret-row')).toHaveCount(1);
 		await expect(page.getByTestId('client-secret')).toHaveText(
-			`${createdSecret.slice(0, 4)}••••••••`
+			`${createdSecret.slice(0, 11)}••••••••`
 		);
 	}
 
@@ -724,7 +724,7 @@ test('Create and delete client secrets', async ({ page }) => {
 	// The new secret is the only one whose value is shown in full, and only until the page is left
 	await expect(page.getByTestId('client-secret-row')).toHaveCount(2);
 	const createdSecret = (await page.getByTestId('new-client-secret').innerText()).trim();
-	expect(createdSecret).toMatch(/^\w{32}$/);
+	expect(createdSecret).toMatch(/^pid_cs_[A-Za-z0-9]{32}$/);
 
 	// Both secrets authenticate the client, so it can be rotated without downtime
 	for (const secret of [oidcClient.secret, createdSecret]) {
@@ -738,7 +738,7 @@ test('Create and delete client secrets', async ({ page }) => {
 
 	// After a reload only the stored prefix is left
 	await page.reload();
-	const prefix = createdSecret.substring(0, 4);
+	const prefix = createdSecret.substring(0, 11);
 	await expect(page.getByTestId('new-client-secret')).toHaveCount(0);
 	await expect(page.getByTestId('client-secret').filter({ hasText: prefix })).toHaveText(
 		`${prefix}••••••••`
