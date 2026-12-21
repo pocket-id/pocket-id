@@ -539,13 +539,15 @@ func TestFrancisHostConfig(t *testing.T) {
 		assert.ErrorContains(t, err, "FRANCIS_RUNTIME_ADDRESS does not contain any address")
 	})
 
-	t.Run("should fail when no bootstrap method is configured", func(t *testing.T) {
+	t.Run("should derive the host key when no bootstrap method is configured", func(t *testing.T) {
 		setBaseEnv(t)
 		t.Setenv("FRANCIS_RUNTIME_ADDRESS", "francis.example.com:8443")
 
 		err := parseAndValidateEnvConfig(t)
-		require.Error(t, err)
-		assert.ErrorContains(t, err, "one of FRANCIS_HOST_PSK or FRANCIS_HOST_JWT_FILE is required")
+		require.NoError(t, err)
+		derived, err := EnvConfig.DerivedFrancisHostPSK()
+		require.NoError(t, err)
+		assert.Equal(t, derived, EnvConfig.FrancisHostPSK)
 	})
 
 	t.Run("should accept a bootstrap JWT file and keep its path", func(t *testing.T) {

@@ -1,0 +1,6 @@
+# Six replicas that connect to the coordinator, which more than 4 replicas need
+appUrl: https://id.example.com
+existingSecret: pocket-id
+replicaCount: 6
+coordinator:
+  enabled: true
