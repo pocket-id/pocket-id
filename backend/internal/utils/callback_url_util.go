@@ -257,6 +257,12 @@ func matchCallbackURL(pattern string, inputCallbackURL string) (matches bool, er
 		return false, nil
 	}
 
+	// urlpattern matches any path when the pattern has none, while a callback URL without a path only stands for the root
+	_, patternPath := extractPath(pattern)
+	if patternPath == "" && strings.Contains(pattern, "://") && matchedPath != "" && matchedPath != "/" {
+		return false, nil
+	}
+
 	return true, nil
 }
 

@@ -973,6 +973,31 @@ func TestMatchCallbackURL_OnlyAsteriskIsAWildcard(t *testing.T) {
 	}
 }
 
+func TestMatchCallbackURL_PatternWithoutPathOnlyMatchesTheRoot(t *testing.T) {
+	tests := []struct {
+		name    string
+		pattern string
+		input   string
+		want    bool
+	}{
+		{"root", "https://app.example.com", "https://app.example.com/", true},
+		{"other path", "https://app.example.com", "https://app.example.com/~mallory", false},
+		{"other path with a query", "https://app.example.com?x=1", "https://app.example.com/other?x=1", false},
+		{"other path below a host wildcard", "https://*.example.com", "https://sub.example.com/other", false},
+		{"custom scheme", "myapp://*", "myapp://callback", true},
+		{"other path of a custom scheme", "myapp://callback", "myapp://callback/other", false},
+		{"custom scheme without a host", "com.example.app:*", "com.example.app:callback", true},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, err := matchCallbackURL(tt.pattern, tt.input)
+			require.NoError(t, err)
+			assert.Equal(t, tt.want, got)
+		})
+	}
+}
+
 // A redirect URI from a client metadata document that urlpattern can't compile is logged on every request that tries to match it
 func TestMatchCallbackURL_InvalidPatternWarningIsShort(t *testing.T) {
 	var logs bytes.Buffer
