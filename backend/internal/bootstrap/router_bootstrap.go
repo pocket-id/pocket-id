@@ -385,7 +385,12 @@ func newHTTPServer(protocols *http.Protocols, config *serverConfig, requestsCtx 
 		// Some request headers, such as Content-Type, cost a multiple of their size to parse
 		MaxHeaderBytes:    64 << 10,
 		ReadHeaderTimeout: 10 * time.Second,
-		Protocols:         protocols,
+		// A client that withholds its body or leaves its connection open would hold the memory and the connection forever
+		// The body timeout allows for the largest upload on a slow line, and the idle one is longer than the keep-alive of common reverse proxies
+		// There is no write timeout, because it would cut off long polls and syncs
+		ReadTimeout: 2 * time.Minute,
+		IdleTimeout: 3 * time.Minute,
+		Protocols:   protocols,
 		BaseContext: func(net.Listener) context.Context {
 			return requestsCtx
 		},
