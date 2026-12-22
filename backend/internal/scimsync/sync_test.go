@@ -151,7 +151,7 @@ func TestSyncCreatesCompliantUsersBeforeGroups(t *testing.T) {
 	assert.Equal(t, "Example", remoteAlice.Name.FamilyName)
 	assert.Equal(t, alice.DisplayName, remoteAlice.Display)
 	assert.True(t, remoteAlice.Active)
-	require.Equal(t, []ScimEmail{{Value: aliceEmail, Type: "work", Primary: true}}, remoteAlice.Emails)
+	require.Equal(t, scimEmails{{Value: aliceEmail, Type: "work", Primary: true}}, remoteAlice.Emails)
 
 	remoteBob := resourceByExternalID(bob.ID, users)
 	require.NotNil(t, remoteBob)
@@ -226,12 +226,12 @@ func TestSyncUpdatesExistingUsersAndGroupsWithPUT(t *testing.T) {
 	assert.Equal(t, user.Username, remoteUser.UserName)
 	assert.Equal(t, user.DisplayName, remoteUser.Display)
 	assert.True(t, remoteUser.Active)
-	require.Equal(t, []ScimEmail{{Value: email, Type: "work", Primary: true}}, remoteUser.Emails)
+	require.Equal(t, scimEmails{{Value: email, Type: "work", Primary: true}}, remoteUser.Emails)
 
 	remoteGroup := fixture.transport.group("remote-group")
 	require.NotNil(t, remoteGroup)
 	assert.Equal(t, group.FriendlyName, remoteGroup.Display)
-	require.Equal(t, []ScimGroupMember{{Value: remoteUser.ID}}, remoteGroup.Members)
+	require.Equal(t, scimMembers{{Value: remoteUser.ID}}, remoteGroup.Members)
 
 	requests := fixture.transport.requestsSnapshot()
 	assert.Equal(t, 1, countRequests(requests, http.MethodPut, "/Users/remote-user"))
@@ -289,7 +289,7 @@ func TestSyncHoldsBackUsersWithUnverifiedEmail(t *testing.T) {
 	// The account the provider doesn't know is not created, and the one it knows is deactivated with the address it had
 	assert.NotContains(t, remote, newcomer.ID)
 	assert.False(t, remote[known.ID].Active)
-	assert.Equal(t, []ScimEmail{{Value: "old@example.com", Primary: true}}, remote[known.ID].Emails)
+	assert.Equal(t, scimEmails{{Value: "old@example.com", Primary: true}}, remote[known.ID].Emails)
 	assert.True(t, remote[verified.ID].Active)
 
 	// Only accounts the provider has are members of the group
@@ -793,14 +793,14 @@ func validateResourcePayload(body []byte, resource ScimResourceData, expectedSch
 	if resource.ExternalID == "" {
 		return "SCIM resource payload omitted externalId"
 	}
-	if !slices.Contains(resource.Schemas, expectedSchema) {
-		return fmt.Sprintf("SCIM resource payload omitted schema %q", expectedSchema)
-	}
 
 	var raw map[string]json.RawMessage
 	err := json.Unmarshal(body, &raw)
 	if err != nil {
 		return "SCIM resource payload is invalid JSON"
+	}
+	if string(raw["schemas"]) != `["`+expectedSchema+`"]` {
+		return fmt.Sprintf("SCIM resource payload omitted schema %q", expectedSchema)
 	}
 	_, ok := raw["id"]
 	if ok {
@@ -1044,7 +1044,7 @@ func TestSyncRemovesGroupMemberDespiteRefusedMember(t *testing.T) {
 
 	err := fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID)
 	require.ErrorContains(t, err, "status 409")
-	assert.Equal(t, []ScimGroupMember{{Value: "remote-carol"}}, fixture.transport.group("remote-group").Members)
+	assert.Equal(t, scimMembers{{Value: "remote-carol"}}, fixture.transport.group("remote-group").Members)
 	fixture.requireLastSynced(t, false)
 }
 
@@ -1182,7 +1182,23 @@ func TestListScimResourcesCapsResourceCount(t *testing.T) {
 	}
 
 	t.Run("rejects a page larger than requested", func(t *testing.T) {
-		require.ErrorContains(t, list(t, scimPageSize+1), "resources on a page")
+		require.ErrorContains(t, list(t, scimPageSize+1), "list has more than 1000 items")
+	})
+
+	t.Run("rejects a user with too many emails", func(t *testing.T) {
+		var user ScimUser
+		require.NoError(t, json.Unmarshal([]byte(`{"emails":[`+strings.Repeat("{},", maxScimEmails-1)+`{}]}`), &user))
+		require.Len(t, user.Emails, maxScimEmails)
+		require.Error(t, json.Unmarshal([]byte(`{"emails":[`+strings.Repeat("{},", maxScimEmails)+`{}]}`), &user))
+	})
+
+	t.Run("rejects a group with members that have no value", func(t *testing.T) {
+		var group ScimGroup
+		require.NoError(t, json.Unmarshal([]byte(`{"members":[]}`), &group))
+		require.NotNil(t, group.Members)
+		require.NoError(t, json.Unmarshal([]byte(`{"members":[{"value":"a"},{"value":"b"}]}`), &group))
+		require.Len(t, group.Members, 2)
+		require.Error(t, json.Unmarshal([]byte(`{"members":[`+strings.Repeat("{},", 100)+`{}]}`), &group))
 	})
 
 	t.Run("rejects a listing with too many resources", func(t *testing.T) {

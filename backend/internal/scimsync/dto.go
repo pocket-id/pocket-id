@@ -1,6 +1,9 @@
 package scimsync
 
 import (
+	"bytes"
+	"encoding/json"
+	"fmt"
 	"time"
 
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
@@ -30,11 +33,18 @@ type ScimServiceProviderCreateDTO struct {
 
 type ScimUser struct {
 	ScimResourceData
-	UserName string      `json:"userName"`
-	Name     *ScimName   `json:"name,omitempty"`
-	Display  string      `json:"displayName,omitempty"`
-	Active   bool        `json:"active"`
-	Emails   []ScimEmail `json:"emails,omitempty"`
+	UserName string     `json:"userName"`
+	Name     *ScimName  `json:"name,omitempty"`
+	Display  string     `json:"displayName,omitempty"`
+	Active   bool       `json:"active"`
+	Emails   scimEmails `json:"emails,omitempty"`
+}
+
+type scimEmails []ScimEmail
+
+func (e *scimEmails) UnmarshalJSON(data []byte) (err error) {
+	*e, err = decodeScimList[ScimEmail](data, maxScimEmails)
+	return err
 }
 
 type ScimName struct {
@@ -52,7 +62,15 @@ type ScimGroup struct {
 	ScimResourceData
 	Display string `json:"displayName"`
 	// Members has no omitempty, because an emptied group must be sent as an empty list for the provider to remove its last member
-	Members []ScimGroupMember `json:"members"`
+	Members scimMembers `json:"members"`
+}
+
+type scimMembers []ScimGroupMember
+
+// UnmarshalJSON refuses a list with more members than its JSON has room for if each has a value
+func (m *scimMembers) UnmarshalJSON(data []byte) (err error) {
+	*m, err = decodeScimList[ScimGroupMember](data, 1+len(data)/len(`{"value":""}`))
+	return err
 }
 
 type ScimGroupMember struct {
@@ -60,17 +78,57 @@ type ScimGroupMember struct {
 }
 
 type ScimListResponse[T any] struct {
-	Resources    []T `json:"Resources"`
-	TotalResults int `json:"totalResults"`
-	StartIndex   int `json:"startIndex"`
-	ItemsPerPage int `json:"itemsPerPage"`
+	Resources    scimPage[T] `json:"Resources"`
+	TotalResults int         `json:"totalResults"`
+	StartIndex   int         `json:"startIndex"`
+	ItemsPerPage int         `json:"itemsPerPage"`
+}
+
+type scimPage[T any] []T
+
+func (p *scimPage[T]) UnmarshalJSON(data []byte) (err error) {
+	*p, err = decodeScimList[T](data, scimPageSize)
+	return err
+}
+
+// decodeScimList refuses a list with more than limit items while it decodes them, because millions of empty items take far more memory than their JSON
+func decodeScimList[T any](data []byte, limit int) ([]T, error) {
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	start, err := decoder.Token()
+	if err != nil || start == nil {
+		return nil, err
+	}
+	if start != json.Delim('[') {
+		return nil, fmt.Errorf("expected a list instead of %v", start)
+	}
+
+	items := []T{}
+	for decoder.More() {
+		if len(items) == limit {
+			return nil, fmt.Errorf("list has more than %d items", limit)
+		}
+		var item T
+		err = decoder.Decode(&item)
+		if err != nil {
+			return nil, err
+		}
+		items = append(items, item)
+	}
+	return items, nil
 }
 
 type ScimResourceData struct {
 	ID         string            `json:"id,omitempty"`
 	ExternalID string            `json:"externalId,omitempty"`
-	Schemas    []string          `json:"schemas"`
+	Schemas    scimSchemas       `json:"schemas"`
 	Meta       *ScimResourceMeta `json:"meta,omitempty"`
+}
+
+type scimSchemas []string
+
+// UnmarshalJSON skips the schemas of the provider's resources, which nothing reads
+func (*scimSchemas) UnmarshalJSON([]byte) error {
+	return nil
 }
 
 type ScimResourceMeta struct {

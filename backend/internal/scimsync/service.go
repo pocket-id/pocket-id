@@ -45,6 +45,9 @@ const (
 	// scimPageSize is how many resources Pocket ID asks for per page of a listing
 	scimPageSize = 1000
 
+	// maxScimEmails caps the emails of one listed user, of which Pocket ID itself writes a single one
+	maxScimEmails = 10
+
 	// maxScimListedResources caps the resources of one listing, far above any directory Pocket ID syncs, because the byte budget alone admits millions of empty ones that take far more memory than their JSON
 	maxScimListedResources = 250_000
 
@@ -808,9 +811,6 @@ func listScimResources[T any](s *Service, ctx context.Context, provider ServiceP
 		// The total of the first page is the one that counts, so a provider can't extend the listing by raising it on later pages
 		if startIndex == 1 {
 			result.TotalResults = page.TotalResults
-		}
-		if len(page.Resources) > scimPageSize {
-			return ScimListResponse[T]{}, fmt.Errorf("SCIM provider returned %d resources on a page of %d", len(page.Resources), scimPageSize)
 		}
 		result.Resources = append(result.Resources, page.Resources...)
 		if len(result.Resources) > maxScimListedResources {
