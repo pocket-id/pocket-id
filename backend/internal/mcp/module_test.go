@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -102,6 +103,17 @@ func TestPanicsAreAnsweredWithAnInternalError(t *testing.T) {
 
 	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "panicking"})
 	require.ErrorContains(t, err, "Something went wrong")
+}
+
+func TestServeRejectsBatches(t *testing.T) {
+	module := New(Dependencies{Tools: &Tools{}, HTTPClient: http.DefaultClient})
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/mcp", strings.NewReader(` [{"jsonrpc":"2.0","id":1,"method":"tools/list"}]`))
+	authz.SetPrincipal(c, &authz.Principal{Kind: authz.KindAPIKey, UserID: "alice"})
+
+	module.serve(c)
+
+	require.True(t, apperror.IsCode(c.Errors.Last(), apperror.CodeInvalidRequestBody))
 }
 
 func TestAddToolRejectsUnknownScope(t *testing.T) {

@@ -1,9 +1,11 @@
 package mcp
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"maps"
 	"net/http"
@@ -14,6 +16,7 @@ import (
 	"github.com/go-fuego/fuego/option"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
@@ -98,6 +101,19 @@ func (m *Module) serve(c *gin.Context) {
 		IPAddress: c.ClientIP(),
 		UserAgent: c.Request.UserAgent(),
 	}
+
+	// The SDK runs all calls of a JSON-RPC batch at once while the rate limit counts a single request, and MCP dropped batches in 2025-06-18
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		_ = c.Error(apperror.InvalidRequestBody(err))
+		return
+	}
+	if bytes.HasPrefix(bytes.TrimSpace(body), []byte("[")) {
+		_ = c.Error(apperror.InvalidRequestBody(errors.New("JSON-RPC batches are not supported")))
+		return
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(body))
+
 	ctx := context.WithValue(c.Request.Context(), callContextKey{}, call)
 	m.handler.ServeHTTP(c.Writer, c.Request.WithContext(ctx))
 }
