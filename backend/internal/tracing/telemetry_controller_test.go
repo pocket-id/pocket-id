@@ -1,6 +1,7 @@
 package tracing
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -21,4 +22,11 @@ func TestWithServiceVersion(t *testing.T) {
 		`{"resource":{"attributes":[{"key":"service.name","value":{"stringValue":"pocket-id-frontend"}},{"key":"service.version","value":{"stringValue":"3.2.0"}}]},"scopeSpans":[{"spans":[{"traceId":"5b8efff798038103d269b633813fc60c","startTimeUnixNano":"1764432000000000001"}]}]},`+
 		`{"resource":{"attributes":[{"key":"service.version","value":{"stringValue":"3.2.0"}}]},"scopeSpans":[]}`+
 		`]}`, string(res))
+}
+
+func TestWithServiceVersionRejectsTooManyBatches(t *testing.T) {
+	payload := `{"resourceSpans":[` + strings.Repeat("{},", maxTelemetryBatches) + `{}]}`
+
+	_, err := withServiceVersion([]byte(payload), "3.2.0")
+	require.Error(t, err)
 }

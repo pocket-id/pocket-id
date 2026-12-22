@@ -19,6 +19,9 @@ import (
 // maxTelemetryBodySize caps the size of a browser telemetry payload we're willing to forward.
 const maxTelemetryBodySize = 1 << 20 // 1 MiB
 
+// maxTelemetryBatches bounds the resourceSpans of a payload, of which the browser's exporter sends a single one
+const maxTelemetryBatches = 10
+
 type telemetryController struct {
 	targetURL string
 	client    *http.Client
@@ -93,17 +96,34 @@ func withServiceVersion(payload []byte, serviceVersion string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var batches []map[string]json.RawMessage
-	err = unmarshalIfSet(request["resourceSpans"], &batches)
+
+	// Every batch gets a resource of its own, so a payload of empty batches would grow to a multiple of its size
+	// Decoding into an array skips the elements beyond its length, so an oversized payload is refused without holding all of its batches
+	var rawBatches [maxTelemetryBatches + 1]json.RawMessage
+	err = unmarshalIfSet(request["resourceSpans"], &rawBatches)
 	if err != nil {
 		return nil, err
+	}
+	if rawBatches[maxTelemetryBatches] != nil {
+		return nil, fmt.Errorf("payload has more than %d batches", maxTelemetryBatches)
 	}
 
 	versionAttribute, err := json.Marshal(map[string]any{"key": "service.version", "value": map[string]string{"stringValue": serviceVersion}})
 	if err != nil {
 		return nil, err
 	}
-	for _, batch := range batches {
+	batches := make([]map[string]json.RawMessage, 0, maxTelemetryBatches)
+	for _, rawBatch := range rawBatches {
+		if rawBatch == nil {
+			break
+		}
+		batch := map[string]json.RawMessage{}
+		err = json.Unmarshal(rawBatch, &batch)
+		if err != nil {
+			return nil, err
+		}
+		batches = append(batches, batch)
+
 		// Swap the batch's service.version attribute for the one of this build
 		resource := map[string]json.RawMessage{}
 		err = unmarshalIfSet(batch["resource"], &resource)
