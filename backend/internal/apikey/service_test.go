@@ -2,6 +2,7 @@ package apikey
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -186,4 +187,21 @@ func TestRenewApiKeyRotation(t *testing.T) {
 // A PATCH fills the update DTO from the current key, so every field must be fillable or the omitted ones would be reset
 func TestUpdateDTOIsFilledFromApiKey(t *testing.T) {
 	require.Empty(t, testutils.UnmappedFields(ApiKey{}, apiKeyUpdateDto{}))
+}
+
+func TestCreateApiKeyCapsKeysPerUser(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, "", nopAuditLogger{})
+	user := model.User{Username: "collector"}
+	require.NoError(t, db.Create(&user).Error)
+	for i := range maxAPIKeysPerUser {
+		require.NoError(t, db.Create(&ApiKey{Name: strconv.Itoa(i), Key: strconv.Itoa(i), UserID: user.ID}).Error)
+	}
+
+	_, _, err := service.CreateApiKey(t.Context(), user.ID, authz.NewScopeSet(authz.AccountRead), apiKeyCreateDto{
+		Name:      "one too many",
+		ExpiresAt: datatype.DateTime(time.Now().Add(time.Hour)),
+		Scopes:    datatype.StringList{string(authz.AccountRead)},
+	}, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }

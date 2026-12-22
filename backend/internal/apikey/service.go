@@ -23,6 +23,9 @@ import (
 // tokenPrefix starts every generated API key
 const tokenPrefix = common.TokenPrefix + "_ak_"
 
+// maxAPIKeysPerUser bounds what a user can store, and the expiration job loads the expiring keys of all users at once
+const maxAPIKeysPerUser = 100
+
 // Service holds the business logic for managing user API keys
 type Service struct {
 	db           *gorm.DB
@@ -63,6 +66,16 @@ func (s *Service) CreateApiKey(ctx context.Context, userID string, grantable aut
 	err = requireSudoForScopes(origin.Principal, scopes)
 	if err != nil {
 		return ApiKey{}, "", err
+	}
+
+	// Expired keys count as well, because they stay until the user deletes them
+	var count int64
+	err = s.db.WithContext(ctx).Model(&ApiKey{}).Where("user_id = ?", userID).Count(&count).Error
+	if err != nil {
+		return ApiKey{}, "", fmt.Errorf("error counting API keys: %w", err)
+	}
+	if count >= maxAPIKeysPerUser {
+		return ApiKey{}, "", apperror.ValidationMessage(fmt.Sprintf("You can have at most %d API keys", maxAPIKeysPerUser))
 	}
 
 	// Generate a secure random API key
@@ -305,6 +318,8 @@ func (s *Service) ListExpiringApiKeys(ctx context.Context, daysAhead int) ([]Api
 
 	err := s.db.
 		WithContext(ctx).
+		// Descriptions had no length limit in earlier versions, and the notification doesn't show them
+		Omit("Description").
 		Preload("User").
 		Joins("JOIN user_preferences ON user_preferences.user_id = api_keys.user_id").
 		Where("expires_at > ? AND expires_at <= ? AND expiration_email_sent = ? AND user_preferences.api_key_expiry_emails = ?", datatype.DateTime(now), datatype.DateTime(cutoff), false, true).

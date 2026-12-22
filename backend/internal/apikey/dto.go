@@ -6,14 +6,14 @@ import (
 
 type apiKeyCreateDto struct {
 	Name        string              `json:"name" binding:"required,min=3,max=50" unorm:"nfc"`
-	Description *string             `json:"description" unorm:"nfc"`
+	Description *string             `json:"description" binding:"omitempty,max=1000" unorm:"nfc"`
 	ExpiresAt   datatype.DateTime   `json:"expiresAt" binding:"required"`
 	Scopes      datatype.StringList `json:"scopes" binding:"required,min=1"`
 }
 
 type apiKeyUpdateDto struct {
 	Name        string              `json:"name" binding:"required,min=3,max=50" unorm:"nfc"`
-	Description *string             `json:"description" unorm:"nfc"`
+	Description *string             `json:"description" binding:"omitempty,max=1000" unorm:"nfc"`
 	Scopes      datatype.StringList `json:"scopes" binding:"required,min=1"`
 }
 

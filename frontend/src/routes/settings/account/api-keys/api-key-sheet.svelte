@@ -42,7 +42,7 @@
 	// Editing leaves the expiry alone, because renewing is what changes it
 	const formSchema = z.object({
 		name: z.string().min(3).max(50),
-		description: emptyToUndefined(z.string()),
+		description: emptyToUndefined(z.string().max(1000)),
 		expiresAt: z.date().refine((date) => !!apiKey || date > new Date(), {
 			message: m.expiration_date_must_be_in_the_future()
 		}),
