@@ -12,8 +12,8 @@ import (
 // user has to restart the authorization flow.
 const interactionSessionLifetime = time.Hour
 
-// maxInteractionParametersSize bounds the request parameters an interaction stores, at the 8 KiB request line most proxies accept
-const maxInteractionParametersSize = 8 << 10
+// maxRequestParametersSize bounds the parameters of an authorization request that are stored, at the 8 KiB request line most proxies accept
+const maxRequestParametersSize = 8 << 10
 
 type interactionSessionService struct {
 	db *gorm.DB

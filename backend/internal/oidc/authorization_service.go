@@ -517,7 +517,7 @@ func (s *authorizationService) createInteractionSession(ctx context.Context, req
 	for key, value := range requestParams {
 		size += len(key) + len(value)
 	}
-	if size > maxInteractionParametersSize {
+	if size > maxRequestParametersSize {
 		return InteractionSession{}, fosite.ErrInvalidRequest.WithHint("The authorization request is too large.")
 	}
 

@@ -982,7 +982,7 @@ func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) 
 
 	_, err := service.authorize(t.Context(), authorizeInput{
 		requester:     newTestAuthorizeRequester("oversized-request", clientID, ""),
-		requestParams: map[string]string{"client_id": clientID, "state": strings.Repeat("a", maxInteractionParametersSize)},
+		requestParams: map[string]string{"client_id": clientID, "state": strings.Repeat("a", maxRequestParametersSize)},
 	})
 	require.ErrorIs(t, err, fosite.ErrInvalidRequest)
 

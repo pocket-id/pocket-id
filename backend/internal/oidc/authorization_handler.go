@@ -63,9 +63,9 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 	}
 
 	// Match Fosite's form parsing so the PAR check uses the same request_uri even when query and body values conflict
-	err := c.Request.ParseMultipartForm(1 << 20)
-	if err != nil && !errors.Is(err, http.ErrNotMultipart) {
-		h.writeAuthorizeError(ctx, c, fosite.NewAuthorizeRequest(), fosite.ErrInvalidRequest.WithHint("Unable to parse HTTP body, make sure to send a properly formatted form request body.").WithWrap(err))
+	err := parseProtocolForm(c.Request)
+	if err != nil {
+		h.writeAuthorizeError(ctx, c, fosite.NewAuthorizeRequest(), err)
 		return
 	}
 
