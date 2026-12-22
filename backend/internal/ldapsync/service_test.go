@@ -946,81 +946,30 @@ func usernames(users []model.User) []string {
 	return result
 }
 
-func TestGetDNProperty(t *testing.T) {
-	tests := []struct {
-		name           string
-		property       string
-		dn             string
-		expectedResult string
-	}{
-		{
-			name:           "simple case",
-			property:       "cn",
-			dn:             "cn=username,ou=people,dc=example,dc=com",
-			expectedResult: "username",
-		},
-		{
-			name:           "property not found",
-			property:       "uid",
-			dn:             "cn=username,ou=people,dc=example,dc=com",
-			expectedResult: "",
-		},
-		{
-			name:           "mixed case property",
-			property:       "CN",
-			dn:             "cn=username,ou=people,dc=example,dc=com",
-			expectedResult: "username",
-		},
-		{
-			name:           "mixed case DN",
-			property:       "cn",
-			dn:             "CN=username,OU=people,DC=example,DC=com",
-			expectedResult: "username",
-		},
-		{
-			name:           "spaces in DN",
-			property:       "cn",
-			dn:             "cn=username, ou=people, dc=example, dc=com",
-			expectedResult: "username",
-		},
-		{
-			name:           "value with special characters",
-			property:       "cn",
-			dn:             "cn=user.name+123,ou=people,dc=example,dc=com",
-			expectedResult: "user.name+123",
-		},
-		{
-			name:           "empty DN",
-			property:       "cn",
-			dn:             "",
-			expectedResult: "",
-		},
-		{
-			name:           "empty property",
-			property:       "",
-			dn:             "cn=username,ou=people,dc=example,dc=com",
-			expectedResult: "",
-		},
-		{
-			name:           "non-ASCII letter that lowercases to ASCII is not the property",
-			property:       "uid",
-			dn:             "u\u0130d=username,ou=people,dc=example,dc=com",
-			expectedResult: "",
-		},
-		{
-			name:           "component that shrinks when lowercased",
-			property:       "uid",
-			dn:             "cn=user\\,\u212a\u212a,ou=people,dc=example,dc=com",
-			expectedResult: "",
-		},
-	}
+func TestLdapServiceSyncAllIgnoresMembersOutsideTheUserFilter(t *testing.T) {
+	service, db := newTestLdapService(t, newFakeLDAPClient(
+		ldapSearchResult(
+			ldapEntry("uid=backup,ou=people,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"u-person"},
+				"uid":       {"backup"},
+				"mail":      {"person@example.com"},
+			}),
+		),
+		ldapSearchResult(
+			// The member is a service account that the user filter excludes and whose username a synced user has too
+			ldapEntry("cn=admins,ou=groups,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"g-admins"},
+				"cn":        {"admins"},
+				"member":    {"uid=backup,ou=service,dc=example,dc=com"},
+			}),
+		),
+	))
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			result := getDNProperty(tt.property, tt.dn)
-			assert.Equalf(t, tt.expectedResult, result, "getDNProperty(%q, %q)", tt.property, tt.dn)
-		})
-	}
+	var user model.User
+	require.NoError(t, db.Preload("UserGroups").First(&user, "ldap_id = ?", "u-person").Error)
+	assert.False(t, user.IsAdmin)
+	assert.Empty(t, user.UserGroups)
 }
 
 func TestNormalizeLDAPDN(t *testing.T) {

@@ -286,7 +286,12 @@ func (s *Service) fetchGroupsFromLDAP(ctx context.Context, client ldapClient, us
 			// Members are matched by LDAP ID, as a username can be taken by another account or fall back to its stored value
 			memberLdapID, exists := userIndex.byDN[normalizeLDAPDN(member)]
 			if !exists {
-				memberLdapID = userIndex.byUsername[s.resolveGroupMemberUsername(ctx, client, member, dbConfig.LdapAttributeUserUsername.String())]
+				// posixGroup and similar store bare usernames instead of DNs
+				// A DN that is unknown here belongs to an entry outside the user filter, whose username may be the one of an unrelated synced user
+				_, err = ldap.ParseDN(member)
+				if err != nil {
+					memberLdapID = userIndex.byUsername[norm.NFC.String(member)]
+				}
 			}
 			if memberLdapID == "" {
 				continue
@@ -407,45 +412,6 @@ func (s *Service) fetchUsersFromLDAP(ctx context.Context, client ldapClient, dbC
 	}
 
 	return desiredUsers, ldapUserIDs, userIndex, nil
-}
-
-func (s *Service) resolveGroupMemberUsername(ctx context.Context, client ldapClient, member string, usernameAttr string) string {
-	// First try to extract the username directly from the DN
-	username := getDNProperty(usernameAttr, member)
-	if username != "" {
-		return norm.NFC.String(username)
-	}
-
-	// posixGroup (and similar) stores bare usernames in memberUid, not DNs. Treat any value
-	// that is not a valid DN as the username directly — see https://github.com/pocket-id/pocket-id/issues/1408
-	_, err := ldap.ParseDN(member)
-	if err != nil {
-		return norm.NFC.String(member)
-	}
-
-	// As a fallback, query LDAP for the referenced entry
-	userSearchReq := ldap.NewSearchRequest(
-		member,
-		ldap.ScopeBaseObject,
-		0, 0, 0, false,
-		"(objectClass=*)",
-		[]string{usernameAttr},
-		[]ldap.Control{},
-	)
-
-	userResult, err := client.Search(userSearchReq)
-	if err != nil || len(userResult.Entries) == 0 {
-		slog.WarnContext(ctx, "Could not resolve group member DN", slog.String("member", member), slog.Any("error", err))
-		return ""
-	}
-
-	username = userResult.Entries[0].GetAttributeValue(usernameAttr)
-	if username == "" {
-		slog.WarnContext(ctx, "Could not extract username from group member DN", slog.String("member", member))
-		return ""
-	}
-
-	return norm.NFC.String(username)
 }
 
 // reconcileGroups returns the IDs of the users this sync removed from a group, which may cost them access to clients restricted to it
@@ -904,24 +870,6 @@ func lowerASCII(s string) string {
 	}
 
 	return string(b)
-}
-
-// getDNProperty returns the value of a property from a LDAP identifier
-// See: https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ldap/distinguished-names
-func getDNProperty(property string, str string) string {
-	// Example format is "CN=username,ou=people,dc=example,dc=com"
-	// First we split at the comma
-	property = lowerASCII(property)
-	l := len(property) + 1
-	for v := range strings.SplitSeq(str, ",") {
-		v = strings.TrimSpace(v)
-		if len(v) > l && lowerASCII(v)[0:l] == property+"=" {
-			return v[l:]
-		}
-	}
-
-	// CN not found, return an empty string
-	return ""
 }
 
 // convertLdapIdToString converts LDAP IDs to valid UTF-8 strings.
