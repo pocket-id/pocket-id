@@ -2,6 +2,7 @@ package common
 
 import (
 	"bytes"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -17,6 +18,8 @@ import (
 	"github.com/caarlos0/env/v11"
 	sloggin "github.com/gin-contrib/slog"
 	_ "github.com/joho/godotenv/autoload"
+
+	"github.com/pocket-id/pocket-id/backend/internal/utils/crypto"
 )
 
 type (
@@ -167,10 +170,9 @@ type EnvConfigSchema struct {
 	FrancisRuntimeAddress string `env:"FRANCIS_RUNTIME_ADDRESS" options:"toLower"`
 	// FrancisHostPSK is the pre-shared key Pocket ID presents to a standalone Francis runtime when joining the cluster
 	// It must match the "bootstrap.hostPSK" value in the runtime's own configuration
-	// One and only one of FrancisHostPSK and FrancisHostJWTFile must be set when FrancisRuntimeAddress is pointing at a standalone runtime
+	// At most one of FrancisHostPSK and FrancisHostJWTFile can be set, and without either Pocket ID presents the key DerivedFrancisHostPSK returns
 	FrancisHostPSK []byte `env:"FRANCIS_HOST_PSK" options:"file"`
 	// FrancisHostJWTFile is the path to a file holding the bearer token Pocket ID presents to a standalone Francis runtime
-	// One and only one of FrancisHostPSK and FrancisHostJWTFile must be set when FrancisRuntimeAddress is pointing at a standalone runtime
 	// Note: Unlike the other "_FILE" variables this one keeps the path rather than the contents: the file is re-read on every connection to the runtime, so a rotated token (such as a Kubernetes projected service account token) is picked up without restarting Pocket ID
 	FrancisHostJWTFile string `env:"FRANCIS_HOST_JWT_FILE"`
 	// FrancisCA is the PEM-encoded cluster CA of a standalone Francis runtime, which Pocket ID pins before its first connection
@@ -443,6 +445,14 @@ func prepareFrancisConfig(config *EnvConfigSchema) error {
 		return err
 	}
 
+	// Without a credential Pocket ID presents the key derived from its encryption key, which a runtime configured by "pocket-id francis-runtime-config" expects
+	if len(config.FrancisHostPSK) == 0 && config.FrancisHostJWTFile == "" {
+		config.FrancisHostPSK, err = config.DerivedFrancisHostPSK()
+		if err != nil {
+			return err
+		}
+	}
+
 	config.francisAddresses = addresses
 
 	return nil
@@ -513,23 +523,10 @@ func resolveClusterAddress(config *EnvConfigSchema) error {
 }
 
 // validateFrancisBootstrap checks the credential Pocket ID presents when joining a standalone Francis runtime
-// The runtime admits a host through exactly one bootstrap method, so configuring none or more than one is a configuration error rather than something to resolve by picking a winner
+// The runtime admits a host through exactly one bootstrap method, so configuring more than one is a configuration error rather than something to resolve by picking a winner
 func validateFrancisBootstrap(config *EnvConfigSchema) error {
-	configured := make([]string, 0, 2)
-	if len(config.FrancisHostPSK) > 0 {
-		configured = append(configured, "FRANCIS_HOST_PSK")
-	}
-	if config.FrancisHostJWTFile != "" {
-		configured = append(configured, "FRANCIS_HOST_JWT_FILE")
-	}
-
-	switch len(configured) {
-	case 1:
-		// Exactly one method, which is what the runtime expects
-	case 0:
-		return errors.New("one of FRANCIS_HOST_PSK or FRANCIS_HOST_JWT_FILE is required when FRANCIS_RUNTIME_ADDRESS points to a standalone Francis runtime")
-	default:
-		return fmt.Errorf("only one host bootstrap method may be configured, but %s are both set", strings.Join(configured, " and "))
+	if len(config.FrancisHostPSK) > 0 && config.FrancisHostJWTFile != "" {
+		return errors.New("only one host bootstrap method may be configured, but FRANCIS_HOST_PSK and FRANCIS_HOST_JWT_FILE are both set")
 	}
 
 	// Francis rejects a shorter key, so checking the length here turns that into a configuration error at startup
@@ -546,6 +543,17 @@ func validateFrancisBootstrap(config *EnvConfigSchema) error {
 	}
 
 	return nil
+}
+
+// DerivedFrancisHostPSK returns the host bootstrap key derived from the encryption key
+// Pocket ID presents it to a standalone Francis runtime when no credential is configured, and "pocket-id francis-runtime-config" writes it into the configuration of the runtime, so the two match with nothing to keep in sync
+// Note: changing the seed is a breaking change
+func (c *EnvConfigSchema) DerivedFrancisHostPSK() ([]byte, error) {
+	key, err := crypto.DeriveKey(c.EncryptionKey, "pocketid/francis-host-psk")
+	if err != nil {
+		return nil, fmt.Errorf("failed to derive the Francis host key: %w", err)
+	}
+	return hex.AppendEncode(nil, key), nil
 }
 
 // HasEmbeddedFrancisRuntime returns true when Pocket ID runs the Francis actor runtime inside its own process, which is the case unless FRANCIS_RUNTIME_ADDRESS points to a standalone runtime

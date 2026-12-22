@@ -21,6 +21,7 @@ import (
 	"github.com/italypaleale/francis/host/remote"
 	"github.com/libtnb/sqlite"
 	"github.com/stretchr/testify/require"
+	"go.yaml.in/yaml/v4"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -47,6 +48,49 @@ func TestNewActorsOptsGetPSKUsesStableValue(t *testing.T) {
 }
 
 // TestNewActorsSelectsTopology covers the branch that FRANCIS_RUNTIME_ADDRESS drives: with no standalone runtime configured Pocket ID starts an embedded one, and otherwise it connects to the addresses it was given.
+func TestStandaloneRuntimeConfig(t *testing.T) {
+	opts := NewActorsOpts{
+		EnvConfig: &common.EnvConfigSchema{
+			EncryptionKey:      []byte("test-encryption-key"),
+			DbProvider:         common.DbProviderPostgres,
+			DbConnectionString: `postgres://user:p"a'ss: #{}@db:5432/pocket-id`,
+			LogLevel:           "info",
+		},
+		InstanceID: "ee05c3eb-8129-47a6-a1c7-849998b6f876",
+	}
+
+	rendered, err := opts.StandaloneRuntimeConfig()
+	require.NoError(t, err)
+
+	// The fields mirror the ones the Francis runtime reads, with the YAML library it parses its configuration with
+	var config struct {
+		RuntimePSKs []string `yaml:"runtimePSKs"`
+		Bootstrap   struct {
+			HostPSK string `yaml:"hostPSK"`
+		} `yaml:"bootstrap"`
+		Provider struct {
+			ConnectionString string `yaml:"connectionString"`
+		} `yaml:"provider"`
+	}
+	require.NoError(t, yaml.Unmarshal(rendered, &config))
+
+	// The runtime must derive the cluster CA from the same bytes as the embedded one, or the replicas of the two topologies reject each other during the switch
+	embeddedPSK, err := opts.getPSK()
+	require.NoError(t, err)
+	require.Equal(t, []string{string(embeddedPSK)}, config.RuntimePSKs)
+
+	hostPSK, err := opts.EnvConfig.DerivedFrancisHostPSK()
+	require.NoError(t, err)
+	require.Equal(t, string(hostPSK), config.Bootstrap.HostPSK)
+	require.Equal(t, opts.EnvConfig.DbConnectionString, config.Provider.ConnectionString)
+
+	t.Run("rejects SQLite", func(t *testing.T) {
+		opts.EnvConfig.DbProvider = common.DbProviderSqlite
+		_, err := opts.StandaloneRuntimeConfig()
+		require.ErrorContains(t, err, "PostgreSQL")
+	})
+}
+
 func TestNewActorsSelectsTopology(t *testing.T) {
 	// registerCronJobs reads the app environment off the global config and skips every job in test mode, which keeps each case down to the host itself and the rate limiters
 	// The actor host is created but never run, so its SQLite file only needs a folder

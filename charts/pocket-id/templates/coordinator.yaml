@@ -1,0 +1,160 @@
+{{- if .Values.coordinator.enabled }}
+{{- $name := include "pocket-id.coordinatorName" . }}
+# Gives every coordinator replica a DNS name of its own, which Pocket ID connects to
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  # A replica keeps its name while it starts, so Pocket ID can already try it
+  publishNotReadyAddresses: true
+  ports:
+    # The coordinator speaks WebTransport over HTTP/3, so its port is UDP
+    - name: runtime
+      port: 7400
+      targetPort: runtime
+      protocol: UDP
+  selector:
+    {{- include "pocket-id.coordinatorSelectorLabels" . | nindent 4 }}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.coordinator.replicaCount }}
+  serviceName: {{ $name }}
+  # The replicas coordinate through the database, so they can start and stop together
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      {{- include "pocket-id.coordinatorSelectorLabels" . | nindent 6 }}
+  template:
+    metadata:
+      {{- if .Values.secretEnv }}
+      annotations:
+        # Restarts the pods when a secret value changes, since their configuration is written from it when they start
+        checksum/secret: {{ toJson .Values.secretEnv | sha256sum }}
+      {{- end }}
+      labels:
+        {{- include "pocket-id.coordinatorSelectorLabels" . | nindent 8 }}
+    spec:
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      automountServiceAccountToken: false
+      securityContext:
+        {{- toYaml .Values.podSecurityContext | nindent 8 }}
+      initContainers:
+        # Pocket ID writes the configuration of the coordinator from its own, so the two share the database and the keys without any setting to keep in sync
+        - name: config
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default (printf "v%s" .Chart.AppVersion) }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          command: ["/app/pocket-id", "francis-runtime-config", "--path", "/etc/francis/config.yaml"]
+          {{- include "pocket-id.env" . | nindent 10 }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/francis
+            - name: tmp
+              mountPath: /tmp
+            {{- with .Values.extraVolumeMounts }}
+            {{- toYaml . | nindent 12 }}
+            {{- end }}
+      containers:
+        - name: coordinator
+          image: "{{ .Values.coordinator.image.repository }}:{{ .Values.coordinator.image.tag }}"
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext:
+            {{- toYaml .Values.securityContext | nindent 12 }}
+          env:
+            - name: FRANCIS_CONFIG
+              value: /etc/francis/config.yaml
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+            # Every replica needs an ID of its own that survives a restart
+            - name: FRANCIS_RUNTIME_ID
+              value: $(POD_NAME)
+            # The replicas forward requests to each other at these addresses
+            - name: FRANCIS_ADVERTISE_ADDRESS
+              value: "$(POD_NAME).{{ $name }}.{{ .Release.Namespace }}.svc:7400"
+          ports:
+            - name: runtime
+              containerPort: 7400
+              protocol: UDP
+          # The health check completes a handshake with the coordinator, like Pocket ID does
+          startupProbe:
+            exec:
+              command: ["/bin/francis", "healthcheck"]
+            periodSeconds: 2
+            failureThreshold: 30
+          livenessProbe:
+            exec:
+              command: ["/bin/francis", "healthcheck"]
+            periodSeconds: 20
+            timeoutSeconds: 5
+          readinessProbe:
+            exec:
+              command: ["/bin/francis", "healthcheck"]
+            timeoutSeconds: 5
+          {{- with .Values.coordinator.resources }}
+          resources:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          volumeMounts:
+            - name: config
+              mountPath: /etc/francis
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        # The configuration holds the keys of the cluster and the database password, so it only lives in memory
+        - name: config
+          emptyDir:
+            medium: Memory
+        - name: tmp
+          emptyDir: {}
+        {{- with .Values.extraVolumes }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      topologySpreadConstraints:
+        # Prefers a node without a replica, so a failing node doesn't stop all of them
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              {{- include "pocket-id.coordinatorSelectorLabels" . | nindent 14 }}
+{{- if gt (int .Values.coordinator.replicaCount) 1 }}
+---
+# Keeps a node drain from stopping more than one replica at a time
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels:
+    {{- include "pocket-id.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      {{- include "pocket-id.coordinatorSelectorLabels" . | nindent 6 }}
+{{- end }}
+{{- end }}

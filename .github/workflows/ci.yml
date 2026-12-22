@@ -73,7 +73,8 @@ jobs:
             matches '^backend/' "$files" && echo "backend=true" || echo "backend=false"
             matches '^(frontend/|packages/ui/|package\.json$|pnpm-lock\.yaml$|pnpm-workspace\.yaml$|\.node-version$|vite\.config\.ts$|\.github/svelte-check-matcher\.json$)' "$files" && echo "frontend=true" || echo "frontend=false"
             matches '.' "$e2e_files" && echo "e2e=true" || echo "e2e=false"
-            matches '^charts/' "$files" && echo "chart=true" || echo "chart=false"
+            # The chart pins the version of Francis that the backend is built with
+            matches '^(charts/|backend/go\.mod$)' "$files" && echo "chart=true" || echo "chart=false"
           } >> "$GITHUB_OUTPUT"
 
           # Every locale except en.json is committed to main by the Crowdin download workflow, so pull requests must not change them
@@ -261,6 +262,15 @@ jobs:
             helm lint charts/pocket-id --strict --values "$values"
             helm template pocket-id charts/pocket-id --values "$values" > /dev/null
           done
+
+      # The coordinator has to be the version of Francis that Pocket ID is built with
+      - name: Check the Francis version of the coordinator
+        run: |
+          version=$(packages/tests/setup/francis-version.sh)
+          if ! helm template pocket-id charts/pocket-id --values charts/pocket-id/ci/coordinator-values.yaml | grep -q -F "francis:$version\""; then
+            echo "::error file=charts/pocket-id/values.yaml::coordinator.image.tag must be $version, the version of Francis in backend/go.mod"
+            exit 1
+          fi
 
   e2e:
     name: E2E (${{ matrix.db }}, ${{ matrix.storage }}, ${{ matrix.francis }})
