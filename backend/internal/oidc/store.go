@@ -18,7 +18,6 @@ import (
 	"github.com/pocket-id/fosite/handler/rfc8628"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
-	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -473,32 +472,29 @@ func (s *Store) RevokeAccessToken(ctx context.Context, requestID string) error {
 		Error
 }
 
+// RevokeSessionsByIDTokenHint revokes the grant the ID token was issued with
+// Grants that requested offline_access are left out, because those outlive the logout the ID token is passed to
 func (s *Store) RevokeSessionsByIDTokenHint(ctx context.Context, userID, clientID, idTokenJTI string) error {
-	_, jtiMatches, err := s.findGrantRequestIDs(ctx, userID, clientID, idTokenJTI)
+	// Grants without an ID token are stored with an empty JTI
+	if idTokenJTI == "" {
+		return nil
+	}
+
+	db := s.dbFor(ctx)
+	jtiField, err := requestDataField(db, "id_token_claims.jti")
 	if err != nil {
 		return err
 	}
-
-	return s.revokeRequestIDs(ctx, jtiMatches)
+	return s.revokeGrants(ctx, userID, clientID, db.Where(jtiField+" = ? AND NOT "+grantedOfflineAccess(db), idTokenJTI))
 }
 
 func RevokeUserClientSessions(ctx context.Context, db *gorm.DB, userID, clientID string) error {
-	s := NewStore(db, nil)
-	requestIDs, _, err := s.findGrantRequestIDs(ctx, userID, clientID, "")
-	if err != nil {
-		return err
-	}
-	return s.revokeRequestIDs(ctx, requestIDs)
+	return NewStore(db, nil).revokeGrants(ctx, userID, clientID, db)
 }
 
 // RevokeUserGrants revokes every grant of the user at every client, offline_access ones included
 func RevokeUserGrants(ctx context.Context, db *gorm.DB, userID string) error {
-	s := NewStore(db, nil)
-	requestIDs, _, err := s.findGrantRequestIDs(ctx, userID, "", "")
-	if err != nil {
-		return err
-	}
-	return s.revokeRequestIDs(ctx, requestIDs)
+	return NewStore(db, nil).revokeGrants(ctx, userID, "", db)
 }
 
 // RetireAudience ends every grant whose tokens carry the audience, which an API gives up when its resource URI changes or the API is deleted
@@ -577,14 +573,12 @@ func RetireAudience(ctx context.Context, tx *gorm.DB, audience, replacement stri
 	return nil
 }
 
-// findGrantRequestIDs returns the request IDs of the usable grants of the user and the optional client, plus the subset matching the optional ID token JTI
+// revokeGrants revokes the usable grants of the user and the optional client that match the condition
 // Grants are found through their refresh and access tokens and through codes that weren't exchanged yet, which become grants once they are
 // Access tokens are searched as well because clients without the refresh_token grant never get a refresh token session
-// The subset leaves out grants that requested offline_access, because those outlive the logout the ID token is passed to
-func (s *Store) findGrantRequestIDs(ctx context.Context, userID, clientID, idTokenJTI string) (candidates []string, jtiMatches []string, err error) {
-	var sessions []OAuth2Session
+func (s *Store) revokeGrants(ctx context.Context, userID, clientID string, condition *gorm.DB) error {
 	query := s.dbFor(ctx).
-		Select("request_id", "request_data").
+		Model(&OAuth2Session{}).
 		Where("kind = ? OR (kind IN ? AND (active = ? OR rotated_at > ?))", sessionKindAccessToken, []string{sessionKindAuthorizeCode, sessionKindDeviceCode, sessionKindRefreshToken}, true, datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod)))
 	if clientID != "" {
 		query = query.Where("client_id = ?", clientID)
@@ -592,35 +586,16 @@ func (s *Store) findGrantRequestIDs(ctx context.Context, userID, clientID, idTok
 
 	subjectField, err := requestDataField(query, "subject")
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-	err = query.
-		Where(subjectField+" = ?", userID).
-		Find(&sessions).
-		Error
+
+	// A grant has a row for every token issued from it, so the database leaves out the repeated IDs instead of having every row loaded
+	var requestIDs []string
+	err = query.Where(subjectField+" = ?", userID).Where(condition).Distinct().Pluck("request_id", &requestIDs).Error
 	if err != nil {
-		return nil, nil, err
+		return err
 	}
-
-	candidateRequestIDs := map[string]struct{}{}
-	matchingRequestIDs := map[string]struct{}{}
-	for _, session := range sessions {
-		// Add all sessions that match the user and client
-		candidateRequestIDs[session.RequestID] = struct{}{}
-		// Only add sessions that also match the ID token hint JTI
-		if idTokenJTI == "" {
-			continue
-		}
-		var stored storedRequester
-		if err := json.Unmarshal([]byte(session.RequestData), &stored); err != nil {
-			return nil, nil, err
-		}
-		if stored.Session != nil && stored.Session.Claims != nil && stored.Session.Claims.JTI == idTokenJTI && !stored.GrantedScope.Has("offline_access") {
-			matchingRequestIDs[session.RequestID] = struct{}{}
-		}
-	}
-
-	return mapKeys(candidateRequestIDs), mapKeys(matchingRequestIDs), nil
+	return s.revokeRequestIDs(ctx, requestIDs)
 }
 
 // EndBrowserSession revokes the grants issued from the user's Pocket ID session and returns every client the session authorized, so they can be told it ended
@@ -645,45 +620,42 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 		return nil, err
 	}
 
-	var sessions []OAuth2Session
-	err = tx.
-		Select("id", "request_id", "client_id", "request_data").
+	// A grant leaves a row behind for every refresh, so the rows are grouped and rewritten in the database instead of being loaded
+	offline := grantedOfflineAccess(tx)
+	withoutSessionID := "request_data #- '{session,sid}' #- '{session,id_token_claims,ext,sid}'"
+	if tx.Name() == "sqlite" {
+		withoutSessionID = "json_remove(CAST(request_data AS TEXT), '$.session.sid', '$.session.id_token_claims.ext.sid')"
+	}
+	sessions := tx.
+		Model(&OAuth2Session{}).
 		Where("kind IN ?", []string{sessionKindAuthorizeCode, sessionKindOpenID, sessionKindAccessToken, sessionKindRefreshToken}).
-		Where(subjectField+" = ? AND "+sessionIDField+" = ?", userID, sessionID).
-		Find(&sessions).
-		Error
+		Where(subjectField+" = ? AND "+sessionIDField+" = ?", userID, sessionID)
+
+	var grants []struct {
+		ClientID  string
+		RequestID string
+		Offline   bool
+	}
+	err = sessions.Session(&gorm.Session{}).Distinct("client_id", "request_id", offline+" AS offline").Find(&grants).Error
 	if err != nil {
 		return nil, err
 	}
 
 	clientIDs := map[string]struct{}{}
-	revokedRequestIDs := map[string]struct{}{}
-	for _, session := range sessions {
-		clientIDs[session.ClientID] = struct{}{}
-		var stored storedRequester
-		if err := json.Unmarshal([]byte(session.RequestData), &stored); err != nil {
-			return nil, err
-		}
-		if !stored.GrantedScope.Has("offline_access") {
-			revokedRequestIDs[session.RequestID] = struct{}{}
-			continue
-		}
-
-		stored.Session.SessionID = ""
-		if stored.Session.Claims != nil {
-			delete(stored.Session.Claims.Extra, common.SessionIDClaim)
-		}
-		requestData, err := json.Marshal(stored)
-		if err != nil {
-			return nil, err
-		}
-		err = tx.Model(&OAuth2Session{}).Where("id = ?", session.ID).Update("request_data", string(requestData)).Error
-		if err != nil {
-			return nil, err
+	var revokedRequestIDs []string
+	for _, grant := range grants {
+		clientIDs[grant.ClientID] = struct{}{}
+		if !grant.Offline {
+			revokedRequestIDs = append(revokedRequestIDs, grant.RequestID)
 		}
 	}
 
-	err = NewStore(tx, nil).revokeRequestIDs(ctx, mapKeys(revokedRequestIDs))
+	err = sessions.Where(offline).Update("request_data", gorm.Expr(withoutSessionID)).Error
+	if err != nil {
+		return nil, err
+	}
+
+	err = NewStore(tx, nil).revokeRequestIDs(ctx, revokedRequestIDs)
 	if err != nil {
 		return nil, err
 	}
@@ -734,10 +706,18 @@ func requestDataField(db *gorm.DB, field string) (string, error) {
 	case "sqlite":
 		return "json_extract(CAST(request_data AS TEXT), '$.session." + field + "')", nil
 	case "postgres":
-		return "request_data #>> '{session," + field + "}'", nil
+		return "request_data #>> '{session," + strings.ReplaceAll(field, ".", ",") + "}'", nil
 	default:
 		return "", fmt.Errorf("unsupported database dialect: %s", db.Name())
 	}
+}
+
+// grantedOfflineAccess returns the SQL condition for stored requests that were granted offline_access
+func grantedOfflineAccess(db *gorm.DB) string {
+	if db.Name() == "sqlite" {
+		return "EXISTS (SELECT 1 FROM json_each(CAST(request_data AS TEXT), '$.granted_scope') WHERE value = 'offline_access')"
+	}
+	return "COALESCE(request_data -> 'granted_scope' @> '\"offline_access\"', FALSE)"
 }
 
 func (s *Store) revokeRequestIDs(ctx context.Context, requestIDs []string) error {

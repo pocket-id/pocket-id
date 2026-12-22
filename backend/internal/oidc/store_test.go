@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"net/url"
+	"strconv"
 	"testing"
 	"time"
 
@@ -115,7 +116,10 @@ func TestStoreInvalidateAuthorizeCodeSessionIsAtomic(t *testing.T) {
 }
 
 func TestStoreRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testing.T) {
-	db := testutils.NewDatabaseForTest(t)
+	testutils.ForEachDatabase(t, testRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions)
+}
+
+func testRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testing.T, db *gorm.DB) {
 	store := NewStore(db, nil)
 
 	const (
@@ -179,7 +183,10 @@ func TestStoreRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testin
 }
 
 func TestStoreRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *testing.T) {
-	db := testutils.NewDatabaseForTest(t)
+	testutils.ForEachDatabase(t, testRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI)
+}
+
+func testRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *testing.T, db *gorm.DB) {
 	store := NewStore(db, nil)
 
 	const (
@@ -203,6 +210,7 @@ func TestStoreRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *test
 	require.NoError(t, store.CreateAccessTokenSession(t.Context(), "other-client-access", newTestRequester("other-client-request", otherClientID, userID, "")))
 
 	require.NoError(t, store.RevokeSessionsByIDTokenHint(t.Context(), userID, clientID, "missing-from-stored-session"))
+	require.NoError(t, store.RevokeSessionsByIDTokenHint(t.Context(), userID, clientID, ""))
 
 	var sessions []OAuth2Session
 	require.NoError(t, db.Order("key").Find(&sessions).Error)
@@ -418,6 +426,28 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 	require.NoError(t, err)
 	assert.Empty(t, keptOpenID.GetSession().(*Session).SessionID)
 	assert.NotContains(t, keptOpenID.GetSession().(*Session).Claims.Extra, common.SessionIDClaim, "the ID token the code still mints doesn't name the ended session")
+}
+
+// A grant keeps a row for each of its refresh tokens, so loading them all would let a client that refreshes a lot exhaust the memory
+func TestEndingAGrantDoesNotLoadItsRows(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		const rows = 20
+		store := NewStore(db, nil)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "client"}).Error)
+		for i := range rows {
+			require.NoError(t, store.CreateRefreshTokenSession(t.Context(), strconv.Itoa(i), "", newBrowserSessionRequester("request", "client", "user", "session", "offline_access")))
+		}
+
+		var loaded int64
+		require.NoError(t, db.Callback().Query().After("gorm:query").Register("test:count_loaded_rows", func(query *gorm.DB) {
+			loaded += query.RowsAffected
+		}))
+
+		_, err := EndBrowserSession(t.Context(), db, "user", "session")
+		require.NoError(t, err)
+		require.NoError(t, RevokeUserGrants(t.Context(), db, "user"))
+		assert.Less(t, loaded, int64(rows))
+	})
 }
 
 func TestGrantSessions(t *testing.T) {
