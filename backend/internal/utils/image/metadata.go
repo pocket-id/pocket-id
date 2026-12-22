@@ -39,7 +39,7 @@ func StripMetadata(file io.Reader, ext string) (*bytes.Reader, error) {
 }
 
 func rejectOversizedImage(data []byte) error {
-	err := validateImageDimensions(bytes.NewReader(data))
+	_, err := validateImageDimensions(bytes.NewReader(data))
 	if errors.Is(err, errImageDimensionsTooLarge) {
 		return fmt.Errorf("%w: %w", ErrInvalidImage, err)
 	}

@@ -2,6 +2,7 @@ package profilepicture
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"image"
@@ -28,17 +29,35 @@ var ErrInvalidImage = errors.New("invalid image")
 var resizeSlots = make(chan struct{}, 2)
 
 // CreateProfilePicture resizes the profile picture to a square and encodes it as PNG
-func CreateProfilePicture(file io.ReadSeeker) (io.ReadSeeker, error) {
+func CreateProfilePicture(ctx context.Context, file io.ReadSeeker) (io.ReadSeeker, error) {
 	// Reject an oversized pixel count before decoding can allocate a pixel buffer
-	validationErr := validateImageDimensions(file)
-	if _, err := file.Seek(0, io.SeekStart); err != nil {
+	format, err := validateImageDimensions(file)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrInvalidImage, err)
+	}
+	_, err = file.Seek(0, io.SeekStart)
+	if err != nil {
 		return nil, fmt.Errorf("failed to seek file: %w", err)
 	}
-	if validationErr != nil {
-		return nil, fmt.Errorf("%w: %w", ErrInvalidImage, validationErr)
+
+	// The pixel count doesn't bound the time a JPEG takes to decode
+	if format == "jpeg" {
+		err = validateJPEGScans(file)
+		if err != nil {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidImage, err)
+		}
+		_, err = file.Seek(0, io.SeekStart)
+		if err != nil {
+			return nil, fmt.Errorf("failed to seek file: %w", err)
+		}
 	}
 
-	resizeSlots <- struct{}{}
+	// A request whose client is gone must not keep its upload in memory and take a slot from the others
+	select {
+	case resizeSlots <- struct{}{}:
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 	defer func() { <-resizeSlots }()
 
 	// Attempt standard formats first

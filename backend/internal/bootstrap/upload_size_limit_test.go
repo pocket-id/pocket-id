@@ -42,7 +42,7 @@ func TestImageUploadRoutesLimitRequestSize(t *testing.T) {
 	router := gin.New()
 	router.Use(middleware.NewErrorHandlerMiddleware().Add())
 	apiRouter := auth.Router(router.Group("/api"))
-	usersModule.RegisterRoutes(apiRouter, fileSizeLimitMiddleware.Add(10<<20))
+	usersModule.RegisterRoutes(apiRouter, func(*gin.Context) {}, fileSizeLimitMiddleware.Add(10<<20))
 	// The size limit rejects the oversized uploads before any handler runs, so the asset routes need no initialized module
 	(&appassets.Module{}).RegisterRoutes(apiRouter, fileSizeLimitMiddleware.Add(10<<20))
 

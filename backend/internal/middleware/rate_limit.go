@@ -36,6 +36,7 @@ const (
 	RateLimitAuthorizationRequest    = "authorization-request"
 	RateLimitWebauthnLoginStart      = "webauthn-login-start"
 	RateLimitWebauthnRegister        = "webauthn-register"
+	RateLimitProfilePictureUpload    = "profile-picture-upload"
 )
 
 // RateLimitPolicy is the configuration for a single rate-limit actor
@@ -74,6 +75,7 @@ func RateLimitPolicies() []RateLimitPolicy {
 		{Name: RateLimitAuthorizationRequest, Rate: 10, Per: time.Second, Burst: 100},
 		{Name: RateLimitWebauthnLoginStart, Rate: 1, Per: time.Second, Burst: 20},
 		{Name: RateLimitWebauthnRegister, Rate: 1, Per: 5 * time.Second, Burst: 10},
+		{Name: RateLimitProfilePictureUpload, Rate: 1, Per: time.Second, Burst: 10},
 	}
 }
 
@@ -99,7 +101,14 @@ func (m *RateLimitMiddleware) Add(policy string) gin.HandlerFunc {
 
 // AddPerUser limits the requests of each signed-in user, wherever they come from
 func (m *RateLimitMiddleware) AddPerUser(policy string) gin.HandlerFunc {
-	return m.limit(policy, func(c *gin.Context) string { return authz.PrincipalFrom(c).UserID })
+	return m.limit(policy, func(c *gin.Context) string {
+		userID := authz.PrincipalFrom(c).UserID
+		// The static API key and clients that act as themselves belong to no user
+		if userID == "" {
+			return rateLimitKey(c.ClientIP())
+		}
+		return userID
+	})
 }
 
 func (m *RateLimitMiddleware) limit(policy string, key func(c *gin.Context) string) gin.HandlerFunc {

@@ -214,7 +214,7 @@ func (s *Service) UpdateProfilePicture(ctx context.Context, userID string, file 
 	}
 
 	// Convert the image to a smaller square image
-	profilePicture, err := profilepicture.CreateProfilePicture(file)
+	profilePicture, err := profilepicture.CreateProfilePicture(ctx, file)
 	if errors.Is(err, profilepicture.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}

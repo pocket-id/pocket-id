@@ -101,7 +101,7 @@ func New(deps Dependencies) *Module {
 	}
 }
 
-func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.HandlerFunc) {
+func (m *Module) RegisterRoutes(r *authz.Router, profilePictureRateLimit, profilePictureSizeLimit gin.HandlerFunc) {
 	admin := r.Group("/admin")
 	// Deleting admins or their passkeys could lock every admin out, so these routes also need admin access when the user in the path is an admin
 	protected := admin.With(m.ProtectAdmins("id"))
@@ -196,14 +196,15 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.Han
 		openapi.File("PNG image", "image/png"),
 	)
 
-	admin.With(profilePictureSizeLimit).PUT("/users/:id/profile-picture", authz.UsersWrite, httpserver.NoContent(m.handler.updateUserProfilePictureHandler),
+	// The size limit reads the whole upload into memory, so the rate limit has to come first
+	admin.With(profilePictureRateLimit, profilePictureSizeLimit).PUT("/users/:id/profile-picture", authz.UsersWrite, httpserver.NoContent(m.handler.updateUserProfilePictureHandler),
 		option.Summary("Update user profile picture"),
 		option.Description("Update a specific user's profile picture"),
 		option.Tags("Users"),
 		option.Path("id", "User ID"),
 		openapi.Upload("Profile picture image file (PNG, JPG, or JPEG)"),
 	)
-	r.With(profilePictureSizeLimit).PUT("/users/me/profile-picture", authz.AccountWrite, httpserver.NoContent(m.handler.updateCurrentUserProfilePictureHandler),
+	r.With(profilePictureRateLimit, profilePictureSizeLimit).PUT("/users/me/profile-picture", authz.AccountWrite, httpserver.NoContent(m.handler.updateCurrentUserProfilePictureHandler),
 		option.Summary("Update current user's profile picture"),
 		option.Description("Update the currently authenticated user's profile picture"),
 		option.Tags("Users"),

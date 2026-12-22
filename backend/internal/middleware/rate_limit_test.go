@@ -143,6 +143,11 @@ func TestRateLimitMiddleware(t *testing.T) {
 		require.Equal(t, http.StatusOK, request("tim", "203.0.113.10"))
 		require.Equal(t, http.StatusTooManyRequests, request("tim", "203.0.113.11"))
 		require.Equal(t, http.StatusOK, request("craig", "203.0.113.9"))
+
+		// Requests without a user are limited by their IP
+		require.Equal(t, http.StatusOK, request("", "203.0.113.12"))
+		require.Equal(t, http.StatusOK, request("", "203.0.113.12"))
+		require.Equal(t, http.StatusTooManyRequests, request("", "203.0.113.12"))
 	})
 
 	t.Run("turns away cancelled requests", func(t *testing.T) {
