@@ -34,6 +34,8 @@ type Principal struct {
 	AuthenticationTime   time.Time
 	// SessionRemembered is whether the user chose to stay signed in with the session, and is only set for KindSession
 	SessionRemembered bool
+	// MayEnrollPasskey is whether an admin may add a passkey right after the sign-in without proving an existing one, and is only set for KindSession
+	MayEnrollPasskey bool
 
 	// SudoUntil is when the session's sudo mode ends unless it is used before then, and is only set for KindSession
 	SudoUntil time.Time

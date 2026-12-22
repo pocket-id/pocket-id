@@ -84,6 +84,9 @@ func findUserByUsernameOrEmail(ctx context.Context, db *gorm.DB, value string) (
 
 // storeOneTimeAccessToken persists a one-time access token valid for one hour, through whichever actor runtime this deployment uses, and returns the token
 func storeOneTimeAccessToken(ctx context.Context, pg *pgxpool.Pool, instanceID string, userID string) (string, error) {
+	// The CLI is the way back in for an admin who lost their passkeys
+	state := onetimeaccess.TokenState{UserID: userID, MayEnrollPasskey: true}
+
 	// A standalone Francis runtime owns the actor state, so the token is written through a short-lived client connection to it
 	if !common.EnvConfig.HasEmbeddedFrancisRuntime() {
 		var token string
@@ -92,7 +95,7 @@ func storeOneTimeAccessToken(ctx context.Context, pg *pgxpool.Pool, instanceID s
 			defer tokenCancel()
 
 			var rErr error
-			token, rErr = onetimeaccess.StoreToken(tokenCtx, client, userID, time.Hour, nil, false, "")
+			token, rErr = onetimeaccess.StoreToken(tokenCtx, client, state, time.Hour)
 			return rErr
 		})
 		if err != nil {
@@ -115,7 +118,7 @@ func storeOneTimeAccessToken(ctx context.Context, pg *pgxpool.Pool, instanceID s
 	tokenCtx, tokenCancel := context.WithTimeout(ctx, 10*time.Second)
 	defer tokenCancel()
 
-	token, err := onetimeaccess.StoreToken(tokenCtx, actorStore, userID, time.Hour, nil, false, "")
+	token, err := onetimeaccess.StoreToken(tokenCtx, actorStore, state, time.Hour)
 	if err != nil {
 		return "", err
 	}

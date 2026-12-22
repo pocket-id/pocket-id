@@ -112,8 +112,8 @@ func (m *Module) RegisterRoutes(r *authz.Router, protectAdmins gin.HandlerFunc) 
 
 // Create starts a session for the user and returns its token
 // It invokes an actor, so it must not be called while a database transaction is open
-func (m *Module) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember bool) (string, error) {
-	return m.service.Create(ctx, userID, authenticationMethod, ipAddress, userAgent, duration, remember)
+func (m *Module) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error) {
+	return m.service.Create(ctx, userID, authenticationMethod, ipAddress, userAgent, duration, remember, mayEnrollPasskey)
 }
 
 // Validate returns the ID of the user and the active session the token belongs to

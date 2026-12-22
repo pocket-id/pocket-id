@@ -49,16 +49,18 @@ type fakeSessionCreator struct {
 	userID               string
 	authenticationMethod string
 	sessionDuration      time.Duration
+	mayEnrollPasskey     bool
 	generated            int
 	err                  error
 }
 
-func (f *fakeSessionCreator) Create(_ context.Context, userID, authenticationMethod, _, _ string, sessionDuration time.Duration, _ bool) (string, error) {
+func (f *fakeSessionCreator) Create(_ context.Context, userID, authenticationMethod, _, _ string, sessionDuration time.Duration, _, mayEnrollPasskey bool) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.userID = userID
 	f.authenticationMethod = authenticationMethod
 	f.sessionDuration = sessionDuration
+	f.mayEnrollPasskey = mayEnrollPasskey
 	f.generated++
 	if f.err != nil {
 		return "", f.err
@@ -172,6 +174,8 @@ func TestRequestLifecycle(t *testing.T) {
 	require.Equal(t, authenticationMethodOneTimePassword, authenticationMethod)
 	require.Equal(t, testSessionDuration, sessionDuration)
 	require.Equal(t, 1, generated)
+	// Whoever tricks an admin into approving a sign-in must not get to enrol their own passkey
+	require.False(t, fixture.sessions.mayEnrollPasskey)
 	requireRequestActorStateDeleted(t, fixture.actors, request.ID)
 
 	entry := fixture.auditLog.lastEntry()

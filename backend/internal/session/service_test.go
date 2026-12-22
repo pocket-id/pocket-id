@@ -115,9 +115,9 @@ func TestParseTokenRequiresAUserIDUUID(t *testing.T) {
 func TestValidate(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
-	token, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", time.Hour, true)
+	token, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", time.Hour, true, false)
 	require.NoError(t, err)
-	expiredToken, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", -time.Minute, true)
+	expiredToken, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", -time.Minute, true, false)
 	require.NoError(t, err)
 
 	t.Run("accepts a token of an active session", func(t *testing.T) {
@@ -178,7 +178,7 @@ func TestRevoke(t *testing.T) {
 	auditLog := service.auditLog.(*fakeAuditLogger)
 
 	createSession := func(userID string) (string, Session) {
-		token, err := service.Create(t.Context(), userID, "phr", "", "browser", time.Hour, true)
+		token, err := service.Create(t.Context(), userID, "phr", "", "browser", time.Hour, true, false)
 		require.NoError(t, err)
 		_, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
@@ -241,7 +241,7 @@ func TestRemember(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
 	t.Run("drops the idle timeout of the session", func(t *testing.T) {
-		token, err := service.Create(t.Context(), testutils.UserID("remember"), "phr", "", "", time.Hour, false)
+		token, err := service.Create(t.Context(), testutils.UserID("remember"), "phr", "", "", time.Hour, false, false)
 		require.NoError(t, err)
 		_, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
@@ -292,13 +292,13 @@ func TestSudo(t *testing.T) {
 	}
 
 	t.Run("only a passkey sign-in starts sudo mode", func(t *testing.T) {
-		token, err := service.Create(t.Context(), testutils.UserID("sudo"), "phr", "", "", time.Hour, true)
+		token, err := service.Create(t.Context(), testutils.UserID("sudo"), "phr", "", "", time.Hour, true, false)
 		require.NoError(t, err)
 		_, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)
 		require.WithinDuration(t, now.Add(sudoIdleTimeout), session.SudoUntil(), time.Minute)
 
-		token, err = service.Create(t.Context(), testutils.UserID("sudo"), "otp", "", "", time.Hour, true)
+		token, err = service.Create(t.Context(), testutils.UserID("sudo"), "otp", "", "", time.Hour, true, false)
 		require.NoError(t, err)
 		_, session, err = service.Validate(t.Context(), token)
 		require.NoError(t, err)
@@ -330,7 +330,7 @@ func TestSudo(t *testing.T) {
 func TestSignOutEverywhere(t *testing.T) {
 	service, ended := newServiceForTest(t)
 
-	token, err := service.Create(t.Context(), testutils.UserID("everywhere"), "phr", "", "", time.Hour, true)
+	token, err := service.Create(t.Context(), testutils.UserID("everywhere"), "phr", "", "", time.Hour, true, false)
 	require.NoError(t, err)
 	_, sessionID, _, _ := parseToken(token)
 
@@ -343,7 +343,7 @@ func TestExpiry(t *testing.T) {
 	t.Run("reports the expired session", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true)
+		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true, false)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
@@ -354,7 +354,7 @@ func TestExpiry(t *testing.T) {
 		recorder := &failingOnceRecorder{endRecorder: make(endRecorder, 16)}
 		service := newServiceWithNotifier(t, recorder)
 
-		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true)
+		token, err := service.Create(t.Context(), testutils.UserID("expiring"), "phr", "", "", -time.Minute, true, false)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
@@ -369,7 +369,7 @@ func TestExpiry(t *testing.T) {
 
 		const count = 40
 		for i := range count {
-			_, err := service.Create(t.Context(), testutils.UserID("expiring-"+strconv.Itoa(i)), "phr", "", "", 200*time.Millisecond+time.Duration(i)*time.Millisecond, true)
+			_, err := service.Create(t.Context(), testutils.UserID("expiring-"+strconv.Itoa(i)), "phr", "", "", 200*time.Millisecond+time.Duration(i)*time.Millisecond, true, false)
 			require.NoError(t, err)
 		}
 
@@ -381,7 +381,7 @@ func TestExpiry(t *testing.T) {
 	t.Run("waits for a session that is still in use", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), testutils.UserID("in-use"), "phr", "", "", time.Hour, false)
+		token, err := service.Create(t.Context(), testutils.UserID("in-use"), "phr", "", "", time.Hour, false, false)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 
@@ -400,7 +400,7 @@ func TestExpiry(t *testing.T) {
 	t.Run("doesn't fire for a revoked session", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
 
-		token, err := service.Create(t.Context(), testutils.UserID("revoked"), "phr", "", "", time.Second, true)
+		token, err := service.Create(t.Context(), testutils.UserID("revoked"), "phr", "", "", time.Second, true, false)
 		require.NoError(t, err)
 		_, sessionID, _, _ := parseToken(token)
 		require.NoError(t, service.Revoke(t.Context(), testutils.UserID("revoked"), sessionID, auditlogs.Origin{}))

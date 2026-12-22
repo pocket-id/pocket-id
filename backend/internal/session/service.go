@@ -43,8 +43,9 @@ func newService(actorService *actor.Service, ipLocator iplocation.Resolver, audi
 // Create starts a session for the user and returns its token
 // A session that is not remembered also ends after idleTimeout without activity
 // Signing in with a passkey proves it, so only such a session starts in sudo mode
+// mayEnrollPasskey lets an admin add a passkey right after the sign-in without proving an existing one, so it must stay off unless the sign-in is meant to replace lost passkeys
 // It invokes an actor, so it must not be called while a database transaction is open, which would deadlock on SQLite
-func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember bool) (string, error) {
+func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error) {
 	sessionID, err := utils.GenerateRandomAlphanumericString(16)
 	if err != nil {
 		return "", err
@@ -85,6 +86,7 @@ func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAd
 		IdleTimeout:          sessionIdleTimeout,
 		SudoStartedAt:        sudoStartedAt,
 		SudoUsedAt:           sudoStartedAt,
+		MayEnrollPasskey:     mayEnrollPasskey,
 	})
 	if err != nil {
 		return "", fmt.Errorf("error creating session: %w", err)

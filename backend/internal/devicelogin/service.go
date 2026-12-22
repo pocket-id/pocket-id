@@ -247,7 +247,7 @@ func (s *Service) Exchange(ctx context.Context, dbConfig *appconfig.AppConfigMod
 	}
 
 	// Mint the session with login-code semantics because the waiting device did not perform WebAuthn
-	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodOneTimePassword, ipAddress, userAgent, sessionDuration, remember)
+	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodOneTimePassword, ipAddress, userAgent, sessionDuration, remember, false)
 	if err != nil {
 		return dto.UserDto{}, model.LoginTokens{}, consume.Status, err
 	}

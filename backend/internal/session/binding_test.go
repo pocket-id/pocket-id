@@ -49,7 +49,7 @@ func newDeviceKey(t *testing.T) *ecdsa.PrivateKey {
 // newSession signs a user in and returns the session token and the principal it authenticates as
 func (b *bindingTest) newSession(t *testing.T, userID string) (string, *authz.Principal) {
 	t.Helper()
-	token, err := b.service.Create(t.Context(), userID, "phr", "", "browser", time.Hour, true)
+	token, err := b.service.Create(t.Context(), userID, "phr", "", "browser", time.Hour, true, false)
 	require.NoError(t, err)
 	_, session, err := b.service.Validate(t.Context(), token)
 	require.NoError(t, err)

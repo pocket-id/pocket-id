@@ -66,11 +66,11 @@ func TestAuthorizationWithRealCredentials(t *testing.T) {
 		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}})
 		require.NoError(t, err)
 	})
-	userSession, err := sessions.Create(t.Context(), user.ID, "", "", "", time.Hour, true)
+	userSession, err := sessions.Create(t.Context(), user.ID, "", "", "", time.Hour, true, false)
 	require.NoError(t, err)
-	unverifiedSession, err := sessions.Create(t.Context(), unverified.ID, "", "", "", time.Hour, true)
+	unverifiedSession, err := sessions.Create(t.Context(), unverified.ID, "", "", "", time.Hour, true, false)
 	require.NoError(t, err)
-	revokedSession, err := sessions.Create(t.Context(), user.ID, "", "", "", time.Hour, true)
+	revokedSession, err := sessions.Create(t.Context(), user.ID, "", "", "", time.Hour, true, false)
 	require.NoError(t, err)
 	_, revoked, err := sessions.Validate(t.Context(), revokedSession)
 	require.NoError(t, err)
@@ -242,7 +242,7 @@ func TestDeviceBoundSession(t *testing.T) {
 
 	// bind signs a user in and binds the session like a browser with DBSC does, and returns the token and the binding cookie
 	bind := func(t *testing.T) (string, *http.Cookie) {
-		token, err := sessions.Create(t.Context(), user.ID, "phr", "", "", time.Hour, true)
+		token, err := sessions.Create(t.Context(), user.ID, "phr", "", "", time.Hour, true, false)
 		require.NoError(t, err)
 		deviceKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 		require.NoError(t, err)

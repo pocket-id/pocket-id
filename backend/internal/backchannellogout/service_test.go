@@ -327,7 +327,7 @@ func TestService_NotifyUser(t *testing.T) {
 	seedFixtures(t, db)
 	s, sessions, received := newServiceWithReceiver(t, db)
 
-	token, err := sessions.Create(t.Context(), user1, "", "", "", time.Hour, true)
+	token, err := sessions.Create(t.Context(), user1, "", "", "", time.Hour, true, false)
 	require.NoError(t, err)
 	_, live, err := sessions.Validate(t.Context(), token)
 	require.NoError(t, err)

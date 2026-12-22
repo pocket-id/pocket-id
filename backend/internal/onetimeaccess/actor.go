@@ -48,6 +48,9 @@ type TokenState struct {
 	ForbidAdmin bool
 	// Email is the address the token was mailed to, and empty for a token that wasn't mailed
 	Email string
+	// MayEnrollPasskey lets an admin add a passkey right after signing in with the token
+	// It must stay off for a token the user requested by email, because anyone who can read an admin's mailbox could request one
+	MayEnrollPasskey bool
 }
 
 // tokenConsumeRequest is the payload for the "consume" method

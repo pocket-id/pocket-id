@@ -24,7 +24,7 @@ func TestRevokeToolsRequireAdminAccessForAdmins(t *testing.T) {
 		return nil
 	}}
 
-	token, err := service.Create(t.Context(), testutils.UserID("admin"), "phr", "", "browser", time.Hour, true)
+	token, err := service.Create(t.Context(), testutils.UserID("admin"), "phr", "", "browser", time.Hour, true, false)
 	require.NoError(t, err)
 	_, session, err := service.Validate(t.Context(), token)
 	require.NoError(t, err)

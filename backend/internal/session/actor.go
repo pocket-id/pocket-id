@@ -63,6 +63,8 @@ type Session struct {
 	// SudoStartedAt and SudoUsedAt are when the user last proved who they are and when a request last relied on that, see SudoUntil
 	SudoStartedAt time.Time
 	SudoUsedAt    time.Time
+	// MayEnrollPasskey is whether an admin may add a passkey right after the sign-in without proving an existing one
+	MayEnrollPasskey bool
 	// BindingKey is the public JWK of the device key the browser bound the session to with DBSC, and empty while the session is not bound
 	BindingKey []byte
 	// BindingChallenge is the challenge the browser has to sign with the device key on its next refresh

@@ -25,11 +25,13 @@ import (
 )
 
 type fakeSessionCreator struct {
-	created int
+	created          int
+	mayEnrollPasskey bool
 }
 
-func (f *fakeSessionCreator) Create(_ context.Context, _, _, _, _ string, _ time.Duration, _ bool) (string, error) {
+func (f *fakeSessionCreator) Create(_ context.Context, _, _, _, _ string, _ time.Duration, _, mayEnrollPasskey bool) (string, error) {
 	f.created++
+	f.mayEnrollPasskey = mayEnrollPasskey
 	return "session-token", nil
 }
 
@@ -69,12 +71,16 @@ func (f fakeUserProvider) GetUser(ctx context.Context, userID string) (model.Use
 
 // fakeEmailSender records each email as its kind and recipient, and is safe to call from the background work that sends them
 type fakeEmailSender struct {
-	mu   sync.Mutex
-	sent []string
+	mu       sync.Mutex
+	sent     []string
+	lastCode string
 }
 
-func (f *fakeEmailSender) SendOneTimeAccessEmail(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string, _, _, _ string, _ time.Duration) error {
+func (f *fakeEmailSender) SendOneTimeAccessEmail(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string, code, _, _ string, _ time.Duration) error {
 	f.record("code to " + userEmail)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.lastCode = code
 	return nil
 }
 
@@ -178,7 +184,7 @@ func TestExchangeTokenSuccess(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&user).Error)
 
-	token, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, nil, false, "")
+	token, err := StoreToken(t.Context(), svc.actorService, TokenState{UserID: user.ID}, time.Minute)
 	require.NoError(t, err)
 
 	dbConfig := appconfig.NewTestConfig(nil)
@@ -241,7 +247,7 @@ func TestExchangeTokenDeviceMismatch(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 
 	// Store a token that requires a device token
-	token, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, new("device-token"), false, "")
+	token, err := StoreToken(t.Context(), svc.actorService, TokenState{UserID: user.ID, DeviceToken: new(utils.CreateSha256Hash("device-token"))}, time.Minute)
 	require.NoError(t, err)
 
 	dbConfig := appconfig.NewTestConfig(nil)
@@ -268,12 +274,43 @@ func TestExchangeTokenRejectsMailedCodeAfterEmailChange(t *testing.T) {
 	user := model.User{Username: "moved", Email: new("old@example.com")}
 	require.NoError(t, db.Create(&user).Error)
 
-	token, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, nil, false, "old@example.com")
+	token, err := StoreToken(t.Context(), svc.actorService, TokenState{UserID: user.ID, Email: "old@example.com"}, time.Minute)
 	require.NoError(t, err)
 	require.NoError(t, db.Model(&user).Update("email", "new@example.com").Error)
 
 	_, _, err = svc.ExchangeToken(t.Context(), appconfig.NewTestConfig(nil), token, "", "", "", "", false)
 	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
+}
+
+// Whoever can read an admin's mailbox could otherwise request a code and keep the account with a passkey of their own
+func TestExchangeTokenAllowsPasskeyEnrollmentOnlyForCodesTheUserDidNotRequest(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, _ := newServiceForTest(t, db)
+	user := model.User{Username: "admin", Email: new("admin@example.com"), IsAdmin: true}
+	testutils.CreateUser(t, db, &user)
+	origin := auditlogs.Origin{Principal: authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}}
+	dbConfig := appconfig.NewTestConfig(nil)
+	dbConfig.SmtpEnabled = "true"
+	dbConfig.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
+	dbConfig.EmailLoginCodesForAdmins = "true"
+	mayEnrollPasskey := func(token, deviceToken string) bool {
+		_, _, err := svc.ExchangeToken(t.Context(), dbConfig, token, deviceToken, "", "", "", false)
+		require.NoError(t, err)
+		return svc.sessions.(*fakeSessionCreator).mayEnrollPasskey
+	}
+
+	token, err := svc.CreateToken(t.Context(), user.ID, time.Minute, origin)
+	require.NoError(t, err)
+	require.True(t, mayEnrollPasskey(token, ""))
+
+	require.NoError(t, svc.RequestOneTimeAccessEmailAsAdmin(t.Context(), dbConfig, user.ID, time.Minute, origin))
+	require.NoError(t, background.Wait(t.Context()))
+	require.True(t, mayEnrollPasskey(svc.emailSender.(*fakeEmailSender).lastCode, ""))
+
+	deviceToken, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, *user.Email, "", auditlogs.Origin{})
+	require.NoError(t, err)
+	require.NoError(t, background.Wait(t.Context()))
+	require.False(t, mayEnrollPasskey(svc.emailSender.(*fakeEmailSender).lastCode, deviceToken))
 }
 
 // A sign-in that can't be recorded must not happen, as with passkeys and device logins
@@ -284,7 +321,7 @@ func TestExchangeTokenFailsWithoutAuditEntry(t *testing.T) {
 	user := model.User{Username: "unrecorded"}
 	require.NoError(t, db.Create(&user).Error)
 
-	token, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, nil, false, "")
+	token, err := StoreToken(t.Context(), svc.actorService, TokenState{UserID: user.ID}, time.Minute)
 	require.NoError(t, err)
 
 	_, _, err = svc.ExchangeToken(t.Context(), appconfig.NewTestConfig(nil), token, "", "", "", "", false)
@@ -304,7 +341,7 @@ func TestExchangeTokenRejectsDisabledUser(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 
 	// Store a one-time access token for the disabled user in the actor state store
-	token, err := StoreToken(t.Context(), svc.actorService, user.ID, time.Minute, nil, false, "")
+	token, err := StoreToken(t.Context(), svc.actorService, TokenState{UserID: user.ID}, time.Minute)
 	require.NoError(t, err)
 
 	dbConfig := appconfig.NewTestConfig(nil)

@@ -143,7 +143,16 @@ func (s *Service) requestOneTimeAccessEmailInternal(ctx context.Context, userID,
 		}
 	}
 
-	oneTimeAccessToken, err := StoreToken(ctx, s.actorService, user.ID, ttl, deviceToken, forbidAdmin, *user.Email)
+	state := TokenState{
+		UserID:           user.ID,
+		ForbidAdmin:      forbidAdmin,
+		Email:            *user.Email,
+		MayEnrollPasskey: byAdmin,
+	}
+	if deviceToken != nil {
+		state.DeviceToken = new(utils.CreateSha256Hash(*deviceToken))
+	}
+	oneTimeAccessToken, err := StoreToken(ctx, s.actorService, state, ttl)
 	if err != nil {
 		return err
 	}
@@ -197,7 +206,7 @@ func (s *Service) CreateToken(ctx context.Context, userID string, ttl time.Durat
 		return "", err
 	}
 
-	token, err = StoreToken(ctx, s.actorService, userID, ttl, nil, forbidAdmin, "")
+	token, err = StoreToken(ctx, s.actorService, TokenState{UserID: userID, ForbidAdmin: forbidAdmin, MayEnrollPasskey: true}, ttl)
 	if err != nil {
 		return "", err
 	}
@@ -279,7 +288,7 @@ func (s *Service) completeTokenExchange(ctx context.Context, dbConfig *appconfig
 		return model.User{}, model.LoginTokens{}, errors.New("failed to create login code sign-in audit log")
 	}
 
-	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodOneTimePassword, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember)
+	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodOneTimePassword, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember, state.MayEnrollPasskey)
 	if err != nil {
 		return model.User{}, model.LoginTokens{}, err
 	}
@@ -301,27 +310,15 @@ func (s *Service) restoreToken(parentCtx context.Context, actorID string, state 
 	}
 }
 
-// StoreToken generates a new one-time access token and persists it in the actor state store, with a TTL matching its lifetime.
-// A non-nil device token binds the token to the device that requested it.
-// forbidAdmin makes the token stop working if the user becomes an admin before it is used, see TokenState.
-// email is the address the token is mailed to, and empty for a token that is handed over in another way
-func StoreToken(ctx context.Context, store TokenStore, userID string, ttl time.Duration, deviceToken *string, forbidAdmin bool, email string) (token string, err error) {
+// StoreToken generates a new one-time access token and persists it with the state in the actor state store, with a TTL matching its lifetime
+// It sets the state's expiry from the TTL
+func StoreToken(ctx context.Context, store TokenStore, state TokenState, ttl time.Duration) (token string, err error) {
 	token, err = generateToken(ttl)
 	if err != nil {
 		return "", err
 	}
 
-	now := time.Now().Round(time.Second)
-	state := TokenState{
-		UserID:      userID,
-		ExpiresAt:   now.Add(ttl),
-		ForbidAdmin: forbidAdmin,
-		Email:       email,
-	}
-	if deviceToken != nil {
-		state.DeviceToken = new(utils.CreateSha256Hash(*deviceToken))
-	}
-
+	state.ExpiresAt = time.Now().Round(time.Second).Add(ttl)
 	err = store.SetState(ctx, TokenActorType, utils.CreateSha256Hash(token), state, &actor.SetStateOpts{TTL: ttl})
 	if err != nil {
 		return "", fmt.Errorf("error saving one-time access token state: %w", err)

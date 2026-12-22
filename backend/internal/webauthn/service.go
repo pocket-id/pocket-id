@@ -32,7 +32,7 @@ import (
 // It must match the value emitted by the JWT service in the access token's "amr" claim
 const authenticationMethodPhishingResistant = "phr"
 
-// enrollmentWindow is how long after a sign-in without a passkey an admin may enrol one without proving an existing passkey
+// enrollmentWindow is how long after a sign-in that allows it an admin may enrol a passkey without proving an existing one
 const enrollmentWindow = 10 * time.Minute
 
 // ceremonyTimeout is how long a passkey prompt may stay open, the default WebAuthn recommends when user verification is required
@@ -329,11 +329,17 @@ func requireSudoToEnroll(principal authz.Principal, user *passkeyUser) error {
 		return nil
 	}
 
-	// A sign-in without a passkey, such as the setup or a login code, lets an admin enrol one for a short while
-	if principal.AuthenticationMethod != authenticationMethodPhishingResistant && time.Since(principal.AuthenticationTime) < enrollmentWindow {
+	// The setup and a login code from an admin or the CLI are the way back in without a passkey, but only for a short while so a session stolen later can't use it
+	if principal.MayEnrollPasskey && time.Since(principal.AuthenticationTime) < enrollmentWindow {
 		return nil
 	}
-	return principal.RequireSudo()
+
+	// Without a passkey there is nothing to confirm with, so the admin has to learn how to get back in instead
+	err := principal.RequireSudo()
+	if err != nil && len(user.credentials) == 0 {
+		return apperror.ValidationMessage("To add a passkey, sign in with a new login code that another admin or the command line created for you")
+	}
+	return err
 }
 
 func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel) (*PublicKeyCredentialRequestOptions, error) {
@@ -431,7 +437,7 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 	}
 
 	// Start the session only after the login transaction has committed, since it invokes an actor
-	token, err := s.sessions.Create(ctx, user.ID, authenticationMethodPhishingResistant, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember)
+	token, err := s.sessions.Create(ctx, user.ID, authenticationMethodPhishingResistant, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember, false)
 	if err != nil {
 		return model.User{}, model.LoginTokens{}, err
 	}
