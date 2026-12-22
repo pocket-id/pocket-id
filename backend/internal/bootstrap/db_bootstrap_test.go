@@ -1,11 +1,14 @@
 package bootstrap
 
 import (
+	"io"
+	"net"
 	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -243,4 +246,76 @@ func TestMigrateDatabaseWaitsForAnotherReplica(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, other.Unlock(t.Context(), sqlDb))
 	require.NoError(t, <-done)
+}
+
+func TestWaitForDatabase(t *testing.T) {
+	// The helper skips the test without a Postgres server, like every Postgres test
+	testutils.NewPostgresDatabaseForTest(t)
+	serverURL, err := url.Parse(os.Getenv("POCKET_ID_TEST_POSTGRES_URL"))
+	require.NoError(t, err)
+	previousProvider, previousConnString := common.EnvConfig.DbProvider, common.EnvConfig.DbConnectionString
+	common.EnvConfig.DbProvider = common.DbProviderPostgres
+	t.Cleanup(func() {
+		common.EnvConfig.DbProvider, common.EnvConfig.DbConnectionString = previousProvider, previousConnString
+	})
+
+	t.Run("waits until the database is back", func(t *testing.T) {
+		// A proxy in front of the server drops every connection until the outage ends
+		var back atomic.Bool
+		listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = listener.Close() })
+		go func() {
+			for {
+				client, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				if !back.Load() {
+					_ = client.Close()
+					continue
+				}
+				server, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", serverURL.Host)
+				if err != nil {
+					_ = client.Close()
+					continue
+				}
+				go func() { _, _ = io.Copy(server, client); _ = server.Close() }()
+				go func() { _, _ = io.Copy(client, server); _ = client.Close() }()
+			}
+		}()
+		proxied := *serverURL
+		proxied.Host = listener.Addr().String()
+		common.EnvConfig.DbConnectionString = proxied.String()
+
+		// The instance keeps waiting during the outage instead of exiting
+		done := make(chan error, 1)
+		go func() {
+			done <- waitForDatabase(t.Context())
+		}()
+		select {
+		case err = <-done:
+			t.Fatalf("returned while the database was unreachable: %v", err)
+		case <-time.After(time.Second):
+		}
+
+		// It connects soon after the database is back
+		back.Store(true)
+		select {
+		case err = <-done:
+			require.NoError(t, err)
+		case <-time.After(10 * time.Second):
+			t.Fatal("still waiting 10 s after the database came back")
+		}
+	})
+
+	t.Run("fails at once with a wrong password", func(t *testing.T) {
+		wrong := *serverURL
+		wrong.User = url.UserPassword(serverURL.User.Username(), "wrong-password")
+		common.EnvConfig.DbConnectionString = wrong.String()
+
+		start := time.Now()
+		require.Error(t, waitForDatabase(t.Context()))
+		assert.Less(t, time.Since(start), 5*time.Second)
+	})
 }

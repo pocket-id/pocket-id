@@ -12,10 +12,14 @@ import (
 	"strings"
 	"time"
 
+	"github.com/cenkalti/backoff/v7"
 	sqlinstrument "github.com/italypaleale/go-sql-utils/instrument"
 	postgresinstrument "github.com/italypaleale/go-sql-utils/instrument/postgres"
 	sqliteinstrument "github.com/italypaleale/go-sql-utils/instrument/sqlite"
 	sqlitekit "github.com/italypaleale/go-sql-utils/sqlite"
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/libtnb/sqlite"
@@ -49,6 +53,53 @@ func NewDatabase(ctx context.Context) (db *gorm.DB, pg *pgxpool.Pool, err error)
 	}
 
 	return db, pg, nil
+}
+
+// waitForDatabase waits until Postgres accepts a connection, so a server started during a database outage becomes ready when the outage ends
+// Exiting instead would make the container restart, and each restart makes the next one wait longer, so the instance would stay down well after the database is back
+// Wrong credentials and a missing database fail at once, since waiting can't fix them
+func waitForDatabase(ctx context.Context) error {
+	if common.EnvConfig.DbProvider != common.DbProviderPostgres {
+		return nil
+	}
+
+	// The pool parser accepts the pool settings in the connection string, which Postgres would reject as unknown parameters
+	poolCfg, err := pgxpool.ParseConfig(common.EnvConfig.DbConnectionString)
+	if err != nil {
+		return fmt.Errorf("failed to parse Postgres connection string: %w", err)
+	}
+
+	// Retry until the context ends, at most 5 seconds apart, so the instance follows the database back quickly
+	b := backoff.NewExponentialBackOff()
+	b.MaxInterval = 5 * time.Second
+	_, err = backoff.Retry(ctx, func() (struct{}, error) {
+		attemptCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
+		defer cancel()
+		conn, err := pgx.ConnectConfig(attemptCtx, poolCfg.ConnConfig)
+		if err != nil {
+			if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && isPermanentConnectError(pgErr.Code) {
+				return struct{}{}, backoff.Permanent(err)
+			}
+			return struct{}{}, err
+		}
+		return struct{}{}, conn.Close(attemptCtx)
+	},
+		backoff.WithBackOff(b),
+		backoff.WithMaxElapsedTime(0),
+		backoff.WithNotify(func(err error, next time.Duration) {
+			slog.WarnContext(ctx, "Waiting for the database to accept connections", slog.Any("error", err), slog.Duration("retryIn", next))
+		}),
+	)
+	return err
+}
+
+func isPermanentConnectError(code string) bool {
+	switch code {
+	case pgerrcode.InvalidAuthorizationSpecification, pgerrcode.InvalidPassword, pgerrcode.InvalidCatalogName:
+		return true
+	default:
+		return false
+	}
 }
 
 // migrateDatabase brings the database to the schema of this version

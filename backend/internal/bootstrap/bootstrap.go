@@ -53,6 +53,12 @@ func Bootstrap(ctx context.Context) error {
 		return fmt.Errorf("failed to initialize outbound HTTP clients: %w", err)
 	}
 
+	// Wait for Postgres instead of exiting while it's unreachable
+	err = waitForDatabase(ctx)
+	if err != nil {
+		return fmt.Errorf("failed to connect to database: %w", err)
+	}
+
 	// Init database
 	db, pg, err := NewDatabase(ctx)
 	if err != nil {
