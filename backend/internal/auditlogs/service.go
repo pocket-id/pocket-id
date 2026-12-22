@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 	"time"
 
 	"gorm.io/gorm"
@@ -157,21 +158,17 @@ func (s *service) ListAllAuditLogs(ctx context.Context, dateRange DateRange, lis
 		}
 	}
 
-	if locations, ok := listRequestOptions.Filters["location"]; ok {
-		mapped := make([]string, 0, len(locations))
-		for _, v := range locations {
-			if s, ok := v.(string); ok {
-				switch s {
-				case "internal":
-					mapped = append(mapped, "Internal Network")
-				case "external":
-					mapped = append(mapped, "External Network")
-				}
-			}
-		}
-		if len(mapped) > 0 {
-			query = query.Where("country IN ?", mapped)
-		}
+	// Every address without the internal label is external, whether or not it could be geolocated
+	// Entries without an address, such as those of background jobs, belong to neither network
+	internal := slices.Contains(listRequestOptions.Filters["location"], "internal")
+	external := slices.Contains(listRequestOptions.Filters["location"], "external")
+	switch {
+	case internal && external:
+		query = query.Where("ip_address IS NOT NULL")
+	case internal:
+		query = query.Where("country = ?", iplocation.InternalNetwork)
+	case external:
+		query = query.Where("ip_address IS NOT NULL AND country <> ?", iplocation.InternalNetwork)
 	}
 
 	pagination, err := utils.PaginateFilterAndSort(listRequestOptions, query, &logs)

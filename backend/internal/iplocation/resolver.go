@@ -5,6 +5,9 @@ import (
 	"net"
 )
 
+// InternalNetwork is the country label of every non-public address, which tells internal from external entries in the audit log
+const InternalNetwork = "Internal Network"
+
 type Resolver interface {
 	GetLocationByIP(ctx context.Context, ipAddress string) (country string, city string, err error)
 }
@@ -17,13 +20,13 @@ func LocalLocation(ip net.IP) (country string, city string) {
 
 	switch {
 	case isLocalIPv6(ip):
-		return "Internal Network", "LAN"
+		return InternalNetwork, "LAN"
 	case isTailscaleIP(ip):
-		return "Internal Network", "Tailscale"
+		return InternalNetwork, "Tailscale"
 	case isPrivateIP(ip):
-		return "Internal Network", "LAN"
+		return InternalNetwork, "LAN"
 	case isLocalhostIP(ip):
-		return "Internal Network", "localhost"
+		return InternalNetwork, "localhost"
 	default:
 		return "", ""
 	}
