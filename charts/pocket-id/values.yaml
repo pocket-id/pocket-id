@@ -44,7 +44,7 @@ coordinator:
   image:
     repository: ghcr.io/italypaleale/francis
     # The version of Francis that this version of Pocket ID is built with, so change both together
-    tag: 0.4.0
+    tag: 0.4.2
   resources: {}
 
 image:
