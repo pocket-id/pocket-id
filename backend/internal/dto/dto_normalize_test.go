@@ -34,6 +34,12 @@ func TestNormalize(t *testing.T) {
 	assert.Equal(t, "BåD", input.BadForm)
 }
 
+func TestNormalizeDropsWhatPostgresRefuses(t *testing.T) {
+	input := testDto{Name: "Al\x00ice\xff"}
+	Normalize(&input)
+	assert.Equal(t, "Alice", input.Name)
+}
+
 func TestNormalizeSlice(t *testing.T) {
 	obj1 := testDto{
 		Name:        norm.NFC.String("Café1"),

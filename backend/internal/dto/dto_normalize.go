@@ -2,11 +2,12 @@ package dto
 
 import (
 	"reflect"
+	"strings"
 
 	"golang.org/x/text/unicode/norm"
 )
 
-// Normalize iterates through an object and performs Unicode normalization on all string fields with the `unorm` tag
+// Normalize iterates through an object and performs Unicode normalization on all string fields with the `unorm` tag, dropping what Postgres can't store
 func Normalize(obj any) {
 	normalizeValue(reflect.ValueOf(obj))
 }
@@ -81,5 +82,7 @@ func normalizeString(value reflect.Value, form norm.Form) {
 		return
 	}
 
-	value.SetString(form.String(value.String()))
+	// Postgres refuses NUL bytes and invalid UTF-8, so a single LDAP user with one in their name would fail the sync of everyone
+	text := strings.ToValidUTF8(strings.ReplaceAll(value.String(), "\x00", ""), "")
+	value.SetString(form.String(text))
 }

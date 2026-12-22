@@ -759,8 +759,10 @@ func (s *Service) loadLDAPUsersInDB(ctx context.Context, tx *gorm.DB) (users []m
 	}
 
 	byLdapID = make(map[string]model.User, len(users))
-	for _, user := range users {
-		byLdapID[*user.LdapID] = user
+	for i := range users {
+		// SQLite can hold binary IDs that earlier versions stored unencoded, and a user who isn't matched by theirs would be disabled
+		users[i].LdapID = new(convertLdapIdToString(*users[i].LdapID))
+		byLdapID[*users[i].LdapID] = users[i]
 	}
 
 	return users, byLdapID, nil
@@ -781,8 +783,10 @@ func (s *Service) loadLDAPGroupsInDB(ctx context.Context, tx *gorm.DB) ([]model.
 	}
 
 	groupsByID := make(map[string]model.UserGroup, len(groups))
-	for _, group := range groups {
-		groupsByID[*group.LdapID] = group
+	for i := range groups {
+		// SQLite can hold binary IDs that earlier versions stored unencoded, and a group that isn't matched by its ID would be deleted
+		groups[i].LdapID = new(convertLdapIdToString(*groups[i].LdapID))
+		groupsByID[*groups[i].LdapID] = groups[i]
 	}
 
 	return groups, groupsByID, nil
@@ -874,9 +878,14 @@ func lowerASCII(s string) string {
 
 // convertLdapIdToString converts LDAP IDs to valid UTF-8 strings.
 // LDAP servers may return binary UUIDs (16 bytes) or other non-UTF-8 data.
+// A binary UUID can be valid UTF-8 by chance, and one with a NUL byte can't be stored in Postgres.
 func convertLdapIdToString(ldapId string) string {
 	if utf8.ValidString(ldapId) {
-		return norm.NFC.String(ldapId)
+		// Normalizing comes first, so an ID that was stored normalized but unencoded is encoded to the same string as the one from the directory
+		ldapId = norm.NFC.String(ldapId)
+		if !strings.Contains(ldapId, "\x00") {
+			return ldapId
+		}
 	}
 
 	// Try to parse as binary UUID (16 bytes)

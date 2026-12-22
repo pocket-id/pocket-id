@@ -3,6 +3,7 @@ package ldapsync
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -421,6 +422,30 @@ func TestLdapServiceSyncAllReplacesGroupRecreatedUnderSameName(t *testing.T) {
 	require.NoError(t, db.Find(&groups, "name = ?", "team").Error)
 	require.Len(t, groups, 1)
 	assert.Equal(t, "g-new", *groups[0].LdapID)
+}
+
+// Earlier versions stored a binary ID as it is when it happened to be valid UTF-8, which only SQLite accepts with a NUL byte
+func TestLdapServiceSyncAllMatchesBinaryIDsStoredUnencoded(t *testing.T) {
+	binaryID := string([]byte{0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x4e, 0x00, 0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x5e, 0x71})
+	service, db := newTestLdapService(t, newFakeLDAPClient(
+		ldapSearchResult(ldapEntry("uid=alice,ou=people,dc=example,dc=com", map[string][]string{
+			"entryUUID": {binaryID}, "uid": {"alice"}, "mail": {"alice@example.com"}, "givenName": {"Alice"}, "sn": {"Jones"}, "displayName": {"Alice Jones"},
+		})),
+		ldapSearchResult(ldapEntry("cn=team,ou=groups,dc=example,dc=com", map[string][]string{"entryUUID": {binaryID}, "cn": {"team"}})),
+	))
+	user := model.User{Username: "alice", LdapID: &binaryID}
+	require.NoError(t, db.Create(&user).Error)
+	group := model.UserGroup{Name: "team", FriendlyName: "team", LdapID: &binaryID}
+	require.NoError(t, db.Create(&group).Error)
+
+	// The second sync finds what the first one stored
+	for range 2 {
+		require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+		require.NoError(t, db.First(&user, "id = ?", user.ID).Error)
+		assert.False(t, user.Disabled)
+		assert.Equal(t, "Alice", user.FirstName)
+		require.NoError(t, db.First(&group, "id = ?", group.ID).Error)
+	}
 }
 
 type recordingAuditLogger struct {
@@ -1068,6 +1093,16 @@ func TestConvertLdapIdToString(t *testing.T) {
 			name:     "binary UUID (16 bytes)",
 			input:    string([]byte{0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf0, 0x12, 0x34, 0x56, 0x78, 0x9a, 0xbc, 0xde, 0xf1}),
 			expected: "12345678-9abc-def0-1234-56789abcdef1",
+		},
+		{
+			name:     "binary UUID that is valid UTF-8 but holds a NUL byte",
+			input:    string([]byte{0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x4e, 0x00, 0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x5e, 0x71}),
+			expected: "12345678-1a3c-4e00-1234-56781a3c5e71",
+		},
+		{
+			name:     "binary UUID with a NUL byte matches its normalized form",
+			input:    "Cafe\u0301\x00123456789",
+			expected: base64.StdEncoding.EncodeToString([]byte("Caf\u00e9\x00123456789")),
 		},
 		{
 			name:     "non-UTF8, non-UUID returns base64",
