@@ -1,8 +1,10 @@
 package dto
 
 import (
+	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/require"
@@ -76,6 +78,23 @@ func TestMergePatchAppliesToCurrentState(t *testing.T) {
 	}
 }
 
+// Two members left in the merged object for one field would let the order of the encoded names decide which value wins
+func TestMergePatchMatchesTheMembersEncodingJSONMatches(t *testing.T) {
+	type input struct {
+		FirstName string `json:"firstName"`
+	}
+	current := input{FirstName: "Tim"}
+
+	merged, err := MergePatch[input](map[string]any{"fir\u017ftName": "Craig"})(current)
+	require.NoError(t, err)
+	require.Equal(t, "Craig", merged.FirstName)
+
+	// The dotted capital I is no variant of any other letter
+	merged, err = MergePatch[input](map[string]any{"f\u0130rstName": nil})(current)
+	require.NoError(t, err)
+	require.Equal(t, "Tim", merged.FirstName)
+}
+
 func TestMergePatchValidatesMergedResult(t *testing.T) {
 	var patch any
 	require.NoError(t, DecodeJSON(strings.NewReader(`{"name":null}`), &patch))
@@ -129,4 +148,16 @@ func TestMergePatchValidatesFieldsThePatchLeavesAlone(t *testing.T) {
 	var validationErrors validator.ValidationErrors
 	require.ErrorAs(t, err, &validationErrors)
 	require.Equal(t, "backchannelLogoutURL", validationErrors[0].Field())
+}
+
+func TestMergePatchIsLinearInTheNumberOfMembers(t *testing.T) {
+	patch := make(map[string]any, 100_000)
+	for i := range 100_000 {
+		patch[strconv.Itoa(i)] = 0
+	}
+
+	start := time.Now()
+	_, err := MergePatch[struct{}](patch)(struct{}{})
+	require.NoError(t, err)
+	require.Less(t, time.Since(start), 10*time.Second, "a quadratic merge takes minutes")
 }

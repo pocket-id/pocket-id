@@ -8,6 +8,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"unicode"
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
@@ -103,14 +104,21 @@ func mergePatch(target, patch any) any {
 		targetObject = map[string]any{}
 	}
 
+	// Index the members by their folded name, because scanning them for every member of the patch takes quadratic time for a patch with many members
+	names := make(map[string]string, len(targetObject))
+	for name := range targetObject {
+		names[foldMemberName(name)] = name
+	}
+
 	for key, value := range patchObject {
 		// Match members case-insensitively like encoding/json does, so "FirstName" replaces the current "firstName"
-		for existing := range targetObject {
-			if existing != key && strings.EqualFold(existing, key) {
-				targetObject[key] = targetObject[existing]
-				delete(targetObject, existing)
-			}
+		folded := foldMemberName(key)
+		existing, ok := names[folded]
+		if ok && existing != key {
+			targetObject[key] = targetObject[existing]
+			delete(targetObject, existing)
 		}
+		names[folded] = key
 
 		if value == nil {
 			delete(targetObject, key)
@@ -119,4 +127,19 @@ func mergePatch(target, patch any) any {
 		}
 	}
 	return targetObject
+}
+
+// foldMemberName maps the names that encoding/json treats as the same member to one name
+// Lowercasing isn't enough, because the long s in "firſtName" lowercases to itself but still matches "firstName"
+func foldMemberName(name string) string {
+	return strings.Map(func(r rune) rune {
+		// SimpleFold cycles through the equivalent runes in ascending order, so the step that doesn't go up reaches the smallest one
+		for {
+			next := unicode.SimpleFold(r)
+			if next <= r {
+				return next
+			}
+			r = next
+		}
+	}, name)
 }
