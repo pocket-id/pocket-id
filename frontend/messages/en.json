@@ -1420,7 +1420,7 @@
 	"scope_apps_description": "The apps you can use and the ones you signed in to",
 	"scope_activity_description": "Your own sign-in history",
 	"scope_api_keys_description": "List and revoke your API keys",
-	"scope_users_description": "Every user account and its details",
+	"scope_users_description": "Every user account and its details. Write access can be enough to sign in as users who aren’t admins.",
 	"scope_login_codes": "Login codes",
 	"scope_login_codes_description": "Create login codes that sign in as a user",
 	"scope_invitations": "Signup links",
