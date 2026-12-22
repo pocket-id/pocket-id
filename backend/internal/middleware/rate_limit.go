@@ -39,9 +39,9 @@ const (
 )
 
 // RateLimitPolicy is the configuration for a single rate-limit actor
-// Each policy maps to one Francis rate-limit actor type and requests are keyed by client IP (by /64 for IPv6), so every client is limited independently and policies can be shared across routes
-// The send-email-verification and update-own-account policies are the exceptions: the emailverification and users modules key them by user ID instead of applying them to routes
-// The webauthn-register policy is keyed by user ID too, but by its route
+// Each policy maps to one Francis rate-limit actor type, and policies can be shared across routes
+// Routes key their policy by client IP (by /64 for IPv6) with Add, or by user ID with AddPerUser when they require a signed-in user, so people behind the same IP don't share a budget
+// The send-email-verification and update-own-account policies aren't applied to routes: the emailverification and users modules key them by user ID themselves
 type RateLimitPolicy struct {
 	// Name must be unique across policies and must not contain '/'
 	Name string

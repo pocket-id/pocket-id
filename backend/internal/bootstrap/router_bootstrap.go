@@ -218,13 +218,13 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 	svc.webauthnModule.RegisterRoutes(baseRouter, apiRouter,
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnLoginStart),
 		rateLimitMiddleware.Add(middleware.RateLimitWebauthnLogin),
-		rateLimitMiddleware.Add(middleware.RateLimitWebauthnReauthenticate),
+		rateLimitMiddleware.AddPerUser(middleware.RateLimitWebauthnReauthenticate),
 		rateLimitMiddleware.AddPerUser(middleware.RateLimitWebauthnRegister),
 	)
 	svc.deviceLoginModule.RegisterRoutes(apiRouter,
 		rateLimitMiddleware.Add(middleware.RateLimitDeviceLoginCreate),
 		rateLimitMiddleware.Add(middleware.RateLimitDeviceLoginExchange),
-		rateLimitMiddleware.Add(middleware.RateLimitDeviceLoginVerification),
+		rateLimitMiddleware.AddPerUser(middleware.RateLimitDeviceLoginVerification),
 	)
 	svc.usersModule.RegisterRoutes(apiRouter, fileSizeLimitMiddleware.Add(10<<20))
 	svc.claimMappingPolicyModule.RegisterRoutes(apiRouter)
@@ -244,10 +244,10 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 		rateLimitMiddleware.Add(middleware.RateLimitOneTimeAccessToken),
 		rateLimitMiddleware.Add(middleware.RateLimitOneTimeAccessEmail),
 	)
-	svc.emailVerificationModule.RegisterRoutes(apiRouter, rateLimitMiddleware.Add(middleware.RateLimitVerifyEmail))
+	svc.emailVerificationModule.RegisterRoutes(apiRouter, rateLimitMiddleware.AddPerUser(middleware.RateLimitVerifyEmail))
 	svc.oidcModule.RegisterRoutes(baseRouter, apiRouter, fileSizeLimitMiddleware.Add(2<<20), svc.apiModule.ProtectPocketIDClients("id"),
 		rateLimitMiddleware.Add(middleware.RateLimitAuthorizationRequest),
-		rateLimitMiddleware.Add(middleware.RateLimitOIDCDeviceCode),
+		rateLimitMiddleware.AddPerUser(middleware.RateLimitOIDCDeviceCode),
 	)
 	svc.mcpModule.RegisterRoutes(baseRouter)
 
