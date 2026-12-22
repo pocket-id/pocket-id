@@ -44,6 +44,9 @@ const defaultRPDisplayName = "Pocket ID"
 // maxRSAKeyBits bounds passkey RSA keys, because go-webauthn sets no upper limit and verifying with a huge modulus takes minutes
 const maxRSAKeyBits = 8192
 
+// maxPasskeysPerUser bounds what a user can store, and every sign-in and registration loads all of the user's passkeys
+const maxPasskeysPerUser = 20
+
 // go-webauthn exposes the missing user-verification reason only through DevInfo
 const missingUserVerificationErrorInfo = "User verification required but flag not set by authenticator"
 
@@ -123,8 +126,8 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 		return nil, fmt.Errorf("failed to load user: %w", err)
 	}
 
-	// Ask for sudo mode before the browser prompts for the new passkey, so the ceremony isn't wasted on a registration that would be refused
-	err = requireSudoToEnroll(principal, user)
+	// Check this before the browser prompts for the new passkey, so the ceremony isn't wasted on a registration that would be refused
+	err = checkEnrollment(principal, user)
 	if err != nil {
 		return nil, err
 	}
@@ -228,7 +231,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 	}
 
 	// The check when the registration began isn't enough, because the stored challenge isn't bound to the user who requested it, so one that another account began could be finished here
-	err = requireSudoToEnroll(principal, user)
+	err = checkEnrollment(principal, user)
 	if err != nil {
 		return WebauthnCredential{}, err
 	}
@@ -309,6 +312,14 @@ func (s *Service) describe(credential *WebauthnCredential) {
 	if credential.AttestationVerified {
 		credential.VerifiedAuthenticatorName = entry.name
 	}
+}
+
+// checkEnrollment refuses another passkey for a user who has the most allowed, or for an admin who has to prove an existing one first
+func checkEnrollment(principal authz.Principal, user *passkeyUser) error {
+	if len(user.credentials) >= maxPasskeysPerUser {
+		return apperror.ValidationMessage(fmt.Sprintf("You can have at most %d passkeys", maxPasskeysPerUser))
+	}
+	return requireSudoToEnroll(principal, user)
 }
 
 // requireSudoToEnroll makes the browser session of an admin prove an existing passkey before another one is added, since a passkey holds all of the admin's access and outlives the session

@@ -555,6 +555,15 @@ func TestHasOversizedPublicKey(t *testing.T) {
 	assert.True(t, hasOversizedPublicKey(rsaKey(maxRSAKeyBits+8)))
 }
 
+func TestCheckEnrollmentCapsPasskeys(t *testing.T) {
+	user := &passkeyUser{credentials: make([]WebauthnCredential, maxPasskeysPerUser-1)}
+	require.NoError(t, checkEnrollment(authz.Principal{}, user))
+
+	user.credentials = append(user.credentials, WebauthnCredential{})
+	err := checkEnrollment(authz.Principal{}, user)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+}
+
 func TestRequireSudoToEnroll(t *testing.T) {
 	session := authz.Principal{Kind: authz.KindSession}
 	passkeys := []WebauthnCredential{{}}
