@@ -50,3 +50,9 @@ func ContainsClaimName(names []string, name string) bool {
 		return strings.EqualFold(n, name)
 	})
 }
+
+// IsReservedCustomClaim reports whether a custom claim key is reserved e.g. email, preferred_username
+func IsReservedCustomClaim(key string) bool {
+	reserved := []string{"given_name", "family_name", "name", "email", "email_verified", "preferred_username", "display_name", "picture", "groups"}
+	return ContainsClaimName(reserved, key) || IsProtocolClaim(key)
+}

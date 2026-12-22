@@ -13,6 +13,8 @@ type signUpDto struct {
 	LastName  string  `json:"lastName" binding:"max=50" unorm:"nfc"`
 	Locale    *string `json:"locale" binding:"omitempty,locale"`
 	Token     string  `json:"token"`
+	// CustomFields holds the values of the custom user fields, the initial admin setup ignores them
+	CustomFields map[string]string `json:"customFields"`
 }
 
 type signupTokenCreateDto struct {

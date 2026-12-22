@@ -860,7 +860,7 @@ func newTestLdapServiceWithAuditLog(t *testing.T, client ldapClient, auditLog us
 	usersModule := users.New(users.Dependencies{
 		DB:           db,
 		FileStorage:  fileStorage,
-		CustomClaims: customclaims.New(db),
+		CustomClaims: customclaims.New(db, nil),
 		AppAssets:    appAssets,
 		AuditLog:     auditLog,
 	})

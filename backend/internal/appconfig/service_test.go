@@ -410,6 +410,8 @@ func TestService_ListAppConfig(t *testing.T) {
 		// appName is public and must be present
 		_, ok := findConfigValue(vars, "appName")
 		assert.True(t, ok, "public variable appName should be present")
+		_, ok = findConfigValue(vars, "userFields")
+		assert.True(t, ok, "public variable userFields should be present")
 		// smtpHost is not public and must be excluded
 		_, ok = findConfigValue(vars, "smtpHost")
 		assert.False(t, ok, "private variable smtpHost should be excluded")
@@ -718,6 +720,22 @@ func TestService_LoadEnvConfig(t *testing.T) {
 				require.ErrorContains(t, err, "EMAIL_VERIFICATION requires emails to be on, and when required also user emails and no emails verified by default")
 			})
 		}
+	})
+
+	t.Run("rejects invalid user fields", func(t *testing.T) {
+		setUIConfigDisabled(t, true)
+		t.Setenv("USER_FIELDS", `[{"key":"dept"}]`)
+
+		_, err := loadEnvConfig()
+		require.ErrorContains(t, err, "USER_FIELDS")
+	})
+
+	t.Run("rejects malformed user fields with the UI config enabled", func(t *testing.T) {
+		setUIConfigDisabled(t, false)
+		t.Setenv("USER_FIELDS", `{`)
+
+		_, err := loadEnvConfig()
+		require.ErrorContains(t, err, "USER_FIELDS")
 	})
 
 	t.Run("required verification accepts consistent settings", func(t *testing.T) {

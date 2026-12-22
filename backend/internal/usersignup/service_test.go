@@ -12,6 +12,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/customclaims"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -37,6 +38,20 @@ func (dbUserCreator) CreateUserInternal(_ context.Context, _ *appconfig.AppConfi
 	user := model.User{Username: input.Username, Email: input.Email, EmailVerified: input.EmailVerified}
 	err := tx.Create(&user).Error
 	return user, err
+}
+
+// recordingUserCreator remembers the input of the created user
+type recordingUserCreator struct{ input *dto.UserCreateDto }
+
+func (r recordingUserCreator) CreateUserInternal(ctx context.Context, config *appconfig.AppConfigModel, input dto.UserCreateDto, isLdapSync bool, tx *gorm.DB) (model.User, error) {
+	*r.input = input
+	return dbUserCreator{}.CreateUserInternal(ctx, config, input, isLdapSync, tx)
+}
+
+type noUserFields struct{}
+
+func (noUserFields) UpdateUserFieldValues(context.Context, *appconfig.AppConfigModel, string, map[string]string, bool, *gorm.DB) ([]model.CustomClaim, error) {
+	return nil, nil
 }
 
 type fakeEmailVerificationSender struct {
@@ -70,6 +85,7 @@ func newSignupServiceForTest(t *testing.T, db *gorm.DB, userCreator UserCreator)
 	return newService(Dependencies{
 		DB:          db,
 		UserCreator: userCreator,
+		UserFields:  noUserFields{},
 		Sessions:    fakeSessionCreator{},
 		AuditLog:    &fakeAuditLogger{},
 	}, actorService)
@@ -321,4 +337,81 @@ func TestDeleteSignupTokenRejectsUnknownID(t *testing.T) {
 	require.True(t, apperror.IsCode(svc.DeleteSignupToken(t.Context(), "unknown"), apperror.CodeNotFound))
 	require.NoError(t, svc.DeleteSignupToken(t.Context(), created.ID))
 	require.True(t, apperror.IsCode(svc.DeleteSignupToken(t.Context(), created.ID), apperror.CodeNotFound))
+}
+
+// defaultClaimUserCreator stores the user with the default claim lang=en, like CreateUserInternal applies the signup default claims
+type defaultClaimUserCreator struct{}
+
+func (defaultClaimUserCreator) CreateUserInternal(ctx context.Context, config *appconfig.AppConfigModel, input dto.UserCreateDto, isLdapSync bool, tx *gorm.DB) (model.User, error) {
+	user, err := dbUserCreator{}.CreateUserInternal(ctx, config, input, isLdapSync, tx)
+	if err != nil {
+		return user, err
+	}
+	return user, tx.Create(&model.CustomClaim{Key: "lang", Value: "en", UserID: &user.ID}).Error
+}
+
+func newUserFieldsSignup(t *testing.T, userCreator UserCreator, fields string) (*gorm.DB, *Service, *appconfig.AppConfigModel) {
+	t.Helper()
+	db := testutils.NewDatabaseForTest(t)
+	svc := newSignupServiceForTest(t, db, userCreator)
+	config := appconfig.NewTestConfig(nil)
+	config.AllowUserSignups = "open"
+	config.AllowOwnAccountEdit = "false"
+	config.UserFields = appconfig.AppConfigValue(fields)
+	svc.userFields = customclaims.New(db, appconfig.StaticResolver{Config: config})
+	return db, svc, config
+}
+
+func userClaims(t *testing.T, db *gorm.DB, userID string) map[string]string {
+	t.Helper()
+	var claims []model.CustomClaim
+	require.NoError(t, db.Where("user_id = ?", userID).Find(&claims).Error)
+	values := map[string]string{}
+	for _, claim := range claims {
+		values[claim.Key] = claim.Value
+	}
+	return values
+}
+
+func TestSignUpRequiresEditableRequiredFields(t *testing.T) {
+	db, svc, config := newUserFieldsSignup(t, dbUserCreator{}, `[{"key":"discord","label":"Discord","userAccess":"editable","required":true}]`)
+
+	_, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser"}, "1.2.3.4", "test-agent")
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+	var count int64
+	require.NoError(t, db.Model(&model.User{}).Count(&count).Error)
+	require.Zero(t, count)
+
+	user, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", CustomFields: map[string]string{"discord": "tim#1"}}, "1.2.3.4", "test-agent")
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"discord": "tim#1"}, userClaims(t, db, user.ID))
+}
+
+func TestSignUpRejectsCustomFieldsUsersCannotEdit(t *testing.T) {
+	_, svc, config := newUserFieldsSignup(t, dbUserCreator{}, `[{"key":"dept","label":"Department","userAccess":"readonly"}]`)
+
+	_, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", CustomFields: map[string]string{"dept": "IT"}}, "1.2.3.4", "test-agent")
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
+func TestSignUpCustomFieldOverridesDefault(t *testing.T) {
+	db, svc, config := newUserFieldsSignup(t, defaultClaimUserCreator{}, `[{"key":"lang","label":"Language","type":"select","options":["en","de"],"userAccess":"editable"}]`)
+
+	user, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", CustomFields: map[string]string{"lang": "de"}}, "1.2.3.4", "test-agent")
+	require.NoError(t, err)
+	require.Equal(t, map[string]string{"lang": "de"}, userClaims(t, db, user.ID))
+}
+
+func TestSignUpIgnoresLockedBuiltins(t *testing.T) {
+	var input dto.UserCreateDto
+	_, svc, config := newUserFieldsSignup(t, recordingUserCreator{&input}, `[{"key":"first_name","userAccess":"readonly"},{"key":"email","userAccess":"hidden"}]`)
+	config.RequireUserEmail = "false"
+	email := "tim@example.com"
+
+	_, _, err := svc.SignUp(t.Context(), config, signUpDto{Username: "newuser", FirstName: "Tim", LastName: "Doe", Email: &email}, "1.2.3.4", "test-agent")
+	require.NoError(t, err)
+	require.Empty(t, input.FirstName)
+	require.Equal(t, "Doe", input.LastName)
+	require.Equal(t, "Doe", input.DisplayName)
+	require.Nil(t, input.Email)
 }

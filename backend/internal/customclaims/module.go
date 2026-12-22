@@ -7,6 +7,7 @@ import (
 	"github.com/go-fuego/fuego/option"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -18,8 +19,8 @@ type Module struct {
 	handler *handler
 }
 
-func New(db *gorm.DB) *Module {
-	service := &Service{db: db}
+func New(db *gorm.DB, appConfig appconfig.AppConfigResolver) *Module {
+	service := &Service{db: db, appConfig: appConfig}
 	return &Module{
 		service: service,
 		handler: &handler{service: service},
@@ -57,4 +58,9 @@ func (m *Module) UpdateCustomClaimsForUserInternal(ctx context.Context, userID s
 // GetCustomClaimsForUserWithUserGroups implements the OIDC module's CustomClaimSource interface
 func (m *Module) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	return m.service.GetCustomClaimsForUserWithUserGroups(ctx, userID, tx)
+}
+
+// UpdateUserFieldValues sets the values of the custom fields a user may edit, for the own account and the signup
+func (m *Module) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error) {
+	return m.service.UpdateUserFieldValues(ctx, cfg, userID, values, requireAllRequired, tx)
 }

@@ -21,6 +21,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/tracing"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -384,9 +385,11 @@ func validateEnvConfig(config *AppConfigModel) error {
 		}
 
 		failures := make([]error, 0, len(validationErrors))
+		// Malformed user fields always fail, since they would be read as no fields and unlock every field
+		_, userFieldsErr := userfields.Parse(config.UserFields.String())
 		for _, validationError := range validationErrors {
 			// With the UI config enabled, the other properties of a cross-property rule may be saved in the UI, so saving the config checks it instead
-			if !common.EnvConfig.UiConfigDisabled && slices.Contains([]string{"email_verification", "smtp_enabled", "needs_smtp"}, validationError.Tag()) {
+			if !common.EnvConfig.UiConfigDisabled && slices.Contains([]string{"email_verification", "smtp_enabled", "needs_smtp", "user_fields"}, validationError.Tag()) && (validationError.Tag() != "user_fields" || userFieldsErr == nil) {
 				continue
 			}
 

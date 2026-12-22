@@ -12,6 +12,7 @@
 		onValueChange: (value: T) => void;
 		id?: string;
 		'aria-describedby'?: string;
+		'aria-label'?: string;
 		'aria-invalid'?: boolean;
 		disabled?: boolean;
 	} = $props();

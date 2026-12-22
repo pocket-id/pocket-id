@@ -32,6 +32,11 @@ type UserCreator interface {
 	CreateUserInternal(ctx context.Context, dbConfig *appconfig.AppConfigModel, input dto.UserCreateDto, isLdapSync bool, tx *gorm.DB) (model.User, error)
 }
 
+// UserFieldUpdater saves the values a user enters for the custom user fields
+type UserFieldUpdater interface {
+	UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error)
+}
+
 // EmailSender sends a signup link to the address an admin invites
 type EmailSender interface {
 	SendSignupInvitation(ctx context.Context, dbConfig *appconfig.AppConfigModel, recipientEmail, signupLink string, expiration time.Duration) error
@@ -53,6 +58,7 @@ type Dependencies struct {
 	Sessions    SessionCreator
 	AuditLog    AuditLogger
 	UserCreator UserCreator
+	UserFields  UserFieldUpdater
 	AppConfig   appconfig.AppConfigResolver
 	ScimSync    ScimSyncScheduler
 	UserDeleter UserDeleter

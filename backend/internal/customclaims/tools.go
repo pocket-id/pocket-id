@@ -15,7 +15,7 @@ import (
 )
 
 // releaseNote tells the model how custom claims reach apps, which every claims tool affects
-const releaseNote = "Apps receive custom claims only if their client's claim mapping policy releases them; the built-in policy adds them to the ID token and userinfo with the profile scope. A user claim overrides a group claim with the same key. Changes apply from the next token an app gets."
+const releaseNote = "Apps receive custom claims only if their client's claim mapping policy releases them; the built-in policy adds them to the ID token and userinfo with the profile scope. A user claim overrides a group claim with the same key, unless preferGroupCustomClaims is on. Changes apply from the next token an app gets."
 
 // RegisterTools registers the MCP tools that change the custom claims of users and user groups
 func (m *Module) RegisterTools(t *mcp.Tools) {

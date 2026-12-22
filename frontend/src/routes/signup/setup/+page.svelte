@@ -41,5 +41,9 @@
 	<AuthHeading title={m.auth_set_up_pocket_id()}>
 		{error ?? m.auth_setup_description()}
 	</AuthHeading>
-	<SignupForm callback={handleSignup} submitLabel={m.auth_create_admin_account()} />
+	<SignupForm
+		callback={handleSignup}
+		submitLabel={m.auth_create_admin_account()}
+		withUserFields={false}
+	/>
 </SignInWrapper>

@@ -21,6 +21,7 @@
 	import AppConfigOidcForm from '../forms/app-config-oidc-form.svelte';
 	import AppConfigSigninForm from '../forms/app-config-signin-form.svelte';
 	import AppConfigSignupForm from '../forms/app-config-signup-form.svelte';
+	import AppConfigUserFieldsForm from '../forms/app-config-user-fields-form.svelte';
 
 	let { data } = $props();
 
@@ -66,6 +67,11 @@
 			label: m.config_tab_signin(),
 			intro: m.config_signin_intro,
 			docs: 'https://pocket-id.org/docs/guides/sign-in-methods'
+		},
+		{
+			id: 'user-fields',
+			label: m.config_tab_user_fields(),
+			intro: m.config_user_fields_intro
 		},
 		{
 			id: 'email',
@@ -194,6 +200,12 @@
 						/>
 					{:else if data.category === 'signin'}
 						<AppConfigSigninForm
+							{appConfig}
+							envOverrides={data.envOverrides}
+							callback={updateAppConfig}
+						/>
+					{:else if data.category === 'user-fields'}
+						<AppConfigUserFieldsForm
 							{appConfig}
 							envOverrides={data.envOverrides}
 							callback={updateAppConfig}

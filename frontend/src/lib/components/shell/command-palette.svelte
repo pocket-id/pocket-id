@@ -132,6 +132,7 @@
 			category('features', m.config_tab_features()),
 			category('signup', m.config_tab_signup()),
 			category('signin', m.config_tab_signin()),
+			category('user-fields', m.config_tab_user_fields()),
 			category('email', m.email()),
 			...(ldap ? [category('ldap', m.ldap())] : []),
 			category('oidc', m.oidc()),

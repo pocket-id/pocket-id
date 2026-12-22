@@ -1,9 +1,11 @@
 <script lang="ts">
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
+	import UserFieldInput from '#lib/components/form/user-field-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import GroupList from '#lib/components/group-list.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
+	import type { CustomClaim } from '#lib/types/custom-claim.type.ts';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
@@ -17,6 +19,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
+	import { configuredFields, customFields, fieldSchema } from '#lib/utils/user-field-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
@@ -52,15 +55,44 @@
 	const isMe = $derived(user.id === $userStore?.id);
 	const readOnly = $derived(!!user.ldapId && $appConfigStore.ldapEnabled);
 	const firstName = $derived(user.firstName || user.displayName);
+	const definedFields = $derived(customFields(configuredFields($appConfigStore.userFields)));
+
+	const definedKeys = $derived(definedFields.map((f) => f.key));
+	// Claims of defined fields live in fieldValues and the rest in freeClaims, and both are merged again for saving
+	let fieldValues = $state<Record<string, string>>({});
+	let freeClaims = $state<CustomClaim[]>([]);
+
+	function splitClaims(claims: CustomClaim[]) {
+		fieldValues = Object.fromEntries(
+			claims.filter((c) => definedKeys.includes(c.key)).map((c) => [c.key, c.value])
+		);
+		freeClaims = claims.filter((c) => !definedKeys.includes(c.key));
+	}
+	splitClaims(user.customClaims);
+
+	// An empty value is no claim, so an untouched field never creates one
+	const mergedClaims = () => [
+		...freeClaims,
+		...definedKeys
+			.filter((key) => fieldValues[key])
+			.map((key) => ({ key, value: fieldValues[key] }))
+	];
 
 	trackUnsavedValue(
-		() => user.customClaims,
-		(customClaims) => (user.customClaims = customClaims),
-		(customClaims) => customClaimService.updateUserCustomClaims(user.id, customClaims)
+		mergedClaims,
+		splitClaims,
+		(claims) => customClaimService.updateUserCustomClaims(user.id, claims),
+		{ validate: () => !freeClaims.some((c) => definedKeys.includes(c.key)) }
 	);
+
+	const fieldError = (field: (typeof definedFields)[number], value: string) => {
+		const result = fieldSchema(field, false).safeParse(value);
+		return result.success ? undefined : result.error.issues[0].message;
+	};
 
 	async function reloadUser() {
 		user = await userService.get(user.id);
+		splitClaims(user.customClaims);
 	}
 
 	// Group changes save at once, and Undo puts the previous memberships back
@@ -196,7 +228,7 @@
 					{#if data.features?.customClaims.enabled}
 						<Tabs.Trigger value="custom-claims">
 							{m.custom_claims()}
-							{@render count(user.customClaims.length)}
+							{@render count(mergedClaims().length)}
 						</Tabs.Trigger>
 					{/if}
 				</Tabs.List>
@@ -249,7 +281,18 @@
 
 		<Tabs.Content value="custom-claims">
 			<SettingsSection title={m.custom_claims()} description={m.user_custom_claims_description()}>
-				<CustomClaimsInput bind:customClaims={user.customClaims} />
+				{#if definedFields.length}
+					<div class="mb-6 flex flex-col gap-4">
+						{#each definedFields as field (field.key)}
+							<UserFieldInput
+								{field}
+								bind:value={() => fieldValues[field.key] ?? '', (v) => (fieldValues[field.key] = v)}
+								error={fieldError(field, fieldValues[field.key] ?? '')}
+							/>
+						{/each}
+					</div>
+				{/if}
+				<CustomClaimsInput bind:customClaims={freeClaims} reservedKeys={definedKeys} />
 			</SettingsSection>
 		</Tabs.Content>
 	</HashTabs>

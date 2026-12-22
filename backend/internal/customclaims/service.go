@@ -1,13 +1,17 @@
 package customclaims
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
+	"maps"
+	"slices"
 
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -15,12 +19,8 @@ import (
 
 type Service struct {
 	db *gorm.DB
-}
-
-// isReservedClaim checks if a claim key is reserved e.g. email, preferred_username
-func isReservedClaim(key string) bool {
-	reserved := []string{"given_name", "family_name", "name", "email", "email_verified", "preferred_username", "display_name", "picture", "groups"}
-	return common.ContainsClaimName(reserved, key) || common.IsProtocolClaim(key)
+	// appConfig supplies the user field rules, nil skips them
+	appConfig appconfig.AppConfigResolver
 }
 
 // idType is the type of the id used to identify the user or user group
@@ -48,6 +48,16 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 		tx.Rollback()
 	}()
 
+	updatedClaims, err := s.changeCustomClaimsInTx(ctx, tx, ownerType, ownerID, change)
+	if err != nil {
+		return nil, err
+	}
+
+	return updatedClaims, tx.Commit().Error
+}
+
+// changeCustomClaimsInTx is changeCustomClaims within the caller's transaction
+func (s *Service) changeCustomClaimsInTx(ctx context.Context, tx *gorm.DB, ownerType idType, ownerID string, change func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error)) ([]model.CustomClaim, error) {
 	// Reject missing owners before replacing claims so invalid IDs cannot appear successful
 	if err := lockCustomClaimOwner(ctx, tx, ownerType, ownerID); err != nil {
 		return nil, err
@@ -67,22 +77,107 @@ func (s *Service) changeCustomClaims(ctx context.Context, ownerType idType, owne
 	for i, claim := range currentClaims {
 		claims[i] = CustomClaimCreateDto{Key: claim.Key, Value: claim.Value}
 	}
-	claims, err = change(claims)
+	newClaims, err := change(claims)
 	if err != nil {
 		return nil, err
 	}
-
-	updatedClaims, err := s.updateCustomClaimsInternal(ctx, ownerType, ownerID, claims, tx)
-	if err != nil {
-		return nil, err
+	if ownerType == ownerUser {
+		if err := s.validateUserFields(ctx, claims, newClaims); err != nil {
+			return nil, err
+		}
 	}
 
-	err = tx.Commit().Error
-	if err != nil {
-		return nil, err
+	return s.updateCustomClaimsInternal(ctx, ownerType, ownerID, newClaims, tx)
+}
+
+// UpdateUserFieldValues sets the values of the custom fields a user may edit and keeps the user's other claims, an empty value deletes the claim
+// At signup requireAllRequired demands every required editable field, and ALLOW_OWN_ACCOUNT_EDIT does not apply
+// Without a transaction it runs in one of its own
+func (s *Service) UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error) {
+	fields := cfg.ParsedUserFields()
+	if !requireAllRequired {
+		var err error
+		fields, err = fields.ForUser(ctx, cmp.Or(tx, s.db), userID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	allowEdit := cfg.AllowOwnAccountEdit.IsTrue() || requireAllRequired
+	keys := slices.Sorted(maps.Keys(values))
+	for _, key := range keys {
+		if field, ok := fields.Lookup(key); !ok || !field.UserCanEdit(allowEdit) {
+			return nil, apperror.InvalidField(key, "not_editable", "cannot be edited")
+		}
+	}
+	if requireAllRequired {
+		for _, field := range fields.Custom() {
+			if field.Required && field.UserCanEdit(true) && values[field.Key] == "" {
+				return nil, apperror.MissingField(field.Key)
+			}
+		}
+	}
+	if len(values) == 0 {
+		var claims []model.CustomClaim
+		return claims, cmp.Or(tx, s.db).WithContext(ctx).Where("user_id = ?", userID).Find(&claims).Error
 	}
 
-	return updatedClaims, nil
+	change := func(claims []CustomClaimCreateDto) ([]CustomClaimCreateDto, error) {
+		merged := make([]CustomClaimCreateDto, 0, len(claims)+len(values))
+		for _, claim := range claims {
+			if _, ok := values[claim.Key]; !ok {
+				merged = append(merged, claim)
+			}
+		}
+		for _, key := range keys {
+			if values[key] != "" {
+				merged = append(merged, CustomClaimCreateDto{Key: key, Value: values[key]})
+			}
+		}
+		return merged, nil
+	}
+	if tx == nil {
+		return s.changeCustomClaims(ctx, ownerUser, userID, change)
+	}
+	return s.changeCustomClaimsInTx(ctx, tx, ownerUser, userID, change)
+}
+
+// validateUserFields checks the changed values of the defined user fields and that no required field is cleared
+// Unchanged values are kept even when they no longer match the field
+func (s *Service) validateUserFields(ctx context.Context, current, updated []CustomClaimCreateDto) error {
+	if s.appConfig == nil {
+		return nil
+	}
+	cfg, err := s.appConfig.GetConfig(ctx)
+	if err != nil {
+		return err
+	}
+
+	fields := cfg.ParsedUserFields()
+	currentValues := make(map[string]string, len(current))
+	for _, claim := range current {
+		currentValues[claim.Key] = claim.Value
+	}
+	updatedValues := make(map[string]string, len(updated))
+	for _, claim := range updated {
+		updatedValues[claim.Key] = claim.Value
+		field, ok := fields.Lookup(claim.Key)
+		if !ok {
+			continue
+		}
+		if oldValue, exists := currentValues[claim.Key]; exists && oldValue == claim.Value {
+			continue
+		}
+		if err := field.ValidateValue(claim.Value); err != nil {
+			return apperror.InvalidField(claim.Key, "invalid_format", err.Error())
+		}
+	}
+
+	for _, field := range fields.Custom() {
+		if field.Required && currentValues[field.Key] != "" && updatedValues[field.Key] == "" {
+			return apperror.MissingField(field.Key)
+		}
+	}
+	return nil
 }
 
 // lockCustomClaimOwner locks the owner of the claims, so concurrent replacements of its claims run one after the other
@@ -161,7 +256,7 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 
 	// Reject reserved keys and persist each requested claim
 	for _, claim := range claims {
-		if isReservedClaim(claim.Key) {
+		if common.IsReservedCustomClaim(claim.Key) {
 			return nil, apperror.ReservedClaim(claim.Key)
 		}
 		customClaim := model.CustomClaim{
@@ -203,7 +298,9 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 }
 
 // GetCustomClaimsForUserWithUserGroups returns the custom claims of a user followed by those of the user's groups in group name order
-// A key the user sets shadows that key in every group, while a key set by several groups is returned once per group so the caller can merge the values
+// A key the user sets shadows that key in every group
+// With PreferGroupCustomClaims a key any group sets shadows the user's value instead
+// A key several groups set is returned once per group so the caller can merge the values
 func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
 	// Get the custom claims of the user
 	var customClaims []model.CustomClaim
@@ -229,20 +326,36 @@ func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, user
 		return nil, err
 	}
 
-	// Add the group claims whose key the user does not set
-	userKeys := make(map[string]struct{}, len(customClaims))
-	for _, claim := range customClaims {
-		userKeys[claim.Key] = struct{}{}
-	}
-	for _, userGroup := range userGroupsOfUser {
-		for _, groupClaim := range userGroup.CustomClaims {
-			if _, shadowed := userKeys[groupClaim.Key]; !shadowed {
-				customClaims = append(customClaims, groupClaim)
-			}
+	preferGroups := false
+	if s.appConfig != nil {
+		cfg, err := s.appConfig.GetConfig(ctx)
+		if err != nil {
+			return nil, err
 		}
+		preferGroups = cfg.PreferGroupCustomClaims.IsTrue()
 	}
 
-	return customClaims, nil
+	// Whichever side wins a key, the other side's values for it are dropped
+	var groupClaims []model.CustomClaim
+	for _, userGroup := range userGroupsOfUser {
+		groupClaims = append(groupClaims, userGroup.CustomClaims...)
+	}
+	winners, others := customClaims, groupClaims
+	if preferGroups {
+		winners, others = groupClaims, customClaims
+	}
+	winnerKeys := make(map[string]struct{}, len(winners))
+	for _, claim := range winners {
+		winnerKeys[claim.Key] = struct{}{}
+	}
+	others = slices.DeleteFunc(slices.Clone(others), func(claim model.CustomClaim) bool {
+		_, set := winnerKeys[claim.Key]
+		return set
+	})
+	if preferGroups {
+		return append(others, winners...), nil
+	}
+	return append(winners, others...), nil
 }
 
 // GetSuggestions returns a list of custom claim keys that have been used before

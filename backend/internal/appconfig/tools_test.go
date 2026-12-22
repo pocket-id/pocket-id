@@ -9,6 +9,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
+	"github.com/pocket-id/pocket-id/backend/internal/userfields"
 )
 
 func TestUpdateConfigTool(t *testing.T) {
@@ -23,6 +24,7 @@ func TestUpdateConfigTool(t *testing.T) {
 			EmailsVerified:            new(true),
 			SignupDefaultCustomClaims: &[]dto.CustomClaimDto{{Key: "department", Value: "sales"}},
 			CIMDURLAllowlist:          &[]string{"https://app.example.com/*"},
+			UserFields:                &[]userfields.Field{{Key: "department", Label: "Department", Type: userfields.TypeText, UserAccess: userfields.AccessEditable}},
 		})
 		require.NoError(t, err)
 		cfg, err := svc.GetConfig(t.Context())
@@ -31,6 +33,7 @@ func TestUpdateConfigTool(t *testing.T) {
 		assert.Equal(t, AppConfigValue("true"), cfg.EmailsVerified)
 		assert.JSONEq(t, `[{"key":"department","value":"sales"}]`, cfg.SignupDefaultCustomClaims.String())
 		assert.Equal(t, AppConfigValue(`["https://app.example.com/*"]`), cfg.CIMDURLAllowlist)
+		assert.Equal(t, "Department", cfg.ParsedUserFields().Custom()[0].Label)
 		assert.Equal(t, getDefaultConfig().AppName, cfg.AppName)
 
 		// An empty list clears the setting instead of being left out

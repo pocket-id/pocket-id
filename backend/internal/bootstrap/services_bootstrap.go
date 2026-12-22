@@ -159,7 +159,7 @@ func initServices(
 		return nil, fmt.Errorf("failed to create session module: %w", err)
 	}
 
-	svc.customClaimsModule = customclaims.New(db)
+	svc.customClaimsModule = customclaims.New(db, svc.appConfigService)
 
 	// The FIDO metadata downloads and the revocation checks of their signing certificates get a timeout the shared client doesn't have, because registrations wait for the checks
 	// The timeout covers the whole 11 MB blob, and a download that times out waits for the downloader's retry interval
@@ -340,6 +340,7 @@ func initServices(
 		Sessions:          svc.sessionModule,
 		AuditLog:          svc.auditLogsModule,
 		UserCreator:       svc.usersModule,
+		UserFields:        svc.customClaimsModule,
 		AppConfig:         svc.appConfigService,
 		ScimSync:          svc.scimSyncModule,
 		UserDeleter:       svc.usersModule,

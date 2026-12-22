@@ -23,9 +23,10 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/webauthn"
 )
 
-// CustomClaimUpdater applies the default custom claims to new users
+// CustomClaimUpdater applies the default custom claims to new users and saves the custom field values users enter for themselves
 type CustomClaimUpdater interface {
 	UpdateCustomClaimsForUserInternal(ctx context.Context, userID string, claims []customclaims.CustomClaimCreateDto, tx *gorm.DB) ([]model.CustomClaim, error)
+	UpdateUserFieldValues(ctx context.Context, cfg *appconfig.AppConfigModel, userID string, values map[string]string, requireAllRequired bool, tx *gorm.DB) ([]model.CustomClaim, error)
 }
 
 // AppAssetProvider serves the default profile picture an admin may have uploaded
@@ -155,6 +156,11 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureSizeLimit gin.Han
 	)
 	r.PUT("/users/me", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserHandler), updateCurrentUserDocs)
 	r.PATCH("/users/me", authz.AccountWrite, httpserver.UpdateJSON(m.handler.updateCurrentUserHandler), updateCurrentUserDocs)
+	r.PUT("/users/me/custom-fields", authz.AccountWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateCurrentUserCustomFieldsHandler),
+		option.Summary("Update the current user's custom fields"),
+		option.Description("Set the values of the custom user fields the current user may edit, where an empty value removes it and other custom claims stay unchanged"),
+		option.Tags("Users"),
+	)
 	r.GET("/users/me/preferences", authz.AccountRead, httpserver.JSON(http.StatusOK, m.handler.getCurrentUserPreferencesHandler),
 		option.Summary("Get current user preferences"),
 		option.Description("Retrieve which emails the currently authenticated user gets and whether they may request login codes by email"),
