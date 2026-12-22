@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"context"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -96,4 +97,24 @@ func TestClientSecretHasherAcceptsModelEncoding(t *testing.T) {
 	}
 	err := clientSecretHasher{}.Compare(t.Context(), secret.EncodedHash(), []byte(value))
 	require.NoError(t, err)
+}
+
+func TestClientSecretHasherStopsWaitingWhenTheRequestIsGone(t *testing.T) {
+	const value = "client-secret-value"
+	hash, err := bcrypt.GenerateFromPassword([]byte(value), bcrypt.MinCost)
+	require.NoError(t, err)
+
+	for range cap(bcryptSlots) {
+		bcryptSlots <- struct{}{}
+	}
+	t.Cleanup(func() {
+		for range cap(bcryptSlots) {
+			<-bcryptSlots
+		}
+	})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	err = clientSecretHasher{}.Compare(ctx, []byte("bcrypt:"+string(hash)), []byte(value))
+	require.ErrorIs(t, err, context.Canceled)
 }
