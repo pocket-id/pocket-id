@@ -14,6 +14,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -120,6 +121,28 @@ func TestRateLimitMiddleware(t *testing.T) {
 		require.Equal(t, http.StatusTooManyRequests, doRateLimitRequest(t.Context(), r, "2001:db8:0:1:ffff:ffff:ffff:ffff").Code)
 
 		require.Equal(t, http.StatusOK, doRateLimitRequest(t.Context(), r, "2001:db8:0:2::1").Code)
+	})
+
+	t.Run("limits each user independently of their IP", func(t *testing.T) {
+		r := gin.New()
+		r.Use(NewErrorHandlerMiddleware().Add(), func(c *gin.Context) {
+			authz.SetPrincipal(c, &authz.Principal{UserID: c.Query("user")})
+		})
+		r.GET("/test", NewRateLimitMiddleware(services).AddPerUser(policy), func(c *gin.Context) {
+			c.Status(http.StatusOK)
+		})
+		request := func(user, ip string) int {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/test?user="+user, nil)
+			req.RemoteAddr = net.JoinHostPort(ip, "12345")
+			w := httptest.NewRecorder()
+			r.ServeHTTP(w, req)
+			return w.Code
+		}
+
+		require.Equal(t, http.StatusOK, request("tim", "203.0.113.9"))
+		require.Equal(t, http.StatusOK, request("tim", "203.0.113.10"))
+		require.Equal(t, http.StatusTooManyRequests, request("tim", "203.0.113.11"))
+		require.Equal(t, http.StatusOK, request("craig", "203.0.113.9"))
 	})
 
 	t.Run("turns away cancelled requests", func(t *testing.T) {

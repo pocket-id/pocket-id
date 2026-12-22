@@ -12,6 +12,7 @@ import (
 	"github.com/italypaleale/francis/builtin/ratelimit"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 )
 
@@ -34,11 +35,13 @@ const (
 	RateLimitInternal                = "internal"
 	RateLimitAuthorizationRequest    = "authorization-request"
 	RateLimitWebauthnLoginStart      = "webauthn-login-start"
+	RateLimitWebauthnRegister        = "webauthn-register"
 )
 
 // RateLimitPolicy is the configuration for a single rate-limit actor
 // Each policy maps to one Francis rate-limit actor type and requests are keyed by client IP (by /64 for IPv6), so every client is limited independently and policies can be shared across routes
 // The send-email-verification and update-own-account policies are the exceptions: the emailverification and users modules key them by user ID instead of applying them to routes
+// The webauthn-register policy is keyed by user ID too, but by its route
 type RateLimitPolicy struct {
 	// Name must be unique across policies and must not contain '/'
 	Name string
@@ -70,6 +73,7 @@ func RateLimitPolicies() []RateLimitPolicy {
 		{Name: RateLimitInternal, Rate: 20, Per: time.Second, Burst: 20},
 		{Name: RateLimitAuthorizationRequest, Rate: 10, Per: time.Second, Burst: 100},
 		{Name: RateLimitWebauthnLoginStart, Rate: 1, Per: time.Second, Burst: 20},
+		{Name: RateLimitWebauthnRegister, Rate: 1, Per: 5 * time.Second, Burst: 10},
 	}
 }
 
@@ -88,7 +92,17 @@ func NewRateLimitMiddleware(services map[string]*ratelimit.RateLimitService) *Ra
 	}
 }
 
+// Add limits the requests of each client IP
 func (m *RateLimitMiddleware) Add(policy string) gin.HandlerFunc {
+	return m.limit(policy, func(c *gin.Context) string { return rateLimitKey(c.ClientIP()) })
+}
+
+// AddPerUser limits the requests of each signed-in user, wherever they come from
+func (m *RateLimitMiddleware) AddPerUser(policy string) gin.HandlerFunc {
+	return m.limit(policy, func(c *gin.Context) string { return authz.PrincipalFrom(c).UserID })
+}
+
+func (m *RateLimitMiddleware) limit(policy string, key func(c *gin.Context) string) gin.HandlerFunc {
 	if !RateLimitingEnabled() {
 		return func(c *gin.Context) {
 			c.Next()
@@ -105,8 +119,8 @@ func (m *RateLimitMiddleware) Add(policy string) gin.HandlerFunc {
 	}
 
 	return func(c *gin.Context) {
-		// Allow is a non-blocking token-bucket check keyed by client: it consumes a slot and reports whether the call is admitted right now
-		allowed, retryAfter, err := svc.Allow(c.Request.Context(), rateLimitKey(c.ClientIP()))
+		// Allow is a non-blocking token-bucket check keyed by client or user: it consumes a slot and reports whether the call is admitted right now
+		allowed, retryAfter, err := svc.Allow(c.Request.Context(), key(c))
 		// A client can cancel its request context by half-closing the connection, so a cancelled request is turned away instead of skipping the limit
 		if errors.Is(err, context.Canceled) {
 			c.Abort()
