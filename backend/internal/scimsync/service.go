@@ -48,8 +48,11 @@ const (
 	// maxScimListedResources caps the resources of one listing, far above any directory Pocket ID syncs, because the byte budget alone admits millions of empty ones that take far more memory than their JSON
 	maxScimListedResources = 250_000
 
-	// scimResourceBodyLimit caps the provider's copy of a created user, which is kept for the whole sync
+	// scimResourceBodyLimit caps what Pocket ID reads of the provider's copy of a created user
 	scimResourceBodyLimit = 1 << 20 // 1MB
+
+	// maxScimResourceIDLength bounds the ID the provider gives a created user, because the IDs of all created users are kept for the whole sync
+	maxScimResourceIDLength = 1024
 
 	// scimSyncTimeout caps how long one provider's sync may hold the sync actor's turn, because the provider decides how long its requests take
 	scimSyncTimeout = time.Hour
@@ -852,7 +855,7 @@ func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceP
 	return page, nil
 }
 
-// createScimUser creates a user and returns the provider's copy, whose ID the group memberships of this sync refer to
+// createScimUser creates a user and returns it with the ID from the provider, which the group memberships of this sync refer to
 func (s *Service) createScimUser(ctx context.Context, provider ServiceProvider, payload ScimUser) (*ScimUser, error) {
 	resp, err := s.scimRequest(ctx, provider, http.MethodPost, "/Users", payload, nil)
 	if err != nil {
@@ -865,13 +868,20 @@ func (s *Service) createScimUser(ctx context.Context, provider ServiceProvider, 
 		return nil, err
 	}
 
-	var resource ScimUser
+	// Keep nothing else of the provider's copy, since it can take a multiple of its JSON in memory
+	var resource struct {
+		ID string `json:"id"`
+	}
 	err = json.NewDecoder(io.LimitReader(resp.Body, scimResourceBodyLimit)).Decode(&resource)
 	if err != nil {
 		return nil, fmt.Errorf("failed to decode SCIM create response: %w", err)
 	}
+	if len(resource.ID) > maxScimResourceIDLength {
+		return nil, fmt.Errorf("SCIM provider returned an ID longer than %d bytes", maxScimResourceIDLength)
+	}
 
-	return &resource, nil
+	payload.ID = resource.ID
+	return &payload, nil
 }
 
 // writeScimResource creates or replaces a resource without reading the provider's copy of it, which nothing uses

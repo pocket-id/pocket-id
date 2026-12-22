@@ -1190,6 +1190,28 @@ func TestListScimResourcesCapsResourceCount(t *testing.T) {
 	})
 }
 
+func TestCreateScimUserKeepsOnlyTheIDOfTheResponse(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	respond := func(id string) {
+		fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
+			return mockSCIMJSONResponse(req, http.StatusCreated, ScimUser{
+				ScimResourceData: ScimResourceData{ID: id, ExternalID: "other"},
+				Emails:           make([]ScimEmail, 1000),
+			}), nil
+		})}
+	}
+	payload := ScimUser{ScimResourceData: ScimResourceData{ExternalID: "local-id"}, UserName: "alice"}
+
+	respond("remote-id")
+	created, err := fixture.service.createScimUser(t.Context(), fixture.provider, payload)
+	require.NoError(t, err)
+	assert.Equal(t, &ScimUser{ScimResourceData: ScimResourceData{ID: "remote-id", ExternalID: "local-id"}, UserName: "alice"}, created)
+
+	respond(strings.Repeat("a", maxScimResourceIDLength+1))
+	_, err = fixture.service.createScimUser(t.Context(), fixture.provider, payload)
+	require.Error(t, err)
+}
+
 func TestSyncBoundsTheErrorsOfAFailingProvider(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
 	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(*http.Request) (*http.Response, error) {
