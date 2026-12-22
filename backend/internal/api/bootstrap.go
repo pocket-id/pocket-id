@@ -33,19 +33,28 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 			return fmt.Errorf("the custom API %q (ID %s) uses the resource %s, which is reserved for Pocket ID's own API; delete that API from the database before starting Pocket ID", conflict.Name, conflict.ID, audience)
 		}
 
-		// Upsert on the fixed ID so concurrent instances booting at the same time converge on a single row, leaving the CIMD opt-in to the admin
+		// Insert the row unless an instance booting at the same time already did
+		// The insert skips a conflict on any unique column, since an upsert on the ID alone still fails on the resource when Postgres runs both inserts at once
 		api := API{
 			Base:                  model.Base{ID: BuiltInAPIID},
 			Name:                  builtInAPIName,
 			Audience:              audience,
 			AccessTokenSigningAlg: builtInAPIAccessTokenSigningAlg,
 		}
+		err = tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&api).Error
+		if err != nil {
+			return err
+		}
+
+		// Refresh an existing row so its resource follows APP_URL, leaving the CIMD opt-in to the admin
 		err = tx.
-			Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "id"}},
-				DoUpdates: clause.AssignmentColumns([]string{"name", "audience", "access_token_signing_alg"}),
+			Model(&API{}).
+			Where("id = ?", BuiltInAPIID).
+			Updates(map[string]any{
+				"name":                     builtInAPIName,
+				"audience":                 audience,
+				"access_token_signing_alg": builtInAPIAccessTokenSigningAlg,
 			}).
-			Create(&api).
 			Error
 		if err != nil {
 			return err

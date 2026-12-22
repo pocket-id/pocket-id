@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/gin-gonic/gin"
@@ -49,6 +50,32 @@ func TestBootstrapInsertsBuiltInAPI(t *testing.T) {
 		}
 		assert.ElementsMatch(t, expected, keys)
 		assert.NotContains(t, keys, string(authz.AccountAPIKeysCreate), "session-only scopes must never be grantable to OAuth clients")
+	})
+}
+
+func TestBootstrapConcurrentlyOnAnEmptyDatabase(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		// Only a few of the inserts that race on an empty table collide, so the race runs many times
+		for range 50 {
+			// Replicas that start together on a new database all insert the built-in API at the same moment
+			start := make(chan struct{})
+			var wg sync.WaitGroup
+			errs := make([]error, 8)
+			for i := range errs {
+				wg.Go(func() {
+					<-start
+					errs[i] = Bootstrap(t.Context(), db, bootstrapTestAppURL)
+				})
+			}
+			close(start)
+			wg.Wait()
+			for _, err := range errs {
+				require.NoError(t, err)
+			}
+
+			// Empty the table again for the next race
+			require.NoError(t, db.Delete(&API{}, "id = ?", BuiltInAPIID).Error)
+		}
 	})
 }
 
