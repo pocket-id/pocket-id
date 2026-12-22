@@ -29,7 +29,7 @@ helm install pocket-id oci://ghcr.io/pocket-id/charts/pocket-id \
   --set ingress.tlsSecretName=pocket-id-tls
 ```
 
-This runs 2 replicas that keep the uploaded files in the database. Set `replicaCount` to run more, up to 4.
+This runs 2 replicas that keep the uploaded files in the database. Set `replicaCount` to run more, and see [More than 3 replicas](#more-than-3-replicas) to go beyond 3.
 
 With cert-manager, add `--set-string 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt'` to have it issue the certificate into `pocket-id-tls`.
 
@@ -101,9 +101,28 @@ Every replica must reach the uploaded files, so `FILE_BACKEND` is one of:
 - `s3`, which keeps them in a bucket
 - `shared-filesystem`, which keeps them on a volume the chart mounts in every replica, so the StorageClass must support ReadWriteMany
 
+## More than 3 replicas
+
+The replicas coordinate among themselves, which works for up to 3 of them.
+Beyond that they connect to a coordinator, which the chart runs once you enable it:
+
+```yaml
+replicaCount: 6
+
+coordinator:
+  enabled: true
+```
+
+The coordinator is a [Francis](https://gofrancis.dev) runtime, which each replica otherwise embeds.
+It needs no settings of its own, because it uses the database of Pocket ID and keys derived from the encryption key.
+
+When the encryption key or the connection string changes in a Secret of your own, restart it together with Pocket ID: `kubectl rollout restart statefulset/pocket-id-coordinator`.
+
+To connect to a Francis runtime you run yourself instead, set `FRANCIS_RUNTIME_ADDRESS` in `env`, which lifts the limit as well.
+
 ## Network
 
-The replicas reach each other on UDP port 1414, so a NetworkPolicy has to allow that between the pods.
+The replicas reach each other on UDP port 1414, and the coordinator on UDP port 7400, so a NetworkPolicy has to allow both between the pods.
 
 ## Upgrade
 

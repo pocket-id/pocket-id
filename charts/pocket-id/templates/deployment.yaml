@@ -16,8 +16,17 @@
 {{- end }}
 {{- end }}
 {{- end }}
-{{- if gt (int .Values.replicaCount) 4 }}
-{{- fail "replicaCount must be 4 or less" }}
+{{- if .Values.coordinator.enabled }}
+{{- range list "FRANCIS_RUNTIME_ADDRESS" "FRANCIS_HOST_PSK" "FRANCIS_HOST_PSK_FILE" "FRANCIS_HOST_JWT_FILE" "FRANCIS_CA" "FRANCIS_CA_FILE" }}
+{{- if has . $provided }}
+{{- fail (printf "%s belongs to a Francis runtime of your own, so remove it or set coordinator.enabled to false" .) }}
+{{- end }}
+{{- end }}
+{{- if or (lt (int .Values.coordinator.replicaCount) 1) (gt (int .Values.coordinator.replicaCount) 3) }}
+{{- fail "coordinator.replicaCount must be between 1 and 3" }}
+{{- end }}
+{{- else if and (gt (int .Values.replicaCount) 3) (not (has "FRANCIS_RUNTIME_ADDRESS" $provided)) }}
+{{- fail "more than 3 replicas need the coordinator, so set coordinator.enabled to true" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment
@@ -62,35 +71,7 @@ spec:
           imagePullPolicy: {{ .Values.image.pullPolicy }}
           securityContext:
             {{- toYaml .Values.securityContext | nindent 12 }}
-          env:
-            - name: APP_URL
-              value: {{ required "appUrl is required, such as https://id.example.com" .Values.appUrl | quote }}
-            # High-availability mode lets several replicas run at once, also while a rolling update replaces a single one
-            - name: HA_ENABLED
-              value: "true"
-            # The other replicas reach this one at the IP of its pod
-            - name: CLUSTER_ADDRESS
-              valueFrom:
-                fieldRef:
-                  fieldPath: status.podIP
-            {{- range $name, $value := .Values.env }}
-            - name: {{ $name }}
-              value: {{ $value | quote }}
-            {{- end }}
-            {{- with .Values.extraEnv }}
-            {{- toYaml . | nindent 12 }}
-            {{- end }}
-          {{- if or .Values.secretEnv .Values.existingSecret }}
-          envFrom:
-            {{- if .Values.secretEnv }}
-            - secretRef:
-                name: {{ include "pocket-id.fullname" . }}
-            {{- end }}
-            {{- with .Values.existingSecret }}
-            - secretRef:
-                name: {{ . }}
-            {{- end }}
-          {{- end }}
+          {{- include "pocket-id.env" . | nindent 10 }}
           ports:
             - name: http
               containerPort: 1411
