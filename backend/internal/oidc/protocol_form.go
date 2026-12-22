@@ -24,16 +24,7 @@ func parseProtocolForm(r *http.Request) error {
 	return nil
 }
 
-// parseStoredProtocolForm also bounds the parameters, since anyone can have them stored by naming a public client
-func parseStoredProtocolForm(r *http.Request) error {
-	err := parseProtocolForm(r)
-	if err != nil {
-		return err
-	}
-
-	return validateStoredForm(r.Form)
-}
-
+// validateStoredForm bounds the parameters of a request, since anyone can have them stored by naming a public client
 func validateStoredForm(form url.Values) error {
 	// The stored JSON can be six times as large as the form, because it escapes some characters
 	stored, err := json.Marshal(sanitizeStoredForm(form))

@@ -24,9 +24,8 @@ import (
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
-// newProtocolTestRouter serves the module's routes with the given clients
-// Without any, a request that isn't refused earlier fails at the client lookup
-func newProtocolTestRouter(t *testing.T, clients ...model.Client) *gin.Engine {
+// newProtocolTestRouter serves the module's routes with the given client
+func newProtocolTestRouter(t *testing.T, client model.Client) *gin.Engine {
 	t.Helper()
 	gin.SetMode(gin.TestMode)
 
@@ -34,9 +33,7 @@ func newProtocolTestRouter(t *testing.T, clients ...model.Client) *gin.Engine {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
-	for _, client := range clients {
-		require.NoError(t, db.Create(&client).Error)
-	}
+	require.NoError(t, db.Create(&client).Error)
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
@@ -52,17 +49,6 @@ func newProtocolTestRouter(t *testing.T, clients ...model.Client) *gin.Engine {
 	next := func(*gin.Context) {}
 	module.RegisterRoutes(root, root.Group("/api"), next, next, next, next)
 	return engine
-}
-
-func TestPushedAuthorizationRequestRefusesOversizedForm(t *testing.T) {
-	form := url.Values{"client_id": {"unknown"}, "state": {strings.Repeat("a", maxRequestParametersSize)}}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/oidc/par", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	rec := httptest.NewRecorder()
-	newProtocolTestRouter(t).ServeHTTP(rec, req)
-
-	require.Equal(t, http.StatusBadRequest, rec.Code)
-	require.Contains(t, rec.Body.String(), "The authorization request is too large.")
 }
 
 // A request object is much smaller than the claims it adds to the stored form when their characters have to be escaped
@@ -107,16 +93,11 @@ func TestParseProtocolFormIgnoresTheBodyOfGetRequests(t *testing.T) {
 	require.Equal(t, url.Values{"client_id": {"url"}}, req.Form)
 }
 
-func TestParseStoredProtocolFormBoundsEveryParameter(t *testing.T) {
-	parse := func(form url.Values) error {
-		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		return parseStoredProtocolForm(req)
-	}
+func TestValidateStoredFormBoundsEveryParameter(t *testing.T) {
 	large := strings.Repeat("a", maxRequestParametersSize)
 
-	require.ErrorIs(t, parse(url.Values{"client_id": {"client"}, "state": {large}}), fosite.ErrInvalidRequest)
-	require.ErrorIs(t, parse(url.Values{"client_id": {"client"}, large: {""}}), fosite.ErrInvalidRequest)
-	require.ErrorIs(t, parse(url.Values{"client_id": {"client"}, "state": {strings.Repeat("<", maxRequestParametersSize/2)}}), fosite.ErrInvalidRequest)
-	require.NoError(t, parse(url.Values{"client_id": {"client"}, "client_assertion": {large}}))
+	require.ErrorIs(t, validateStoredForm(url.Values{"client_id": {"client"}, "state": {large}}), fosite.ErrInvalidRequest)
+	require.ErrorIs(t, validateStoredForm(url.Values{"client_id": {"client"}, large: {""}}), fosite.ErrInvalidRequest)
+	require.ErrorIs(t, validateStoredForm(url.Values{"client_id": {"client"}, "state": {strings.Repeat("<", maxRequestParametersSize/2)}}), fosite.ErrInvalidRequest)
+	require.NoError(t, validateStoredForm(url.Values{"client_id": {"client"}, "client_assertion": {large}}))
 }

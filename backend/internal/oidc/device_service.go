@@ -49,12 +49,12 @@ func newDeviceService(
 }
 
 func (s *deviceService) createDeviceAuthorization(ctx context.Context, req *http.Request) (*dto.OidcDeviceAuthorizationResponseDto, fosite.Requester, error) {
-	err := parseStoredProtocolForm(req)
+	request, err := s.provider.NewDeviceRequest(ctx, req)
 	if err != nil {
-		return nil, nil, err
+		return nil, request, err
 	}
 
-	request, err := s.provider.NewDeviceRequest(ctx, req)
+	err = validateStoredForm(request.GetRequestForm())
 	if err != nil {
 		return nil, request, err
 	}
