@@ -3,9 +3,11 @@ appUrl: ''
 
 # Environment variables, as listed on https://pocket-id.org/docs/configuration/environment-variables
 env:
-  # Pocket ID reads the client IP from the headers of the ingress controller in front of it
-  # Set it to "false" if clients reach the Service directly, since they could then fake their IP
-  TRUST_PROXY: 'true'
+  # Pocket ID reads the client IP from the X-Forwarded-For header of the ingress controller in front of it, whose IP must be in one of these ranges
+  # The default covers the private ranges that pods usually have, so narrow it to the pods of the ingress controller, or add its range if clients all show up with the same IP
+  # "true" trusts every IP, which lets clients fake theirs and avoid the rate limits unless the ingress controller replaces the X-Forwarded-For header they send
+  # Set it to "false" if clients reach the Service directly
+  TRUST_PROXY: 10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,100.64.0.0/10,fc00::/7
   # Where the uploaded files are kept, which every replica must reach: database, s3 or shared-filesystem
   FILE_BACKEND: database
 
