@@ -144,10 +144,15 @@ func canonicalResource(resource string) string {
 	return resource
 }
 
+// isBuiltInAPI reports whether an audience is Pocket ID's own API
+func isBuiltInAPI(audience string) bool {
+	return audience == authz.ResourceURI(common.EnvConfig.AppURL)
+}
+
 // grantsAdminAccess reports whether a grant lets its client decide who holds admin access through Pocket ID's own API
 // Such a grant outlives the browser session it is approved in, so the user proves their passkey for it like for a client that requires reauthentication
 func grantsAdminAccess(audience string, scopes []string) bool {
-	return audience == authz.ResourceURI(common.EnvConfig.AppURL) && slices.Contains(scopes, string(authz.AdminAccessWrite))
+	return isBuiltInAPI(audience) && slices.Contains(scopes, string(authz.AdminAccessWrite))
 }
 
 // grantResourceIndicator applies a resolved resource audience and scopes to the request

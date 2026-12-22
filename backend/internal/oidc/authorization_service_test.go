@@ -1676,6 +1676,17 @@ func TestConsentRequired(t *testing.T) {
 	}
 }
 
+func TestSkipsConsent(t *testing.T) {
+	builtInAPI := authz.ResourceURI(common.EnvConfig.AppURL)
+	standard := model.Client{SkipConsent: true, ClientType: model.ClientTypeStandard}
+	metadata := model.Client{SkipConsent: true, ClientType: model.ClientTypeCIMD}
+
+	require.True(t, skipsConsent(standard, builtInAPI))
+	require.True(t, skipsConsent(metadata, ""))
+	require.True(t, skipsConsent(metadata, "https://photos.example.com"))
+	require.False(t, skipsConsent(metadata, builtInAPI))
+}
+
 // A client with SkipConsent must be granted without a consent interaction even on the first authorization, while consent is still recorded so the user can later see and revoke the client
 func TestAuthorizationServiceSkipConsentGrantsWithoutInteraction(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)

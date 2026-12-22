@@ -118,6 +118,12 @@ func consentRequired(hasAlreadyAuthorizedClient, clientSkipsConsent bool, prompt
 	return !hasAlreadyAuthorizedClient && !clientSkipsConsent
 }
 
+// skipsConsent reports whether a client is configured to skip consent for the given audience
+// The setting never covers Pocket ID's own API for a metadata document client, because it takes no admin access to set while that API is closed to such clients
+func skipsConsent(client model.Client, audience string) bool {
+	return client.SkipConsent && (!client.IsMetadataDocument() || !isBuiltInAPI(audience))
+}
+
 // authorizeInput is the authorization request as provided by the handler.
 type authorizeInput struct {
 	userID                        string
@@ -385,7 +391,7 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 	}
 
 	requirements := interactionRequirements{
-		ConsentRequired:          consentRequired(hasAlreadyAuthorizedClient, req.client.SkipConsent, req.prompt),
+		ConsentRequired:          consentRequired(hasAlreadyAuthorizedClient, skipsConsent(req.client.Client, audience), req.prompt),
 		ReauthenticationRequired: req.prompt.has("login") || req.client.RequiresReauthentication || maxAgeReauthenticationRequired || grantsAdminAccess(audience, grantedScopes),
 		AccountSelectionRequired: req.prompt.has("select_account"),
 		AuthenticationRequired:   false,
@@ -872,7 +878,7 @@ func (s *authorizationService) interactionRequirementsForUser(ctx context.Contex
 	}
 
 	return interactionRequirements{
-		ConsentRequired:          consentRequired(hasAlreadyAuthorizedClient, interactionSession.Client.SkipConsent, prompt),
+		ConsentRequired:          consentRequired(hasAlreadyAuthorizedClient, skipsConsent(interactionSession.Client, audience), prompt),
 		ReauthenticationRequired: prompt.has("login") || interactionSession.Client.RequiresReauthentication || maxAgeReauthenticationRequired || grantsAdminAccess(audience, grantedScopes),
 		AccountSelectionRequired: prompt.has("select_account"),
 		AuthenticationRequired:   false,
