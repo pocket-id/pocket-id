@@ -66,7 +66,11 @@ func ClassifyError(err error) ClassifiedError {
 	}
 }
 
+// maxReportedViolations bounds the response to a request with an invalid list, since every element can violate several rules
+const maxReportedViolations = 20
+
 func classifiedValidationError(validationErrors validator.ValidationErrors) ClassifiedError {
+	validationErrors = validationErrors[:min(len(validationErrors), maxReportedViolations)]
 	fields := make([]apperror.FieldError, 0, len(validationErrors))
 	messages := make([]string, 0, len(validationErrors))
 

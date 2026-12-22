@@ -56,8 +56,8 @@ type ClientWithAllowedGroupsDto struct {
 type ClientUpdateDto struct {
 	Name                                string               `json:"name" binding:"required,max=50" unorm:"nfc"`
 	Notes                               string               `json:"notes" binding:"omitempty,max=5000" unorm:"nfc"`
-	CallbackURLs                        []string             `json:"callbackURLs" binding:"omitempty,dive,callback_url_pattern"`
-	LogoutCallbackURLs                  []string             `json:"logoutCallbackURLs" binding:"omitempty,dive,callback_url_pattern"`
+	CallbackURLs                        []string             `json:"callbackURLs" binding:"omitempty,max=1000,dive,callback_url_pattern"`
+	LogoutCallbackURLs                  []string             `json:"logoutCallbackURLs" binding:"omitempty,max=1000,dive,callback_url_pattern"`
 	BackchannelLogoutURL                string               `json:"backchannelLogoutURL" binding:"omitempty,http_url,backchannel_logout_url"`
 	IsPublic                            bool                 `json:"isPublic"`
 	PkceEnabled                         bool                 `json:"pkceEnabled"`

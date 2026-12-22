@@ -47,14 +47,14 @@ type apiPermissionInputDto struct {
 
 // apiPermissionsUpdateDto replaces the full permission set of an API
 type apiPermissionsUpdateDto struct {
-	Permissions []apiPermissionInputDto `json:"permissions" binding:"omitempty,dive"`
+	Permissions []apiPermissionInputDto `json:"permissions" binding:"omitempty,max=1000,dive"`
 }
 
 // apiCimdAccessUpdateDto replaces which permissions of an API every CIMD client may request
 // The permission IDs are kept while Enabled is false, so switching access off and on again preserves the selection
 type apiCimdAccessUpdateDto struct {
 	Enabled       bool     `json:"enabled"`
-	PermissionIDs []string `json:"permissionIds" binding:"omitempty,dive,required"`
+	PermissionIDs []string `json:"permissionIds" binding:"omitempty,max=1000,dive,required"`
 }
 
 // apiClientGrantDto is what one client may do with a single API
@@ -68,8 +68,8 @@ type apiClientGrantDto struct {
 type apiClientGrantUpdateDto struct {
 	UserDelegatedAccess        bool     `json:"userDelegatedAccess"`
 	ClientAccess               bool     `json:"clientAccess"`
-	UserDelegatedPermissionIDs []string `json:"userDelegatedPermissionIds" binding:"omitempty,dive,required"`
-	ClientPermissionIDs        []string `json:"clientPermissionIds" binding:"omitempty,dive,required"`
+	UserDelegatedPermissionIDs []string `json:"userDelegatedPermissionIds" binding:"omitempty,max=1000,dive,required"`
+	ClientPermissionIDs        []string `json:"clientPermissionIds" binding:"omitempty,max=1000,dive,required"`
 }
 
 // apiClientAccessDto is one client's grants on a single API, as listed on the API's detail page

@@ -557,6 +557,7 @@ func enrichRequestLog(c *gin.Context, record *slog.Record) *slog.Record {
 
 	// Client-chosen values are cut so a single request can't make its log line arbitrarily long
 	const maxValueLength = 512
+	const maxErrorLength = 4096
 
 	// The escaped path keeps an encoded newline from starting a forged line in text logs
 	// The signup and login code pages are the only paths that carry a token
@@ -597,7 +598,7 @@ func enrichRequestLog(c *gin.Context, record *slog.Record) *slog.Record {
 
 	// This line is the only log of a failed request, so it carries the error itself
 	if err := middleware.RequestError(c); err != nil {
-		enriched.AddAttrs(slog.Any("error", err))
+		enriched.AddAttrs(slog.String("error", utils.Truncate(err.Error(), maxErrorLength)))
 	}
 	if errorCode := middleware.RequestErrorCode(c); errorCode != "" {
 		enriched.AddAttrs(slog.String("error_code", string(errorCode)))

@@ -4,10 +4,13 @@ package claimmappingpolicy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sync"
 	"testing"
 
+	"github.com/gin-gonic/gin/binding"
+	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -1046,4 +1049,17 @@ func TestCreateClaimMappingPolicyConcurrentDefaults(t *testing.T) {
 	var defaults int64
 	require.NoError(t, db.Model(&ClaimMappingPolicy{}).Where("is_default = ?", true).Count(&defaults).Error)
 	assert.Equal(t, int64(1), defaults)
+}
+
+// The validator collects every violation, so it must not look at the items of a list that is too long
+func TestOversizedClaimMappingsAreRejectedWithoutValidatingEachItem(t *testing.T) {
+	err := binding.Validator.ValidateStruct(ClaimMappingPolicyDto{
+		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "policy"},
+		ClaimMappings:                 make([]ClaimMappingDto, 201),
+	})
+
+	violations, ok := errors.AsType[validator.ValidationErrors](err)
+	require.True(t, ok)
+	require.Len(t, violations, 1)
+	require.Equal(t, "max", violations[0].Tag())
 }

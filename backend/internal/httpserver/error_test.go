@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"testing"
 
+	"github.com/gin-gonic/gin/binding"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
@@ -16,6 +17,16 @@ func TestClassifyUnmappedPersistenceErrorAsInternal(t *testing.T) {
 
 	require.Equal(t, apperror.CodeInternal, classified.Code)
 	require.Equal(t, http.StatusInternalServerError, classified.Status)
+}
+
+func TestClassifyValidationErrorCapsReportedViolations(t *testing.T) {
+	var input struct {
+		Names []string `binding:"dive,required"`
+	}
+	input.Names = make([]string, 1000)
+
+	classified := ClassifyError(binding.Validator.ValidateStruct(&input))
+	require.Len(t, classified.Fields, maxReportedViolations)
 }
 
 func TestClassifyDeadlineAsRequestTimeout(t *testing.T) {

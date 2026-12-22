@@ -16,14 +16,14 @@ type ClaimMappingPolicyMetadataDto struct {
 type ClaimMappingPolicyDto struct {
 	ClaimMappingPolicyMetadataDto
 
-	ClaimMappings []ClaimMappingDto `json:"claimMappings" binding:"dive"`
+	ClaimMappings []ClaimMappingDto `json:"claimMappings" binding:"max=200,dive"`
 }
 
 type ClaimMappingDto struct {
 	ClaimName   string   `json:"claimName" binding:"required,max=255"`
 	SourceType  string   `json:"sourceType" binding:"required,oneof=user_field custom_claim static"`
 	SourceValue string   `json:"sourceValue" binding:"required,max=255"`
-	Scope       []string `json:"scope" binding:"min=1,dive,required,max=128"`
+	Scope       []string `json:"scope" binding:"min=1,max=100,dive,required,max=128"`
 	AccessToken bool     `json:"accessToken"`
 	IDToken     bool     `json:"idToken"`
 	UserInfo    bool     `json:"userInfo"`
