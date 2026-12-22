@@ -22,11 +22,11 @@
 {{- fail (printf "%s belongs to a Francis runtime of your own, so remove it or set coordinator.enabled to false" .) }}
 {{- end }}
 {{- end }}
-{{- if or (lt (int .Values.coordinator.replicaCount) 1) (gt (int .Values.coordinator.replicaCount) 4) }}
-{{- fail "coordinator.replicaCount must be between 1 and 4" }}
+{{- if or (lt (int .Values.coordinator.replicaCount) 1) (gt (int .Values.coordinator.replicaCount) 3) }}
+{{- fail "coordinator.replicaCount must be between 1 and 3" }}
 {{- end }}
-{{- else if and (gt (int .Values.replicaCount) 4) (not (has "FRANCIS_RUNTIME_ADDRESS" $provided)) }}
-{{- fail "more than 4 replicas need the coordinator, so set coordinator.enabled to true" }}
+{{- else if and (gt (int .Values.replicaCount) 3) (not (has "FRANCIS_RUNTIME_ADDRESS" $provided)) }}
+{{- fail "more than 3 replicas need the coordinator, so set coordinator.enabled to true" }}
 {{- end }}
 apiVersion: apps/v1
 kind: Deployment

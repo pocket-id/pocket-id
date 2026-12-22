@@ -31,15 +31,15 @@ extraEnv: []
 
 # Pocket ID runs in high-availability mode, so the replicas are replaced one by one on an upgrade
 # They reach each other on UDP port 1414 and the coordinator on UDP port 7400, which a NetworkPolicy must allow between them
-# More than 4 replicas need the coordinator below
+# More than 3 replicas need the coordinator below
 replicaCount: 2
 
-# The replicas coordinate among themselves up to 4 of them, and connect to a coordinator beyond that
+# The replicas coordinate among themselves up to 3 of them, and connect to a coordinator beyond that
 # It is a Francis runtime (https://gofrancis.dev) that the chart runs next to Pocket ID
 # It needs no settings of its own, since it uses the database of Pocket ID and keys derived from the encryption key
 coordinator:
   enabled: false
-  # Up to 4, and Pocket ID keeps working as long as one of them runs
+  # Up to 3, and Pocket ID keeps working as long as one of them runs
   replicaCount: 2
   image:
     repository: ghcr.io/italypaleale/francis

@@ -29,7 +29,7 @@ helm install pocket-id oci://ghcr.io/pocket-id/charts/pocket-id \
   --set ingress.tlsSecretName=pocket-id-tls
 ```
 
-This runs 2 replicas that keep the uploaded files in the database. Set `replicaCount` to run more, and see [More than 4 replicas](#more-than-4-replicas) to go beyond 4.
+This runs 2 replicas that keep the uploaded files in the database. Set `replicaCount` to run more, and see [More than 3 replicas](#more-than-3-replicas) to go beyond 3.
 
 With cert-manager, add `--set-string 'ingress.annotations.cert-manager\.io/cluster-issuer=letsencrypt'` to have it issue the certificate into `pocket-id-tls`.
 
@@ -101,9 +101,9 @@ Every replica must reach the uploaded files, so `FILE_BACKEND` is one of:
 - `s3`, which keeps them in a bucket
 - `shared-filesystem`, which keeps them on a volume the chart mounts in every replica, so the StorageClass must support ReadWriteMany
 
-## More than 4 replicas
+## More than 3 replicas
 
-The replicas coordinate among themselves, which works for up to 4 of them.
+The replicas coordinate among themselves, which works for up to 3 of them.
 Beyond that they connect to a coordinator, which the chart runs once you enable it:
 
 ```yaml
