@@ -86,6 +86,24 @@ func TestToolErrorsReadLikeAPIErrors(t *testing.T) {
 	}
 }
 
+type panickingInput struct{}
+
+func (*panickingInput) UnmarshalJSON([]byte) error {
+	panic("the process would end here without a recover")
+}
+
+// The SDK decodes the arguments before it calls the tool's handler, so recovering in the handler alone would miss this panic
+func TestPanicsAreAnsweredWithAnInternalError(t *testing.T) {
+	tools := &Tools{}
+	AddPublicTool(tools, Tool{Name: "panicking"}, func(context.Context, Call, panickingInput) (any, error) {
+		return Deleted, nil
+	})
+	session := connect(t, tools, authz.Principal{Kind: authz.KindAPIKey, UserID: "alice"})
+
+	_, err := session.CallTool(t.Context(), &sdk.CallToolParams{Name: "panicking"})
+	require.ErrorContains(t, err, "Something went wrong")
+}
+
 func TestAddToolRejectsUnknownScope(t *testing.T) {
 	require.Panics(t, func() {
 		AddTool(&Tools{}, Tool{Name: "typo"}, authz.Scope("users:raed"), func(context.Context, Call, struct{}) (any, error) { return nil, nil })

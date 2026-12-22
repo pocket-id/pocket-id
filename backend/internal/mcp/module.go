@@ -2,8 +2,12 @@ package mcp
 
 import (
 	"context"
+	"errors"
+	"fmt"
+	"log/slog"
 	"maps"
 	"net/http"
+	"runtime/debug"
 	"slices"
 
 	"github.com/gin-gonic/gin"
@@ -43,6 +47,7 @@ func New(deps Dependencies) *Module {
 			&sdk.Implementation{Name: "pocket-id", Title: "Pocket ID", Version: version.Current},
 			&sdk.ServerOptions{Instructions: instructions, SchemaCache: schemaCache},
 		)
+		server.AddReceivingMiddleware(recoverPanics)
 		deps.Tools.addAllowed(server, call)
 		return server
 	}
@@ -56,6 +61,22 @@ func New(deps Dependencies) *Module {
 			// Every request is authenticated before it reaches the SDK, so DNS rebinding gains an attacker nothing
 			DisableLocalhostProtection: true,
 		}),
+	}
+}
+
+// recoverPanics answers a request that panics with an internal error
+// The SDK handles every request in a goroutine of its own and leaves recovering to its users, so a panic would end the whole process
+func recoverPanics(next sdk.MethodHandler) sdk.MethodHandler {
+	return func(ctx context.Context, method string, req sdk.Request) (_ sdk.Result, err error) {
+		defer func() {
+			recovered := recover()
+			if recovered != nil {
+				panicErr := fmt.Errorf("panic in MCP request (%T): %v\n%s", recovered, recovered, debug.Stack())
+				slog.ErrorContext(ctx, "MCP request failed", slog.String("method", method), slog.Any("error", panicErr))
+				err = errors.New(httpserver.ClassifyError(panicErr).Message)
+			}
+		}()
+		return next(ctx, method, req)
 	}
 }
 
