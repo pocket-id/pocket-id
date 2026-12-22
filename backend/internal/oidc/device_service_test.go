@@ -228,6 +228,20 @@ func TestDeviceServiceCreateRejectsResourceWithoutUserDelegatedGrant(t *testing.
 	require.Zero(t, count)
 }
 
+func TestDeviceServiceCreateRefusesOversizedForm(t *testing.T) {
+	service, store, _ := newTestDeviceService(t, "test-client", "test-user", false, nil, nil)
+
+	form := url.Values{"client_id": {"test-client"}, "scope": {"openid"}, "nonce": {strings.Repeat("a", maxRequestParametersSize)}}
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/oidc/device/authorize", strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	_, _, err := service.createDeviceAuthorization(t.Context(), req)
+	require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+
+	var count int64
+	require.NoError(t, store.db.Model(&OAuth2Session{}).Count(&count).Error)
+	require.Zero(t, count)
+}
+
 func TestDeviceServiceAcceptDoesNotResolveClientInsideTransaction(t *testing.T) {
 	const userID = "test-user"
 	service, store, _, userCode, _ := newTestDeviceServiceWithCode(t, "test-client", userID, false, nil)
