@@ -6,7 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/api"
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
@@ -70,8 +69,7 @@ func TestListCombinesEnabledFeaturesWithUsage(t *testing.T) {
 		ClientType:  model.ClientTypeCIMD,
 		Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://app.example.com"}}},
 	}).Error)
-	// Clients created before the credentials column existed still have NULL there
-	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-1").Update("credentials", gorm.Expr("NULL")).Error)
+	require.NoError(t, db.Model(&model.Client{}).Where("id = ?", "client-1").Update("credentials", model.ClientCredentials{}).Error)
 	statuses, err = svc.List(t.Context())
 	require.NoError(t, err)
 	assert.Equal(t, Status{Enabled: true, InUse: true}, statuses[CIMD])
