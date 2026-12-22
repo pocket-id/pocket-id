@@ -109,4 +109,9 @@ jobs:
           sed -i -E "s/^  tag: ''$/  tag: $BUILD_NEXT@$digest/" charts/pocket-id/values.yaml
           helm package charts/pocket-id --destination "$RUNNER_TEMP/chart"
           helm registry login ghcr.io --username "$OWNER" --password-stdin <<< "$GITHUB_TOKEN"
-          helm push "$RUNNER_TEMP"/chart/pocket-id-*.tgz "oci://ghcr.io/$OWNER/charts"
+          # GHCR can fail to find the manifest right after its upload, and pushing the same package again only has to tag it
+          for _ in {1..5}; do
+            helm push "$RUNNER_TEMP"/chart/pocket-id-*.tgz "oci://ghcr.io/$OWNER/charts" && exit 0
+            sleep 10
+          done
+          exit 1
