@@ -57,6 +57,9 @@ const (
 	// scimListTimeout caps how long one listing may take, because a provider decides how many pages there are
 	scimListTimeout = 10 * time.Minute
 
+	// maxSyncErrors caps the errors kept for the users and the groups of one sync
+	maxSyncErrors = 100
+
 	// maxRetryDelay is the longest wait a rate-limiting provider may ask for before a request is retried
 	maxRetryDelay = time.Minute
 )
@@ -474,7 +477,7 @@ func (s *Service) syncUsers(ctx context.Context, cfg *appconfig.AppConfigModel, 
 			resourceList.Resources = append(resourceList.Resources, *created)
 		}
 		if err != nil {
-			errs = append(errs, err)
+			errs = appendSyncError(errs, err)
 			continue
 		}
 
@@ -497,7 +500,7 @@ func (s *Service) syncUsers(ctx context.Context, cfg *appconfig.AppConfigModel, 
 	for _, r := range resourceList.Resources {
 		if _, ok := userSet[r.ExternalID]; !ok {
 			if err := s.deleteScimResource(ctx, provider, "/Users/"+url.PathEscape(r.ID)); err != nil {
-				errs = append(errs, err)
+				errs = appendSyncError(errs, err)
 			} else {
 				stats.Deleted++
 			}
@@ -516,7 +519,7 @@ func (s *Service) syncGroups(ctx context.Context, provider ServiceProvider, grou
 
 		action, err := s.syncGroup(ctx, provider, g, groupMembers[g.ID], existing, userResources)
 		if err != nil {
-			errs = append(errs, err)
+			errs = appendSyncError(errs, err)
 			continue
 		}
 
@@ -540,7 +543,7 @@ func (s *Service) syncGroups(ctx context.Context, provider ServiceProvider, grou
 	for _, r := range remoteGroups {
 		if _, ok := groupSet[r.ExternalID]; !ok {
 			if err := s.deleteScimResource(ctx, provider, "/Groups/"+url.PathEscape(r.GetID())); err != nil {
-				errs = append(errs, err)
+				errs = appendSyncError(errs, err)
 			} else {
 				stats.Deleted++
 			}
@@ -548,6 +551,14 @@ func (s *Service) syncGroups(ctx context.Context, provider ServiceProvider, grou
 	}
 
 	return stats, errors.Join(errs...)
+}
+
+// appendSyncError keeps only the first errors of a sync, since a provider can fail a request for every resource it lists
+func appendSyncError(errs []error, err error) []error {
+	if len(errs) == maxSyncErrors {
+		return errs
+	}
+	return append(errs, err)
 }
 
 func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, provider ServiceProvider, user model.User, userResource *ScimUser) (scimSyncAction, *ScimUser, error) {
@@ -940,7 +951,8 @@ func (s *Service) scimRequest(ctx context.Context, provider ServiceProvider, met
 		}
 		resp, err := client.Do(req)
 		if err != nil {
-			return nil, err
+			// The error can quote megabytes of the provider's response headers, which a mere substring would keep in memory
+			return nil, errors.New(strings.Clone(utils.Truncate(err.Error(), 1024)))
 		}
 
 		// Only retry on 429 to avoid masking other errors
@@ -1012,7 +1024,8 @@ func ensureScimStatus(ctx context.Context, resp *http.Response, provider Service
 		slog.String("response_body", body),
 	)
 
-	return fmt.Errorf("scim request failed with status %d: %s", resp.StatusCode, body)
+	// The errors of a sync are kept until it ends, so the body only goes to the log
+	return fmt.Errorf("scim request failed with status %d", resp.StatusCode)
 }
 
 func readScimErrorBody(body io.Reader) string {

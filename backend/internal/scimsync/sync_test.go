@@ -3,6 +3,7 @@ package scimsync
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -473,7 +474,13 @@ func TestSCIMRequestLogsRedactEndpointCredentials(t *testing.T) {
 	resp, err := fixture.service.scimRequest(t.Context(), fixture.provider, http.MethodGet, "/Users", nil, nil)
 	require.NoError(t, err)
 	defer resp.Body.Close()
-	require.Error(t, ensureScimStatus(t.Context(), resp, fixture.provider, http.StatusCreated))
+	resp.Body = io.NopCloser(strings.NewReader("text of the provider"))
+	err = ensureScimStatus(t.Context(), resp, fixture.provider, http.StatusCreated)
+	require.Error(t, err)
+
+	// A sync keeps one error per failed request, so the provider's text only goes to the log
+	assert.Contains(t, logs.String(), "text of the provider")
+	assert.NotContains(t, err.Error(), "text of the provider")
 
 	assert.Contains(t, logs.String(), "admin:xxxxx@scim.example.test")
 	assert.NotContains(t, logs.String(), "endpoint-password")
@@ -1181,4 +1188,16 @@ func TestListScimResourcesCapsResourceCount(t *testing.T) {
 	t.Run("rejects a listing with too many resources", func(t *testing.T) {
 		require.ErrorContains(t, list(t, scimPageSize), "SCIM listing exceeds 250000 resources")
 	})
+}
+
+func TestSyncBoundsTheErrorsOfAFailingProvider(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(*http.Request) (*http.Response, error) {
+		return nil, errors.New(strings.Repeat("a", 1<<20))
+	})}
+
+	_, err := fixture.service.syncUsers(t.Context(), &appconfig.AppConfigModel{}, fixture.provider, nil, &ScimListResponse[ScimUser]{Resources: make([]ScimUser, 10*maxSyncErrors)})
+	require.Error(t, err)
+	assert.Equal(t, maxSyncErrors, strings.Count(err.Error(), "aaa\n")+1)
+	assert.Less(t, len(err.Error()), 2*maxSyncErrors*1024)
 }
