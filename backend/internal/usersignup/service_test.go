@@ -12,6 +12,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -249,6 +250,17 @@ func TestSignUpInitialAdminIsClosedWhileLDAPIsEnabled(t *testing.T) {
 
 	_, _, err := svc.SignUpInitialAdmin(t.Context(), config, signUpDto{Username: "new-admin"}, "", "")
 	require.True(t, apperror.IsCode(err, apperror.CodeSetupAlreadyCompleted))
+}
+
+// A replica that keeps running through a failed import finds no users, just like a new instance
+func TestSignUpInitialAdminIsClosedAfterAFailedImport(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		require.NoError(t, db.Exec("CREATE TABLE "+backup.UnfinishedImportTable+" (id INTEGER)").Error)
+		svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}})
+
+		_, _, err := svc.SignUpInitialAdmin(t.Context(), appconfig.NewTestConfig(nil), signUpDto{Username: "new-admin"}, "", "")
+		require.True(t, apperror.IsCode(err, apperror.CodeSetupAlreadyCompleted))
+	})
 }
 
 // listAllOptions returns list options that return every token on a single page.

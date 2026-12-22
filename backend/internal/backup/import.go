@@ -23,6 +23,10 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
+// UnfinishedImportTable exists from the moment an import starts to replace the data until all of it is imported
+// Pocket ID doesn't start while it exists, because the setup of an instance without users is open to whoever visits it first
+const UnfinishedImportTable = "unfinished_import"
+
 // ImportService handles importing Pocket ID data from an exported ZIP archive.
 type ImportService struct {
 	db      *gorm.DB
@@ -116,7 +120,12 @@ func (s *ImportService) importActorsBackup(ctx context.Context, files []*zip.Fil
 
 // ImportDatabase only imports the database data from the given DatabaseExport struct.
 func (s *ImportService) ImportDatabase(ctx context.Context, dbData DatabaseExport) error {
-	err := s.resetSchema(ctx, dbData.Version)
+	err := s.db.WithContext(ctx).Exec(`CREATE TABLE IF NOT EXISTS ` + UnfinishedImportTable + ` (id INTEGER)`).Error
+	if err != nil {
+		return fmt.Errorf("failed to mark the import as unfinished: %w", err)
+	}
+
+	err = s.resetSchema(ctx, dbData.Version)
 	if err != nil {
 		return err
 	}
@@ -225,7 +234,7 @@ func (s *ImportService) resetSchema(ctx context.Context, targetVersion int64) er
 	return utils.MigrateDatabaseTo(ctx, sqlDb, common.EnvConfig.DbProvider, targetVersion)
 }
 
-// dropPocketIDTablesSQLite drops every Pocket ID table (everything except the actor host's "francis_" tables and SQLite's internal tables) on a single dedicated connection with foreign keys disabled.
+// dropPocketIDTablesSQLite drops every Pocket ID table (everything except the import marker, the actor host's "francis_" tables and SQLite's internal tables) on a single dedicated connection with foreign keys disabled.
 // foreign_keys is a per-connection pragma, and DROP TABLE with it enabled performs an implicit DELETE that fires foreign-key cascades/triggers and can fail depending on the drop order, so pinning to one connection keeps enforcement off for every drop.
 func dropPocketIDTablesSQLite(ctx context.Context, sqlDb *sql.DB) error {
 	conn, err := sqlDb.Conn(ctx)
@@ -245,7 +254,8 @@ func dropPocketIDTablesSQLite(ctx context.Context, sqlDb *sql.DB) error {
 		FROM sqlite_master
 		WHERE type = 'table'
 			AND name NOT LIKE 'sqlite_%'
-			AND name NOT LIKE 'francis_%'`)
+			AND name NOT LIKE 'francis_%'
+			AND name <> $1`, UnfinishedImportTable)
 	if err != nil {
 		return fmt.Errorf("failed to list tables: %w", err)
 	}
@@ -275,7 +285,7 @@ func dropPocketIDTablesSQLite(ctx context.Context, sqlDb *sql.DB) error {
 	return nil
 }
 
-// dropPocketIDTablesPostgres drops every Pocket ID table (everything except the actor host's "francis_" tables)
+// dropPocketIDTablesPostgres drops every Pocket ID table (everything except the import marker and the actor host's "francis_" tables)
 // CASCADE removes dependent objects such as foreign keys.
 func dropPocketIDTablesPostgres(ctx context.Context, sqlDb *sql.DB) error {
 	var tables []string
@@ -283,7 +293,8 @@ func dropPocketIDTablesPostgres(ctx context.Context, sqlDb *sql.DB) error {
 		SELECT tablename
 		FROM pg_tables
 		WHERE schemaname = current_schema()
-			AND tablename NOT LIKE 'francis_%'`)
+			AND tablename NOT LIKE 'francis_%'
+			AND tablename <> $1`, UnfinishedImportTable)
 	if err != nil {
 		return fmt.Errorf("failed to list tables: %w", err)
 	}
@@ -353,6 +364,12 @@ func (s *ImportService) insertData(dbData DatabaseExport) error {
 					return fmt.Errorf("failed inserting into table '%s': %w", table, err)
 				}
 			}
+		}
+
+		// The marker goes away together with the arrival of the data
+		err = tx.Exec(`DROP TABLE ` + UnfinishedImportTable).Error
+		if err != nil {
+			return fmt.Errorf("failed to mark the import as finished: %w", err)
 		}
 		return nil
 	})

@@ -15,7 +15,9 @@ import (
 	"github.com/pressly/goose/v3/lock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -211,6 +213,23 @@ func TestConnectDatabaseSqlite(t *testing.T) {
 	t.Run("in-memory databases are capped at one connection", func(t *testing.T) {
 		// In-memory databases only see the whole data through a single connection
 		assert.Equal(t, 1, sqlDB.Stats().MaxOpenConnections)
+	})
+}
+
+func TestMigrateDatabaseRefusesAnUnfinishedImport(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		sqlDb, err := db.DB()
+		require.NoError(t, err)
+		export := backup.DatabaseExport{Version: 20261114130000, Tables: map[string][]map[string]any{"users": {{"unknown_column": true}}}}
+		service := backup.NewImportService(db, nil, nil)
+
+		// The archive fails only after the existing data is gone
+		require.Error(t, service.ImportDatabase(t.Context(), export))
+		require.ErrorContains(t, migrateDatabase(t.Context(), sqlDb), "the last import didn't finish")
+
+		delete(export.Tables, "users")
+		require.NoError(t, service.ImportDatabase(t.Context(), export))
+		require.NoError(t, migrateDatabase(t.Context(), sqlDb))
 	})
 }
 

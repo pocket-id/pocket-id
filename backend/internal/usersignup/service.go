@@ -16,6 +16,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/background"
+	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
@@ -262,7 +263,12 @@ func (s *Service) isInitialAdminSetupCompleted(ctx context.Context, db *gorm.DB,
 
 	var exists bool
 	err := db.WithContext(ctx).Raw("SELECT EXISTS (SELECT 1 FROM users)").Scan(&exists).Error
-	return exists, err
+	if err != nil || exists {
+		return exists, err
+	}
+
+	// A failed import empties the table as well, and replicas that were already running keep serving requests
+	return db.WithContext(ctx).Migrator().HasTable(backup.UnfinishedImportTable), nil
 }
 
 func (s *Service) ListSignupTokens(ctx context.Context, listRequestOptions utils.ListRequestOptions) ([]SignupToken, utils.PaginationResponse, error) {

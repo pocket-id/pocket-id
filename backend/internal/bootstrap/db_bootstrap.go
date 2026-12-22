@@ -29,6 +29,7 @@ import (
 	gormLogger "gorm.io/gorm/logger"
 	gormMetrics "gorm.io/plugin/opentelemetry/metrics"
 
+	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -105,6 +106,15 @@ func isPermanentConnectError(code string) bool {
 // migrateDatabase brings the database to the schema of this version
 // Replicas that start together take turns, so one changes the schema while the others wait and then find nothing left to do
 func migrateDatabase(ctx context.Context, sqlDb *sql.DB) error {
+	// A failed import leaves an empty or missing schema, on which the first visitor could set up their own admin account
+	unfinishedImport, err := utils.TableExists(ctx, sqlDb, common.EnvConfig.DbProvider, backup.UnfinishedImportTable)
+	if err != nil {
+		return err
+	}
+	if unfinishedImport {
+		return errors.New("the last import didn't finish, so the database is incomplete: run the import again or restore a backup of the database")
+	}
+
 	// SQLite needs no lock, since only one Pocket ID instance can use its file
 	if common.EnvConfig.DbProvider == common.DbProviderPostgres {
 		locker, err := lock.NewPostgresTableLocker()
@@ -121,7 +131,7 @@ func migrateDatabase(ctx context.Context, sqlDb *sql.DB) error {
 	}
 
 	// A database of Pocket ID v1 or v2 is upgraded by a separate tool before the migrations of v3 can run
-	err := upgradeLegacyDatabase(ctx, sqlDb)
+	err = upgradeLegacyDatabase(ctx, sqlDb)
 	if err != nil {
 		return err
 	}
