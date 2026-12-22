@@ -245,8 +245,13 @@ export const brandImages: {
 ];
 
 // Older settings stored null for the theme's own color, which the defaults now spell out
+// The colors are written into a stylesheet of every page and the backend doesn't check them, so anything but a color must be dropped
 const setColors = (colors?: Partial<Record<SurfaceRole, string | null>>) =>
-	Object.fromEntries(Object.entries(colors ?? {}).filter(([, color]) => color));
+	Object.fromEntries(
+		Object.entries(colors ?? {}).filter(
+			([, color]) => typeof color === 'string' && parseColor(color)
+		)
+	);
 
 // Settings saved before a field existed lack it, and older ones may name a layout or a font that is gone
 const withDefaults = (a: Partial<Appearance>): Appearance => {
@@ -259,6 +264,10 @@ const withDefaults = (a: Partial<Appearance>): Appearance => {
 			? a.signInLayout!
 			: defaultAppearance.signInLayout,
 		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
+		primary: typeof a.primary === 'string' ? a.primary : defaultAppearance.primary,
+		textSize: typeof a.textSize === 'number' ? a.textSize : defaultAppearance.textSize,
+		// The radius ends up in the same stylesheet as the colors
+		radius: typeof a.radius === 'number' ? a.radius : defaultAppearance.radius,
 		surfaces: {
 			light: { ...layoutSurfaces[layout].light, ...setColors(a.surfaces?.light) },
 			dark: { ...layoutSurfaces[layout].dark, ...setColors(a.surfaces?.dark) }
