@@ -6,7 +6,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"reflect"
 	"slices"
 	"strings"
 
@@ -135,35 +134,45 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 // mergeCustomClaims parses the custom claim values and combines the ones that share a key, which happens when several groups set the same claim
 // A single distinct value stays as it is, while several values or any array value become one array without duplicates
 func mergeCustomClaims(customClaims []model.CustomClaim) map[string]any {
-	merged := make(map[string]any, len(customClaims))
+	values := make(map[string][]any, len(customClaims))
 	for _, claim := range customClaims {
-		value := parseCustomClaimValue(claim.Value)
-		existing, ok := merged[claim.Key]
-		if !ok {
-			merged[claim.Key] = value
+		values[claim.Key] = append(values[claim.Key], parseCustomClaimValue(claim.Value))
+	}
+
+	merged := make(map[string]any, len(values))
+	for key, claimValues := range values {
+		if len(claimValues) == 1 {
+			merged[key] = claimValues[0]
 			continue
+		}
+
+		// Flatten all values into one list, finding duplicates by their JSON encoding because comparing every pair of items takes quadratic time
+		list := []any{}
+		hasList := false
+		seen := map[string]struct{}{}
+		for _, value := range claimValues {
+			items, isList := value.([]any)
+			if isList {
+				hasList = true
+			} else {
+				items = []any{value}
+			}
+			for _, item := range items {
+				// The items were parsed from JSON or are plain strings, so encoding them can't fail
+				encoded, _ := json.Marshal(item) //nolint:errchkjson
+				if _, ok := seen[string(encoded)]; !ok {
+					seen[string(encoded)] = struct{}{}
+					list = append(list, item)
+				}
+			}
 		}
 
 		// Groups that agree on a scalar value keep it a scalar
-		list, existingIsList := existing.([]any)
-		items, valueIsList := value.([]any)
-		if !existingIsList && !valueIsList && reflect.DeepEqual(existing, value) {
-			continue
+		if len(list) == 1 && !hasList {
+			merged[key] = list[0]
+		} else {
+			merged[key] = list
 		}
-
-		// Flatten both sides into one list and append only the items it does not hold yet
-		if !existingIsList {
-			list = []any{existing}
-		}
-		if !valueIsList {
-			items = []any{value}
-		}
-		for _, item := range items {
-			if !slices.ContainsFunc(list, func(v any) bool { return reflect.DeepEqual(v, item) }) {
-				list = append(list, item)
-			}
-		}
-		merged[claim.Key] = list
 	}
 	return merged
 }

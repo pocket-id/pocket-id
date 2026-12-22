@@ -2,7 +2,9 @@ package oidc
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/pocket-id/fosite"
@@ -322,6 +324,23 @@ func TestClaimsServiceBuildClaimsMergesSameKeyCustomClaims(t *testing.T) {
 	require.Equal(t, []any{"ocisAdmin", "opencloudAdmin"}, claims["roles"])
 	require.Equal(t, "gold", claims["tier"])
 	require.Equal(t, []any{"a", "b"}, claims["scopes"])
+}
+
+func TestMergeCustomClaimsIsLinearInTheNumberOfItems(t *testing.T) {
+	const count = 50_000
+	first, second := make([]int, count), make([]int, count)
+	for i := range count {
+		first[i], second[i] = i, count+i
+	}
+	firstJSON, err := json.Marshal(first)
+	require.NoError(t, err)
+	secondJSON, err := json.Marshal(second)
+	require.NoError(t, err)
+
+	start := time.Now()
+	merged := mergeCustomClaims([]model.CustomClaim{{Key: "x", Value: string(firstJSON)}, {Key: "x", Value: string(secondJSON)}})
+	require.Len(t, merged["x"], 2*count)
+	require.Less(t, time.Since(start), 10*time.Second, "a quadratic merge takes minutes")
 }
 
 // TestClaimsServiceAppliesSigningAlgToIDTokenHeader verifies the ID token header carries the
