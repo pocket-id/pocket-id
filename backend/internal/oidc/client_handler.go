@@ -22,7 +22,6 @@ import (
 type clientHandler struct {
 	service   *clientService
 	appConfig appconfig.AppConfigResolver
-	apiAccess APIAccessProvider
 	// Fills the member counts of the allowed groups, which the client's Access tab lists
 	groupMembers GroupMemberCounter
 }
@@ -118,7 +117,7 @@ func (h *clientHandler) updateClientHandler(c *gin.Context, update dto.Update[dt
 }
 
 func (h *clientHandler) refreshClientMetadataHandler(c *gin.Context) (dto.ClientWithAllowedUserGroupsDto, error) {
-	client, err := h.service.RefreshClientMetadata(c.Request.Context(), c.Param("id"))
+	client, err := h.service.RefreshClientMetadata(c.Request.Context(), c.Param("id"), authz.PrincipalFrom(c))
 	if err != nil {
 		return dto.ClientWithAllowedUserGroupsDto{}, err
 	}

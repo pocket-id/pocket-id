@@ -24,6 +24,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
@@ -69,7 +70,12 @@ func (s *clientService) GetClient(ctx context.Context, clientID string) (model.C
 
 // RefreshClientMetadata forces a re-fetch of the OAuth Client ID Metadata Document
 // for a CIMD client, bypassing the cache TTL, and returns the refreshed client.
-func (s *clientService) RefreshClientMetadata(ctx context.Context, clientID string) (model.Client, error) {
+func (s *clientService) RefreshClientMetadata(ctx context.Context, clientID string, principal authz.Principal) (model.Client, error) {
+	err := s.apiAccess.RequireAdminAccessForClients(ctx, nil, principal, clientID)
+	if err != nil {
+		return model.Client{}, err
+	}
+
 	client, err := s.cimdResolver.RefreshMetadataClient(ctx, clientID)
 	if err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
@@ -214,6 +220,12 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 		return model.Client{}, err
 	}
 	before := client
+
+	// A request can stall between the authorization and here, so whether the client may use Pocket ID's own API is only decided once it is locked
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
+	if err != nil {
+		return model.Client{}, err
+	}
 
 	// Compute the update from the locked client, so a PATCH merges onto the state it saves over
 	input, err := update(client)
@@ -454,6 +466,16 @@ func (s *clientService) DeleteClient(ctx context.Context, clientID string, origi
 		tx.Rollback()
 	}()
 
+	// Granting a client access to an API locks it as well, so no grant can slip in between the check and the deletion
+	client, err := s.getClientInternal(ctx, clientID, tx, true)
+	if err != nil {
+		return err
+	}
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
+	if err != nil {
+		return err
+	}
+
 	// The authorizations cascade away with the client, so the users to notify must be resolved inside the transaction
 	notifyLogout := func() {}
 	if s.backchannelLogout != nil {
@@ -465,21 +487,13 @@ func (s *clientService) DeleteClient(ctx context.Context, clientID string, origi
 		}
 	}
 
-	var client model.Client
-	result := tx.
-		WithContext(ctx).
-		Where("id = ?", clientID).
-		Clauses(clause.Returning{}).
-		Delete(&client)
-	if result.Error != nil {
-		return result.Error
-	}
-	if result.RowsAffected == 0 {
-		return apperror.NotFound("Client")
+	err = tx.WithContext(ctx).Delete(&client).Error
+	if err != nil {
+		return err
 	}
 	s.auditLog.Record(ctx, auditlogs.EventClientDeleted, origin, "", auditlogs.Data{"clientID": client.ID, "clientName": client.Name}, tx)
 
-	err := tx.Commit().Error
+	err = tx.Commit().Error
 	if err != nil {
 		return err
 	}
@@ -526,6 +540,10 @@ func (s *clientService) CreateClientSecret(ctx context.Context, clientID string,
 	client, err := s.getClientInternal(ctx, clientID, tx, true)
 	if err != nil {
 		return model.ClientSecret{}, "", fmt.Errorf("error retrieving client: %w", err)
+	}
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
+	if err != nil {
+		return model.ClientSecret{}, "", err
 	}
 
 	if client.IsPublic {
@@ -594,6 +612,10 @@ func (s *clientService) DeleteClientSecret(ctx context.Context, clientID string,
 	client, err := s.getClientInternal(ctx, clientID, tx, true)
 	if err != nil {
 		return fmt.Errorf("error retrieving client: %w", err)
+	}
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
+	if err != nil {
+		return err
 	}
 
 	countBefore := len(client.Credentials.Secrets)
@@ -788,6 +810,10 @@ func (s *clientService) UpdateAllowedUserGroups(ctx context.Context, id string, 
 	if err != nil {
 		return model.Client{}, err
 	}
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
+	if err != nil {
+		return model.Client{}, err
+	}
 
 	// Fetch the user groups based on UserGroupIDs in input
 	var groups []model.UserGroup
@@ -825,6 +851,10 @@ func (s *clientService) ChangeAllowedUserGroups(ctx context.Context, id string, 
 	}()
 
 	client, err = s.getClientInternal(ctx, id, tx, true)
+	if err != nil {
+		return model.Client{}, err
+	}
+	err = s.apiAccess.RequireAdminAccessForClients(ctx, tx, origin.Principal, client.ID)
 	if err != nil {
 		return model.Client{}, err
 	}

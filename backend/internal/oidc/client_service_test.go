@@ -32,7 +32,7 @@ import (
 )
 
 func TestListAuthorizedClientsRejectsMissingUser(t *testing.T) {
-	service := &clientService{db: testutils.NewDatabaseForTest(t), auditLog: &fakeAuditLogger{}}
+	service := &clientService{db: testutils.NewDatabaseForTest(t), auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	_, _, err := service.ListAuthorizedClients(t.Context(), "missing-user", "", utils.ListRequestOptions{})
 
@@ -70,7 +70,7 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 		RequestData: `{"client_id":"other-client","session":{"subject":"test-user"}}`,
 	}).Error)
 
-	service := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	service := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 	require.NoError(t, service.DeleteClient(t.Context(), client.ID, auditlogs.Origin{}))
 
 	var deletedClientSessionCount int64
@@ -94,7 +94,7 @@ func TestClientService_RevokeAuthorizedClientRevokesAccessTokenWithoutRefreshTok
 	require.NoError(t, store.CreateAccessTokenSession(t.Context(), "revoked-access", newTestRequester("revoked-request", clientID, "revoking-user", "")))
 	require.NoError(t, store.CreateAccessTokenSession(t.Context(), "other-access", newTestRequester("other-request", clientID, "other-user", "")))
 
-	service := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	service := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 	require.NoError(t, service.RevokeAuthorizedClient(t.Context(), "revoking-user", clientID, auditlogs.Origin{}))
 
 	_, err := store.GetAccessTokenSession(t.Context(), "revoked-access", nil)
@@ -105,9 +105,9 @@ func TestClientService_RevokeAuthorizedClientRevokesAccessTokenWithoutRefreshTok
 
 func TestClientService_RefreshClientMetadataReturnsNotFoundForMissingClient(t *testing.T) {
 	s := newMetadataStore(t, nil)
-	service := &clientService{db: s.db, cimdResolver: s.resolver}
+	service := &clientService{db: s.db, cimdResolver: s.resolver, apiAccess: fakeAPIAccess{}}
 
-	_, err := service.RefreshClientMetadata(t.Context(), "https://8.8.8.8/oauth/missing-client")
+	_, err := service.RefreshClientMetadata(t.Context(), "https://8.8.8.8/oauth/missing-client", authz.Principal{})
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound), err)
 }
 
@@ -582,7 +582,7 @@ func TestClientService_CreateClient_byClientActingForItself(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	input := dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{Name: "Provisioned Client"}}
 	client, _, err := s.CreateClient(t.Context(), input, auditlogs.Origin{}, true)
@@ -620,7 +620,7 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
-			s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+			s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 			input := dto.ClientCreateDto{
 				ClientUpdateDto: dto.ClientUpdateDto{
 					Name:     "Test Client",
@@ -679,7 +679,7 @@ func TestClientService_CreateClient_tokenLifetimes(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 
-			s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+			s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 			input := dto.ClientCreateDto{
 				ClientUpdateDto: dto.ClientUpdateDto{
@@ -742,7 +742,7 @@ func TestClientService_UpdateClient_removesOwnAPIAccessWhenBecomingPublic(t *tes
 func TestClientService_UpdateClient_tokenLifetimes(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{
 		Name:                        "Test Client",
@@ -777,7 +777,7 @@ func TestClientService_UpdateClient_tokenLifetimes(t *testing.T) {
 
 func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	// A client created without the setting may use the device authorization grant
 	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
@@ -808,7 +808,7 @@ func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
 
 func TestClientService_UpdateClient_tokenSigningAlg(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
 		Name:            "Test Client",
@@ -832,7 +832,7 @@ func TestClientService_UpdateClient_tokenSigningAlg(t *testing.T) {
 // Every PATCH merges onto the client it locked, so concurrent PATCHes of different fields keep each other's changes
 func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
-		s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+		s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 		client := model.Client{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
 		require.NoError(t, db.Create(&client).Error)
 
@@ -872,7 +872,7 @@ func TestClientService_UpdateClient_concurrentPatches(t *testing.T) {
 func TestClientService_CreateClientSecret_withCustomSecret(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
@@ -900,7 +900,7 @@ func TestClientService_CreateClientSecret_withCustomSecret(t *testing.T) {
 func TestClientService_CreateClientSecret_multipleSecrets(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
@@ -937,7 +937,7 @@ func TestClientService_CreateClientSecret_multipleSecrets(t *testing.T) {
 func TestClientService_CreateClientSecret_expirationInThePast(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
@@ -951,7 +951,7 @@ func TestClientService_CreateClientSecret_expirationInThePast(t *testing.T) {
 func TestClientService_CreateClientSecret_limit(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{Name: "Test Client"}
 	err := db.Create(&client).Error
@@ -969,7 +969,7 @@ func TestClientService_CreateClientSecret_limit(t *testing.T) {
 func TestClientService_CreateClientSecret_preservesFederatedIdentities(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{
 		Name:         "Test Client",
@@ -1005,7 +1005,7 @@ func TestClientService_CreateClientSecret_preservesFederatedIdentities(t *testin
 // A metadata document can give a client a name or redirect URI that the update rules refuse, and the admin must still be able to change the settings they own
 func TestClientService_UpdateClient_CIMDWithValuesTheRulesRefuse(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{
 		Name:         strings.Repeat("n", 51),
@@ -1026,7 +1026,7 @@ func TestClientService_UpdateClient_CIMDWithValuesTheRulesRefuse(t *testing.T) {
 func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{
 		Name:               "Metadata Client",
@@ -1099,7 +1099,7 @@ func TestClientService_UpdateClient_CIMDPreservesMetadataFields(t *testing.T) {
 func TestClientService_UpdateClient_CIMDDoesNotOverwriteConcurrentMetadataRefresh(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{
 		Name:         "Original metadata name",
@@ -1131,7 +1131,7 @@ func TestClientService_UpdateClient_CIMDDoesNotOverwriteConcurrentMetadataRefres
 
 func TestClientService_ListAccessibleClients_requiresExplicitGroupPermission(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	allowedGroup := model.UserGroup{Name: "allowed", FriendlyName: "Allowed"}
 	otherGroup := model.UserGroup{Name: "other", FriendlyName: "Other"}
@@ -1166,7 +1166,7 @@ func TestClientService_ListAccessibleClients_requiresExplicitGroupPermission(t *
 
 func TestClientService_ListClientViewsFilterByLaunchURLPresence(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	user := model.User{Username: "launch-url-filter"}
 	require.NoError(t, db.Create(&user).Error)
@@ -1219,7 +1219,7 @@ func TestClientService_ListClientViewsFilterByLaunchURLPresence(t *testing.T) {
 
 func TestClientService_ListAccessibleClients_searchAndSort(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
-		s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+		s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 		user := model.User{Username: "search-and-sort"}
 		require.NoError(t, db.Create(&user).Error)
@@ -1271,7 +1271,7 @@ func TestClientService_ListAccessibleClients_searchAndSort(t *testing.T) {
 
 func TestClientService_ListAuthorizedClients_searchAndSort(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
-		s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+		s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 		user := model.User{Username: "authorized-search-and-sort"}
 		require.NoError(t, db.Create(&user).Error)
@@ -1424,7 +1424,7 @@ func TestClientService_GetClientLogo(t *testing.T) {
 func TestClientService_UpdateClient_unknownClaimMappingPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	client := model.Client{Name: "Test Client", CallbackURLs: datatype.StringList{"https://example.com/callback"}}
 	require.NoError(t, db.Create(&client).Error)
@@ -1443,7 +1443,7 @@ func TestClientService_UpdateClient_unknownClaimMappingPolicy(t *testing.T) {
 func TestClientService_UpdateClient_recordsChangedSettings(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLog := &fakeAuditLogger{}
-	s := &clientService{db: db, auditLog: auditLog}
+	s := &clientService{db: db, auditLog: auditLog, apiAccess: fakeAPIAccess{}}
 	client := model.Client{Name: "Photos", CallbackURLs: datatype.StringList{"https://photos.example.com/callback"}}
 	require.NoError(t, db.Create(&client).Error)
 
@@ -1462,7 +1462,7 @@ func TestClientService_UpdateClient_recordsChangedSettings(t *testing.T) {
 func TestClientService_UpdateClient_refusesEmptyPublicKeyList(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	pinnedKey := json.RawMessage(`{"kty":"OKP","crv":"Ed25519","kid":"pinned","x":"11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo"}`)
 	client := model.Client{
@@ -1489,7 +1489,7 @@ func TestClientService_UpdateClient_refusesEmptyPublicKeyList(t *testing.T) {
 
 func TestClientService_SavesWriteOnlyReferences(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	creator := model.User{Username: "creator"}
 	require.NoError(t, db.Create(&creator).Error)
@@ -1508,4 +1508,27 @@ func TestClientService_SavesWriteOnlyReferences(t *testing.T) {
 	_, err = s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"name": "Pictures"}), auditlogs.Origin{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"update clients"}, *writes)
+}
+
+func TestClientService_ChecksAdminAccessInTheTransactionOfAChange(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: deniedAdminAccess{}}
+	client := model.Client{Name: "Automation", Credentials: testClientCredentials("secret")}
+	require.NoError(t, db.Create(&client).Error)
+
+	_, err := s.UpdateClient(t.Context(), client.ID, dto.MergePatch[dto.ClientUpdateDto](map[string]any{"name": "Changed"}), auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	_, _, err = s.CreateClientSecret(t.Context(), client.ID, dto.ClientSecretCreateDto{Secret: "planted"}, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	err = s.DeleteClientSecret(t.Context(), client.ID, client.Credentials.Secrets[0].ID, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	_, err = s.UpdateAllowedUserGroups(t.Context(), client.ID, dto.ClientUpdateAllowedUserGroupsDto{}, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	err = s.DeleteClient(t.Context(), client.ID, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+
+	stored, err := s.GetClient(t.Context(), client.ID)
+	require.NoError(t, err)
+	require.Equal(t, "Automation", stored.Name)
+	require.Len(t, stored.Credentials.Secrets, 1)
 }

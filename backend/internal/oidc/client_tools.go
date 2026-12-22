@@ -260,10 +260,6 @@ func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, inp
 }
 
 func (h *clientHandler) updateClientTool(ctx context.Context, call mcp.Call, input updateClientInput) (any, error) {
-	if err := h.apiAccess.RequireAdminAccessForClients(ctx, nil, call.Principal, input.ID); err != nil {
-		return nil, err
-	}
-
 	// Assign the groups before the update, so turning on the restriction never logs their members out of the client
 	if input.AllowedUserGroupIDs != nil && len(*input.AllowedUserGroupIDs) > 0 {
 		_, err := h.service.ChangeAllowedUserGroups(ctx, input.ID, func([]string) ([]string, error) {
@@ -346,10 +342,6 @@ func (h *clientHandler) updateClientTool(ctx context.Context, call mcp.Call, inp
 }
 
 func (h *clientHandler) addClientGroupsTool(ctx context.Context, call mcp.Call, input clientGroupsInput) (any, error) {
-	if err := h.apiAccess.RequireAdminAccessForClients(ctx, nil, call.Principal, input.ID); err != nil {
-		return nil, err
-	}
-
 	client, err := h.service.ChangeAllowedUserGroups(ctx, input.ID, func(groupIDs []string) ([]string, error) {
 		for _, groupID := range input.GroupIDs {
 			if !slices.Contains(groupIDs, groupID) {
@@ -365,10 +357,6 @@ func (h *clientHandler) addClientGroupsTool(ctx context.Context, call mcp.Call, 
 }
 
 func (h *clientHandler) removeClientGroupsTool(ctx context.Context, call mcp.Call, input clientGroupsInput) (any, error) {
-	if err := h.apiAccess.RequireAdminAccessForClients(ctx, nil, call.Principal, input.ID); err != nil {
-		return nil, err
-	}
-
 	// Removing a group that doesn't exist would change nothing, which hides a wrong ID from the caller
 	if _, err := findUserGroups(ctx, h.service.db, input.GroupIDs); err != nil {
 		return nil, err
@@ -391,9 +379,6 @@ func (h *clientHandler) removeClientGroupsTool(ctx context.Context, call mcp.Cal
 }
 
 func (h *clientHandler) deleteClientTool(ctx context.Context, call mcp.Call, input clientIDInput) (any, error) {
-	if err := h.apiAccess.RequireAdminAccessForClients(ctx, nil, call.Principal, input.ID); err != nil {
-		return nil, err
-	}
 	if err := h.service.DeleteClient(ctx, input.ID, auditlogs.OriginFromMCP(call)); err != nil {
 		return nil, err
 	}

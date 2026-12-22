@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 
-	"github.com/gin-gonic/gin"
 	"github.com/go-fuego/fuego/option"
 	"gorm.io/gorm"
 
@@ -105,19 +104,6 @@ func (m *Module) RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, cli
 		return fmt.Errorf("failed to remove the access the client holds as itself: %w", err)
 	}
 	return nil
-}
-
-// ProtectPocketIDClients returns a handler for routes that change the client named by the path parameter, which rejects a principal without admin access when that client may use Pocket ID's own API
-func (m *Module) ProtectPocketIDClients(param string) gin.HandlerFunc {
-	return func(c *gin.Context) {
-		err := m.RequireAdminAccessForClients(c.Request.Context(), nil, authz.PrincipalFrom(c), c.Param(param))
-		if err != nil {
-			c.Abort()
-			_ = c.Error(err)
-			return
-		}
-		c.Next()
-	}
 }
 
 // DescribePermissions implements the OIDC module's APIAccessProvider interface

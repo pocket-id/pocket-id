@@ -22,8 +22,8 @@ import (
 
 func TestUpdateClientToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	s := &clientService{db: db, auditLog: &fakeAuditLogger{}}
-	h := clientHandler{service: s, apiAccess: fakeAPIAccess{}}
+	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
+	h := clientHandler{service: s}
 
 	launchURL := "https://photos.example.com"
 	client, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
@@ -102,7 +102,7 @@ func (b *groupRecordingBackchannelLogout) NotifyLostGroupAccess(ctx context.Cont
 func TestUpdateClientToolKeepsMembersOfNewlyAllowedGroupsSignedIn(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	backchannelLogout := &groupRecordingBackchannelLogout{db: db}
-	h := clientHandler{service: &clientService{db: db, backchannelLogout: backchannelLogout, auditLog: &fakeAuditLogger{}}, apiAccess: fakeAPIAccess{}}
+	h := clientHandler{service: &clientService{db: db, backchannelLogout: backchannelLogout, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}}
 
 	client := model.Client{Name: "Photos"}
 	require.NoError(t, db.Create(&client).Error)
@@ -118,19 +118,22 @@ func TestUpdateClientToolKeepsMembersOfNewlyAllowedGroupsSignedIn(t *testing.T) 
 	}
 }
 
-// deniedAdminAccess refuses every client as if the caller lacked admin-access:write
+// deniedAdminAccess refuses every client as if it was granted access to Pocket ID's own API right before the transaction, which a check outside of it misses
 type deniedAdminAccess struct {
 	fakeAPIAccess
 }
 
-func (deniedAdminAccess) RequireAdminAccessForClients(context.Context, *gorm.DB, authz.Principal, ...string) error {
+func (deniedAdminAccess) RequireAdminAccessForClients(_ context.Context, tx *gorm.DB, _ authz.Principal, _ ...string) error {
+	if tx == nil {
+		return nil
+	}
 	return apperror.MissingScope(string(authz.AdminAccessWrite))
 }
 
 func TestClientGroupsTools(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLog := &fakeAuditLogger{}
-	h := clientHandler{service: &clientService{db: db, auditLog: auditLog}, apiAccess: fakeAPIAccess{}}
+	h := clientHandler{service: &clientService{db: db, auditLog: auditLog, apiAccess: fakeAPIAccess{}}}
 
 	family := model.UserGroup{FriendlyName: "Family", Name: "family"}
 	require.NoError(t, db.Create(&family).Error)
@@ -179,7 +182,7 @@ func TestClientGroupsTools(t *testing.T) {
 	require.Len(t, current.AllowedUserGroups, 1)
 
 	// Both tools need the same admin access as updating the client
-	denied := clientHandler{service: h.service, apiAccess: deniedAdminAccess{}}
+	denied := clientHandler{service: &clientService{db: db, auditLog: auditLog, apiAccess: deniedAdminAccess{}}}
 	_, err = denied.addClientGroupsTool(t.Context(), mcp.Call{}, clientGroupsInput{ID: client.ID, GroupIDs: []string{friends.ID}})
 	require.True(t, apperror.IsCode(err, apperror.CodeForbidden))
 	_, err = denied.removeClientGroupsTool(t.Context(), mcp.Call{}, clientGroupsInput{ID: client.ID, GroupIDs: []string{family.ID}})
@@ -188,7 +191,7 @@ func TestClientGroupsTools(t *testing.T) {
 
 func TestCreateClientToolRejectsUnknownGroups(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	h := clientHandler{service: &clientService{db: db, auditLog: &fakeAuditLogger{}}, apiAccess: fakeAPIAccess{}}
+	h := clientHandler{service: &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}}
 
 	_, err := h.createClientTool(t.Context(), mcp.Call{}, createClientInput{Name: "Photos", AllowedUserGroupIDs: []string{"missing"}})
 	require.ErrorContains(t, err, "missing")
@@ -202,7 +205,7 @@ func TestCreateClientToolRejectsUnknownGroups(t *testing.T) {
 func TestCreateClientToolHidesInternalLogoErrors(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	transport := &testutils.MockRoundTripper{Err: errors.New("dial tcp 10.0.0.5:443: blocked by OUTBOUND_ALLOWED_HOSTS_LOGOS")}
-	h := clientHandler{service: &clientService{db: db, auditLog: &fakeAuditLogger{}, httpClient: &http.Client{Transport: transport}}, apiAccess: fakeAPIAccess{}}
+	h := clientHandler{service: &clientService{db: db, auditLog: &fakeAuditLogger{}, httpClient: &http.Client{Transport: transport}, apiAccess: fakeAPIAccess{}}}
 
 	output, err := h.createClientTool(t.Context(), mcp.Call{}, createClientInput{Name: "Photos", LogoURL: new("https://logo.example.com/logo.png")})
 	require.NoError(t, err)

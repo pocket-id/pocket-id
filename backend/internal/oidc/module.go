@@ -199,7 +199,6 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		clientHandler: &clientHandler{
 			service:      newClientService(deps.DB, previewBuilder, cimdResolver, deps.ScimSync, deps.BackchannelLogout, deps.AuditLog, deps.APIAccess, deps.LogoHTTPClient, deps.FileStorage),
 			appConfig:    deps.AppConfig,
-			apiAccess:    deps.APIAccess,
 			groupMembers: deps.GroupMembers,
 		},
 	}, nil
@@ -223,9 +222,8 @@ func (m *Module) VerifyAccessToken(ctx context.Context, token string) (fosite.Ac
 }
 
 // RegisterRoutes mounts the OIDC endpoints and the admin endpoints for clients
-// protectPocketIDClients guards the routes that change a client, which need admin access when that client may use Pocket ID's own API
 // userCodeRateLimit throttles the routes that look up a device flow's user code, which is short enough to guess otherwise
-func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectPocketIDClients, authorizationRequestRateLimit, userCodeRateLimit gin.HandlerFunc) {
+func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authorizationRequestRateLimit, userCodeRateLimit gin.HandlerFunc) {
 	// Fosite splits and decodes the values of a protocol request before anything is known about the caller, at a multiple of their size in memory
 	// Their bodies therefore get the limit that the URL and the headers of a request already have
 	protocol := api.With(limitProtocolBody)
@@ -289,8 +287,6 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 	api.With(userCodeRateLimit).GET("/oidc/device/info", authz.AccountAuthorize, httpserver.Endpoint{Handler: m.deviceHandler.deviceCodeInfo})
 
 	admin := api.Group("/admin")
-	// A client with access to Pocket ID's own API can act with admin scopes, so changing it also needs admin access
-	protected := admin.With(protectPocketIDClients)
 
 	// The preview renders a user's claims, so it is guarded by the user scope like the client preview
 	admin.POST("/claim-mapping-policies/preview", authz.UsersRead, httpserver.BodyJSON(http.StatusOK, m.claimMappingsPreviewHandler.previewClaimMappings),
@@ -323,22 +319,22 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.PUT("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
-	protected.PATCH("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
-	protected.POST("/clients/:id/refresh", authz.ClientsWrite, httpserver.JSON(http.StatusOK, m.clientHandler.refreshClientMetadataHandler),
+	admin.PUT("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
+	admin.PATCH("/clients/:id", authz.ClientsWrite, httpserver.UpdateJSON(m.clientHandler.updateClientHandler), updateClientDocs)
+	admin.POST("/clients/:id/refresh", authz.ClientsWrite, httpserver.JSON(http.StatusOK, m.clientHandler.refreshClientMetadataHandler),
 		option.Summary("Refresh client metadata document"),
 		option.Description("Force a re-fetch of the OAuth Client ID Metadata Document for a CIMD client"),
 		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.DELETE("/clients/:id", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientHandler),
+	admin.DELETE("/clients/:id", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientHandler),
 		option.Summary("Delete client"),
 		option.Description("Delete a client by ID"),
 		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
 
-	protected.PUT("/clients/:id/allowed-user-groups", authz.ClientsWrite, httpserver.BodyJSON(http.StatusOK, m.clientHandler.updateAllowedUserGroupsHandler),
+	admin.PUT("/clients/:id/allowed-user-groups", authz.ClientsWrite, httpserver.BodyJSON(http.StatusOK, m.clientHandler.updateAllowedUserGroupsHandler),
 		option.Summary("Update allowed user groups"),
 		option.Description("Update the user groups allowed to access a client"),
 		option.Tags("Clients"),
@@ -350,7 +346,7 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 		option.Tags("Clients"),
 		option.Path("id", "Client ID"),
 	)
-	protected.POST("/clients/:id/secrets", authz.ClientsWrite, httpserver.JSON(http.StatusCreated, m.clientHandler.createClientSecretHandler),
+	admin.POST("/clients/:id/secrets", authz.ClientsWrite, httpserver.JSON(http.StatusCreated, m.clientHandler.createClientSecretHandler),
 		option.Summary("Create client secret"),
 		option.Description("Add a new secret to a client, leaving the existing ones usable. The value is only returned by this endpoint and cannot be retrieved later."),
 		option.Tags("Clients"),
@@ -359,7 +355,7 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, protectP
 		// Without a body the secret gets the default expiration
 		func(r *fuego.BaseRoute) { r.Operation.RequestBody.Value.Required = false },
 	)
-	protected.DELETE("/clients/:id/secrets/:secretId", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientSecretHandler),
+	admin.DELETE("/clients/:id/secrets/:secretId", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.deleteClientSecretHandler),
 		option.Summary("Delete client secret"),
 		option.Description("Delete a single secret of a client, making it immediately unusable"),
 		option.Tags("Clients"),
