@@ -35,9 +35,9 @@
 		<ClientAvatar id={item.id} name={item.name} hasLogo={false} size={24} />
 		<div class="flex min-w-0 flex-col">
 			<span class="text-control text-fg truncate font-medium">{item.name}</span>
-			<span class="text-mono-s text-fg-muted truncate font-mono" title={item.resource}
-				>{item.resource}</span
-			>
+			<span class="text-mono-s text-fg-muted truncate font-mono" title={item.resource}>
+				{item.resource}
+			</span>
 		</div>
 	</div>
 {/snippet}

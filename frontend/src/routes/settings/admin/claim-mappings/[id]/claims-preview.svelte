@@ -77,13 +77,18 @@
 </script>
 
 {#snippet jsonValue(value: unknown)}
-	{#if value === null}<span class="text-fg-muted">null</span
-		>{:else if Array.isArray(value)}[{#each value as item, i (i)}{#if i > 0},
+	{#if value === null}<span class="text-fg-muted">
+			null
+		</span>{:else if Array.isArray(value)}[{#each value as item, i (i)}{#if i > 0},
 			{/if}{@render jsonValue(item)}{/each}]{:else if typeof value === 'string'}<span
-			class="text-primary">{JSON.stringify(value)}</span
-		>{:else if typeof value === 'object'}{JSON.stringify(value)}{:else}<span class="text-fg-muted"
-			>{String(value)}</span
-		>{/if}
+			class="text-primary"
+		>
+			{JSON.stringify(value)}
+		</span>{:else if typeof value === 'object'}{JSON.stringify(value)}{:else}<span
+			class="text-fg-muted"
+		>
+			{String(value)}
+		</span>{/if}
 {/snippet}
 
 <aside

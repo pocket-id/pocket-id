@@ -339,9 +339,9 @@
 											{/if}
 										</span>
 										{#if !isAdmin && actedBy}
-											<span class="text-caption text-fg-muted truncate max-sm:hidden"
-												>{actedBy}</span
-											>
+											<span class="text-caption text-fg-muted truncate max-sm:hidden">
+												{actedBy}
+											</span>
 										{/if}
 										<span class="text-caption text-fg-muted truncate tabular-nums sm:hidden">
 											{[formatTime(log), isAdmin ? performedBy : actedBy, resources.join(', ')]
@@ -403,8 +403,9 @@
 									{@const [place, device] = [formatLocation(log), log.device].filter(Boolean)}
 									<span class="hidden min-w-0 flex-col sm:flex">
 										<span class="truncate">{place}</span>
-										{#if device}<span class="text-caption text-fg-muted truncate">{device}</span
-											>{/if}
+										{#if device}<span class="text-caption text-fg-muted truncate">
+												{device}
+											</span>{/if}
 									</span>
 								{:else}
 									<span class="hidden truncate tabular-nums sm:block">{log.ipAddress}</span>

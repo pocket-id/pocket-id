@@ -98,9 +98,9 @@
 	{#if Array.isArray(value) && value.every((item) => typeof item !== 'object')}
 		<span class="flex flex-wrap gap-1.5">
 			{#each value as item, i (i)}
-				<Badge variant="mono" class="h-auto max-w-full break-all whitespace-normal"
-					>{String(item)}</Badge
-				>
+				<Badge variant="mono" class="h-auto max-w-full break-all whitespace-normal">
+					{String(item)}
+				</Badge>
 			{:else}
 				<span class="text-fg-muted font-mono">[]</span>
 			{/each}

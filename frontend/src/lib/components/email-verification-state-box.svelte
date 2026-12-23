@@ -30,9 +30,9 @@
 {#if emailVerificationState === 'success'}
 	<Alert.Root variant="success" {onDismiss}>
 		<CircleCheckIcon />
-		<Alert.Title class="wrap-anywhere"
-			>{m.email_verified_title({ email: $userStore?.email ?? '' })}</Alert.Title
-		>
+		<Alert.Title class="wrap-anywhere">
+			{m.email_verified_title({ email: $userStore?.email ?? '' })}
+		</Alert.Title>
 	</Alert.Root>
 {:else if emailVerificationState}
 	<Alert.Root variant="destructive" {onDismiss}>

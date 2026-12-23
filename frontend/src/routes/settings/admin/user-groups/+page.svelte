@@ -78,13 +78,16 @@
 		<a
 			href={href(item)}
 			class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-			onclick={(e) => e.stopPropagation()}>{item.friendlyName}</a
+			onclick={(e) => e.stopPropagation()}
 		>
+			{item.friendlyName}
+		</a>
 		{#if groupSlug(item)}
 			<span
 				class="text-mono-s text-fg-muted max-w-fit min-w-[6ch] flex-1 truncate font-mono max-sm:hidden"
-				>{groupSlug(item)}</span
 			>
+				{groupSlug(item)}
+			</span>
 		{/if}
 		{#if item.ldapId && $appConfigStore.ldapEnabled}<Badge>{m.ldap()}</Badge>{/if}
 	</div>

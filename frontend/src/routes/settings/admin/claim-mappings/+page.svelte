@@ -115,8 +115,10 @@
 				<a
 					href={policyHref(item.id)}
 					class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-					onclick={(e) => e.stopPropagation()}>{item.name}</a
+					onclick={(e) => e.stopPropagation()}
 				>
+					{item.name}
+				</a>
 				<PolicyTags policy={item} />
 			</span>
 			<span class="text-caption text-fg-muted truncate">{claimsCount(item.claimCount)}</span>
@@ -126,9 +128,9 @@
 
 {#snippet ClientsCell({ item }: { item: ClaimMappingPolicyMetadataDto })}
 	<span class="flex flex-col">
-		<span class={['tabular-nums', item.clientCount === 0 && 'text-fg-muted']}
-			>{item.clientCount}</span
-		>
+		<span class={['tabular-nums', item.clientCount === 0 && 'text-fg-muted']}>
+			{item.clientCount}
+		</span>
 		{#if item.isDefault}
 			<span class="text-caption text-fg-muted">{m.every_client_without_a_policy()}</span>
 		{/if}

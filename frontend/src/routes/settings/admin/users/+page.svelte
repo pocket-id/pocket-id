@@ -194,8 +194,10 @@
 				<a
 					href="/settings/admin/users/{item.id}"
 					class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium focus-visible:outline-2 focus-visible:outline-offset-2"
-					onclick={(e) => e.stopPropagation()}>{item.displayName}</a
+					onclick={(e) => e.stopPropagation()}
 				>
+					{item.displayName}
+				</a>
 				{#if isMe(item)}<Badge>{m.you()}</Badge>{/if}
 				{#if ldapManaged(item)}<Badge>{m.ldap()}</Badge>{/if}
 			</span>

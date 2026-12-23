@@ -296,23 +296,27 @@
 											<span class={cn('grid min-w-0 flex-1', sidebarFade)}>
 												<span
 													class={cn('col-start-1 row-start-1 truncate', active && 'opacity-0')}
-													aria-hidden={active}>{item.label}</span
+													aria-hidden={active}
 												>
+													{item.label}
+												</span>
 												<span
 													aria-hidden={!active}
 													class={cn(
 														'col-start-1 row-start-1 truncate font-semibold',
 														!active && 'invisible'
-													)}>{item.label}</span
+													)}
 												>
+													{item.label}
+												</span>
 											</span>
 										</span>
 									</a>
 								{/snippet}
 							</Tooltip.Trigger>
-							<Tooltip.Content side="right" class={cn(!collapsed && 'lg:hidden')}
-								>{item.label}</Tooltip.Content
-							>
+							<Tooltip.Content side="right" class={cn(!collapsed && 'lg:hidden')}>
+								{item.label}
+							</Tooltip.Content>
 						</Tooltip.Root>
 					</li>
 				{/each}
@@ -347,18 +351,18 @@
 								<CircleChevronUp class="size-[17px] shrink-0" />
 								<span class={cn('flex min-w-0 flex-col', sidebarFade)}>
 									{m.update_available()}
-									<span class="text-fg-muted truncate text-xs tabular-nums"
-										>Pocket ID {versionInformation.newestVersion}</span
-									>
+									<span class="text-fg-muted truncate text-xs tabular-nums">
+										Pocket ID {versionInformation.newestVersion}
+									</span>
 								</span>
 							</span>
 						</a>
 					{/snippet}
 				</Tooltip.Trigger>
 				<Tooltip.Content side="right" class={cn(!collapsed && 'lg:hidden')}>
-					{m.update_available()}<span class="text-inverse-muted tabular-nums"
-						>· Pocket ID {versionInformation.newestVersion}</span
-					>
+					{m.update_available()}<span class="text-inverse-muted tabular-nums">
+						· Pocket ID {versionInformation.newestVersion}
+					</span>
 				</Tooltip.Content>
 			</Tooltip.Root>
 		{/if}

@@ -86,8 +86,10 @@
 		<a
 			href={href(item)}
 			class="text-control text-fg truncate font-medium"
-			onclick={(e) => e.stopPropagation()}>{item.name}</a
+			onclick={(e) => e.stopPropagation()}
 		>
+			{item.name}
+		</a>
 		{#if item.id === builtInApiId}
 			<Badge><LockIcon class="size-3" />{m.built_in()}</Badge>
 		{/if}

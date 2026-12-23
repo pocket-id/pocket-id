@@ -160,8 +160,10 @@
 				<a
 					href={detailHref(item)}
 					class="text-control text-fg truncate font-medium"
-					onclick={(e) => e.stopPropagation()}>{item.name}</a
+					onclick={(e) => e.stopPropagation()}
 				>
+					{item.name}
+				</a>
 				{#if item.clientType === 'cimd'}
 					<!-- Phones show only the client column, so the badge stays there even when Registration is shown -->
 					<Badge variant="outline" class={registrationVisible ? 'sm:hidden' : undefined}>

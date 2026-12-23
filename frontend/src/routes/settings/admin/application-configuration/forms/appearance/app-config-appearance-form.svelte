@@ -237,9 +237,9 @@
 							class={cn(tileClass, 'flex h-28 flex-col justify-between p-3.5')}
 						>
 							{#snippet children({ checked })}
-								<span class="text-[34px] leading-none" style:font-family={fontFamily(option.value)}
-									>Aa</span
-								>
+								<span class="text-[34px] leading-none" style:font-family={fontFamily(option.value)}>
+									Aa
+								</span>
 								{@const name = option.label ?? customFont?.name}
 								<span class="text-caption text-fg-muted w-full truncate" title={name}>{name}</span>
 								{@render check(checked, 'absolute top-3 end-3')}
@@ -266,9 +266,9 @@
 							onchange={uploadFont}
 						/>
 						<UploadIcon class="size-5" />
-						<span class="text-caption text-fg font-medium"
-							>{customFont ? m.appearance_upload_another_font() : m.appearance_upload_font()}</span
-						>
+						<span class="text-caption text-fg font-medium">
+							{customFont ? m.appearance_upload_another_font() : m.appearance_upload_font()}
+						</span>
 					</label>
 				{/if}
 			</div>
@@ -293,8 +293,10 @@
 							<span
 								aria-hidden="true"
 								class="flex h-6 items-end leading-none"
-								style:font-size="{size.value + 6}px">Aa</span
+								style:font-size="{size.value + 6}px"
 							>
+								Aa
+							</span>
 							<span class="text-control font-medium">{size.label()}</span>
 							{@render check(checked, 'absolute top-3 end-3')}
 						{/snippet}

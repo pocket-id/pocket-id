@@ -70,9 +70,9 @@
 								)}
 						/>
 						<span class="flex min-w-0 flex-col">
-							<span class="text-control text-fg font-medium"
-								>{api.id === builtInApiId ? scopeLabel(permission.key).name : permission.name}</span
-							>
+							<span class="text-control text-fg font-medium">
+								{api.id === builtInApiId ? scopeLabel(permission.key).name : permission.name}
+							</span>
 							<span class="text-mono-s text-fg-muted font-mono">{permission.key}</span>
 						</span>
 					</label>

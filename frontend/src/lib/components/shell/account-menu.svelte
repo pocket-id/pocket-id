@@ -132,9 +132,9 @@
 							<SunMoon />
 							<span class="flex flex-col">
 								{m.appearance()}
-								<span class="text-fg-muted text-xs"
-									>{appearanceLabels[userPrefersMode.current]}</span
-								>
+								<span class="text-fg-muted text-xs">
+									{appearanceLabels[userPrefersMode.current]}
+								</span>
 							</span>
 						</DropdownMenu.SubTrigger>
 						<DropdownMenu.SubContent class="bg-surface-raised">

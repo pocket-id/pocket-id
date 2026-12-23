@@ -183,12 +183,14 @@
 			<div class="scroll-fade-x min-w-0 [scrollbar-width:none] overflow-x-auto">
 				<Tabs.List variant="line" class="shadow-none max-sm:gap-4" aria-label={m.user_sections()}>
 					<Tabs.Trigger value="general">{m.general()}</Tabs.Trigger>
-					<Tabs.Trigger value="groups"
-						>{m.groups()} {@render count(user.userGroups.length)}</Tabs.Trigger
-					>
-					<Tabs.Trigger value="passkeys"
-						>{m.passkeys()} {@render count(passkeys.length)}</Tabs.Trigger
-					>
+					<Tabs.Trigger value="groups">
+						{m.groups()}
+						{@render count(user.userGroups.length)}
+					</Tabs.Trigger>
+					<Tabs.Trigger value="passkeys">
+						{m.passkeys()}
+						{@render count(passkeys.length)}
+					</Tabs.Trigger>
 					<Tabs.Trigger value="devices">
 						{m.devices()}
 						{@render count(sessions.length)}

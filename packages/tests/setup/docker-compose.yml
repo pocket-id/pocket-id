@@ -15,7 +15,7 @@ services:
     ports:
       - '${SCIM_PORT:-18123}:8080'
   siem:
-    image: wiremock/wiremock:3.13.2
+    image: wiremock/wiremock:3.13.3
     ports:
       - '${SIEM_PORT:-18125}:8080'
     volumes:

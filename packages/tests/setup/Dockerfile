@@ -1,5 +1,5 @@
 # Modified version of lldap/lldap that seeds lldap with test data
-FROM lldap/lldap:2025-12-24
+FROM lldap/lldap:v0.6.4
 
 WORKDIR /app
 

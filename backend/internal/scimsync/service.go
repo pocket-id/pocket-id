@@ -1008,7 +1008,7 @@ func scimURL(endpoint, p string, queryParams map[string]string) (string, error) 
 	}
 
 	// JoinPath keeps the escaping of p, where assigning Path would escape an already escaped resource ID a second time
-	u = u.JoinPath(p)
+	u = u.JoinPath(p) //nolint:gosec // G125 false positive: the callers escape the resource ID in p
 
 	q := u.Query()
 	for key, value := range queryParams {

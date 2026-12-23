@@ -14,7 +14,7 @@ fi
 kind create cluster --name "$CLUSTER" --config kind.yaml --wait 120s
 
 # The node pulls one image at a time when a pod needs it, so the images of the services up.sh starts are pulled in parallel now
-for image in busybox:1.36 $(sed -n 's/^ *image: //p' services.yaml | grep -v pocket-id-test-lldap); do
+for image in busybox:1.38 $(sed -n 's/^ *image: //p' services.yaml | grep -v pocket-id-test-lldap); do
   docker exec "$CLUSTER-control-plane" crictl pull "$image" > /dev/null &
 done
 
@@ -39,7 +39,7 @@ kubectl -n kube-system rollout restart deployment coredns
 # A terminating old pod still answers for a moment after the rollout, so the check retries
 kubectl -n kube-system rollout status deployment coredns --timeout=120s
 wait
-if ! kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.36 -- \
+if ! kubectl run dns-check --rm -i --quiet --restart=Never --image=busybox:1.38 -- \
   sh -c 'for i in $(seq 30); do nslookup host.docker.internal > /dev/null 2>&1 && exit; sleep 1; done; nslookup host.docker.internal'; then
   kubectl -n kube-system get configmap coredns -o jsonpath='{.data.Corefile}'
   kubectl -n kube-system logs -l k8s-app=kube-dns --tail=50

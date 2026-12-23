@@ -126,9 +126,9 @@
 						<CircleChevronUp class="size-5 shrink-0" />
 						<span class="flex min-w-0 flex-col">
 							{m.update_available()}
-							<span class="text-fg-muted truncate text-xs tabular-nums"
-								>Pocket ID {newestVersion}</span
-							>
+							<span class="text-fg-muted truncate text-xs tabular-nums">
+								Pocket ID {newestVersion}
+							</span>
 						</span>
 					</a>
 				{:else}

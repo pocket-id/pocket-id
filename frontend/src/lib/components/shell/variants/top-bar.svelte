@@ -119,9 +119,9 @@
 				aria-label={$appConfigStore.appName}
 			>
 				<Logo class="size-6 shrink-0" />
-				<span class="text-title truncate" {@attach fitText($appConfigStore.appName)}
-					>{$appConfigStore.appName}</span
-				>
+				<span class="text-title truncate" {@attach fitText($appConfigStore.appName)}>
+					{$appConfigStore.appName}
+				</span>
 			</a>
 			<div class="flex flex-1 items-center justify-end gap-2">
 				{#if showUpdate}

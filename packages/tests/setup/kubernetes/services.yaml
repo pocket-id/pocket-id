@@ -98,7 +98,7 @@ metadata:
 spec:
   containers:
     - name: wiremock
-      image: wiremock/wiremock:3.13.2
+      image: wiremock/wiremock:3.13.3
       ports:
         - containerPort: 8080
           hostPort: ${SIEM_PORT}
@@ -162,7 +162,7 @@ metadata:
 spec:
   containers:
     - name: caddy
-      image: caddy:2.10
+      image: caddy:2.11
       ports:
         - containerPort: 8443
           hostPort: ${APP_PORT}

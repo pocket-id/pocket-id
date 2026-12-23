@@ -82,13 +82,13 @@
 	<div class="flex items-start gap-2">
 		<span class="text-control text-fg line-clamp-2 min-w-0 flex-1 pt-0.5 font-medium">{name}</span>
 		{#if pending !== undefined}
-			<span class="text-caption text-fg-muted"
-				>{pending
+			<span class="text-caption text-fg-muted">
+				{pending
 					? m.appearance_image_new()
 					: image.canReset
 						? m.appearance_image_default()
-						: m.appearance_image_removed()}</span
-			>
+						: m.appearance_image_removed()}
+			</span>
 		{/if}
 		{#if setByEnv}
 			<span class="grid size-7 place-items-center"><EnvOverrideLock /></span>

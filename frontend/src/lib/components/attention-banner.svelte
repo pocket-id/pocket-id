@@ -82,9 +82,9 @@
 
 {#snippet count()}
 	<TriangleAlertIcon class="size-4 shrink-0 text-(--tone-solid)" />
-	<span class="min-w-0 flex-1 font-medium"
-		>{m.things_need_your_attention({ count: items.length })}</span
-	>
+	<span class="min-w-0 flex-1 font-medium">
+		{m.things_need_your_attention({ count: items.length })}
+	</span>
 {/snippet}
 
 <!-- A single item shows in full, while several fold into one line that counts them and opens into the list -->

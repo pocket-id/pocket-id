@@ -23,9 +23,9 @@
 		<div
 			class="text-control bg-surface-sunken flex min-h-9 items-center gap-2 rounded-sm px-3 py-1"
 		>
-			<span class="text-mono-s min-w-0 flex-1 truncate font-mono" title={mcpServerUrl}
-				>{mcpServerUrl}</span
-			>
+			<span class="text-mono-s min-w-0 flex-1 truncate font-mono" title={mcpServerUrl}>
+				{mcpServerUrl}
+			</span>
 			<CopyButton value={mcpServerUrl} label={m.copy_name({ name: m.mcp_server_url() })} />
 		</div>
 		<Dialog.Footer>

@@ -37,13 +37,15 @@
 				<a
 					href="/settings/admin/user-groups/{group.id}"
 					class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-					>{group.friendlyName}</a
 				>
+					{group.friendlyName}
+				</a>
 				{#if slug(group)}
 					<span
 						class="text-mono-s text-fg-muted max-w-fit min-w-[6ch] flex-1 truncate font-mono max-sm:hidden"
-						>{slug(group)}</span
 					>
+						{slug(group)}
+					</span>
 				{/if}
 				{#if group.ldapId && $appConfigStore.ldapEnabled}<Badge>{m.ldap()}</Badge>{/if}
 			</span>

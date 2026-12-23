@@ -123,9 +123,9 @@
 			<li class="flex min-h-(--row-2line) items-center gap-4 border-b py-2 last:border-b-0">
 				<div class="flex min-w-0 flex-1 flex-col">
 					<span class="text-control font-medium">{entry.api.name}</span>
-					<span class="text-caption text-fg-muted truncate font-mono" title={entry.api.resource}
-						>{entry.api.resource}</span
-					>
+					<span class="text-caption text-fg-muted truncate font-mono" title={entry.api.resource}>
+						{entry.api.resource}
+					</span>
 					{#if entry.cimdGrantedAccess}
 						<span class="text-caption text-fg-muted">{m.granted_to_all_cimd_clients()}</span>
 					{/if}

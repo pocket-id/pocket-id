@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
@@ -54,9 +55,10 @@ func TestSearchDocsTool(t *testing.T) {
 			w.WriteHeader(http.StatusServiceUnavailable)
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]any{"pages": []docsPage{
+		err := json.NewEncoder(w).Encode(map[string]any{"pages": []docsPage{
 			{Slug: "guides/mcp", Title: "MCP server", Description: "Connect AI assistants to Pocket ID.", Body: "## Set up\n\nAllow the client.\n"},
 		}})
+		assert.NoError(t, err)
 	}))
 	t.Cleanup(server.Close)
 

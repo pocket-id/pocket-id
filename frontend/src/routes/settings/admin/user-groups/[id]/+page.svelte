@@ -250,9 +250,10 @@
 			<div class="scroll-fade-x min-w-0 [scrollbar-width:none] overflow-x-auto">
 				<Tabs.List variant="line" class="shadow-none max-sm:gap-4" aria-label={m.group_sections()}>
 					<Tabs.Trigger value="general">{m.general()}</Tabs.Trigger>
-					<Tabs.Trigger value="members"
-						>{m.members()} {@render count(group.users.length)}</Tabs.Trigger
-					>
+					<Tabs.Trigger value="members">
+						{m.members()}
+						{@render count(group.users.length)}
+					</Tabs.Trigger>
 					<Tabs.Trigger value="clients">
 						{m.allowed_clients()}
 						{@render count(group.allowedClients.length)}
@@ -342,8 +343,9 @@
 								<a
 									href="/settings/admin/users/{user.id}"
 									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-									>{user.displayName}</a
 								>
+									{user.displayName}
+								</a>
 								{#if user.email}
 									<span class="text-caption text-fg-muted truncate">{user.email}</span>
 								{/if}
@@ -374,8 +376,10 @@
 									onclick={() => {
 										memberSearch = '';
 										memberSearchInput?.focus();
-									}}>{m.clear_search()}</Button
+									}}
 								>
+									{m.clear_search()}
+								</Button>
 							{:else}
 								{m.no_members_yet()}
 							{/if}
@@ -409,8 +413,9 @@
 								<a
 									href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
 									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-									>{client.name}</a
 								>
+									{client.name}
+								</a>
 								{#if client.launchURL}
 									<span class="text-caption text-fg-muted truncate">{client.launchURL}</span>
 								{/if}

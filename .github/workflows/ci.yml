@@ -222,7 +222,7 @@ jobs:
           persist-credentials: false
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: .node-version
           cache: true
@@ -355,7 +355,7 @@ jobs:
           } > /tmp/docker-build.log 2>&1 &
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: .node-version
           cache: true
@@ -403,12 +403,12 @@ jobs:
         id: wiremock-cache
         with:
           path: /tmp/wiremock-image.tar
-          key: wiremock-3.13.2-${{ runner.os }}
+          key: wiremock-3.13.3-${{ runner.os }}
       - name: Pull and save WireMock image
         if: steps.wiremock-cache.outputs.cache-hit != 'true'
         run: |
-          docker pull wiremock/wiremock:3.13.2
-          docker save wiremock/wiremock:3.13.2 > /tmp/wiremock-image.tar
+          docker pull wiremock/wiremock:3.13.3
+          docker save wiremock/wiremock:3.13.3 > /tmp/wiremock-image.tar
       - name: Load WireMock image
         if: steps.wiremock-cache.outputs.cache-hit == 'true'
         run: docker load < /tmp/wiremock-image.tar
@@ -596,7 +596,7 @@ jobs:
           } > /tmp/kind-cluster.log 2>&1 &
 
       - name: Setup Vite+
-        uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           node-version-file: .node-version
           cache: true

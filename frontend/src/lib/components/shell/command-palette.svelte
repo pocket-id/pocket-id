@@ -380,9 +380,9 @@
 					placeholder={m.search_or_jump_to()}
 					class="text-body-l placeholder:text-fg-muted h-full min-w-0 flex-1 bg-transparent outline-hidden max-sm:text-[16px]"
 				/>
-				<Dialog.Close class="text-fg-muted hover:text-fg text-control sm:hidden"
-					>{m.cancel()}</Dialog.Close
-				>
+				<Dialog.Close class="text-fg-muted hover:text-fg text-control sm:hidden">
+					{m.cancel()}
+				</Dialog.Close>
 			</div>
 			<Command.List class="max-h-none min-h-0 flex-1 p-2">
 				{#each sections as section (section.label)}
@@ -415,8 +415,10 @@
 										class={[
 											'text-fg-muted min-w-1/3 flex-1 truncate',
 											item.mono && 'text-mono-s font-mono'
-										]}>{item.context}</span
+										]}
 									>
+										{item.context}
+									</span>
 								{/if}
 								{#if item.external}<ArrowUpRight class="ms-auto size-3 rtl:-scale-x-100" />{/if}
 							</Command.Item>
@@ -436,15 +438,15 @@
 			<div
 				class="text-caption text-fg-muted flex h-9 shrink-0 items-center gap-4 px-4 shadow-[inset_0_1px_0_var(--border)] max-sm:hidden"
 			>
-				<span class="flex items-center gap-1.5"
-					><kbd class="keycap">↑</kbd><kbd class="keycap">↓</kbd>{m.palette_hint_navigate()}</span
-				>
-				<span class="flex items-center gap-1.5"
-					><kbd class="keycap">↵</kbd>{m.palette_hint_open()}</span
-				>
-				<span class="flex items-center gap-1.5"
-					><kbd class="keycap">esc</kbd>{m.palette_hint_close()}</span
-				>
+				<span class="flex items-center gap-1.5">
+					<kbd class="keycap">↑</kbd><kbd class="keycap">↓</kbd>{m.palette_hint_navigate()}
+				</span>
+				<span class="flex items-center gap-1.5">
+					<kbd class="keycap">↵</kbd>{m.palette_hint_open()}
+				</span>
+				<span class="flex items-center gap-1.5">
+					<kbd class="keycap">esc</kbd>{m.palette_hint_close()}
+				</span>
 			</div>
 		</Command.Root>
 	</Dialog.Content>

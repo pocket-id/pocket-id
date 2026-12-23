@@ -139,8 +139,10 @@
 								search = '';
 								searchInput?.focus();
 								refresh();
-							}}>{m.clear_search()}</Button
+							}}
 						>
+							{m.clear_search()}
+						</Button>
 					{:else}
 						{m.nothing_left_to_add()}
 					{/if}

@@ -237,18 +237,18 @@
 			<span class="text-mono text-fg font-mono font-medium wrap-anywhere">{mapping.claimName}</span>
 		{/if}
 	</span>
-	<span aria-hidden="true" class="text-fg-subtle hidden @2xl:grid"
-		><ArrowLeftIcon class="size-3.5 rtl:-scale-x-100" /></span
-	>
+	<span aria-hidden="true" class="text-fg-subtle hidden @2xl:grid">
+		<ArrowLeftIcon class="size-3.5 rtl:-scale-x-100" />
+	</span>
 	<!-- Stacked rows lose the column headers, so each value carries its own label there -->
 	<span class={stackedField}>
 		{@render stackedLabel(m.value_from())}
 		<span
 			class="flex min-w-0 flex-col @max-2xl:flex-row @max-2xl:flex-wrap @max-2xl:items-baseline @max-2xl:gap-x-1.5"
 		>
-			<span class={['wrap-anywhere', source.mono ? 'text-mono-s font-mono' : 'text-control']}
-				>{source.label}</span
-			>
+			<span class={['wrap-anywhere', source.mono ? 'text-mono-s font-mono' : 'text-control']}>
+				{source.label}
+			</span>
 			<span class="text-caption text-fg-muted">{source.kind}</span>
 		</span>
 	</span>
@@ -276,8 +276,10 @@
 						mark.on
 							? 'bg-fill-selected text-fg'
 							: 'text-fg-subtle opacity-70 shadow-[inset_0_0_0_1px_var(--border)]'
-					]}>{mark.short}</span
+					]}
 				>
+					{mark.short}
+				</span>
 			{/each}
 		</span>
 	</span>
@@ -450,8 +452,9 @@
 							<a
 								href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
 								class="text-control text-fg focus-visible:outline-ring min-w-0 flex-1 truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-								>{client.name}</a
 							>
+								{client.name}
+							</a>
 							<Button
 								variant="ghost"
 								size="icon-xs"
