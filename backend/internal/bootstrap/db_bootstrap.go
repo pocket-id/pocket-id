@@ -56,7 +56,7 @@ func NewDatabase(ctx context.Context) (db *gorm.DB, pg *pgxpool.Pool, err error)
 	return db, pg, nil
 }
 
-// waitForDatabase waits until Postgres accepts a connection, so a server started during a database outage becomes ready when the outage ends
+// waitForDatabase waits until Postgres answers, so a server started during a database outage becomes ready when the outage ends
 // Exiting instead would make the container restart, and each restart makes the next one wait longer, so the instance would stay down well after the database is back
 // Wrong credentials and a missing database fail at once, since waiting can't fix them
 func waitForDatabase(ctx context.Context) error {
@@ -77,13 +77,15 @@ func waitForDatabase(ctx context.Context) error {
 		attemptCtx, cancel := context.WithTimeout(ctx, 10*time.Second)
 		defer cancel()
 		conn, err := pgx.ConnectConfig(attemptCtx, poolCfg.ConnConfig)
-		if err != nil {
-			if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && isPermanentConnectError(pgErr.Code) {
-				return struct{}{}, backoff.Permanent(err)
-			}
-			return struct{}{}, err
+		if err == nil {
+			// PgBouncer accepts connections while Postgres is down, so only an answered query shows that Postgres is back
+			err = conn.Ping(attemptCtx)
+			_ = conn.Close(attemptCtx)
 		}
-		return struct{}{}, conn.Close(attemptCtx)
+		if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && isPermanentConnectError(pgErr.Code) {
+			return struct{}{}, backoff.Permanent(err)
+		}
+		return struct{}{}, err
 	},
 		backoff.WithBackOff(b),
 		backoff.WithMaxElapsedTime(0),

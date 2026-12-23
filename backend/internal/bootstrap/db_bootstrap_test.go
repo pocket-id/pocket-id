@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgerrcode"
+	"github.com/jackc/pgx/v5/pgproto3"
 	"github.com/pressly/goose/v3/lock"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -326,6 +328,52 @@ func TestWaitForDatabase(t *testing.T) {
 		case <-time.After(10 * time.Second):
 			t.Fatal("still waiting 10 s after the database came back")
 		}
+	})
+
+	t.Run("waits while a pooler accepts connections without reaching the database", func(t *testing.T) {
+		// Like PgBouncer during an outage, the pooler completes the login and only fails the first query
+		var back atomic.Bool
+		var rejected atomic.Int32
+		listener, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = listener.Close() })
+		go func() {
+			for {
+				client, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				pooler := pgproto3.NewBackend(client, client)
+				_, err = pooler.ReceiveStartupMessage()
+				if err != nil {
+					_ = client.Close()
+					continue
+				}
+				pooler.Send(&pgproto3.AuthenticationOk{})
+				pooler.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+				_ = pooler.Flush()
+
+				_, _ = pooler.Receive()
+				if back.Load() {
+					pooler.Send(&pgproto3.EmptyQueryResponse{})
+				} else {
+					rejected.Add(1)
+					pooler.Send(&pgproto3.ErrorResponse{Severity: "FATAL", Code: pgerrcode.ProtocolViolation, Message: "server login has been failing"})
+				}
+				pooler.Send(&pgproto3.ReadyForQuery{TxStatus: 'I'})
+				_ = pooler.Flush()
+				_ = client.Close()
+			}
+		}()
+		common.EnvConfig.DbConnectionString = "postgres://postgres@" + listener.Addr().String() + "/postgres?sslmode=disable"
+
+		done := make(chan error, 1)
+		go func() {
+			done <- waitForDatabase(t.Context())
+		}()
+		require.Eventually(t, func() bool { return rejected.Load() >= 2 }, 10*time.Second, 10*time.Millisecond)
+		back.Store(true)
+		require.NoError(t, <-done)
 	})
 
 	t.Run("fails at once with a wrong password", func(t *testing.T) {
