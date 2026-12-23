@@ -2,7 +2,6 @@ import { m } from '#lib/paraglide/messages.js';
 import type { Component } from 'svelte';
 import { writable } from 'svelte/store';
 import type { AnyFormattedMessage, AnyMessage, FormattedMessageProps } from '../formatted-message';
-import ConfirmDialog from './confirm-dialog.svelte';
 
 interface ConfirmDialogState {
 	open: boolean;
@@ -28,7 +27,7 @@ export const confirmDialogStore = writable<ConfirmDialogState>({
 	}
 });
 
-function openConfirmDialog<TMessage extends AnyMessage = AnyMessage>({
+export function openConfirmDialog<TMessage extends AnyMessage = AnyMessage>({
 	title,
 	message,
 	confirm
@@ -54,5 +53,3 @@ function openConfirmDialog<TMessage extends AnyMessage = AnyMessage>({
 		}
 	});
 }
-
-export { ConfirmDialog, openConfirmDialog };

@@ -81,7 +81,6 @@ type ldapDesiredState struct {
 
 type ldapClient interface {
 	Search(searchRequest *ldap.SearchRequest) (*ldap.SearchResult, error)
-	Bind(username, password string) error
 	Close() error
 }
 
@@ -197,7 +196,7 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 
 func (s *Service) fetchDesiredState(ctx context.Context, client ldapClient, dbConfig *appconfig.AppConfigModel) (ldapDesiredState, error) {
 	// Fetch users first so we can use their DNs when resolving group members
-	users, userIDs, userIndex, err := s.fetchUsersFromLDAP(ctx, client, dbConfig)
+	users, userIDs, userIndex, err := s.fetchUsersFromLDAP(client, dbConfig)
 	if err != nil {
 		return ldapDesiredState{}, err
 	}
@@ -323,7 +322,7 @@ func (s *Service) fetchGroupsFromLDAP(ctx context.Context, client ldapClient, us
 	return desiredGroups, ldapGroupIDs, nil
 }
 
-func (s *Service) fetchUsersFromLDAP(ctx context.Context, client ldapClient, dbConfig *appconfig.AppConfigModel) (desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, userIndex ldapUserIndex, err error) {
+func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppConfigModel) (desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, userIndex ldapUserIndex, err error) {
 	// Query LDAP for all users we want to manage
 	searchAttrs := []string{
 		"sn",

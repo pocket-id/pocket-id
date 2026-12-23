@@ -18,14 +18,12 @@ type Dependencies struct {
 // Module lets admins search an icon collection in the selfh.st/icons layout for client logos
 // The chosen icon is downloaded through the regular logo URL flow of the client update
 type Module struct {
-	service *Service
 	handler *handler
 }
 
 func New(deps Dependencies) *Module {
 	service := newService(deps)
 	return &Module{
-		service: service,
 		handler: newHandler(service),
 	}
 }

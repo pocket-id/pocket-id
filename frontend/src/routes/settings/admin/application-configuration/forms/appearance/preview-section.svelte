@@ -12,13 +12,11 @@
 
 	let {
 		title,
-		stageClass,
 		class: className,
 		children,
 		preview
 	}: {
 		title: string;
-		stageClass?: string;
 		class?: string;
 		children: Snippet;
 		// Without one the section is a column of controls beside a preview its parent places
@@ -42,7 +40,7 @@
 	</div>
 
 	{#if preview}
-		<PreviewFigure {stageClass}>
+		<PreviewFigure>
 			{@render preview()}
 		</PreviewFigure>
 	{/if}

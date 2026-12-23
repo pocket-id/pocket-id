@@ -1,7 +1,7 @@
 import base from '@playwright/test';
 import { createServer, type AddressInfo } from 'node:net';
 
-export type CapturedEmail = {
+type CapturedEmail = {
 	recipients: string[];
 	subject: string;
 	body: string;

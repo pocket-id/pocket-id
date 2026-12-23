@@ -10,7 +10,7 @@ export interface UnsavedSection {
 	discard: () => void;
 }
 
-export type SaveResult = 'saved' | 'invalid' | 'failed';
+type SaveResult = 'saved' | 'invalid' | 'failed';
 
 const STATUS_DISPLAY_MS = 3000;
 

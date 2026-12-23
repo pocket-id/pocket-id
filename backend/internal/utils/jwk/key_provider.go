@@ -15,14 +15,12 @@ import (
 )
 
 type KeyProviderOpts struct {
-	EnvConfig *common.EnvConfigSchema
-	DB        *gorm.DB
-	Kek       []byte
-	DBKey     string
+	DB    *gorm.DB
+	Kek   []byte
+	DBKey string
 }
 
 type KeyProvider interface {
-	Init(opts KeyProviderOpts) error
 	LoadKey(ctx context.Context) (jwk.Key, error)
 	SaveKey(ctx context.Context, key jwk.Key) error
 	ReplaceKey(ctx context.Context, key jwk.Key) error
@@ -53,10 +51,9 @@ func getKeyProvider(db *gorm.DB, envConfig *common.EnvConfigSchema, instanceID s
 
 	keyProvider := &KeyProviderDatabase{}
 	err = keyProvider.Init(KeyProviderOpts{
-		DB:        db,
-		EnvConfig: envConfig,
-		Kek:       kek,
-		DBKey:     dbKey,
+		DB:    db,
+		Kek:   kek,
+		DBKey: dbKey,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to init key provider: %w", err)

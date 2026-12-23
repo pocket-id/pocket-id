@@ -20,13 +20,6 @@ export default class ApisService extends APIService {
 		return res.data as Paginated<Api>;
 	};
 
-	listAll = async () => {
-		const res = await this.api.get('/admin/apis', {
-			params: { pagination: { page: 1, limit: 1000 } }
-		});
-		return (res.data as Paginated<Api>).data;
-	};
-
 	get = async (id: string) => {
 		const res = await this.api.get(`/admin/apis/${pathSegment(id)}`);
 		return res.data as Api;

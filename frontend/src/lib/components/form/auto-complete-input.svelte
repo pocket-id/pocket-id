@@ -7,16 +7,15 @@
 		value = $bindable(''),
 		id,
 		placeholder,
-		suggestionLimit = 5,
 		suggestions
 	}: {
 		value: string;
 		id?: string;
 		placeholder: string;
-		suggestionLimit?: number;
 		suggestions: string[];
 	} = $props();
 
+	const suggestionLimit = 5;
 	let filteredSuggestions: string[] = $state(suggestions.slice(0, suggestionLimit));
 	let selectedIndex = $state(-1);
 

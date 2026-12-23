@@ -3,7 +3,6 @@ package onetimeaccess
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/italypaleale/francis/actor"
@@ -68,7 +67,6 @@ type tokenConsumeResponse struct {
 
 // tokenActor is the actor that manages a single one-time access token
 type tokenActor struct {
-	log    *slog.Logger
 	client actor.Client[TokenState]
 }
 
@@ -76,10 +74,6 @@ type tokenActor struct {
 // It satisfies actor.Factory
 func NewTokenActor(actorID string, service *actor.Service) actor.Actor {
 	return &tokenActor{
-		log: slog.With(
-			slog.String("scope", "actor"),
-			slog.String("actorType", TokenActorType),
-		),
 		client: actor.NewActorClient[TokenState](TokenActorType, actorID, service),
 	}
 }

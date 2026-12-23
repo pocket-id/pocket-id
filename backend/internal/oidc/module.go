@@ -114,11 +114,9 @@ type Dependencies struct {
 }
 
 type Module struct {
-	config       Config
-	provider     fosite.OAuth2Provider
-	store        *Store
-	cimdResolver *cimdClientResolver
-	apiAccess    APIAccessProvider
+	provider  fosite.OAuth2Provider
+	store     *Store
+	apiAccess APIAccessProvider
 
 	authorizationHandler *authorizationHandler
 	tokenHandler         *tokenHandler
@@ -180,11 +178,9 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 	}
 
 	return &Module{
-		config:       deps.Config,
-		provider:     provider,
-		store:        store,
-		cimdResolver: cimdResolver,
-		apiAccess:    deps.APIAccess,
+		provider:  provider,
+		store:     store,
+		apiAccess: deps.APIAccess,
 
 		authorizationHandler: newAuthorizationHandler(provider, authorizationService, deps.Sessions),
 		tokenHandler:         newTokenHandler(provider, claimsService, deps.APIAccess, deps.Sessions),

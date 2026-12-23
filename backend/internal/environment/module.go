@@ -21,14 +21,12 @@ type Dependencies struct {
 
 // Module exposes read-only facts about the environment Pocket ID runs in, such as its version and the problems admins should fix
 type Module struct {
-	service *Service
 	handler *handler
 }
 
 func New(deps Dependencies) *Module {
 	service := newService(deps)
 	return &Module{
-		service: service,
 		handler: newHandler(service),
 	}
 }

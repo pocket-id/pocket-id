@@ -27,7 +27,6 @@ func (e *BlockedError) Is(target error) bool {
 
 // guardedTransport routes each request through a dialer that refuses disallowed addresses
 type guardedTransport struct {
-	purpose Purpose
 	policy  Policy
 	guarded http.RoundTripper
 	trusted http.RoundTripper
@@ -61,7 +60,6 @@ func NewTransport(base *http.Transport, purpose Purpose, policy Policy) http.Rou
 	guarded.DialContext = dialer.DialContext
 
 	t := &guardedTransport{
-		purpose: purpose,
 		policy:  policy,
 		guarded: guarded,
 	}

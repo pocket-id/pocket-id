@@ -1,6 +1,6 @@
 import messages from '../../backend/resources/i18n/email/en.json';
 
-export type MessageKey = keyof typeof messages;
+type MessageKey = keyof typeof messages;
 
 // Returns a message, or with part only the text before (0), inside (1) or after (2) its {#link}…{/link}
 type Translate = (key: MessageKey, vars?: Record<string, string>, part?: 0 | 1 | 2) => string;

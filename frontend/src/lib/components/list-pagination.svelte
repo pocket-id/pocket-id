@@ -4,7 +4,6 @@
 	import * as Select from '@pocket-id/ui/select';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { PaginationResponse } from '#lib/types/list-request.type.ts';
-	import { cn } from '@pocket-id/ui/utils';
 	import ChevronLeftIcon from '~icons/solar/alt-arrow-left-linear';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 
@@ -12,14 +11,12 @@
 		pagination,
 		onPageChange,
 		onPageSizeChange,
-		pageSizes = [20, 50, 100],
-		class: className
+		pageSizes = [20, 50, 100]
 	}: {
 		pagination?: PaginationResponse;
 		onPageChange: (page: number) => void;
 		onPageSizeChange: (size: number) => void;
 		pageSizes?: number[];
-		class?: string;
 	} = $props();
 
 	const totalItems = $derived(pagination?.totalItems ?? 0);
@@ -33,10 +30,7 @@
 </script>
 
 {#if pagination && !fitsSmallestPage}
-	<nav
-		aria-label={m.pagination()}
-		class={cn('text-control flex min-h-(--row) items-center gap-3 pt-2', className)}
-	>
+	<nav aria-label={m.pagination()} class="text-control flex min-h-(--row) items-center gap-3 pt-2">
 		<span class="text-fg-muted flex min-w-0 flex-wrap items-center gap-1">
 			<span role="status" class="[&_b]:text-fg pe-1 tabular-nums [&_b]:font-medium">
 				<FormattedMessage message={m.pagination_range} inputs={{ from, to, total: totalItems }} />

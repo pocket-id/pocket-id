@@ -17,7 +17,6 @@
 		title,
 		description,
 		icon: Icon,
-		stacked = false,
 		disabledReason,
 		consequence,
 		risk = false,
@@ -30,7 +29,6 @@
 		title: string;
 		description?: string | Snippet;
 		icon?: Component;
-		stacked?: boolean;
 		// Dims a dependent row; the reason ("Requires Allow sign-ups") is announced with the control, which the caller disables
 		disabledReason?: string;
 		consequence?: string;
@@ -81,8 +79,7 @@
 
 <div
 	class={cn(
-		'flex min-h-[68px] gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)] transition-opacity duration-(--dur-base) ease-out last:shadow-none',
-		stacked ? 'items-start' : 'items-center max-sm:items-start',
+		'flex min-h-[68px] items-center gap-4 py-4 shadow-[inset_0_-1px_0_var(--border)] transition-opacity duration-(--dur-base) ease-out last:shadow-none max-sm:items-start',
 		disabledReason && 'opacity-45'
 	)}
 >
@@ -127,7 +124,7 @@
 								{...props}
 								variant="ghost"
 								size="icon-xs"
-								class={cn(!stacked && 'sm:-me-3')}
+								class="sm:-me-3"
 								aria-label={m.reset_setting_to_default({ setting: title })}
 								onclick={reset}
 							>
@@ -141,12 +138,7 @@
 			<fieldset class="contents" disabled={envOverride}>
 				<div
 					bind:this={controlContainer}
-					class={cn(
-						'flex items-center gap-2',
-						stacked
-							? 'basis-full'
-							: 'shrink-0 justify-end max-sm:not-has-[>[data-slot=switch]:only-child]:basis-full max-sm:not-has-[>[data-slot=switch]:only-child]:justify-start'
-					)}
+					class="flex shrink-0 items-center justify-end gap-2 max-sm:not-has-[>[data-slot=switch]:only-child]:basis-full max-sm:not-has-[>[data-slot=switch]:only-child]:justify-start"
 				>
 					{@render control({ id: controlId, 'aria-describedby': describedBy })}
 				</div>

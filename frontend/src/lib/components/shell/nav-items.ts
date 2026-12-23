@@ -12,7 +12,7 @@ import User from '~icons/solar/user-bold-duotone';
 import UsersRound from '~icons/solar/users-group-rounded-bold-duotone';
 import type { Component } from 'svelte';
 
-export type NavItem = {
+type NavItem = {
 	href: string;
 	label: string;
 	icon: Component;

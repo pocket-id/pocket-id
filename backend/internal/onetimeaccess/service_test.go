@@ -43,16 +43,6 @@ type fakeAuditLogger struct {
 	createFails   bool
 }
 
-func (f *fakeAuditLogger) Create(_ context.Context, event auditlogs.Event, _, _, _ string, _ auditlogs.Data, _ *gorm.DB) (auditlogs.AuditLog, bool) {
-	if f.createFails {
-		return auditlogs.AuditLog{}, false
-	}
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.events = append(f.events, event)
-	return auditlogs.AuditLog{}, true
-}
-
 func (f *fakeAuditLogger) Record(_ context.Context, event auditlogs.Event, _ auditlogs.Origin, _ string, _ auditlogs.Data, _ *gorm.DB) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -361,10 +351,13 @@ func TestExchangeTokenRejectsDisabledUser(t *testing.T) {
 	require.Empty(t, auditLog.notifications)
 }
 
-func (f *fakeAuditLogger) CreateSignIn(ctx context.Context, event auditlogs.Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB) auditlogs.SignInResult {
-	entry, created := f.Create(ctx, event, ipAddress, userAgent, userID, auditlogs.Data{}, tx)
-	entry.Event = event
-	return auditlogs.SignInResult{AuditLog: entry, Created: created, Notify: true, KnownBrowserToken: "recognized-browser"}
+func (f *fakeAuditLogger) CreateSignIn(_ context.Context, event auditlogs.Event, _, _, _, _ string, _ *gorm.DB) auditlogs.SignInResult {
+	if !f.createFails {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.events = append(f.events, event)
+	}
+	return auditlogs.SignInResult{AuditLog: auditlogs.AuditLog{Event: event}, Created: !f.createFails, Notify: true, KnownBrowserToken: "recognized-browser"}
 }
 
 func (f *fakeAuditLogger) SendSignInNotification(_ context.Context, result auditlogs.SignInResult) {

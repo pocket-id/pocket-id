@@ -37,21 +37,3 @@ export async function generateIdToken(jti: string, user: User, clientId: string,
 		.setProtectedHeader({ alg: 'RS256', kid: privateKey.kid, typ: 'JWT' })
 		.sign(privateKeyImported);
 }
-
-export async function generateOauthAccessToken(user: User, clientId: string, expired = false) {
-	const now = Math.floor(Date.now() / 1000);
-	const expiration = expired ? now - 1000 : now + 1000000000; // Either expired or valid for a long time
-
-	const payload = {
-		aud: [clientId],
-		exp: expiration,
-		iat: now,
-		iss: playwrightConfig.use!.baseURL,
-		sub: user.id,
-		type: 'oauth-access-token'
-	};
-
-	return await new jose.SignJWT(payload)
-		.setProtectedHeader({ alg: 'RS256', kid: privateKey.kid, typ: 'JWT' })
-		.sign(privateKeyImported);
-}

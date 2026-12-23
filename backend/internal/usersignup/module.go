@@ -65,7 +65,6 @@ type Dependencies struct {
 }
 
 type Module struct {
-	service *Service
 	handler *handler
 }
 
@@ -92,7 +91,6 @@ func New(deps Dependencies) (*Module, error) {
 
 	service := newService(deps, deps.Actors.Service())
 	return &Module{
-		service: service,
 		handler: newHandler(service, deps.AppConfig),
 	}, nil
 }

@@ -97,13 +97,6 @@ func (f *fakeIPLocationResolver) GetLocationByIP(context.Context, string) (strin
 	return f.country, f.city, f.err
 }
 
-func (f *fakeAuditLogger) Create(_ context.Context, event auditlogs.Event, ipAddress, userAgent, userID string, _ auditlogs.Data, _ *gorm.DB) (auditlogs.AuditLog, bool) {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.entries = append(f.entries, auditEntry{event: event, ipAddress: ipAddress, userAgent: userAgent, userID: userID})
-	return auditlogs.AuditLog{}, true
-}
-
 func (f *fakeAuditLogger) DeviceStringFromUserAgent(userAgent string) string {
 	return "Parsed " + userAgent
 }
@@ -622,10 +615,11 @@ func startPersistentDeviceLoginHost(t *testing.T, db *gorm.DB, deps Dependencies
 	return module, stop
 }
 
-func (f *fakeAuditLogger) CreateSignIn(ctx context.Context, event auditlogs.Event, ipAddress, userAgent, userID, browserToken string, tx *gorm.DB) auditlogs.SignInResult {
-	entry, created := f.Create(ctx, event, ipAddress, userAgent, userID, auditlogs.Data{}, tx)
-	entry.Event = event
-	return auditlogs.SignInResult{AuditLog: entry, Created: created, Notify: true, KnownBrowserToken: "recognized-browser"}
+func (f *fakeAuditLogger) CreateSignIn(_ context.Context, event auditlogs.Event, ipAddress, userAgent, userID, _ string, _ *gorm.DB) auditlogs.SignInResult {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.entries = append(f.entries, auditEntry{event: event, ipAddress: ipAddress, userAgent: userAgent, userID: userID})
+	return auditlogs.SignInResult{AuditLog: auditlogs.AuditLog{Event: event}, Created: true, Notify: true, KnownBrowserToken: "recognized-browser"}
 }
 
 func (f *fakeAuditLogger) SendSignInNotification(_ context.Context, result auditlogs.SignInResult) {

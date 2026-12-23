@@ -10,7 +10,6 @@ import type {
 	ClientCreate,
 	ClientCreated,
 	ClientLogoPreset,
-	ClientSecret,
 	ClientSecretCreated,
 	ClientUpdate,
 	ClientWithAllowedGroups,
@@ -120,10 +119,6 @@ class OidcService extends APIService {
 		});
 		return data;
 	};
-
-	listClientSecrets = async (id: string) =>
-		(await this.api.get(`/admin/clients/${encodeClientIdParam(id)}/secrets`))
-			.data as ClientSecret[];
 
 	createClientSecret = async (id: string, expiresAt: Date | null) =>
 		(

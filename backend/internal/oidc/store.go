@@ -350,7 +350,7 @@ func (s *Store) firstClientByID(ctx context.Context, id string) (model.Client, e
 // Satisfies fositeoauth2.AuthorizeCodeStorage, fositeoauth2.AccessTokenStorage and fositeoauth2.RefreshTokenStorage
 
 func (s *Store) CreateAuthorizeCodeSession(ctx context.Context, signature string, request fosite.Requester) error {
-	return s.upsertSession(ctx, sessionKindAuthorizeCode, sessionKey(signature), request, "", true, fosite.AuthorizeCode)
+	return s.upsertSession(ctx, sessionKindAuthorizeCode, sessionKey(signature), request, "", fosite.AuthorizeCode)
 }
 
 func (s *Store) GetAuthorizeCodeSession(ctx context.Context, _ string, signature string, _ fosite.Session) (fosite.Requester, error) {
@@ -378,7 +378,7 @@ func (s *Store) InvalidateAuthorizeCodeSession(ctx context.Context, _ string, si
 func (s *Store) CreateAccessTokenSession(ctx context.Context, signature string, request fosite.Requester) error {
 	// userinfo and introspection read the granted audience from the persisted access token session, so an access token granted an identity scope is stored with the issuer added to its audience, letting it be presented to Pocket ID's own identity endpoints
 	// A token audienced only to a custom API carries no identity scope here and so never gains the issuer audience
-	return s.upsertSession(ctx, sessionKindAccessToken, sessionKey(signature), withIdentityAudience(request, s.issuer), "", true, fosite.AccessToken)
+	return s.upsertSession(ctx, sessionKindAccessToken, sessionKey(signature), withIdentityAudience(request, s.issuer), "", fosite.AccessToken)
 }
 
 func (s *Store) GetAccessTokenSession(ctx context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
@@ -391,7 +391,7 @@ func (s *Store) DeleteAccessTokenSession(ctx context.Context, signature string) 
 }
 
 func (s *Store) CreateRefreshTokenSession(ctx context.Context, signature string, accessSignature string, request fosite.Requester) error {
-	return s.upsertSession(ctx, sessionKindRefreshToken, sessionKey(signature), request, sessionKey(accessSignature), true, fosite.RefreshToken)
+	return s.upsertSession(ctx, sessionKindRefreshToken, sessionKey(signature), request, sessionKey(accessSignature), fosite.RefreshToken)
 }
 
 func (s *Store) GetRefreshTokenSession(ctx context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
@@ -757,7 +757,7 @@ func mapKeys(m map[string]struct{}) []string {
 
 func (s *Store) CreatePKCERequestSession(ctx context.Context, signature string, requester fosite.Requester) error {
 	// PKCE sessions share the authorize code lifespan so abandoned ones expire and get cleaned up
-	return s.upsertSession(ctx, sessionKindPKCE, sessionKey(signature), requester, "", true, fosite.AuthorizeCode)
+	return s.upsertSession(ctx, sessionKindPKCE, sessionKey(signature), requester, "", fosite.AuthorizeCode)
 }
 
 func (s *Store) GetPKCERequestSession(ctx context.Context, _ string, signature string, _ fosite.Session) (fosite.Requester, error) {
@@ -782,7 +782,7 @@ func (s *Store) createOpenIDConnectSession(ctx context.Context, key string, requ
 	if session := requester.GetSession(); session != nil && session.GetExpiresAt(fosite.AuthorizeCode).IsZero() {
 		expiresAtKey = fosite.DeviceCode
 	}
-	return s.upsertSession(ctx, sessionKindOpenID, key, requester, "", true, expiresAtKey)
+	return s.upsertSession(ctx, sessionKindOpenID, key, requester, "", expiresAtKey)
 }
 
 func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode string, requester fosite.Requester) (fosite.Requester, error) {
@@ -811,7 +811,7 @@ func (s *Store) DeleteOpenIDConnectSession(ctx context.Context, authorizeCode st
 // Satisfies fosite.PARStorage
 
 func (s *Store) CreatePARSession(ctx context.Context, requestURI string, request fosite.AuthorizeRequester) error {
-	return s.upsertAuthorizeSession(ctx, sessionKindPAR, sessionKey(requestURI), request, true, fosite.PushedAuthorizeRequestContext)
+	return s.upsertAuthorizeSession(ctx, sessionKindPAR, sessionKey(requestURI), request, fosite.PushedAuthorizeRequestContext)
 }
 
 func (s *Store) GetPARSession(ctx context.Context, requestURI string) (fosite.AuthorizeRequester, error) {
@@ -984,22 +984,22 @@ func (s *Store) Transaction(ctx context.Context, fn func(ctx context.Context) er
 	return withTx(ctx, s.db, fn)
 }
 
-func (s *Store) upsertSession(ctx context.Context, kind string, key string, requester fosite.Requester, accessTokenKey string, active bool, expiresAtKey fosite.TokenType) error {
+func (s *Store) upsertSession(ctx context.Context, kind string, key string, requester fosite.Requester, accessTokenKey string, expiresAtKey fosite.TokenType) error {
 	requestData, err := s.encodeRequester(requester)
 	if err != nil {
 		return err
 	}
 
-	return s.storeSession(ctx, kind, key, requester.GetID(), accessTokenKey, active, requestData, expiresAt(requester.GetSession(), expiresAtKey))
+	return s.storeSession(ctx, kind, key, requester.GetID(), accessTokenKey, true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
-func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key string, requester fosite.AuthorizeRequester, active bool, expiresAtKey fosite.TokenType) error {
+func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key string, requester fosite.AuthorizeRequester, expiresAtKey fosite.TokenType) error {
 	requestData, err := s.encodeAuthorizeRequester(requester)
 	if err != nil {
 		return err
 	}
 
-	return s.storeSession(ctx, kind, key, requester.GetID(), "", active, requestData, expiresAt(requester.GetSession(), expiresAtKey))
+	return s.storeSession(ctx, kind, key, requester.GetID(), "", true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
 func (s *Store) storeSession(ctx context.Context, kind string, key string, requestID string, accessTokenKey string, active bool, requestData string, exp *datatype.DateTime) error {

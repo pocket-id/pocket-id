@@ -75,13 +75,12 @@ func initRouter(svc *services, rateLimitServices map[string]*ratelimit.RateLimit
 
 // serverConfig is the HTTP server, which answers from the moment Pocket ID starts, first with startingHandler and then with the router
 type serverConfig struct {
-	addr         string
-	certProvider *tlsCertProvider
-	certWatcher  *fsnotify.Watcher
-	listener     net.Listener
-	server       *http.Server
-	tlsConfig    *tls.Config
-	handler      atomic.Pointer[http.Handler]
+	addr        string
+	certWatcher *fsnotify.Watcher
+	listener    net.Listener
+	server      *http.Server
+	tlsConfig   *tls.Config
+	handler     atomic.Pointer[http.Handler]
 	// draining is set once Pocket ID was told to stop, which /healthz reports so load balancers stop routing requests here
 	draining atomic.Bool
 	// stopRequested ends when Pocket ID is told to stop, as opposed to stopping because a service failed
@@ -322,7 +321,7 @@ func startServer(ctx context.Context) (*serverConfig, error) {
 		return nil, err
 	}
 
-	config := &serverConfig{addr: addr, certProvider: certProvider, certWatcher: certWatcher, listener: listener, tlsConfig: tlsConfig, stopRequested: ctx}
+	config := &serverConfig{addr: addr, certWatcher: certWatcher, listener: listener, tlsConfig: tlsConfig, stopRequested: ctx}
 	starting := http.Handler(http.HandlerFunc(startingHandler))
 	config.handler.Store(&starting)
 	requestsCtx, cancelRequests := context.WithCancel(context.WithoutCancel(ctx))

@@ -63,10 +63,6 @@ func (c *fakeLDAPClient) Search(searchRequest *ldap.SearchRequest) (*ldap.Search
 	return c.searchFn(searchRequest)
 }
 
-func (c *fakeLDAPClient) Bind(_, _ string) error {
-	return nil
-}
-
 func (c *fakeLDAPClient) Close() error {
 	return nil
 }

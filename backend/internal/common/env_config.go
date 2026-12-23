@@ -33,8 +33,6 @@ type (
 const (
 	// TracerName should be passed to otel.Tracer, trace.SpanFromContext when creating custom spans.
 	TracerName = "github.com/pocket-id/pocket-id/backend/tracing"
-	// MeterName should be passed to otel.Meter when create custom metrics.
-	MeterName = "github.com/pocket-id/pocket-id/backend/metrics"
 	// dismissSQLiteStorageWarningPhrase is the exact phrase DISMISS_SQLITE_STORAGE_WARNING must be set to to suppress the warning (matched case-insensitive)
 	dismissSQLiteStorageWarningPhrase = "i accept the risks"
 )

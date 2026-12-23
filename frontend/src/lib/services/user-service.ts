@@ -3,7 +3,6 @@ import userStore from '#lib/stores/user-store.ts';
 import type { ListRequestOptions, Paginated } from '#lib/types/list-request.type.ts';
 import type { Passkey } from '#lib/types/passkey.type.ts';
 import type { SignupToken } from '#lib/types/signup-token.type.ts';
-import type { UserGroup } from '#lib/types/user-group.type.ts';
 import type {
 	AccountUpdate,
 	EmailChange,
@@ -36,11 +35,6 @@ export default class UserService extends APIService {
 	create = async (user: UserCreate) => {
 		const res = await this.api.post('/admin/users', user);
 		return res.data as User;
-	};
-
-	getUserGroups = async (userId: string) => {
-		const res = await this.api.get(`/admin/users/${pathSegment(userId)}/groups`);
-		return res.data as UserGroup[];
 	};
 
 	listUserPasskeys = async (userId: string) => {

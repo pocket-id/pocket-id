@@ -5,10 +5,8 @@ package tracing
 
 import (
 	"context"
-	"errors"
 
 	"go.opentelemetry.io/otel"
-	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/codes"
 	"go.opentelemetry.io/otel/trace"
 
@@ -34,29 +32,4 @@ func End(span trace.Span, err error) {
 	}
 
 	span.End()
-}
-
-// EndExpected finishes the span like End, but treats any of the benign errors as a normal outcome rather than a failure
-// It is used, for example, for operations whose "not found" result is expected
-func EndExpected(span trace.Span, err error, benign ...error) {
-	for _, b := range benign {
-		if errors.Is(err, b) {
-			span.End()
-			return
-		}
-	}
-
-	End(span, err)
-}
-
-// Fail records err on the span in ctx and marks it failed, without ending it
-// It is used where the operation reports failure through a non-error value, such as a structured protocol error
-func Fail(ctx context.Context, msg string) {
-	span := trace.SpanFromContext(ctx)
-	span.SetStatus(codes.Error, msg)
-}
-
-// JobID returns the attribute for a job ID
-func JobID(v string) attribute.KeyValue {
-	return attribute.String("pocketid.job.id", v)
 }

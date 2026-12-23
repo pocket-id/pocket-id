@@ -31,7 +31,6 @@ type Dependencies struct {
 }
 
 type Module struct {
-	service          *Service
 	handler          *handler
 	actors           *actor.Service
 	scheduleDisabled bool
@@ -47,7 +46,6 @@ func New(deps Dependencies) (*Module, error) {
 	}
 
 	return &Module{
-		service:          service,
 		handler:          &handler{service: service, actors: deps.Actors.Service()},
 		actors:           deps.Actors.Service(),
 		scheduleDisabled: deps.ScheduleDisabled,

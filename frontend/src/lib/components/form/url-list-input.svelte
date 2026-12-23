@@ -8,20 +8,13 @@
 
 	let {
 		urls = $bindable(),
-		error = null,
 		testIdPrefix = 'url',
-		disabled = false,
 		keepAtLeastOne = false,
-		addLabel,
 		labelId
 	}: {
 		urls: string[];
-		error?: string | null;
 		testIdPrefix?: string;
-		disabled?: boolean;
 		keepAtLeastOne?: boolean;
-		// Names what the button adds, instead of the generic "Add" and "Add another"
-		addLabel?: string;
 		labelId?: string;
 	} = $props();
 
@@ -41,14 +34,12 @@
 			<div class="flex gap-x-2">
 				<Input
 					class="font-mono text-[13px] md:text-[13px]"
-					aria-invalid={!!error}
 					data-testid={`${testIdPrefix}-${i + 1}`}
 					aria-labelledby={labelId}
 					type="text"
 					inputmode="url"
 					autocomplete="url"
 					bind:value={urls[i]}
-					{disabled}
 				/>
 				<Button
 					variant="ghost"
@@ -59,7 +50,6 @@
 					)}
 					aria-label={m.remove_url({ identifier: url || i + 1 })}
 					onclick={() => removeUrl(i)}
-					{disabled}
 				>
 					<XIcon class="size-4" />
 				</Button>
@@ -71,9 +61,8 @@
 		variant="ghost"
 		size="sm"
 		onclick={() => (urls = [...urls, ''])}
-		{disabled}
 	>
 		<PlusIcon class="me-1 size-4" />
-		{addLabel ?? (urls.length === 0 ? m.add() : m.add_another())}
+		{urls.length === 0 ? m.add() : m.add_another()}
 	</Button>
 </div>

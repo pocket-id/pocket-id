@@ -1,4 +1,4 @@
-export type PaginationRequest = {
+type PaginationRequest = {
 	page: number;
 	limit: number;
 };

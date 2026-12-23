@@ -16,7 +16,7 @@ export type ScopeResource = {
 };
 
 // Mirrors the scopes of the backend catalog in internal/authz/scope.go that API keys and OAuth clients can hold
-export const scopeResources: ScopeResource[] = [
+const scopeResources: ScopeResource[] = [
 	{
 		id: 'account',
 		icon: 'user-id',

@@ -21,7 +21,7 @@ export type Mode = 'light' | 'dark';
 export type Layout = 'backdrop' | 'sidebar' | 'top-bar' | 'classic';
 export type SignInLayout = 'panel' | 'card';
 export type SurfaceRole = 'background' | 'sidebar' | 'surface';
-export type Surfaces = Record<SurfaceRole, string>;
+type Surfaces = Record<SurfaceRole, string>;
 export type Font = { kind: 'serif' } | { kind: 'custom'; name: string };
 
 export type Appearance = {
@@ -48,7 +48,7 @@ const recessed: Record<Mode, Surfaces> = {
 
 // Each layout paints the colors differently, so each starts from colors of its own
 // Classic lays its page card in the Surface color on a darker Background, like v2's cards, so in dark mode its card is the lighter of the two
-export const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
+const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
 	backdrop: recessed,
 	sidebar: recessed,
 	'top-bar': recessed,

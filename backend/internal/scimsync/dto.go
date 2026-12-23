@@ -147,12 +147,6 @@ func (r ScimResourceData) GetExternalID() string {
 	return r.ExternalID
 }
 
-func (r ScimResourceData) GetSchemas() []string {
-	return r.Schemas
-}
-
 type ScimResource interface {
-	GetID() string
 	GetExternalID() string
-	GetSchemas() []string
 }

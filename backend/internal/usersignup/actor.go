@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/italypaleale/francis/actor"
@@ -70,7 +69,6 @@ type signupTokenConsumeResponse struct {
 
 // signupTokenActor is the actor that manages a single signup token
 type signupTokenActor struct {
-	log    *slog.Logger
 	client actor.Client[SignupTokenState]
 }
 
@@ -78,10 +76,6 @@ type signupTokenActor struct {
 // It satisfies actor.Factory
 func NewSignupTokenActor(actorID string, service *actor.Service) actor.Actor {
 	return &signupTokenActor{
-		log: slog.With(
-			slog.String("scope", "actor"),
-			slog.String("actorType", SignupTokenActorType),
-		),
 		client: actor.NewActorClient[SignupTokenState](SignupTokenActorType, actorID, service),
 	}
 }
