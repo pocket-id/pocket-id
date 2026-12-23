@@ -142,6 +142,14 @@ func (s *Service) createSignedUpUser(ctx context.Context, config *appconfig.AppC
 		return model.User{}, err
 	}
 
+	// Anyone can enter someone else's address here, so it gets no login codes until the user confirms that it is theirs
+	if user.Email != nil && !user.EmailVerified {
+		err = tx.WithContext(ctx).Model(&user).Update("email_unconfirmed", true).Error
+		if err != nil {
+			return model.User{}, err
+		}
+	}
+
 	// Give the account a deadline to verify its email, after which it is deleted so abandoned signups cannot squat an address
 	if emailverification.IsPending(config, &user) {
 		deadline := datatype.DateTime(time.Now().Add(signupVerificationPeriod))

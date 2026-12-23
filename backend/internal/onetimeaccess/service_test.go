@@ -83,6 +83,12 @@ func (f *fakeEmailSender) SendLoginCodesOff(_ context.Context, _ *appconfig.AppC
 	return nil
 }
 
+// SendUnconfirmed makes the fake the email verification module as well
+func (f *fakeEmailSender) SendUnconfirmed(_ context.Context, _ *appconfig.AppConfigModel, user model.User) error {
+	f.record("unconfirmed to " + *user.Email)
+	return nil
+}
+
 func (f *fakeEmailSender) record(email string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -94,6 +100,7 @@ func newServiceForTest(t *testing.T, db *gorm.DB) (*Service, *local.Host, *fakeA
 	t.Helper()
 
 	auditLog := &fakeAuditLogger{}
+	emailSender := &fakeEmailSender{}
 
 	var svc *Service
 	host := testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
@@ -101,11 +108,12 @@ func newServiceForTest(t *testing.T, db *gorm.DB) (*Service, *local.Host, *fakeA
 		require.NoError(t, err)
 
 		svc = newService(Dependencies{
-			DB:           db,
-			Sessions:     &fakeSessionCreator{},
-			AuditLog:     auditLog,
-			UserProvider: fakeUserProvider{db: db},
-			EmailSender:  &fakeEmailSender{},
+			DB:                db,
+			Sessions:          &fakeSessionCreator{},
+			AuditLog:          auditLog,
+			UserProvider:      fakeUserProvider{db: db},
+			EmailSender:       emailSender,
+			EmailVerification: emailSender,
 		}, h.Service())
 	})
 	require.NotNil(t, svc)
@@ -433,6 +441,22 @@ func TestRequestOneTimeAccessEmailTellsUserWhoTurnedOffEmailCodes(t *testing.T) 
 	// Only the user who still allows email login codes gets one, and the other learns that someone asked
 	require.Equal(t, []auditlogs.Event{auditlogs.EventLoginCodeCreated}, auditLog.events)
 	require.ElementsMatch(t, []string{"code to allowed@example.com", "codes off to passkeys-only@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
+}
+
+// Someone may have signed up with another person's email, so a code would sign that person in to an account they share with a stranger
+func TestRequestOneTimeAccessEmailSendsNoCodeToAnUnconfirmedEmail(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, auditLog := newServiceForTest(t, db)
+	testutils.CreateUser(t, db, &model.User{Username: "squatter", Email: new("victim@example.com"), EmailUnconfirmed: true})
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	dbConfig.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
+	_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, "victim@example.com", "", auditlogs.Origin{})
+	require.NoError(t, err)
+	require.NoError(t, background.Wait(t.Context()))
+
+	require.Empty(t, auditLog.events)
+	require.Equal(t, []string{"unconfirmed to victim@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
 }
 
 // A user who never chose follows the mode, while an admin gets the admin notice instead of a code as long as admins are left out

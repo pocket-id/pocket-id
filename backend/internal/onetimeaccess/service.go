@@ -37,22 +37,24 @@ type TokenStore interface {
 }
 
 type Service struct {
-	db           *gorm.DB
-	actorService *actor.Service
-	userProvider UserProvider
-	sessions     SessionCreator
-	auditLog     AuditLogger
-	emailSender  EmailSender
+	db                *gorm.DB
+	actorService      *actor.Service
+	userProvider      UserProvider
+	sessions          SessionCreator
+	auditLog          AuditLogger
+	emailSender       EmailSender
+	emailVerification EmailVerification
 }
 
 func newService(deps Dependencies, actorService *actor.Service) *Service {
 	return &Service{
-		db:           deps.DB,
-		actorService: actorService,
-		userProvider: deps.UserProvider,
-		sessions:     deps.Sessions,
-		auditLog:     deps.AuditLog,
-		emailSender:  deps.EmailSender,
+		db:                deps.DB,
+		actorService:      actorService,
+		userProvider:      deps.UserProvider,
+		sessions:          deps.Sessions,
+		auditLog:          deps.AuditLog,
+		emailSender:       deps.EmailSender,
+		emailVerification: deps.EmailVerification,
 	}
 }
 
@@ -90,11 +92,12 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfig.AppConfigModel, email, redirectPath, deviceToken string, origin auditlogs.Origin) error {
 	// An unknown address gets nothing
 	var recipient struct {
-		ID              string
-		IsAdmin         bool
-		EmailLoginCodes *bool
+		ID               string
+		IsAdmin          bool
+		EmailUnconfirmed bool
+		EmailLoginCodes  *bool
 	}
-	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, users.is_admin, user_preferences.email_login_codes").
+	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, users.is_admin, users.email_unconfirmed, user_preferences.email_login_codes").
 		Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
 		Where("users.email = ?", email).
 		First(&recipient).Error
@@ -110,7 +113,7 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 	if recipient.EmailLoginCodes != nil {
 		allowed = *recipient.EmailLoginCodes
 	}
-	if allowed && !excludedAdmin {
+	if allowed && !excludedAdmin && !recipient.EmailUnconfirmed {
 		return s.requestOneTimeAccessEmailInternal(ctx, recipient.ID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
 	}
 
@@ -118,6 +121,15 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 	user, err := s.userProvider.GetUser(ctx, recipient.ID)
 	if err != nil {
 		return err
+	}
+	// The email can be removed from the account after the lookup above
+	if user.Email == nil {
+		return apperror.UserEmailNotSet()
+	}
+
+	// A code would sign the owner of the mailbox in to an account that someone else may have created with their email and still has access to
+	if recipient.EmailUnconfirmed && !excludedAdmin {
+		return s.emailVerification.SendUnconfirmed(ctx, dbConfig, user)
 	}
 	return s.emailSender.SendLoginCodesOff(ctx, dbConfig, user.FullName(), *user.Email, user.Locale, excludedAdmin)
 }

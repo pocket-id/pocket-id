@@ -30,6 +30,8 @@ const (
 	PurposeKnownBrowser Purpose = "known-browser"
 	// PurposeAPIAccessToken is the purpose of the access tokens of Pocket ID's own API
 	PurposeAPIAccessToken Purpose = "api-access-token"
+	// PurposeEmailRelease is the purpose of the emailed links that remove an unconfirmed email from the account it was entered for
+	PurposeEmailRelease Purpose = "email-release"
 )
 
 // Keys owns the instance's internal token secret, and derives the key of each purpose from it

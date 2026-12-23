@@ -18,6 +18,7 @@ export function getsLoginCodes(
 ) {
 	return (
 		!!user?.email &&
+		!user.emailUnconfirmed &&
 		!!appConfig &&
 		loginCodesOffered(user, appConfig) &&
 		(preferences.emailLoginCodes ?? appConfig.emailLoginCodes !== 'optIn')

@@ -31,6 +31,7 @@ export function getAuthRedirectPath(
 			'/end-session',
 			'/login/alternative/code',
 			'/device',
+			'/release-email',
 			'/health',
 			'/healthz'
 		].includes(path);

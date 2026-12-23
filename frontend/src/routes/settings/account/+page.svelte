@@ -210,7 +210,12 @@
 				{/snippet}
 			</SettingRow>
 			{#await data.apiKeyCount then apiKeyCount}
-				<EmailPreferences account={user} bind:preferences hasApiKeys={apiKeyCount > 0} />
+				<EmailPreferences
+					account={user}
+					bind:preferences
+					hasApiKeys={apiKeyCount > 0}
+					{sendEmailVerification}
+				/>
 			{/await}
 		</Tabs.Content>
 

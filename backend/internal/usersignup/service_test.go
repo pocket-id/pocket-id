@@ -313,6 +313,7 @@ func TestSignUpRequiresEmailVerification(t *testing.T) {
 		require.NoError(t, db.First(&stored, "id = ?", user.ID).Error)
 		require.Nil(t, stored.EmailVerificationDeadline)
 		require.Empty(t, sender.userIDs)
+		require.True(t, stored.EmailUnconfirmed, "nobody proved that the email belongs to the new user")
 	})
 
 	t.Run("a failed delivery does not fail the signup", func(t *testing.T) {

@@ -1,6 +1,6 @@
 {
 	"provider": "sqlite",
-	"version": 20261222120000,
+	"version": 20261223120000,
 	"tableOrder": [
 		"users",
 		"user_groups",
@@ -739,6 +739,7 @@
 				"disabled": false,
 				"display_name": "Tim Cook",
 				"email": "tim.cook@test.com",
+				"email_unconfirmed": false,
 				"email_verification_deadline": null,
 				"email_verified": true,
 				"first_name": "Tim",
@@ -755,6 +756,7 @@
 				"disabled": false,
 				"display_name": "Craig Federighi",
 				"email": "craig.federighi@test.com",
+				"email_unconfirmed": false,
 				"email_verification_deadline": null,
 				"email_verified": false,
 				"first_name": "Craig",
@@ -771,6 +773,7 @@
 				"disabled": false,
 				"display_name": "Eddy Cue",
 				"email": "eddy.cue@test.com",
+				"email_unconfirmed": false,
 				"email_verification_deadline": null,
 				"email_verified": false,
 				"first_name": "Eddy",

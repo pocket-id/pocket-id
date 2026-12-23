@@ -24,6 +24,7 @@ type UserDto struct {
 	Disabled      bool                  `json:"disabled"`
 
 	EmailVerificationDeadline *datatype.DateTime `json:"emailVerificationDeadline,omitempty"`
+	EmailUnconfirmed          bool               `json:"emailUnconfirmed"`
 }
 
 // UserSummaryDto is a user in a list, without the claims and groups that only loading the user itself returns

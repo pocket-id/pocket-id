@@ -13,14 +13,17 @@ type User struct {
 	Email                     *string `sortable:"case-insensitive"`
 	EmailVerified             bool    `sortable:"true" filterable:"true"`
 	EmailVerificationDeadline *datatype.DateTime
-	FirstName                 string `sortable:"case-insensitive"`
-	LastName                  string `sortable:"case-insensitive"`
-	DisplayName               string `sortable:"case-insensitive"`
-	IsAdmin                   bool   `sortable:"true" filterable:"true"`
-	Locale                    *string
-	LdapID                    *string
-	Disabled                  bool `sortable:"true" filterable:"true"`
-	UpdatedAt                 *datatype.DateTime
+	// EmailUnconfirmed marks an email the user entered themselves without proving that they own it, so login codes must not be mailed to it
+	// Unlike EmailVerified, it stays false for emails that come from an admin or LDAP
+	EmailUnconfirmed bool
+	FirstName        string `sortable:"case-insensitive"`
+	LastName         string `sortable:"case-insensitive"`
+	DisplayName      string `sortable:"case-insensitive"`
+	IsAdmin          bool   `sortable:"true" filterable:"true"`
+	Locale           *string
+	LdapID           *string
+	Disabled         bool `sortable:"true" filterable:"true"`
+	UpdatedAt        *datatype.DateTime
 
 	CustomClaims []CustomClaim
 	UserGroups   []UserGroup `gorm:"many2many:user_groups_users;"`

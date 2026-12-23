@@ -42,6 +42,10 @@ func (h *handler) verify(c *gin.Context, input dto.EmailVerificationDto) error {
 	return h.service.Verify(c.Request.Context(), origin.Principal.UserID, input.Token, origin)
 }
 
+func (h *handler) release(c *gin.Context, input dto.EmailVerificationDto) error {
+	return h.service.Release(c.Request.Context(), input.Token)
+}
+
 func (h *handler) pendingEmailChange(c *gin.Context) error {
 	pending, err := h.service.PendingEmailChange(c.Request.Context(), authz.PrincipalFrom(c).UserID)
 	if err != nil {

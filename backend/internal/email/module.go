@@ -140,6 +140,18 @@ func (m *Module) SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppC
 	}, tmpl, nil)
 }
 
+// SendEmailUnconfirmed names only the username, as the recipient may not be the person who entered the account's name
+func (m *Module) SendEmailUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, releaseLink string, expiration time.Duration) error {
+	return send(ctx, m, dbConfig, address{
+		email:  userEmail,
+		locale: userLocale,
+	}, emailUnconfirmedTemplate, &emailUnconfirmedTemplateData{
+		Username:    username,
+		ReleaseLink: releaseLink,
+		Expiration:  expiration,
+	})
+}
+
 // SendSignupInvitation sends in the language of the admin who invites, as the recipient has no account to take a language from
 func (m *Module) SendSignupInvitation(ctx context.Context, dbConfig *appconfig.AppConfigModel, recipientEmail, signupLink string, expiration time.Duration) error {
 	return send(ctx, m, dbConfig, address{

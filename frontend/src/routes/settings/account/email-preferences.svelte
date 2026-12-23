@@ -1,6 +1,7 @@
 <script lang="ts">
 	import OptionSelect from '#lib/components/form/option-select.svelte';
 	import SettingRow from '#lib/components/setting-row.svelte';
+	import { Button } from '@pocket-id/ui/button';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import UserService from '#lib/services/user-service.ts';
@@ -16,8 +17,14 @@
 	let {
 		account,
 		preferences = $bindable(),
-		hasApiKeys
-	}: { account: User; preferences: UserPreferences; hasApiKeys: boolean } = $props();
+		hasApiKeys,
+		sendEmailVerification
+	}: {
+		account: User;
+		preferences: UserPreferences;
+		hasApiKeys: boolean;
+		sendEmailVerification: () => Promise<void>;
+	} = $props();
 
 	const userService = new UserService();
 
@@ -86,15 +93,31 @@
 		<SettingRow
 			title={m.account_email_login_codes()}
 			description={m.account_email_login_codes_description()}
-			consequence={loginCodesOn ? undefined : m.account_email_login_codes_off_note()}
+			consequence={account.emailUnconfirmed
+				? m.account_email_login_codes_unconfirmed_note({ email: account.email })
+				: loginCodesOn
+					? undefined
+					: m.account_email_login_codes_off_note()}
 			icon={LetterIcon}
 		>
 			{#snippet control(props)}
-				<Switch
-					{...props}
-					checked={loginCodesOn}
-					onCheckedChange={(checked) => save('emailLoginCodes', checked)}
-				/>
+				{#if account.emailUnconfirmed}
+					<Button
+						variant="secondary"
+						size="sm"
+						aria-describedby={props['aria-describedby']}
+						usePromiseLoading
+						onclick={sendEmailVerification}
+					>
+						{m.send_email()}
+					</Button>
+				{:else}
+					<Switch
+						{...props}
+						checked={loginCodesOn}
+						onCheckedChange={(checked) => save('emailLoginCodes', checked)}
+					/>
+				{/if}
 			{/snippet}
 		</SettingRow>
 	{/if}

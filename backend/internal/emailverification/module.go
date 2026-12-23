@@ -14,6 +14,8 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
 
@@ -31,7 +33,9 @@ type Dependencies struct {
 	SendLimiter SendLimiter
 	AppConfig   appconfig.AppConfigResolver
 	AuditLog    AuditLogger
-	AppURL      string
+
+	InternalTokenKeys *internaltoken.Keys
+	AppURL            string
 }
 
 type Module struct {
@@ -45,7 +49,12 @@ func New(deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("error registering the %s actor: %w", ActorType, err)
 	}
 
-	service := newService(deps.DB, deps.Actors.Service(), deps.EmailSender, deps.ScimSync, deps.SendLimiter, deps.AuditLog, deps.AppURL)
+	releaseKey, err := deps.InternalTokenKeys.Key(internaltoken.PurposeEmailRelease, deps.AppURL)
+	if err != nil {
+		return nil, fmt.Errorf("failed to create the email release key: %w", err)
+	}
+
+	service := newService(deps.DB, deps.Actors.Service(), deps.EmailSender, deps.ScimSync, deps.SendLimiter, deps.AuditLog, releaseKey, deps.AppURL)
 	return &Module{
 		service: service,
 		handler: newHandler(service, deps.AppConfig),
@@ -55,6 +64,11 @@ func New(deps Dependencies) (*Module, error) {
 // Send issues a new verification token for the user's current email and emails the verification link
 func (m *Module) Send(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string) error {
 	return m.service.Send(ctx, dbConfig, userID)
+}
+
+// SendUnconfirmed answers a login code request for an email that the user entered but never confirmed
+func (m *Module) SendUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, user model.User) error {
+	return m.service.SendUnconfirmed(ctx, dbConfig, user)
 }
 
 // AllowSend consumes one of the user's verification emails, or returns a rate-limit error once they're used up
@@ -77,6 +91,11 @@ func (m *Module) RegisterRoutes(r *authz.Router, verifyRateLimit gin.HandlerFunc
 	r.With(verifyRateLimit).POST("/users/me/verify-email", authz.AccountWrite, httpserver.BodyNoContent(m.handler.verify),
 		option.Summary("Verify email"),
 		option.Description("Verify the currently authenticated user's email using a verification token"),
+		option.Tags("Users"),
+	)
+	r.POST("/release-email", authz.Public, httpserver.BodyNoContent(m.handler.release),
+		option.Summary("Release email"),
+		option.Description("Remove an unconfirmed email from the account it was entered for, using the token of the link that was sent to that email"),
 		option.Tags("Users"),
 	)
 	r.GET("/users/me/email-change", authz.AccountRead, httpserver.Handle(m.handler.pendingEmailChange),

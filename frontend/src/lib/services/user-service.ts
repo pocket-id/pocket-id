@@ -179,6 +179,10 @@ export default class UserService extends APIService {
 		return res.data as User;
 	};
 
+	releaseEmail = async (token: string) => {
+		await this.api.post('/release-email', { token });
+	};
+
 	getPendingEmailChange = async () => {
 		const res = await this.api.get('/users/me/email-change');
 		return res.status === 204 ? null : (res.data as EmailChange);

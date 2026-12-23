@@ -714,6 +714,7 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		if (user.Email == nil && updatedUser.Email != nil) || (user.Email != nil && updatedUser.Email != nil && *user.Email != *updatedUser.Email) {
 			// Email has changed, reset email verification status
 			user.EmailVerified = cfg.EmailsVerified.IsTrue()
+			user.EmailUnconfirmed = updateOwnUser
 
 			emailChange = auditlogs.Data{"email": *updatedUser.Email}
 			if user.Email != nil {
@@ -731,9 +732,10 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		}
 	}
 
-	// A verified account is no longer deleted for missing the signup verification deadline
+	// A verified account is no longer deleted for missing the signup verification deadline and may get login codes by email
 	if user.EmailVerified {
 		user.EmailVerificationDeadline = nil
+		user.EmailUnconfirmed = false
 	}
 
 	user.UpdatedAt = new(datatype.DateTime(time.Now()))

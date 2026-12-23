@@ -1,0 +1,7 @@
+{{define "root"}}{{.T "email_unconfirmed_title"}}
+
+{{.T "email_unconfirmed_description" "appName" (.AppName) "username" (.Data.Username)}}
+
+{{.T "email_unconfirmed_button"}} {{.AppURL}}/settings/account#preferences
+
+{{.Part 0 "email_unconfirmed_release" "expiration" (.Duration .Data.Expiration)}}{{.Part 1 "email_unconfirmed_release" "expiration" (.Duration .Data.Expiration)}} {{.Data.ReleaseLink}}{{.Part 2 "email_unconfirmed_release" "expiration" (.Duration .Data.Expiration)}}{{end}}

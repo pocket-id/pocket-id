@@ -1,9 +1,9 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 import { emailVerificationTokens, oidcClients, users } from '../data';
 import { setAppConfigValues } from '../utils/app-config.util';
 import authUtil from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
-import { test, verificationLinkPath, type SmtpSink } from '../utils/smtp.util';
+import { lastEmailTo, test, verificationLinkPath, type SmtpSink } from '../utils/smtp.util';
 import { saveUnsavedChanges } from '../utils/unsaved-changes.util';
 
 // Requires email verification and points Pocket ID at the SMTP sink, so the verification links can be followed
@@ -22,6 +22,22 @@ function nextcloudAuthorizeParams() {
 		state: 'nXx-6Qr-owc1SHBa',
 		nonce: 'P1gN3PtpKHJgKUVcLpLjm'
 	});
+}
+
+// Creates an account on the sign-up page and skips adding a passkey, so the page ends up on the account settings
+async function signUpWithoutPasskey(page: Page, username: string, email: string) {
+	await page.goto('/signup');
+	await page.getByLabel('Username').fill(username);
+	await page.getByLabel('Email').fill(email);
+	await page.getByRole('button', { name: 'Create account' }).click();
+
+	await page.waitForURL('/signup/add-passkey');
+	await page.getByRole('button', { name: 'Skip for now' }).click();
+	await page
+		.getByRole('alertdialog', { name: 'Skip adding a passkey?' })
+		.getByRole('button', { name: 'Skip for now' })
+		.click();
+	await page.waitForURL('/settings/account');
 }
 
 // Marks Craig's email as verified through the admin API
@@ -167,24 +183,68 @@ test('Signing up sends a verification link that unlocks the account', async ({ p
 	await page.context().clearCookies();
 
 	const email = 'verified.signup@test.com';
-	await page.goto('/signup');
-	await page.getByLabel('First name').fill('Verified');
-	await page.getByLabel('Last name').fill('Signup');
-	await page.getByLabel('Username').fill('verifiedsignup');
-	await page.getByLabel('Email').fill(email);
-	await page.getByRole('button', { name: 'Create account' }).click();
-
-	await page.waitForURL('/signup/add-passkey');
-	await page.getByRole('button', { name: 'Skip for now' }).click();
-	await page
-		.getByRole('alertdialog', { name: 'Skip adding a passkey?' })
-		.getByRole('button', { name: 'Skip for now' })
-		.click();
-	await page.waitForURL('/settings/account');
+	await signUpWithoutPasskey(page, 'verifiedsignup', email);
 
 	await page.goto(verificationLinkPath(smtp, email));
 	await page.waitForURL('/settings/account?emailVerificationState=success');
 
 	await page.goto('/settings/apps');
 	await expect(page).toHaveURL('/settings/apps');
+});
+
+test.describe('Login codes for an email that was entered at sign-up', () => {
+	const email = 'entered.signup@test.com';
+
+	test.beforeEach(async ({ page, smtp }) => {
+		await cleanupBackend();
+		await setAppConfigValues(page.request, {
+			...smtp.config,
+			allowUserSignups: 'open',
+			emailLoginCodes: 'enabled'
+		});
+		await page.context().clearCookies();
+		await signUpWithoutPasskey(page, 'enteredsignup', email);
+	});
+
+	test('The user can turn them on by confirming the email while verification is disabled', async ({
+		page,
+		smtp
+	}) => {
+		await page.getByRole('tab', { name: 'Preferences' }).click();
+		await page.getByRole('button', { name: 'Send email' }).click();
+		await expect(page.locator('[data-type="success"]')).toHaveText(
+			'Verification email sent successfully.'
+		);
+
+		await page.goto(verificationLinkPath(smtp, email));
+		await page.waitForURL('/settings/account?emailVerificationState=success');
+		await page.getByRole('tab', { name: 'Preferences' }).click();
+		await expect(page.getByRole('switch', { name: 'Login codes by email' })).toBeChecked();
+	});
+
+	test('The owner of the mailbox gets no code but can free the email for their own account', async ({
+		page,
+		smtp
+	}) => {
+		await page.context().clearCookies();
+		await page.goto('/login/alternative/email');
+		await page.getByRole('textbox').fill(email);
+		await page.locator('button[type="submit"]').click();
+		await page.waitForURL('/login/alternative/code');
+
+		// The email is sent in the background
+		await expect.poll(() => smtp.emails.length).toBe(1);
+		const releaseLink = lastEmailTo(smtp, email).body.match(/\/release-email\?token=[\w.-]+/)![0];
+		expect(lastEmailTo(smtp, email).body).not.toContain('/lc/');
+
+		await page.goto(releaseLink);
+		await page.getByRole('button', { name: 'Remove email address' }).click();
+		await expect(page.getByRole('heading', { name: 'Email address removed' })).toBeVisible();
+
+		await page.goto(releaseLink);
+		await page.getByRole('button', { name: 'Remove email address' }).click();
+		await expect(page.getByRole('heading', { name: 'This link no longer works' })).toBeVisible();
+
+		await signUpWithoutPasskey(page, 'mailboxowner', email);
+	});
 });

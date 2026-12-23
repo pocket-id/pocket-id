@@ -17,6 +17,8 @@ export type User = {
 	ldapId?: string;
 	disabled?: boolean;
 	emailVerificationDeadline?: string;
+	// The user entered the email themselves without confirming it, so it gets no login codes
+	emailUnconfirmed: boolean;
 };
 
 export type UserPreferences = {
@@ -35,7 +37,7 @@ export type EmailChange = {
 
 export type UserCreate = Omit<
 	User,
-	'id' | 'customClaims' | 'ldapId' | 'userGroups' | 'emailVerificationDeadline'
+	'id' | 'customClaims' | 'ldapId' | 'userGroups' | 'emailVerificationDeadline' | 'emailUnconfirmed'
 >;
 
 export type AccountUpdate = Omit<UserCreate, 'isAdmin' | 'disabled' | 'emailVerified'>;

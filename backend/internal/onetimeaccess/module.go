@@ -25,6 +25,11 @@ type EmailSender interface {
 	SendLoginCodesOff(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, forAdmin bool) error
 }
 
+// EmailVerification answers a login code request for an email that the user entered but never confirmed
+type EmailVerification interface {
+	SendUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, user model.User) error
+}
+
 type SessionCreator interface {
 	Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error)
 }
@@ -43,11 +48,12 @@ type Dependencies struct {
 	DB     *gorm.DB
 	Actors francishost.Host
 
-	Sessions     SessionCreator
-	AuditLog     AuditLogger
-	UserProvider UserProvider
-	EmailSender  EmailSender
-	AppConfig    appconfig.AppConfigResolver
+	Sessions          SessionCreator
+	AuditLog          AuditLogger
+	UserProvider      UserProvider
+	EmailSender       EmailSender
+	EmailVerification EmailVerification
+	AppConfig         appconfig.AppConfigResolver
 }
 
 type Module struct {

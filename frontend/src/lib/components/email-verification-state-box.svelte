@@ -22,6 +22,7 @@
 		const user = get(userStore);
 		if (emailVerificationState === 'success' && user) {
 			user.emailVerified = true;
+			user.emailUnconfirmed = false;
 			userStore.setUser(user);
 		}
 	});

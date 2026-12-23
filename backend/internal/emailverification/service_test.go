@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -22,8 +23,14 @@ import (
 )
 
 type testEmailSender struct {
-	err  error
-	sent []sentVerificationEmail
+	err          error
+	sent         []sentVerificationEmail
+	releaseLinks []string
+}
+
+func (s *testEmailSender) SendEmailUnconfirmed(_ context.Context, _ *appconfig.AppConfigModel, _, _ string, _ *string, releaseLink string, _ time.Duration) error {
+	s.releaseLinks = append(s.releaseLinks, releaseLink)
+	return nil
 }
 
 type sentVerificationEmail struct {
@@ -73,11 +80,13 @@ func newServiceForTest(t *testing.T, emailSender *testEmailSender) (*Service, *l
 	t.Helper()
 
 	db := testutils.NewDatabaseForTest(t)
+	releaseKey, err := internaltoken.NewKeysFromSecret(make([]byte, 32)).Key(internaltoken.PurposeEmailRelease, "https://id.example.test")
+	require.NoError(t, err)
 
 	var service *Service
 	host := testutils.NewActorHostForTest(t, func(t *testing.T, host *local.Host) {
 		require.NoError(t, host.RegisterActor(ActorType, NewActor))
-		service = newService(db, host.Service(), emailSender, nil, nil, &fakeAuditLogger{}, "https://id.example.test")
+		service = newService(db, host.Service(), emailSender, nil, nil, &fakeAuditLogger{}, releaseKey, "https://id.example.test")
 	})
 	require.NotNil(t, service)
 
@@ -133,9 +142,15 @@ func TestSendIsRejectedWhenVerificationIsDisabled(t *testing.T) {
 	service, _, db := newServiceForTest(t, emailSender)
 	user := createTestUser(t, db, "user-disabled", "user@example.test")
 
-	err := service.Send(t.Context(), &appconfig.AppConfigModel{EmailVerification: appconfig.EmailVerificationDisabled}, user.ID)
+	config := &appconfig.AppConfigModel{EmailVerification: appconfig.EmailVerificationDisabled, EmailLoginCodes: appconfig.EmailLoginCodesDisabled}
+	err := service.Send(t.Context(), config, user.ID)
 	require.True(t, apperror.IsCode(err, apperror.CodeEmailVerificationDisabled))
 	require.Empty(t, emailSender.sent)
+
+	// Login codes only go to a confirmed email, so users can confirm theirs while codes are on
+	config.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
+	require.NoError(t, service.Send(t.Context(), config, user.ID))
+	require.Len(t, emailSender.sent, 1)
 }
 
 func TestVerifyConsumesTokenAndMarksBoundAddressVerified(t *testing.T) {
@@ -425,4 +440,31 @@ func TestCancelEmailChangeOnlyDropsPendingChange(t *testing.T) {
 		require.NoError(t, host.GetState(t.Context(), ActorType, user.ID, &state))
 		require.Equal(t, "old@example.test", state.Email)
 	})
+}
+
+func TestReleaseRemovesOnlyAnUnconfirmedEmail(t *testing.T) {
+	emailSender := &testEmailSender{}
+	service, _, db := newServiceForTest(t, emailSender)
+	user := createTestUser(t, db, "squatter", "victim@example.test")
+	require.NoError(t, db.Model(&user).Update("email_unconfirmed", true).Error)
+
+	require.NoError(t, service.SendUnconfirmed(t.Context(), &appconfig.AppConfigModel{}, user))
+	releaseURL, err := url.Parse(emailSender.releaseLinks[0])
+	require.NoError(t, err)
+	releaseToken := releaseURL.Query().Get("token")
+
+	// Once the account's user confirmed the email, an old link must not take it away from them
+	require.NoError(t, service.Send(t.Context(), &appconfig.AppConfigModel{}, user.ID))
+	require.NoError(t, service.Verify(t.Context(), user.ID, verificationTokenFromEmail(t, emailSender.sent[0]), auditlogs.Origin{}))
+	err = service.Release(t.Context(), releaseToken)
+	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
+
+	// While the email is unconfirmed, the link frees it for another account
+	require.NoError(t, db.Model(&user).Update("email_unconfirmed", true).Error)
+	require.NoError(t, service.Release(t.Context(), releaseToken))
+	var released model.User
+	require.NoError(t, db.First(&released, "id = ?", user.ID).Error)
+	require.Nil(t, released.Email)
+	require.False(t, released.EmailUnconfirmed)
+	createTestUser(t, db, "victim", "victim@example.test")
 }

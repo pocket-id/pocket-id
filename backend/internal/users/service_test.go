@@ -407,6 +407,35 @@ func TestOwnUsernameAndEmailChangesAreThrottled(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeRateLimited))
 }
 
+func TestOnlyAnEmailTheUserEnteredIsUnconfirmed(t *testing.T) {
+	config := appconfig.NewTestConfig(nil)
+	config.EmailVerification = appconfig.EmailVerificationDisabled
+	session := auditlogs.Origin{Principal: authz.Principal{Kind: authz.KindSession}}
+	userService := newTestUserService(t)
+	update := dto.UserCreateDto{Username: "changer", Email: new("first@example.com"), FirstName: "Email"}
+	user, err := userService.CreateUser(t.Context(), config, update, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.False(t, user.EmailUnconfirmed)
+
+	// The user could enter anyone's address
+	update.Email = new("second@example.com")
+	user, err = userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(update), true, false, session)
+	require.NoError(t, err)
+	require.True(t, user.EmailUnconfirmed)
+
+	// An admin who changes something else hasn't checked the address
+	update.FirstName = "Renamed"
+	user, err = userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(update), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.True(t, user.EmailUnconfirmed)
+
+	// An address that an admin enters is trusted
+	update.Email = new("third@example.com")
+	user, err = userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(update), false, false, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.False(t, user.EmailUnconfirmed)
+}
+
 func TestMarkingEmailVerifiedClearsSignupDeadline(t *testing.T) {
 	config := appconfig.NewTestConfig(nil)
 	userService := newTestUserService(t)

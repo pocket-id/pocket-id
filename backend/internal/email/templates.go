@@ -34,6 +34,13 @@ var adminLoginCodesOffTemplate = template[struct{}]{
 	},
 }
 
+var emailUnconfirmedTemplate = template[emailUnconfirmedTemplateData]{
+	path: "email-unconfirmed",
+	title: func(data *templateData[emailUnconfirmedTemplateData]) (string, error) {
+		return data.T("email_unconfirmed_subject", "appName", data.AppName)
+	},
+}
+
 var signupInvitationTemplate = template[signupInvitationTemplateData]{
 	path: "signup-invitation",
 	title: func(data *templateData[signupInvitationTemplateData]) (string, error) {
@@ -78,6 +85,12 @@ type oneTimeAccessTemplateData struct {
 	Expiration        time.Duration
 }
 
+type emailUnconfirmedTemplateData struct {
+	Username    string
+	ReleaseLink string
+	Expiration  time.Duration
+}
+
 type signupInvitationTemplateData struct {
 	SignupLink string
 	Expiration time.Duration
@@ -100,6 +113,7 @@ var templatePaths = []string{
 	oneTimeAccessTemplate.path,
 	loginCodesOffTemplate.path,
 	adminLoginCodesOffTemplate.path,
+	emailUnconfirmedTemplate.path,
 	signupInvitationTemplate.path,
 	testTemplate.path,
 	apiKeyExpiringSoonTemplate.path,

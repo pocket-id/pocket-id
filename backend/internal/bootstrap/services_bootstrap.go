@@ -280,7 +280,9 @@ func initServices(
 		SendLimiter: sendLimiter,
 		AppConfig:   svc.appConfigService,
 		AuditLog:    svc.auditLogsModule,
-		AppURL:      common.EnvConfig.AppURL,
+
+		InternalTokenKeys: svc.internalTokenKeys,
+		AppURL:            common.EnvConfig.AppURL,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create email verification module: %w", err)
@@ -353,13 +355,14 @@ func initServices(
 	}
 
 	svc.oneTimeAccessModule, err = onetimeaccess.New(onetimeaccess.Dependencies{
-		DB:           db,
-		Actors:       actors,
-		Sessions:     svc.sessionModule,
-		AuditLog:     svc.auditLogsModule,
-		UserProvider: svc.usersModule,
-		EmailSender:  svc.emailModule,
-		AppConfig:    svc.appConfigService,
+		DB:                db,
+		Actors:            actors,
+		Sessions:          svc.sessionModule,
+		AuditLog:          svc.auditLogsModule,
+		UserProvider:      svc.usersModule,
+		EmailSender:       svc.emailModule,
+		EmailVerification: svc.emailVerificationModule,
+		AppConfig:         svc.appConfigService,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create one-time access module: %w", err)

@@ -8,11 +8,13 @@ import (
 	"time"
 
 	"github.com/italypaleale/francis/actor"
+	"github.com/lestrrat-go/jwx/v4/jwt"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -21,8 +23,12 @@ import (
 // TokenLifetime is how long a verification link stays valid
 const TokenLifetime = 24 * time.Hour
 
+// emailClaim holds the email that a release link removes from the account
+const emailClaim = "email"
+
 type EmailSender interface {
 	SendEmailVerification(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, verificationLink string, expiration time.Duration) error
+	SendEmailUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, releaseLink string, expiration time.Duration) error
 }
 
 // SendLimiter limits how many verification emails one key, the user's ID, may trigger
@@ -42,10 +48,12 @@ type Service struct {
 	scimSync    ScimSyncScheduler
 	sendLimiter SendLimiter
 	auditLog    AuditLogger
-	appURL      string
+	// releaseKey signs the links that remove an unconfirmed email from its account
+	releaseKey *internaltoken.Key
+	appURL     string
 }
 
-func newService(db *gorm.DB, actors *actor.Service, emailSender EmailSender, scimSync ScimSyncScheduler, sendLimiter SendLimiter, auditLog AuditLogger, appURL string) *Service {
+func newService(db *gorm.DB, actors *actor.Service, emailSender EmailSender, scimSync ScimSyncScheduler, sendLimiter SendLimiter, auditLog AuditLogger, releaseKey *internaltoken.Key, appURL string) *Service {
 	return &Service{
 		db:          db,
 		actors:      actors,
@@ -53,6 +61,7 @@ func newService(db *gorm.DB, actors *actor.Service, emailSender EmailSender, sci
 		scimSync:    scimSync,
 		sendLimiter: sendLimiter,
 		auditLog:    auditLog,
+		releaseKey:  releaseKey,
 		appURL:      appURL,
 	}
 }
@@ -72,7 +81,8 @@ func (s *Service) loadUser(ctx context.Context, userID string) (model.User, erro
 
 // Send emails a verification link for the user's current email
 func (s *Service) Send(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string) error {
-	if dbConfig.EmailVerification.String() == appconfig.EmailVerificationDisabled {
+	// Login codes need a confirmed email even while verification is disabled
+	if dbConfig.EmailVerification.String() == appconfig.EmailVerificationDisabled && dbConfig.EmailLoginCodes.String() == appconfig.EmailLoginCodesDisabled {
 		return apperror.EmailVerificationDisabled()
 	}
 
@@ -219,6 +229,7 @@ func (s *Service) Verify(ctx context.Context, userID, token string, origin audit
 	updates := map[string]any{
 		"email_verified":              true,
 		"email_verification_deadline": nil,
+		"email_unconfirmed":           false,
 		"updated_at":                  new(datatype.DateTime(time.Now())),
 	}
 	query := s.db.
@@ -257,6 +268,64 @@ func (s *Service) Verify(ctx context.Context, userID, token string, origin audit
 	}
 
 	// Service providers have to learn about the new address, or that the account may sign in now
+	if s.scimSync != nil {
+		s.scimSync.ScheduleSync(ctx)
+	}
+
+	return nil
+}
+
+// SendUnconfirmed tells the owner of a mailbox that a login code was requested for an account whose email was never confirmed
+// The email links to the account settings, where the account's user can confirm it, and to a page where anyone else who owns the mailbox can remove it from the account
+func (s *Service) SendUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, user model.User) error {
+	token, err := jwt.NewBuilder().
+		Subject(user.ID).
+		Claim(emailClaim, *user.Email).
+		Expiration(time.Now().Add(TokenLifetime)).
+		Build()
+	if err != nil {
+		return fmt.Errorf("failed to build email release token: %w", err)
+	}
+	signed, err := s.releaseKey.Sign(token)
+	if err != nil {
+		return fmt.Errorf("failed to sign email release token: %w", err)
+	}
+
+	return s.emailSender.SendEmailUnconfirmed(ctx, dbConfig, user.Username, *user.Email, user.Locale, s.appURL+"/release-email?token="+signed, TokenLifetime)
+}
+
+// Release removes the email named by the token from its account, so the owner of the mailbox can use it for their own
+func (s *Service) Release(ctx context.Context, token string) error {
+	parsed, err := s.releaseKey.Parse(token)
+	if err != nil {
+		return apperror.TokenInvalidOrExpired()
+	}
+	userID, _ := parsed.Subject()
+	email, err := jwt.Get[string](parsed, emailClaim)
+	if err != nil {
+		return apperror.TokenInvalidOrExpired()
+	}
+
+	// An email that was confirmed or replaced since the link was sent stays
+	update := s.db.
+		WithContext(ctx).
+		Model(&model.User{}).
+		Where("id = ? AND email = ? AND email_unconfirmed = ?", userID, email, true).
+		Updates(map[string]any{
+			"email":             nil,
+			"email_unconfirmed": false,
+			"updated_at":        new(datatype.DateTime(time.Now())),
+		})
+	if update.Error != nil {
+		return update.Error
+	}
+	if update.RowsAffected != 1 {
+		return apperror.TokenInvalidOrExpired()
+	}
+
+	// The account's user can read this entry, so it leaves out the IP address and browser of the person who owns the mailbox
+	s.auditLog.Record(ctx, auditlogs.EventEmailChanged, auditlogs.Origin{}, userID, auditlogs.Data{"previousEmail": email}, nil)
+
 	if s.scimSync != nil {
 		s.scimSync.ScheduleSync(ctx)
 	}
