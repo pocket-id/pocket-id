@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"

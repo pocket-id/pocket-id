@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"

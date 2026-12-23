@@ -19,8 +19,8 @@ import (
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
 	"github.com/lestrrat-go/jwx/v4/jwk"
-	"github.com/pocket-id/fosite"
-	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
+	"github.com/pocket-id/fosite/v2"
+	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"

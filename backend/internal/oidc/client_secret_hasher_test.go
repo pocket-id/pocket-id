@@ -4,7 +4,6 @@ import (
 	"context"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
 
@@ -74,18 +73,6 @@ func TestClientSecretHasherCompare(t *testing.T) {
 			}
 		})
 	}
-}
-
-func TestClientSecretHasherHash(t *testing.T) {
-	const value = "client-secret-value"
-
-	hash, err := clientSecretHasher{}.Hash(t.Context(), []byte(value))
-	require.NoError(t, err)
-	assert.Equal(t, "sha256:"+utils.CreateSha256Hash(value), string(hash))
-
-	// A hash produced by the hasher is accepted by its own comparison
-	err = clientSecretHasher{}.Compare(t.Context(), hash, []byte(value))
-	require.NoError(t, err)
 }
 
 func TestClientSecretHasherAcceptsModelEncoding(t *testing.T) {

@@ -7,9 +7,9 @@ import (
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwk"
-	"github.com/pocket-id/fosite"
-	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
-	fositejwt "github.com/pocket-id/fosite/token/jwt"
+	"github.com/pocket-id/fosite/v2"
+	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
+	fositejwt "github.com/pocket-id/fosite/v2/token/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 

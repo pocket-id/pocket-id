@@ -12,7 +12,7 @@ import (
 	"time"
 
 	whatwgurl "github.com/nationallibraryofnorway/whatwg-url/url"
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"

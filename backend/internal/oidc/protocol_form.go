@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 )
 
 // parseProtocolForm parses the form of a request like Fosite does, which reads the parameters of a GET request only from its URL

@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
@@ -112,7 +112,7 @@ func (c Client) GetEffectiveLifespan(grantType fosite.GrantType, tokenType fosit
 		switch grantType {
 		case fosite.GrantTypeAuthorizationCode, fosite.GrantTypeRefreshToken, fosite.GrantTypeDeviceCode, fosite.GrantTypeClientCredentials:
 			minutes = c.AccessTokenDurationMinutes
-		case fosite.GrantTypeImplicit, fosite.GrantTypePassword, fosite.GrantTypeJWTBearer:
+		case fosite.GrantTypePassword, fosite.GrantTypeJWTBearer:
 			return fallback
 		default:
 			return fallback
@@ -121,7 +121,7 @@ func (c Client) GetEffectiveLifespan(grantType fosite.GrantType, tokenType fosit
 		switch grantType {
 		case fosite.GrantTypeAuthorizationCode, fosite.GrantTypeRefreshToken, fosite.GrantTypeDeviceCode:
 			minutes = c.RefreshTokenDurationMinutes
-		case fosite.GrantTypeImplicit, fosite.GrantTypePassword, fosite.GrantTypeClientCredentials, fosite.GrantTypeJWTBearer:
+		case fosite.GrantTypePassword, fosite.GrantTypeClientCredentials, fosite.GrantTypeJWTBearer:
 			return fallback
 		default:
 			return fallback

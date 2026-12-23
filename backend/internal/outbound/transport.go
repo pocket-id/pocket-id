@@ -8,7 +8,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 )
 
 type BlockedError struct {

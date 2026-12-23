@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/pocket-id/fosite"
-	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
+	"github.com/pocket-id/fosite/v2"
+	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
 	"gorm.io/gorm"
 )
 

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"github.com/pocket-id/pocket-id/backend/internal/i18n"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"

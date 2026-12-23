@@ -51,9 +51,3 @@ func (clientSecretHasher) Compare(ctx context.Context, hash []byte, data []byte)
 		return errUnsupportedHashAlgorithm
 	}
 }
-
-// Hash is required by the fosite.Hasher interface but is never called, because Pocket ID hashes secrets when it stores them
-func (clientSecretHasher) Hash(_ context.Context, data []byte) ([]byte, error) {
-	sum := sha256.Sum256(data)
-	return []byte(string(model.ClientSecretHashSHA256) + ":" + hex.EncodeToString(sum[:])), nil
-}

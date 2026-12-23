@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/gin-gonic/gin"
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/authz"

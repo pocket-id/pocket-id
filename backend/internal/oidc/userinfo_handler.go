@@ -7,7 +7,7 @@ import (
 	"slices"
 
 	"github.com/gin-gonic/gin"
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 )
 
 type userInfoHandler struct {

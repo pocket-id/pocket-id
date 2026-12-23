@@ -11,11 +11,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/pocket-id/fosite"
-	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
-	"github.com/pocket-id/fosite/handler/openid"
-	"github.com/pocket-id/fosite/handler/pkce"
-	"github.com/pocket-id/fosite/handler/rfc8628"
+	"github.com/pocket-id/fosite/v2"
+	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
+	"github.com/pocket-id/fosite/v2/handler/openid"
+	"github.com/pocket-id/fosite/v2/handler/pkce"
+	"github.com/pocket-id/fosite/v2/handler/rfc8628"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -384,10 +384,6 @@ func (s *Store) CreateAccessTokenSession(ctx context.Context, signature string, 
 func (s *Store) GetAccessTokenSession(ctx context.Context, signature string, _ fosite.Session) (fosite.Requester, error) {
 	request, _, err := s.getRequesterSession(ctx, sessionKindAccessToken, sessionKey(signature))
 	return request, err
-}
-
-func (s *Store) DeleteAccessTokenSession(ctx context.Context, signature string) error {
-	return s.deleteSession(ctx, sessionKindAccessToken, sessionKey(signature))
 }
 
 func (s *Store) CreateRefreshTokenSession(ctx context.Context, signature string, accessSignature string, request fosite.Requester) error {

@@ -4,11 +4,11 @@ import (
 	"context"
 	"strings"
 
-	"github.com/pocket-id/fosite"
-	fositeoauth2 "github.com/pocket-id/fosite/handler/oauth2"
-	"github.com/pocket-id/fosite/handler/openid"
-	"github.com/pocket-id/fosite/handler/rfc8628"
-	"github.com/pocket-id/fosite/token/jwt"
+	"github.com/pocket-id/fosite/v2"
+	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
+	"github.com/pocket-id/fosite/v2/handler/openid"
+	"github.com/pocket-id/fosite/v2/handler/rfc8628"
+	"github.com/pocket-id/fosite/v2/token/jwt"
 )
 
 // strategyProvider hands every Fosite handler the token strategy it needs

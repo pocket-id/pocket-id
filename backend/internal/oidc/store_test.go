@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pocket-id/fosite"
-	fositejwt "github.com/pocket-id/fosite/token/jwt"
+	"github.com/pocket-id/fosite/v2"
+	fositejwt "github.com/pocket-id/fosite/v2/token/jwt"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"

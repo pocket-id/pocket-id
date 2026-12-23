@@ -3,7 +3,7 @@ package oidc
 import (
 	"context"
 
-	"github.com/pocket-id/fosite/handler/rfc8628"
+	"github.com/pocket-id/fosite/v2/handler/rfc8628"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 

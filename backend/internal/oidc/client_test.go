@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/pocket-id/fosite"
+	"github.com/pocket-id/fosite/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
