@@ -1455,6 +1455,7 @@
 	"last_active": "Last active",
 	"sign_in_method": "Sign-in method",
 	"sign_in_method_login_code": "Login code",
+	"sign_in_method_another_device": "Another device",
 	"sign_in_method_account_creation": "Account creation",
 	"user_agent": "User agent",
 	"device_bound": "Device-bound",

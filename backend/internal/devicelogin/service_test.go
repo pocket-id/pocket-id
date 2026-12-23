@@ -164,7 +164,7 @@ func TestRequestLifecycle(t *testing.T) {
 
 	signedUserID, authenticationMethod, sessionDuration, generated := fixture.sessions.generatedToken()
 	require.Equal(t, user.ID, signedUserID)
-	require.Equal(t, authenticationMethodOneTimePassword, authenticationMethod)
+	require.Equal(t, authenticationMethodMultipleChannel, authenticationMethod)
 	require.Equal(t, testSessionDuration, sessionDuration)
 	require.Equal(t, 1, generated)
 	// Whoever tricks an admin into approving a sign-in must not get to enrol their own passkey

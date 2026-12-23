@@ -30,8 +30,8 @@ const (
 	codePrefix             = "P"
 	codeRandomLength       = 7
 	reauthenticationMaxAge = time.Minute
-	// authenticationMethodOneTimePassword identifies the login-code-equivalent AMR used on the waiting device
-	authenticationMethodOneTimePassword = "otp"
+	// authenticationMethodMultipleChannel is the "amr" value of RFC 8176 for a sign-in that another device approved
+	authenticationMethodMultipleChannel = "mca"
 )
 
 type Service struct {
@@ -246,8 +246,8 @@ func (s *Service) Exchange(ctx context.Context, dbConfig *appconfig.AppConfigMod
 		return dto.UserDto{}, model.LoginTokens{}, consume.Status, err
 	}
 
-	// Mint the session with login-code semantics because the waiting device did not perform WebAuthn
-	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodOneTimePassword, ipAddress, userAgent, sessionDuration, remember, false)
+	// The waiting device did not perform WebAuthn itself, so its session must not count as a passkey sign-in
+	sessionToken, err := s.sessions.Create(ctx, user.ID, authenticationMethodMultipleChannel, ipAddress, userAgent, sessionDuration, remember, false)
 	if err != nil {
 		return dto.UserDto{}, model.LoginTokens{}, consume.Status, err
 	}
