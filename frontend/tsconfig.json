@@ -4,6 +4,7 @@
 		"strict": true,
 		"sourceMap": true
 	},
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
 	"include": ["src", "*.js", "*.ts"],
 	"exclude": ["src/service-worker", "src/lib/paraglide"]
 }

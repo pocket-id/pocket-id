@@ -33,19 +33,19 @@
 	},
 	"publishConfig": {
 		"exports": {
-			"./theme.css": "./dist/theme.css",
-			"./styles.css": "./dist/styles.css",
+			"./theme.css": "./dist/src/theme.css",
+			"./styles.css": "./dist/src/styles.css",
 			"./labels": {
-				"types": "./dist/labels.d.ts",
-				"default": "./dist/labels.js"
+				"types": "./dist/types/labels.d.ts",
+				"default": "./dist/src/labels.js"
 			},
 			"./utils": {
-				"types": "./dist/utils/style.d.ts",
-				"default": "./dist/utils/style.js"
+				"types": "./dist/types/utils/style.d.ts",
+				"default": "./dist/src/utils/style.js"
 			},
 			"./*": {
-				"types": "./dist/components/*/index.d.ts",
-				"svelte": "./dist/components/*/index.js"
+				"types": "./dist/types/components/*/index.d.ts",
+				"svelte": "./dist/src/components/*/index.js"
 			}
 		},
 		"access": "public"
@@ -63,13 +63,14 @@
 	},
 	"devDependencies": {
 		"@iconify-json/solar": "^1.2.13",
-		"@sveltejs/package": "^3.0.2",
+		"@sveltejs/package": "^4.0.1",
+		"@sveltejs/ts-content-mapper": "^0.2.2",
 		"bits-ui": "^2.18.1",
 		"svelte": "^5.57.1",
 		"svelte-check": "^4.7.6",
 		"svelte-sonner": "^1.1.1",
 		"tailwindcss": "^4.3.0",
-		"typescript": "^6.0.3",
+		"typescript": "^7.1.2",
 		"unplugin-icons": "^24.0.0"
 	},
 	"peerDependencies": {

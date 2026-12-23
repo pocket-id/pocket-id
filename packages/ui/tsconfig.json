@@ -12,5 +12,6 @@
 		"noEmit": true,
 		"types": ["unplugin-icons/types/svelte"]
 	},
+	"contentMappers": [{ "package": "@sveltejs/ts-content-mapper" }],
 	"include": ["src"]
 }

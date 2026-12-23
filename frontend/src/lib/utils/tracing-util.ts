@@ -66,28 +66,33 @@ async function loadAndRegister(): Promise<void> {
 	try {
 		const [
 			api,
+			{ W3CTraceContextPropagator },
 			{ OTLPTraceExporter },
 			{ resourceFromAttributes },
-			{ BatchSpanProcessor, WebTracerProvider },
+			{ BatchSpanProcessor, TracerProvider },
 			{ ATTR_SERVICE_NAME }
 		] = await Promise.all([
 			import('@opentelemetry/api'),
+			import('@opentelemetry/core'),
 			import('@opentelemetry/exporter-trace-otlp-http'),
 			import('@opentelemetry/resources'),
-			import('@opentelemetry/sdk-trace-web'),
+			import('@opentelemetry/sdk-trace'),
 			import('@opentelemetry/semantic-conventions')
 		]);
 
-		const provider = new WebTracerProvider({
+		const provider = new TracerProvider({
 			resource: resourceFromAttributes({
 				// The backend sets the service version when it forwards the spans, since only it knows the version
 				[ATTR_SERVICE_NAME]: TRACER_NAME
 			}),
-			spanProcessors: [new BatchSpanProcessor(new OTLPTraceExporter({ url: EXPORTER_URL }))]
+			spanProcessors: [
+				new BatchSpanProcessor({ exporter: new OTLPTraceExporter({ url: EXPORTER_URL }) })
+			]
 		});
 
-		// register() installs the provider globally together with the default W3C trace context (`traceparent`) propagator.
-		provider.register();
+		// Install the provider globally together with the W3C trace context propagator, which writes the `traceparent` header.
+		api.trace.setGlobalTracerProvider(provider);
+		api.propagation.setGlobalPropagator(new W3CTraceContextPropagator());
 
 		// End (and flush) the current page span when the tab/page goes away, so its trace completes.
 		addEventListener('pagehide', () => {

@@ -5,7 +5,7 @@
 FROM golang:1.27.5-trixie AS go-toolchain
 
 # Node version must match .node-version
-FROM node:24-trixie
+FROM node:26-trixie
 COPY --from=go-toolchain /usr/local/go /usr/local/go
 ENV PATH="/root/go/bin:/usr/local/go/bin:${PATH}" \
     CI=true
