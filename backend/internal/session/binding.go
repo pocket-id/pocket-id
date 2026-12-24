@@ -35,6 +35,10 @@ const (
 	// Chrome refreshes two minutes before the cookie expires and signs at most six times in nine minutes per site, so a much shorter lifetime would run out of signatures
 	bindingCookieLifetime = 10 * time.Minute
 
+	// bindingRegistrationWindow is how long after the sign-in a session can be bound
+	// Browsers register right after the sign-in response asks them to, so a later registration comes from someone who holds the session token
+	bindingRegistrationWindow = time.Minute
+
 	proofHeader = "Secure-Session-Response"
 )
 

@@ -126,6 +126,15 @@ func TestBind(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, recorder.Code)
 	})
 
+	t.Run("rejects a registration long after the sign-in", func(t *testing.T) {
+		signedInEarlier := Session{ID: "earlier", CreatedAt: time.Now().Add(-2 * bindingRegistrationWindow), ExpiresAt: time.Now().Add(time.Hour)}
+		_, err := b.service.actorService.Invoke(t.Context(), ActorType, principal.UserID, MethodCreate, signedInEarlier)
+		require.NoError(t, err)
+
+		recorder := b.register(t, token, &authz.Principal{Kind: authz.KindSession, UserID: principal.UserID, SessionID: signedInEarlier.ID}, testutils.DBSCProof(t, b.deviceKey, challenge, b.deviceKey))
+		require.Equal(t, http.StatusForbidden, recorder.Code)
+	})
+
 	t.Run("binds the session without requiring a binding cookie yet", func(t *testing.T) {
 		recorder := b.register(t, token, principal, testutils.DBSCProof(t, b.deviceKey, challenge, b.deviceKey))
 		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
