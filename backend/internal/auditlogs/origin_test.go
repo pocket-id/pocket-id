@@ -6,6 +6,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -74,6 +75,16 @@ func TestRecordDescribesTheOrigin(t *testing.T) {
 
 func actorOf(entry AuditLog) [3]string {
 	return [3]string{string(entry.ActorType), entry.ActorID, entry.ActorName}
+}
+
+func TestRecordLeavesOutInvalidIPAddress(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
+
+		entry, created := s.Record(t.Context(), EventPasskeyRemoved, Origin{IPAddress: "not-an-ip"}, "", nil, nil)
+		require.True(t, created)
+		require.Nil(t, entry.IpAddress)
+	})
 }
 
 // Hanging up right after an action must not keep it out of the audit log
