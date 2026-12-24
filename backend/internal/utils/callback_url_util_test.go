@@ -108,12 +108,12 @@ func TestNormalizeToURLPatternStandard(t *testing.T) {
 		{
 			name:     "single wildcard path segment converted to named parameter",
 			input:    "https://example.com/api/*/callback",
-			expected: "https://example.com/api/:p5/callback",
+			expected: "https://example.com/api/{:p5}/callback",
 		},
 		{
 			name:     "single wildcard in path suffix converted to named parameter",
 			input:    "https://example.com/test*",
-			expected: "https://example.com/test:p5",
+			expected: "https://example.com/test{:p5}",
 		},
 		{
 			name:     "globstar converted to single asterisk",
@@ -123,7 +123,7 @@ func TestNormalizeToURLPatternStandard(t *testing.T) {
 		{
 			name:     "mixed globstar and single wildcard conversion",
 			input:    "https://example.com/**/v1/**/callback/*",
-			expected: "https://example.com/*/v1/*/callback/:p19",
+			expected: "https://example.com/*/v1/*/callback/{:p19}",
 		},
 		{
 			name:     "URL without path unchanged",
@@ -133,7 +133,7 @@ func TestNormalizeToURLPatternStandard(t *testing.T) {
 		{
 			name:     "relative path conversion",
 			input:    "/foo/*/bar",
-			expected: "/foo/:p5/bar",
+			expected: "/foo/{:p5}/bar",
 		},
 		{
 			name:     "wildcard in hostname is not normalized by this function",
@@ -153,7 +153,7 @@ func TestNormalizeToURLPatternStandard(t *testing.T) {
 		{
 			name:     "urlpattern syntax in the path is escaped",
 			input:    "https://example.com/a(.*)/{b}+\\c",
-			expected: "https://example.com/a\\(.:p4\\)/\\{b\\}\\+\\\\c",
+			expected: "https://example.com/a\\(.{:p4}\\)/\\{b\\}\\+\\\\c",
 		},
 		{
 			name:     "urlpattern syntax in the host is escaped",
@@ -952,6 +952,12 @@ func TestMatchCallbackURL_OnlyAsteriskIsAWildcard(t *testing.T) {
 		input   string
 		want    bool
 	}{
+		{"letters after a wildcard", "https://app.example.com/*callback", "https://app.example.com/mallory", false},
+		{"letters after a wildcard match themselves", "https://app.example.com/*callback", "https://app.example.com/my-callback", true},
+		{"underscore after a wildcard", "https://app.example.com/*_prod/cb", "https://app.example.com/mallory/cb", false},
+		{"digit after a wildcard", "https://app.example.com/*1/cb", "https://app.example.com/2/cb", false},
+		{"letters between wildcards match themselves", "https://app.example.com/a*b*c", "https://app.example.com/axbyc", true},
+		{"wildcard does not span a slash", "https://app.example.com/*callback", "https://app.example.com/a/callback", false},
 		{"regexp group in host", "https://(.*)/cb", "https://evil.example.com/cb", false},
 		{"regexp group in path", "https://app.example.com/(.*)", "https://app.example.com/a/b", false},
 		{"repeat modifier after wildcard", "https://app.example.com/cb/*+", "https://app.example.com/cb/a/b", false},
