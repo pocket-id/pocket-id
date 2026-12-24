@@ -3,6 +3,7 @@ package usersignup
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -14,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/backup"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
+	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -166,6 +168,14 @@ func TestSignUpCompensatesTokenOnFailure(t *testing.T) {
 
 	// The usage count increment must have been compensated (reverted back to 0)
 	require.Equal(t, 0, signupTokenUsageCount(t, svc, token.ID))
+}
+
+func TestSignUpDtoLimitsEmailLength(t *testing.T) {
+	input := signUpDto{Username: "long-email", Email: new("user@" + strings.Repeat("a.", 125) + "com")}
+	require.Error(t, httpserver.Validate(&input))
+
+	input.Email = new("user@example.com")
+	require.NoError(t, httpserver.Validate(&input))
 }
 
 func TestSignUpRejectsInvalidToken(t *testing.T) {
