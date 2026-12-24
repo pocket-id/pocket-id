@@ -185,6 +185,9 @@ func listSessions(ctx context.Context, actorService *actor.Service, userID strin
 // Revoke signs the user out of one session on behalf of origin
 // Revoking the session the request itself was made with is audited as signing out
 func (s *Service) Revoke(ctx context.Context, userID, sessionID string, origin auditlogs.Origin) error {
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
+
 	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevoke, sessionRequest{SessionID: sessionID})
 	if err != nil {
 		return fmt.Errorf("error revoking session: %w", err)
@@ -210,6 +213,9 @@ func (s *Service) Revoke(ctx context.Context, userID, sessionID string, origin a
 
 // RevokeAll signs the user out of every session except the one with exceptSessionID, which may be empty, on behalf of origin
 func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string, origin auditlogs.Origin) error {
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
+
 	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevokeAll, revokeAllRequest{ExceptSessionID: exceptSessionID})
 	if err != nil {
 		return fmt.Errorf("error revoking sessions: %w", err)
@@ -235,6 +241,9 @@ func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string,
 
 // SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions, such as offline_access ones
 func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
+
 	// The clients must also be told when the sessions could not be ended
 	return errors.Join(
 		s.RevokeAll(ctx, userID, "", origin),
