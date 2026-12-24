@@ -520,12 +520,9 @@ func RetireAudience(ctx context.Context, tx *gorm.DB, audience, replacement stri
 	if err != nil {
 		return fmt.Errorf("failed to find the grants of the audience: %w", err)
 	}
-	// A busy API can have more grants than one statement may bind parameters
-	store := NewStore(tx, nil)
-	for chunk := range slices.Chunk(requestIDs, 1000) {
-		if err = store.revokeRequestIDs(ctx, chunk); err != nil {
-			return fmt.Errorf("failed to revoke the grants of the audience: %w", err)
-		}
+	err = NewStore(tx, nil).revokeRequestIDs(ctx, requestIDs)
+	if err != nil {
+		return fmt.Errorf("failed to revoke the grants of the audience: %w", err)
 	}
 
 	// Consent keys are qualified by the audience, so rewrite the ones that name it
@@ -717,10 +714,16 @@ func grantedOfflineAccess(db *gorm.DB) string {
 }
 
 func (s *Store) revokeRequestIDs(ctx context.Context, requestIDs []string) error {
-	if len(requestIDs) == 0 {
-		return nil
+	// A user or a busy API can have more grants than one statement may bind parameters
+	for chunk := range slices.Chunk(requestIDs, 1000) {
+		if err := s.revokeRequestIDChunk(ctx, chunk); err != nil {
+			return err
+		}
 	}
+	return nil
+}
 
+func (s *Store) revokeRequestIDChunk(ctx context.Context, requestIDs []string) error {
 	// A code that is not exchanged yet must not mint tokens for a revoked grant
 	// This runs before the refresh tokens are revoked, because it waits for an exchange that is still committing, so the refresh token that exchange inserted is already visible to the revocation below
 	if err := s.dbFor(ctx).
