@@ -379,18 +379,23 @@ test('End session without id token hint shows confirmation page', async ({ page 
 	await expect(page).toHaveURL('/login');
 });
 
-test('End session with id token hint redirects to callback URL', async ({ page }) => {
+test('End session asks when the id token belongs to no session', async ({ page }) => {
 	const client = oidcClients.nextcloud;
 	const idToken = await generateIdToken(
 		'fe81c12a-7336-4aee-bebc-d901a873bf48',
 		users.tim,
 		client.id
 	);
-	await expectCallbackRedirect(page, client.logoutCallbackUrl, () =>
-		page.goto(
-			`/api/oidc/end-session?id_token_hint=${idToken}&post_logout_redirect_uri=${client.logoutCallbackUrl}`
-		)
+	await page.goto(
+		`/api/oidc/end-session?id_token_hint=${idToken}&post_logout_redirect_uri=${client.logoutCallbackUrl}`
 	);
+	await expect(page.getByText(`${client.name} asked`)).toBeVisible();
+	expect((await page.request.get('/api/users/me')).status()).toBe(200);
+
+	await expectCallbackRedirect(page, client.logoutCallbackUrl, () =>
+		page.getByRole('button', { name: 'Sign out' }).click()
+	);
+	expect((await page.request.get('/api/users/me')).status()).toBe(401);
 });
 
 test('End session with id token hint asks before redirecting to callback URL without UI session', async ({
