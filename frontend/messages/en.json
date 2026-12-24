@@ -1102,6 +1102,7 @@
 	"auth_confirm_with_passkey": "{name} asks for your passkey again.",
 	"auth_sign_in_to_client": "Sign in to {name}",
 	"auth_sign_in_to_client_question": "Do you want to sign in to {name} with your {appName} account?",
+	"auth_device_sign_in_to_client_question": "Another device wants to sign in to {name} with your {appName} account. Only approve this if you started it yourself.",
 	"auth_allow_access": "Allow access",
 	"auth_client_wants_your_account": "{name} wants to use your account.",
 	"auth_continue_with_passkey": "Continue with passkey",

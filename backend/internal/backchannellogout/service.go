@@ -18,6 +18,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
+	"github.com/pocket-id/pocket-id/backend/internal/onetimeaccess"
 	"github.com/pocket-id/pocket-id/backend/internal/session"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -307,15 +308,20 @@ func (s *Service) SessionsExpired(ctx context.Context, userID string, sessionIDs
 	return errors.Join(errs...)
 }
 
-// SignedOutEverywhere revokes the user's remaining grants, which are those that outlive sessions such as offline_access and device grants
+// SignedOutEverywhere deletes the user's login codes and revokes their remaining grants, which are those that outlive sessions such as offline_access and device grants
 // Like Keycloak's sign-out of a user, it notifies no clients for them
 // It implements session.EndNotifier
 func (s *Service) SignedOutEverywhere(ctx context.Context, userID string) error {
+	var errs []error
 	err := oidc.RevokeUserGrants(ctx, s.db, userID)
 	if err != nil {
-		return fmt.Errorf("error revoking the user's grants: %w", err)
+		errs = append(errs, fmt.Errorf("error revoking the user's grants: %w", err))
 	}
-	return nil
+	err = onetimeaccess.DeleteUserTokens(ctx, s.actors, userID)
+	if err != nil {
+		errs = append(errs, fmt.Errorf("error deleting the user's login codes: %w", err))
+	}
+	return errors.Join(errs...)
 }
 
 // notifyClients schedules a durable delivery job for each of the given clients, so callers are never blocked on slow or unreachable clients
