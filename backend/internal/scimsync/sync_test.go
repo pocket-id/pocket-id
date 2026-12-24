@@ -263,6 +263,28 @@ func TestSyncDeactivatesDisabledUserWithoutSendingItsProfile(t *testing.T) {
 	assert.Equal(t, 1, countRequests(fixture.transport.requestsSnapshot(), http.MethodPut, "/Users/remote-user"))
 }
 
+func TestSyncDoesNotSendUnconfirmedEmails(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	newcomer := fixture.createUser(t, "user-newcomer", "newcomer", new("newcomer@example.com"), false)
+	known := fixture.createUser(t, "user-known", "known", new("someone-else@example.com"), false)
+	require.NoError(t, fixture.db.Model(&model.User{}).Where("true").Update("email_unconfirmed", true).Error)
+	fixture.transport.seedUser(ScimUser{
+		ScimResourceData: ScimResourceData{ID: "remote-known", ExternalID: known.ID, Schemas: []string{scimUserSchema}},
+		UserName:         "old-name",
+		Emails:           []ScimEmail{{Value: "known@example.com", Primary: true}},
+		Active:           true,
+	})
+
+	require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
+
+	remoteNewcomer := resourceByExternalID(newcomer.ID, fixture.transport.usersSnapshot())
+	require.NotNil(t, remoteNewcomer)
+	assert.Empty(t, remoteNewcomer.Emails)
+	remoteKnown := fixture.transport.user("remote-known")
+	assert.Equal(t, "known", remoteKnown.UserName)
+	assert.Equal(t, scimEmails{{Value: "known@example.com", Primary: true}}, remoteKnown.Emails)
+}
+
 // An account that still has to verify its email can't sign in to the client, so the provider gets no active account for it
 func TestSyncHoldsBackUsersWithUnverifiedEmail(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
