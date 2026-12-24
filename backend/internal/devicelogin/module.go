@@ -24,6 +24,7 @@ import (
 
 type SessionCreator interface {
 	Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error)
+	IsActive(ctx context.Context, userID, sessionID string) (bool, error)
 }
 
 type ReauthenticationTokenConsumer interface {

@@ -149,7 +149,7 @@ func (s *Service) Inspect(ctx context.Context, dbConfig *appconfig.AppConfigMode
 	}, nil
 }
 
-func (s *Service) Decide(ctx context.Context, dbConfig *appconfig.AppConfigModel, code, decision, userID, reauthenticationToken string) error {
+func (s *Service) Decide(ctx context.Context, dbConfig *appconfig.AppConfigModel, code, decision, userID, sessionID, reauthenticationToken string) error {
 	if !dbConfig.DeviceLoginEnabled.IsTrue() {
 		return apperror.DeviceLoginDisabled()
 	}
@@ -165,8 +165,9 @@ func (s *Service) Decide(ctx context.Context, dbConfig *appconfig.AppConfigModel
 
 	// Let the actor serialize the decision with every competing exchange
 	result, err := s.invoke(ctx, actorID, requestActorMethodDecide, requestActorDecisionInput{
-		Decision: decision,
-		UserID:   userID,
+		Decision:  decision,
+		UserID:    userID,
+		SessionID: sessionID,
 	})
 	if err != nil {
 		return err
@@ -242,6 +243,15 @@ func (s *Service) Exchange(ctx context.Context, dbConfig *appconfig.AppConfigMod
 	user, userDTO, err := s.loadExchangeUser(ctx, result.UserID)
 	if err != nil {
 		return dto.UserDto{}, model.LoginTokens{}, result.Status, err
+	}
+
+	// Signing the approver out also withdraws an approval that wasn't used yet
+	active, err := s.sessions.IsActive(ctx, user.ID, result.SessionID)
+	if err != nil {
+		return dto.UserDto{}, model.LoginTokens{}, result.Status, err
+	}
+	if !active {
+		return dto.UserDto{}, model.LoginTokens{}, "", apperror.DeviceLoginRequestInvalidOrExpired()
 	}
 
 	// Consume inside the actor so only one concurrent exchange can mint a token

@@ -52,6 +52,11 @@ type fakeSessionCreator struct {
 	mayEnrollPasskey     bool
 	generated            int
 	err                  error
+	signedOut            bool
+}
+
+func (f *fakeSessionCreator) IsActive(_ context.Context, _, sessionID string) (bool, error) {
+	return sessionID == "approver-session" && !f.signedOut, nil
 }
 
 func (f *fakeSessionCreator) Create(_ context.Context, userID, authenticationMethod, _, _ string, sessionDuration time.Duration, _, mayEnrollPasskey bool) (string, error) {
@@ -150,7 +155,7 @@ func TestRequestLifecycle(t *testing.T) {
 	require.Equal(t, "Switzerland", info.Country)
 	require.Equal(t, "Zurich", info.City)
 
-	err = fixture.service.Decide(t.Context(), testConfig, strings.ToLower(request.Code), "approve", user.ID, "fresh-proof")
+	err = fixture.service.Decide(t.Context(), testConfig, strings.ToLower(request.Code), "approve", user.ID, "approver-session", "fresh-proof")
 	require.NoError(t, err)
 
 	exchangedUser, tokens, status, err := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "198.51.100.20", "target-agent", "", true)
@@ -200,7 +205,7 @@ func TestPendingAndDeniedRequests(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, RequestStatusPending, result.Status)
 
-	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "")
+	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "approver-session", "")
 	require.NoError(t, err)
 
 	user, accessToken, status, err := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
@@ -234,7 +239,7 @@ func TestPendingExchangeObservesDecisionDuringLongPoll(t *testing.T) {
 	case <-time.After(500 * time.Millisecond):
 	}
 
-	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "")
+	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "approver-session", "")
 	require.NoError(t, err)
 
 	select {
@@ -274,7 +279,7 @@ func TestRejectsInvalidAndExpiredRequestsWhileActorIsActive(t *testing.T) {
 	assertInvalidRequestError(t, err)
 	_, err = fixture.service.Inspect(t.Context(), testConfig, unknownRequestID)
 	assertInvalidRequestError(t, err)
-	err = fixture.service.Decide(t.Context(), testConfig, unknownRequestID, "deny", "device-login-user", "")
+	err = fixture.service.Decide(t.Context(), testConfig, unknownRequestID, "deny", "device-login-user", "approver-session", "")
 	assertInvalidRequestError(t, err)
 
 	_, _, _, err = fixture.service.Exchange(t.Context(), testConfig, request.ID, "wrong-token", "", "", "", true)
@@ -286,7 +291,7 @@ func TestRejectsInvalidAndExpiredRequestsWhileActorIsActive(t *testing.T) {
 	require.NoError(t, fixture.actors.SetState(t.Context(), requestActorType, request.ID, state, nil))
 	_, err = fixture.service.Inspect(t.Context(), testConfig, request.Code)
 	assertInvalidRequestError(t, err)
-	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "")
+	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "approver-session", "")
 	assertInvalidRequestError(t, err)
 	_, _, _, err = fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 	assertInvalidRequestError(t, err)
@@ -305,12 +310,28 @@ func TestRejectsDisabledUserAtExchange(t *testing.T) {
 
 	request, deviceToken, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
 	require.NoError(t, err)
-	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "fresh-proof"))
+	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "approver-session", "fresh-proof"))
 
 	_, accessToken, _, err := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 	require.True(t, apperror.IsCode(err, apperror.CodeUserDisabled))
 	require.Empty(t, accessToken)
 	require.Equal(t, RequestStatusApproved, getRequestActorState(t, fixture.actors, request.ID).Status)
+}
+
+func TestRejectsApprovalFromEndedSession(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	fixture := newServiceFixture(t, db)
+	user := model.User{Username: "device-login-user"}
+	require.NoError(t, db.Create(&user).Error)
+	request, deviceToken, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
+	require.NoError(t, err)
+	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "approver-session", "fresh-proof"))
+
+	fixture.sessions.signedOut = true
+	_, _, _, err = fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
+	assertInvalidRequestError(t, err)
+	_, _, _, generated := fixture.sessions.generatedToken()
+	require.Zero(t, generated)
 }
 
 func TestFailedTokenGenerationConsumesApprovedRequest(t *testing.T) {
@@ -326,7 +347,7 @@ func TestFailedTokenGenerationConsumesApprovedRequest(t *testing.T) {
 
 	request, deviceToken, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
 	require.NoError(t, err)
-	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "fresh-proof"))
+	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "approver-session", "fresh-proof"))
 
 	_, accessToken, status, err := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 	require.EqualError(t, err, "session creation failed")
@@ -346,12 +367,12 @@ func TestApprovalRejectsMissingAndStaleReauthentication(t *testing.T) {
 	request, _, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
 	require.NoError(t, err)
 
-	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", "device-login-user", "")
+	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", "device-login-user", "approver-session", "")
 	require.True(t, apperror.IsCode(err, apperror.CodeReauthenticationRequired))
 
 	fixture.reauth.expectedValue = "stale-proof"
 	fixture.reauth.createdAt = time.Now().Add(-2 * time.Minute)
-	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", "device-login-user", "stale-proof")
+	err = fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", "device-login-user", "approver-session", "stale-proof")
 	require.True(t, apperror.IsCode(err, apperror.CodeReauthenticationRequired))
 	require.Equal(t, RequestStatusPending, getRequestActorState(t, fixture.actors, request.ID).Status)
 }
@@ -367,7 +388,7 @@ func TestDisabledSettingRejectsOpenRequests(t *testing.T) {
 	requireDeviceLoginDisabled(t, err)
 	_, err = fixture.service.Inspect(t.Context(), disabledConfig, request.Code)
 	requireDeviceLoginDisabled(t, err)
-	err = fixture.service.Decide(t.Context(), disabledConfig, request.Code, "approve", "device-login-user", "fresh-proof")
+	err = fixture.service.Decide(t.Context(), disabledConfig, request.Code, "approve", "device-login-user", "approver-session", "fresh-proof")
 	requireDeviceLoginDisabled(t, err)
 	_, _, _, err = fixture.service.Exchange(t.Context(), disabledConfig, request.ID, deviceToken, "", "", "", true)
 	requireDeviceLoginDisabled(t, err)
@@ -394,7 +415,7 @@ func TestConcurrentExchangeAllowsOnlyOneSuccess(t *testing.T) {
 
 	request, deviceToken, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
 	require.NoError(t, err)
-	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "fresh-proof"))
+	require.NoError(t, fixture.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "approver-session", "fresh-proof"))
 
 	var waitGroup sync.WaitGroup
 	type exchangeResult struct {
@@ -465,7 +486,7 @@ func TestRequestStateSurvivesActorHostRestart(t *testing.T) {
 	info, err := secondModule.service.Inspect(t.Context(), testConfig, request.Code)
 	require.NoError(t, err)
 	require.Equal(t, "persistent-agent", strings.TrimPrefix(info.Device, "Parsed "))
-	require.NoError(t, secondModule.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", ""))
+	require.NoError(t, secondModule.service.Decide(t.Context(), testConfig, request.Code, "deny", "device-login-user", "approver-session", ""))
 	_, _, status, err := secondModule.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 	require.True(t, apperror.IsCode(err, apperror.CodeDeviceLoginDenied))
 	require.Equal(t, RequestStatusDenied, status)
@@ -484,7 +505,7 @@ func TestCompletedExchangeIsInvalidAfterActorHostRestart(t *testing.T) {
 	firstModule, stopFirst := startPersistentDeviceLoginHost(t, db, deps)
 	request, deviceToken, err := firstModule.service.Create(t.Context(), testConfig, "", "persistent-agent")
 	require.NoError(t, err)
-	require.NoError(t, firstModule.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "fresh-proof"))
+	require.NoError(t, firstModule.service.Decide(t.Context(), testConfig, request.Code, "approve", user.ID, "approver-session", "fresh-proof"))
 	_, _, firstStatus, err := firstModule.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 	require.NoError(t, err)
 	require.Equal(t, RequestStatusApproved, firstStatus)

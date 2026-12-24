@@ -108,5 +108,6 @@ func (h *handler) decideRequest(c *gin.Context, input decisionDto) error {
 	}
 
 	reauthenticationToken, _ := c.Cookie(cookie.ReauthenticationTokenCookieName)
-	return h.service.Decide(c.Request.Context(), dbConfig, input.Code, input.Decision, authz.PrincipalFrom(c).UserID, reauthenticationToken)
+	principal := authz.PrincipalFrom(c)
+	return h.service.Decide(c.Request.Context(), dbConfig, input.Code, input.Decision, principal.UserID, principal.SessionID, reauthenticationToken)
 }
