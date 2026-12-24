@@ -42,7 +42,7 @@ type UserSummaryDto struct {
 type UserCreateDto struct {
 	ID            string   `json:"id" binding:"omitempty,uuid"`
 	Username      string   `json:"username" binding:"required,username,min=1,max=50" unorm:"nfc"`
-	Email         *string  `json:"email" binding:"omitempty,email" unorm:"nfc"`
+	Email         *string  `json:"email" binding:"omitempty,email,max=254" unorm:"nfc"`
 	EmailVerified bool     `json:"emailVerified"`
 	FirstName     string   `json:"firstName" binding:"max=50" unorm:"nfc"`
 	LastName      string   `json:"lastName" binding:"max=50" unorm:"nfc"`

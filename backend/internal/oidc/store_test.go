@@ -4,10 +4,12 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/base64"
+	"fmt"
 	"net/url"
 	"strconv"
 	"testing"
 	"time"
+	"uuid"
 
 	"github.com/pocket-id/fosite/v2"
 	fositejwt "github.com/pocket-id/fosite/v2/token/jwt"
@@ -492,6 +494,32 @@ func TestRevokeUserGrants(t *testing.T) {
 		activeByKey[session.Key] = session.Active
 	}
 	assert.Equal(t, map[string]bool{sessionKey("a-refresh"): false, sessionKey("b-offline"): false, sessionKey("other-user"): true, sessionKey("unexchanged-code"): false}, activeByKey)
+}
+
+func TestRevokeUserGrantsWithMoreGrantsThanBindParameters(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		store := NewStore(db, nil)
+		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "client-a"}).Error)
+		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "refresh", "", newBrowserSessionRequester("grant", "client-a", "user-1", "")))
+
+		// Postgres binds at most 65535 parameters and SQLite 32766
+		var session OAuth2Session
+		require.NoError(t, db.First(&session).Error)
+		sessions := make([]OAuth2Session, 66_000)
+		for i := range sessions {
+			sessions[i] = session
+			sessions[i].ID = uuid.NewV4().String()
+			sessions[i].Key = fmt.Sprintf("key-%d", i)
+			sessions[i].RequestID = fmt.Sprintf("grant-%d", i)
+		}
+		require.NoError(t, db.CreateInBatches(sessions, 1000).Error)
+
+		require.NoError(t, RevokeUserGrants(t.Context(), db, "user-1"))
+
+		var active int64
+		require.NoError(t, db.Model(&OAuth2Session{}).Where("active = ?", true).Count(&active).Error)
+		assert.Zero(t, active)
+	})
 }
 
 func TestRetireAudience(t *testing.T) {

@@ -9,6 +9,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/session"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -71,7 +72,20 @@ func (h *handler) signUpInitialAdmin(c *gin.Context, input signUpDto) (dto.UserD
 	return userDto, nil
 }
 
+// requireGroupAccess rejects a caller that may invite users but not decide which groups they join
+func requireGroupAccess(principal authz.Principal, userGroupIDs []string) error {
+	if len(userGroupIDs) == 0 || principal.Scopes.Has(authz.UsersWrite) {
+		return nil
+	}
+	return principal.Require(authz.GroupsWrite)
+}
+
 func (h *handler) createSignupToken(c *gin.Context, input signupTokenCreateDto) (signupTokenDto, error) {
+	err := requireGroupAccess(authz.PrincipalFrom(c), input.UserGroupIDs)
+	if err != nil {
+		return signupTokenDto{}, err
+	}
+
 	ttl := input.TTL.Duration
 	if ttl <= 0 {
 		ttl = defaultSignupTokenDuration
