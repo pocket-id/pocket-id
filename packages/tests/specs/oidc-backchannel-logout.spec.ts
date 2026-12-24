@@ -281,15 +281,18 @@ test('An admin signing a user out everywhere also ends their offline_access gran
 
 	expect((await request.delete(`/api/admin/users/${users.craig.id}/sessions`)).status()).toBe(204);
 
-	// The ended session is still announced, and waiting for it keeps its retries from reaching later tests
-	await expect.poll(() => receiver.deliveries.length).toBe(1);
-	await verifyLogoutToken(
-		request,
-		receiver.deliveries[0],
-		oidcClients.nextcloud.id,
-		users.craig.id,
-		decodeJwt(id_token).sid as string
-	);
+	// The ended session is announced first, then a token without a sid ends the sessions that belong to none in Pocket ID
+	await expect.poll(() => receiver.deliveries.length).toBe(2);
+	const sessionIds = [decodeJwt(id_token).sid as string, undefined];
+	for (const [index, sessionId] of sessionIds.entries()) {
+		await verifyLogoutToken(
+			request,
+			receiver.deliveries[index],
+			oidcClients.nextcloud.id,
+			users.craig.id,
+			sessionId
+		);
+	}
 	expect((await refresh(request, oidcClients.nextcloud, refresh_token)).ok()).toBe(false);
 });
 

@@ -977,9 +977,6 @@ func (s *Service) signOutDisabledUser(ctx context.Context, userID string, origin
 			slog.ErrorContext(ctx, "Failed to end the sessions of a disabled user", slog.String("userID", userID), slog.Any("error", err))
 		}
 	}
-	if s.backchannelLogout != nil {
-		s.backchannelLogout.NotifyUser(ctx, userID)
-	}
 }
 
 // disableUserInternal disables a user within an existing transaction

@@ -3,6 +3,7 @@ package session
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -234,12 +235,11 @@ func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string,
 
 // SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions, such as offline_access ones
 func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
-	err := s.RevokeAll(ctx, userID, "", origin)
-	if err != nil {
-		return err
-	}
-
-	return s.endNotifier.SignedOutEverywhere(ctx, userID)
+	// The clients must also be told when the sessions could not be ended
+	return errors.Join(
+		s.RevokeAll(ctx, userID, "", origin),
+		s.endNotifier.SignedOutEverywhere(ctx, userID),
+	)
 }
 
 // Remember keeps a session that was started without being remembered until it expires, and returns it

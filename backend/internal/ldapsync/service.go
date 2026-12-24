@@ -631,15 +631,13 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 	}
 
 	// The authorizations of deleted users are gone once the transaction commits, so the clients to notify must be resolved before deprovisioning
-	// Users that a previous sync already disabled are re-disabled on every run and must not be notified again
-	if s.backchannelLogout != nil {
+	// Signing out a disabled user everywhere notifies their clients itself
+	if s.backchannelLogout != nil && !dbConfig.LdapSoftDeleteUsers.IsTrue() {
 		deprovisionedUserIDs := make([]string, 0, len(ldapUsersInDB))
 		for _, user := range ldapUsersInDB {
-			if !isDeprovisioned(user, ldapUserIDs) || (dbConfig.LdapSoftDeleteUsers.IsTrue() && user.Disabled) {
-				continue
+			if isDeprovisioned(user, ldapUserIDs) {
+				deprovisionedUserIDs = append(deprovisionedUserIDs, user.ID)
 			}
-
-			deprovisionedUserIDs = append(deprovisionedUserIDs, user.ID)
 		}
 
 		notifyLogout, err = s.backchannelLogout.PrepareUserNotifications(ctx, tx, deprovisionedUserIDs)

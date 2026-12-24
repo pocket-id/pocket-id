@@ -339,6 +339,15 @@ func TestSignOutEverywhere(t *testing.T) {
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 
+func TestSignOutEverywhereNotifiesWhenTheSessionsCannotBeEnded(t *testing.T) {
+	ended := make(endRecorder, 16)
+	host := testutils.NewActorHostForTest(t, func(*testing.T, *local.Host) {})
+	service := newService(host.Service(), fakeIPLocator{}, &fakeAuditLogger{}, ended)
+
+	require.Error(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
+}
+
 func TestExpiry(t *testing.T) {
 	t.Run("reports the expired session", func(t *testing.T) {
 		service, ended := newServiceForTest(t)
