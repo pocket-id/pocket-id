@@ -1,6 +1,7 @@
 package model
 
 import (
+	"cmp"
 	"database/sql/driver"
 	"encoding/json"
 	"slices"
@@ -103,6 +104,18 @@ func (c Client) IsMetadataDocument() bool {
 	return c.ClientType == ClientTypeCIMD
 }
 
+// FederatedIdentity returns the first federated identity that trusts the subject of the issuer
+// An identity without a subject trusts the client's own ID
+func (c Client) FederatedIdentity(issuer, subject string) (ClientFederatedIdentity, bool) {
+	for _, fi := range c.Credentials.FederatedIdentities {
+		if fi.Issuer == issuer && cmp.Or(fi.Subject, c.ID) == subject {
+			return fi, true
+		}
+	}
+
+	return ClientFederatedIdentity{}, false
+}
+
 type ClientCredentials struct { //nolint:recvcheck
 	FederatedIdentities []ClientFederatedIdentity `json:"federatedIdentities,omitempty"`
 	Secrets             []ClientSecret            `json:"secrets,omitempty"`
@@ -174,20 +187,6 @@ type ClientFederatedIdentity struct {
 	JWKS             string            `json:"jwks,omitempty"`       // URL of the JWKS - mutually exclusive with PublicKeys
 	PublicKeys       []json.RawMessage `json:"publicKeys,omitempty"` // Raw JWKs - mutually exclusive with JWKS
 	ReplayProtection bool              `json:"replayProtection,omitempty"`
-}
-
-func (cc ClientCredentials) FederatedIdentityForIssuer(issuer string) (ClientFederatedIdentity, bool) {
-	if issuer == "" {
-		return ClientFederatedIdentity{}, false
-	}
-
-	for _, fi := range cc.FederatedIdentities {
-		if fi.Issuer == issuer {
-			return fi, true
-		}
-	}
-
-	return ClientFederatedIdentity{}, false
 }
 
 func (cc *ClientCredentials) Scan(value any) error {

@@ -156,17 +156,18 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 		return nil, fosite.ErrInvalidClient.WithHint("Client assertion is missing issuer.")
 	}
 
+	subject, _ := insecureToken.Subject()
 	if clientID == "" {
-		clientID, _ = insecureToken.Subject()
+		clientID = subject
 	}
 	if clientID == "" {
 		return nil, fosite.ErrInvalidClient.WithHint("Client assertion is missing subject.")
 	}
 
-	// Failures that depend on the client's configuration all get the same answer, so callers can't tell which issuers it trusts
+	// Failures that depend on the client's configuration all get the same answer, so callers can't tell which issuers and subjects it trusts
 	// The actual reason is logged for whoever debugs the client
 	reject := func(reason error) error {
-		slog.WarnContext(ctx, "Rejected a federated client assertion", "clientId", clientID, "issuer", utils.Truncate(issuer, 512), "error", reason)
+		slog.WarnContext(ctx, "Rejected a federated client assertion", "clientId", clientID, "issuer", utils.Truncate(issuer, 512), "subject", utils.Truncate(subject, 512), "error", reason)
 		return fosite.ErrInvalidClient.WithHint("Invalid client assertion.").WithWrap(reason)
 	}
 
@@ -185,9 +186,9 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 		return nil, errMetadataClientAuthentication
 	}
 
-	federatedIdentity, ok := oidcClient.Credentials.FederatedIdentityForIssuer(issuer)
+	federatedIdentity, ok := oidcClient.FederatedIdentity(issuer, subject)
 	if !ok {
-		return nil, reject(errors.New("client has no federated identity for this issuer"))
+		return nil, reject(errors.New("client has no federated identity for this issuer and subject"))
 	}
 
 	jwks, err := a.keySetForIdentity(ctx, federatedIdentity)
@@ -198,10 +199,6 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 	audience := federatedIdentity.Audience
 	if audience == "" {
 		audience = a.defaultAudience
-	}
-	subject := federatedIdentity.Subject
-	if subject == "" {
-		subject = client.GetID()
 	}
 
 	parsed, err := jwt.Parse(rawAssertion,

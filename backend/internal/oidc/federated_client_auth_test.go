@@ -181,13 +181,13 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrInvalidClient)
 	})
 
-	t.Run("assertion with a wrong key gets the same answer whether or not the client trusts its issuer", func(t *testing.T) {
+	t.Run("assertion with a wrong key gets the same answer whether or not the client trusts its issuer and subject", func(t *testing.T) {
 		authenticator, _ := newAuthenticator(t, true)
 		unrelatedKey, err := jwkutils.GenerateKey(jwa.RS256().String(), "")
 		require.NoError(t, err)
 
-		answerFor := func(assertionIssuer string) string {
-			token, err := jwt.NewBuilder().Issuer(assertionIssuer).Build()
+		answerFor := func(assertionIssuer, subject string) string {
+			token, err := jwt.NewBuilder().Issuer(assertionIssuer).Subject(subject).Build()
 			require.NoError(t, err)
 			assertion, err := jwt.Sign(token, jwt.WithKey(jwa.RS256(), unrelatedKey))
 			require.NoError(t, err)
@@ -197,7 +197,9 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 			return fosite.ErrorToRFC6749Error(err).GetDescription()
 		}
 
-		require.Equal(t, answerFor(issuer), answerFor("https://untrusted-idp.example.com"))
+		trustedAnswer := answerFor(issuer, clientID)
+		require.Equal(t, trustedAnswer, answerFor("https://untrusted-idp.example.com", clientID))
+		require.Equal(t, trustedAnswer, answerFor(issuer, "untrusted-subject"))
 	})
 
 	t.Run("assertion without exp is rejected", func(t *testing.T) {
@@ -292,6 +294,61 @@ func TestFederatedClientAuthenticatorAllowsConfiguredSubjectDifferentFromClientI
 	client, err := authenticator.authenticateAssertion(t.Context(), string(assertion), clientID)
 	require.NoError(t, err)
 	require.Equal(t, clientID, client.GetID())
+}
+
+func TestFederatedClientAuthenticatorSelectsIdentityBySubject(t *testing.T) {
+	const (
+		issuer   = "https://ci.example.com"
+		clientID = "federated-client"
+		audience = "https://pocket-id.example.com"
+	)
+
+	// Every identity has its own key, so an assertion is only accepted when it is verified against the identity of its own subject
+	generateIdentity := func(subject string) (jwk.Key, model.ClientFederatedIdentity) {
+		signingKey, err := jwkutils.GenerateKey(jwa.ES256().String(), "")
+		require.NoError(t, err)
+		publicKey, err := signingKey.PublicKey()
+		require.NoError(t, err)
+		encoded, err := json.Marshal(publicKey)
+		require.NoError(t, err)
+		return signingKey, model.ClientFederatedIdentity{Issuer: issuer, Subject: subject, PublicKeys: []json.RawMessage{encoded}}
+	}
+	firstKey, firstIdentity := generateIdentity("job:first")
+	secondKey, secondIdentity := generateIdentity("job:second")
+	defaultKey, defaultIdentity := generateIdentity("")
+
+	store := &fakeFederatedStore{
+		client: Client{Client: model.Client{
+			Base: model.Base{ID: clientID},
+			Credentials: model.ClientCredentials{
+				FederatedIdentities: []model.ClientFederatedIdentity{firstIdentity, secondIdentity, defaultIdentity},
+			},
+		}},
+	}
+	authenticator, err := newFederatedClientAuthenticator(t.Context(), store, nil, audience)
+	require.NoError(t, err)
+
+	authenticate := func(subject string, signingKey jwk.Key) error {
+		token, err := jwt.NewBuilder().
+			Issuer(issuer).
+			Subject(subject).
+			Audience([]string{audience}).
+			Expiration(time.Now().Add(5 * time.Minute)).
+			Build()
+		require.NoError(t, err)
+		assertion, err := jwt.Sign(token, jwt.WithKey(jwa.ES256(), signingKey))
+		require.NoError(t, err)
+
+		_, err = authenticator.authenticateAssertion(t.Context(), string(assertion), clientID)
+		return err
+	}
+
+	require.NoError(t, authenticate("job:first", firstKey))
+	require.NoError(t, authenticate("job:second", secondKey))
+	require.NoError(t, authenticate(clientID, defaultKey))
+
+	require.ErrorIs(t, authenticate("job:unknown", firstKey), fosite.ErrInvalidClient)
+	require.ErrorIs(t, authenticate("job:second", firstKey), fosite.ErrInvalidClient)
 }
 
 func TestFederatedClientAuthenticatorCachesJWKS(t *testing.T) {
