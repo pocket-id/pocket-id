@@ -700,6 +700,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 }
 
 // keepRejectedFields replaces each attribute that is invalid, missing while required or already used by another user with the user's stored value, which is empty for a new user
+// A stored email keeps its verified flag, because the directory doesn't vouch for an address the user entered themselves while LDAP was off
 func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDto, stored model.User, requireEmail bool) (dto.UserCreateDto, error) {
 	// Fall back for every attribute that fails validation
 	var validationErrs validator.ValidationErrors
@@ -715,7 +716,7 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 		case "Username":
 			input.Username = stored.Username
 		case "Email":
-			input.Email = stored.Email
+			input.Email, input.EmailVerified = stored.Email, stored.EmailVerified
 		case "FirstName":
 			input.FirstName = stored.FirstName
 		case "LastName":
@@ -749,12 +750,12 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 	}
 	if emailTaken > 0 {
 		slog.WarnContext(ctx, "Keeping the stored email of an LDAP user because another user already uses it", slog.String("username", input.Username))
-		input.Email = stored.Email
+		input.Email, input.EmailVerified = stored.Email, stored.EmailVerified
 	}
 
 	// When emails are required, a user whose email was removed in LDAP keeps the stored one
 	if requireEmail && input.Email == nil {
-		input.Email = stored.Email
+		input.Email, input.EmailVerified = stored.Email, stored.EmailVerified
 	}
 
 	return input, nil
