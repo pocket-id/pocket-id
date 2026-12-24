@@ -1162,7 +1162,6 @@
 	"copy_group_id": "Copy group ID",
 	"copy_name": "Copy {name}",
 	"copy_resource_uri": "Copy resource URI",
-	"copy_key_now_before_closing": "Copy it now. You won’t be able to see it again after you close this.",
 	"copy_link_now_before_closing": "Copy it now. You won’t be able to see it again after you close this.",
 	"delete_api_consequence_cimd": "Metadata document clients lose the permissions they were granted. No other clients have access to it.",
 	"delete_api_consequence_clients": "{clients} lose their access to its permissions right away. Tokens already issued for it stay valid until they expire.",
