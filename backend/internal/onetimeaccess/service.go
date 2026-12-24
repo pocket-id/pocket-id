@@ -339,6 +339,40 @@ func StoreToken(ctx context.Context, store TokenStore, state TokenState, ttl tim
 	return token, nil
 }
 
+// DeleteUserTokens deletes every login code of the user
+func DeleteUserTokens(ctx context.Context, actorService *actor.Service, userID string) error {
+	var after string
+	for {
+		res, err := actorService.ListStates(ctx, TokenActorType, &actor.ListStatesOpts{IncludeData: true, After: after})
+		if err != nil {
+			return fmt.Errorf("error listing one-time access tokens: %w", err)
+		}
+
+		for _, st := range res.States {
+			if st.Data == nil {
+				continue
+			}
+			var state TokenState
+			err = st.Data.Decode(&state)
+			if err != nil {
+				return fmt.Errorf("error decoding one-time access token state: %w", err)
+			}
+			if state.UserID != userID {
+				continue
+			}
+			_, err = actorService.Invoke(ctx, TokenActorType, st.ActorID, tokenMethodDelete, nil)
+			if err != nil {
+				return fmt.Errorf("error deleting one-time access token: %w", err)
+			}
+		}
+
+		after = res.AfterID()
+		if after == "" {
+			return nil
+		}
+	}
+}
+
 // adminCodeRestriction checks that the origin may create a login code for the user, since signing in as an admin hands over their access
 // It reports whether the code must stop working should the user become an admin before it is used
 func adminCodeRestriction(user model.User, origin auditlogs.Origin) (forbidAdmin bool, err error) {
