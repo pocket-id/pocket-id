@@ -420,6 +420,41 @@ func TestLdapServiceSyncAllReplacesGroupRecreatedUnderSameName(t *testing.T) {
 	assert.Equal(t, "g-new", *groups[0].LdapID)
 }
 
+func TestLdapServiceSyncAllSyncsMembersOfGroupWithInvalidName(t *testing.T) {
+	service, db := newTestLdapService(t, newFakeLDAPClient(
+		ldapSearchResult(
+			ldapEntry("uid=alice,ou=people,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"u-alice"},
+				"uid":       {"alice"},
+				"mail":      {"alice@example.com"},
+			}),
+		),
+		ldapSearchResult(
+			ldapEntry("cn=team,ou=groups,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"g-team"},
+				"cn":        {strings.Repeat("a", 51)},
+				"member":    {"uid=alice,ou=people,dc=example,dc=com"},
+			}),
+			ldapEntry("cn=new,ou=groups,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"g-new"},
+				"cn":        {strings.Repeat("b", 51)},
+			}),
+		),
+	))
+
+	bob := model.User{Username: "bob", LdapID: new("u-bob")}
+	require.NoError(t, db.Create(&bob).Error)
+	require.NoError(t, db.Create(&model.UserGroup{Name: "team", FriendlyName: "team", LdapID: new("g-team"), Users: []model.User{bob}}).Error)
+
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+
+	var groups []model.UserGroup
+	require.NoError(t, db.Preload("Users").Find(&groups).Error)
+	require.Len(t, groups, 1)
+	assert.Equal(t, "team", groups[0].Name)
+	assert.Equal(t, []string{"alice"}, usernames(groups[0].Users))
+}
+
 // Earlier versions stored a binary ID as it is when it happened to be valid UTF-8, which only SQLite accepts with a NUL byte
 func TestLdapServiceSyncAllMatchesBinaryIDsStoredUnencoded(t *testing.T) {
 	binaryID := string([]byte{0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x4e, 0x00, 0x12, 0x34, 0x56, 0x78, 0x1a, 0x3c, 0x5e, 0x71})
