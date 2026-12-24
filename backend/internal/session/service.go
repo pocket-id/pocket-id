@@ -3,6 +3,7 @@ package session
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -234,12 +235,9 @@ func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string,
 
 // SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions, such as offline_access ones
 func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
-	err := s.RevokeAll(ctx, userID, "", origin)
-	if err != nil {
-		return err
-	}
-
-	return s.endNotifier.SignedOutEverywhere(ctx, userID)
+	// Finish even if the admin's connection closes, so nothing keeps working once a disabled user is enabled again
+	ctx = context.WithoutCancel(ctx)
+	return errors.Join(s.RevokeAll(ctx, userID, "", origin), s.endNotifier.SignedOutEverywhere(ctx, userID))
 }
 
 // Remember keeps a session that was started without being remembered until it expires, and returns it

@@ -971,6 +971,8 @@ func (s *Service) ResetProfilePicture(ctx context.Context, userID string) error 
 // signOutDisabledUser ends every session and grant of a user who was just disabled and tells their clients
 // It must be called after the disable has been committed, and logs instead of failing because the user is already disabled
 func (s *Service) signOutDisabledUser(ctx context.Context, userID string, origin auditlogs.Origin) {
+	// The clients must be told even if the admin's connection closes
+	ctx = context.WithoutCancel(ctx)
 	if s.sessions != nil {
 		err := s.sessions.SignOutEverywhere(ctx, userID, origin)
 		if err != nil {

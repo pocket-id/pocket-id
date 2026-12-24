@@ -56,9 +56,9 @@ func (r endRecorder) SessionsExpired(_ context.Context, userID string, sessionID
 	return nil
 }
 
-func (r endRecorder) SignedOutEverywhere(_ context.Context, userID string) error {
+func (r endRecorder) SignedOutEverywhere(ctx context.Context, userID string) error {
 	r <- []string{"everywhere", userID}
-	return nil
+	return ctx.Err()
 }
 
 func (r endRecorder) next(t *testing.T) []string {
@@ -337,6 +337,18 @@ func TestSignOutEverywhere(t *testing.T) {
 	require.NoError(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
 	require.Equal(t, []string{"ended", testutils.UserID("everywhere"), sessionID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
+
+	t.Run("finishes after the request is canceled", func(t *testing.T) {
+		token, err := service.Create(t.Context(), testutils.UserID("canceled"), "phr", "", "", time.Hour, true, false)
+		require.NoError(t, err)
+		_, sessionID, _, _ := parseToken(token)
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+
+		require.NoError(t, service.SignOutEverywhere(ctx, testutils.UserID("canceled"), auditlogs.Origin{}))
+		require.Equal(t, []string{"ended", testutils.UserID("canceled"), sessionID}, ended.next(t))
+		require.Equal(t, []string{"everywhere", testutils.UserID("canceled")}, ended.next(t))
+	})
 }
 
 func TestExpiry(t *testing.T) {
