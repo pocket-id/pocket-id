@@ -358,6 +358,15 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 	require.ErrorIs(t, err, fosite.ErrAuthorizationPending)
 	require.True(t, sessions["test-session"])
 
+	// A request whose body arrives only after the session ended must not approve the device either
+	sessions["test-session"] = false
+	_, ginErr = verify("{}")
+	require.NotNil(t, ginErr)
+	require.True(t, apperror.IsCode(ginErr.Err, apperror.CodeNotSignedIn))
+	_, err = exchangeDeviceCode(t, provider, clientID, deviceCode)
+	require.ErrorIs(t, err, fosite.ErrAuthorizationPending)
+	sessions["test-session"] = true
+
 	// The device page always sends a JSON body, and an empty one still approves every requested scope
 	rec, ginErr := verify("{}")
 	require.Nil(t, ginErr)
