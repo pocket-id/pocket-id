@@ -309,7 +309,8 @@ func (s *Service) fetchGroupsFromLDAP(ctx context.Context, client ldapClient, us
 		err = syncGroup.Validate()
 		if err != nil {
 			slog.WarnContext(ctx, "LDAP user group object is not valid", slog.Any("error", err))
-			continue
+			// Without a name, only the members of a group that is already stored are synced
+			syncGroup.Name = ""
 		}
 
 		desiredGroups = append(desiredGroups, ldapDesiredGroup{
@@ -460,6 +461,23 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 
 	// Apply creates and updates to match the desired LDAP group state
 	for _, desiredGroup := range desiredGroups {
+		// Keep the stored name if another group already uses the new one, or skip a group that has none yet
+		// Checking up front keeps the transaction usable, as Postgres aborts it on a unique constraint violation
+		var nameHolderIDs []string
+		err = tx.WithContext(ctx).Model(&model.UserGroup{}).Where("name = ?", desiredGroup.input.Name).Pluck("id", &nameHolderIDs).Error
+		if err != nil {
+			return nil, fmt.Errorf("failed to check the name of group '%s': %w", desiredGroup.input.Name, err)
+		}
+		storedGroup := ldapGroupsByID[desiredGroup.ldapID]
+		if len(nameHolderIDs) > 0 && nameHolderIDs[0] != storedGroup.ID {
+			slog.WarnContext(ctx, "The name of an LDAP group is already used by another group", slog.String("name", desiredGroup.input.Name), slog.String("ldapID", desiredGroup.ldapID))
+			if storedGroup.ID == "" {
+				continue
+			}
+			desiredGroup.input.Name = storedGroup.Name
+			desiredGroup.input.FriendlyName = storedGroup.FriendlyName
+		}
+
 		memberUserIDs := make([]string, 0, len(desiredGroup.memberLdapIDs))
 		for _, ldapID := range desiredGroup.memberLdapIDs {
 			databaseUser, exists := ldapUsersByID[ldapID]
@@ -473,6 +491,10 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 
 		databaseGroup := ldapGroupsByID[desiredGroup.ldapID]
 		if databaseGroup.ID == "" {
+			if desiredGroup.input.Name == "" {
+				continue
+			}
+
 			newGroup, err := s.groups.CreateInternal(ctx, desiredGroup.input, tx)
 			if err != nil {
 				return nil, fmt.Errorf("failed to create group '%s': %w", desiredGroup.input.Name, err)
@@ -486,9 +508,11 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 			continue
 		}
 
-		_, err = s.groups.UpdateInternal(ctx, dbConfig, databaseGroup.ID, desiredGroup.input, true, tx)
-		if err != nil {
-			return nil, fmt.Errorf("failed to update group '%s': %w", desiredGroup.input.Name, err)
+		if desiredGroup.input.Name != "" {
+			_, err = s.groups.UpdateInternal(ctx, dbConfig, databaseGroup.ID, desiredGroup.input, true, tx)
+			if err != nil {
+				return nil, fmt.Errorf("failed to update group '%s': %w", desiredGroup.input.Name, err)
+			}
 		}
 
 		_, err = s.groups.UpdateUsersInternal(ctx, databaseGroup.ID, memberUserIDs, tx)
@@ -778,7 +802,7 @@ func (s *Service) loadLDAPGroupsInDB(ctx context.Context, tx *gorm.DB) ([]model.
 	// Load all LDAP-managed groups and index them by LDAP ID
 	err := tx.
 		WithContext(ctx).
-		Select("id, name, ldap_id").
+		Select("id, name, friendly_name, ldap_id").
 		Where("ldap_id IS NOT NULL").
 		Find(&groups).
 		Error
