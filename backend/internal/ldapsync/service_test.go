@@ -444,6 +444,43 @@ func TestLdapServiceSyncAllMatchesBinaryIDsStoredUnencoded(t *testing.T) {
 	}
 }
 
+func TestLdapServiceSyncAllContinuesWhenGroupNameIsTaken(t *testing.T) {
+	service, db := newTestLdapService(t, newFakeLDAPClient(
+		ldapSearchResult(
+			ldapEntry("uid=alice,ou=people,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"u-alice"},
+				"uid":       {"alice"},
+				"mail":      {"alice@example.com"},
+			}),
+		),
+		ldapSearchResult(
+			ldapEntry("cn=taken,ou=groups,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"g-team"},
+				"cn":        {"taken"},
+				"member":    {"uid=alice,ou=people,dc=example,dc=com"},
+			}),
+			ldapEntry("cn=taken,ou=other,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"g-new"},
+				"cn":        {"taken"},
+			}),
+		),
+	))
+
+	require.NoError(t, db.Create(&model.UserGroup{Name: "taken", FriendlyName: "Local"}).Error)
+	require.NoError(t, db.Create(&model.UserGroup{Name: "team", FriendlyName: "Team", LdapID: new("g-team")}).Error)
+
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+
+	var groups []model.UserGroup
+	require.NoError(t, db.Preload("Users").Order("name").Find(&groups).Error)
+	require.Len(t, groups, 2)
+	assert.Nil(t, groups[0].LdapID)
+	assert.Empty(t, groups[0].Users)
+	assert.Equal(t, "team", groups[1].Name)
+	assert.Equal(t, "Team", groups[1].FriendlyName)
+	assert.Equal(t, []string{"alice"}, usernames(groups[1].Users))
+}
+
 type recordingAuditLogger struct {
 	nopAuditLogger
 
