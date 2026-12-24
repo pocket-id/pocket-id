@@ -668,6 +668,26 @@ func TestLdapServiceSyncAllKeepsStoredValueOfRejectedAttributes(t *testing.T) {
 	assert.Equal(t, []string{"bob"}, usernames(admins.Users))
 }
 
+func TestLdapServiceSyncAllKeepsStoredEmailWhenNewOneIsTooLong(t *testing.T) {
+	service, db := newTestLdapService(t, newFakeLDAPClient(
+		ldapSearchResult(
+			ldapEntry("uid=alice,ou=people,dc=example,dc=com", map[string][]string{
+				"entryUUID": {"u-alice"},
+				"uid":       {"alice"},
+				"mail":      {"alice@" + strings.Repeat("a.", 122) + "example.com"},
+			}),
+		),
+		ldapSearchResult(),
+	))
+	require.NoError(t, db.Create(&model.User{Username: "alice", Email: new("alice@example.com"), LdapID: new("u-alice")}).Error)
+
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+
+	var alice model.User
+	require.NoError(t, db.First(&alice, "ldap_id = ?", "u-alice").Error)
+	assert.Equal(t, new("alice@example.com"), alice.Email)
+}
+
 func TestLdapServiceSyncAllTakesLanguageFromDirectoryOnlyWhenNoneIsSaved(t *testing.T) {
 	service, db := newTestLdapService(t, newFakeLDAPClient(
 		ldapSearchResult(
