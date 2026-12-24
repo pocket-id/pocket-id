@@ -677,18 +677,26 @@ func GrantSessions(ctx context.Context, db *gorm.DB, userIDs, clientIDs []string
 		return nil, err
 	}
 
+	// Callers pass one entry per authorization, which can be more than one statement may bind parameters
+	userIDs = slices.Compact(slices.Sorted(slices.Values(userIDs)))
+	clientIDs = slices.Compact(slices.Sorted(slices.Values(clientIDs)))
+
 	var grantSessions []GrantSession
-	err = db.
-		WithContext(ctx).
-		Model(&OAuth2Session{}).
-		Select("DISTINCT client_id, "+subjectField+" AS user_id, "+sessionIDField+" AS session_id").
-		Where("kind = ? AND client_id IN ?", sessionKindRefreshToken, clientIDs).
-		Where(subjectField+" IN ?", userIDs).
-		Where(sessionIDField + " <> ''").
-		Scan(&grantSessions).
-		Error
-	if err != nil {
-		return nil, err
+	for chunk := range slices.Chunk(userIDs, 1000) {
+		var found []GrantSession
+		err = db.
+			WithContext(ctx).
+			Model(&OAuth2Session{}).
+			Select("DISTINCT client_id, "+subjectField+" AS user_id, "+sessionIDField+" AS session_id").
+			Where("kind = ? AND client_id IN ?", sessionKindRefreshToken, clientIDs).
+			Where(subjectField+" IN ?", chunk).
+			Where(sessionIDField + " <> ''").
+			Scan(&found).
+			Error
+		if err != nil {
+			return nil, err
+		}
+		grantSessions = append(grantSessions, found...)
 	}
 	return grantSessions, nil
 }

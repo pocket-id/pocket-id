@@ -465,7 +465,16 @@ func TestGrantSessions(t *testing.T) {
 		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "b-device", "", newBrowserSessionRequester("b-device", "client-b", "user-1", "")))
 		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "b-other-user", "", newBrowserSessionRequester("b-other-user", "client-b", "user-2", "session-3")))
 
-		grantSessions, err := GrantSessions(t.Context(), db, []string{"user-1"}, []string{"client-a", "client-b"})
+		// A change can concern more authorizations than one statement may bind parameters
+		var userIDs, clientIDs []string
+		for i := range 40_000 {
+			userIDs = append(userIDs, "without-grant-"+strconv.Itoa(i))
+			clientIDs = append(clientIDs, "client-a")
+		}
+		userIDs = append(userIDs, "user-1")
+		clientIDs = append(clientIDs, "client-b")
+
+		grantSessions, err := GrantSessions(t.Context(), db, userIDs, clientIDs)
 		require.NoError(t, err)
 		assert.ElementsMatch(t, []GrantSession{
 			{UserID: "user-1", ClientID: "client-a", SessionID: "session-1"},
