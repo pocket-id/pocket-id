@@ -246,6 +246,22 @@ func TestPendingExchangeObservesDecisionDuringLongPoll(t *testing.T) {
 	}
 }
 
+func TestPendingExchangeDoesNotWaitWhenTooManyRequestsWait(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	fixture := newServiceFixture(t, db)
+	request, deviceToken, err := fixture.service.Create(t.Context(), testConfig, "", "requesting-agent")
+	require.NoError(t, err)
+
+	for range maxLongPolls {
+		fixture.service.longPolls <- struct{}{}
+	}
+	start := time.Now()
+	_, _, status, err := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
+	require.NoError(t, err)
+	require.Equal(t, RequestStatusPending, status)
+	require.Less(t, time.Since(start), 5*time.Second)
+}
+
 func TestRejectsInvalidAndExpiredRequestsWhileActorIsActive(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	fixture := newServiceFixture(t, db)
