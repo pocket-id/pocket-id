@@ -480,6 +480,22 @@ func TestUpdateUserEndsTheSessionsOfADisabledUser(t *testing.T) {
 	assert.Equal(t, []string{user.ID}, sessions.signedOut)
 }
 
+func TestUpdateUserEndsTheSessionsOfAPromotedUser(t *testing.T) {
+	userService := newTestUserService(t)
+	sessions := &fakeSessionTerminator{}
+	userService.sessions = sessions
+	user := model.User{Username: "member"}
+	require.NoError(t, userService.db.Create(&user).Error)
+	origin := auditlogs.Origin{Principal: authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}}
+
+	// Only the promotion ends their sessions, not saving an admin again or demoting them
+	for _, isAdmin := range []bool{true, true, false} {
+		_, err := userService.UpdateUser(t.Context(), &appconfig.AppConfigModel{}, user.ID, dto.Replace(dto.UserCreateDto{Username: "member", IsAdmin: isAdmin}), false, false, origin)
+		require.NoError(t, err)
+	}
+	assert.Equal(t, []string{user.ID}, sessions.signedOut)
+}
+
 // The setting can be turned on while users without an email exist, and an admin must still be able to change or disable them
 func TestUpdateUserWithoutEmailWhileEmailsAreRequired(t *testing.T) {
 	userService := newTestUserService(t)

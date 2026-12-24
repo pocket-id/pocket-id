@@ -198,10 +198,10 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 	require.NoError(t, db.First(&missing, "ldap_id = ?", missingLdapID).Error)
 	assert.True(t, missing.Disabled)
 
-	// Only the sync that disables a user ends their sessions
-	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
+	// Only the sync that makes a user an admin or disables them ends their sessions
+	assert.Equal(t, []string{alice.ID, missing.ID}, sessions.signedOut)
 	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
-	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
+	assert.Equal(t, []string{alice.ID, missing.ID}, sessions.signedOut)
 
 	var oldGroupCount int64
 	require.NoError(t, db.Model(&model.UserGroup{}).Where("ldap_id = ?", oldGroupLdapID).Count(&oldGroupCount).Error)
