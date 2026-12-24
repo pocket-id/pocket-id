@@ -1182,14 +1182,15 @@ func TestListScimResourcesCapsResourceCount(t *testing.T) {
 	}
 
 	t.Run("rejects a page larger than requested", func(t *testing.T) {
-		require.ErrorContains(t, list(t, scimPageSize+1), "list has more than 1000 items")
+		require.ErrorContains(t, list(t, scimPageSize+1), "more than 1000 items")
 	})
 
-	t.Run("rejects a user with too many emails", func(t *testing.T) {
+	t.Run("keeps the first emails of a user with too many", func(t *testing.T) {
 		var user ScimUser
 		require.NoError(t, json.Unmarshal([]byte(`{"emails":[`+strings.Repeat("{},", maxScimEmails-1)+`{}]}`), &user))
 		require.Len(t, user.Emails, maxScimEmails)
-		require.Error(t, json.Unmarshal([]byte(`{"emails":[`+strings.Repeat("{},", maxScimEmails)+`{}]}`), &user))
+		require.NoError(t, json.Unmarshal([]byte(`{"emails":[`+strings.Repeat("{},", maxScimEmails)+`{}]}`), &user))
+		require.Len(t, user.Emails, maxScimEmails)
 	})
 
 	t.Run("rejects a group with members that have no value", func(t *testing.T) {

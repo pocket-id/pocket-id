@@ -24,7 +24,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.UsersInvite, m.handler.listSignupLinksTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "create_signup_link",
-		Description: "Create a link that lets people create their own account, unless sign-up is disabled. Users who sign up through it join the given groups. With email, the link is also emailed to that address, which requires email to be turned on.",
+		Description: "Create a link that lets people create their own account, unless sign-up is disabled. Users who sign up through it join the given groups, which requires the users:write or groups:write scope. With email, the link is also emailed to that address, which requires email to be turned on.",
 		Effect:      mcp.Write,
 	}, authz.UsersInvite, m.handler.createSignupLinkTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -70,7 +70,11 @@ func (h *handler) listSignupLinksTool(ctx context.Context, _ mcp.Call, input mcp
 	return dto.Paginated[signupLinkResult]{Data: results, Pagination: pagination}, nil
 }
 
-func (h *handler) createSignupLinkTool(ctx context.Context, _ mcp.Call, input createSignupLinkInput) (any, error) {
+func (h *handler) createSignupLinkTool(ctx context.Context, call mcp.Call, input createSignupLinkInput) (any, error) {
+	if err := requireGroupAccess(call.Principal, input.UserGroupIDs); err != nil {
+		return nil, err
+	}
+
 	createDto := signupTokenCreateDto{
 		TTL:          utils.JSONDuration{Duration: time.Duration(input.ExpiresInMinutes) * time.Minute},
 		UsageLimit:   max(input.UsageLimit, 1),
