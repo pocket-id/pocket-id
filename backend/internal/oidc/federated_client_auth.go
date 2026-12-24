@@ -29,6 +29,9 @@ const clientAssertionTypeJWTBearer = "urn:ietf:params:oauth:client-assertion-typ
 // maxClientAssertionLength bounds a client assertion, which is decoded before its signature is verified and takes many times its length in memory once decoded
 const maxClientAssertionLength = 16 << 10
 
+// clientAssertionSkew is how long an assertion is still accepted after it expired, for issuers whose clock differs
+const clientAssertionSkew = 30 * time.Second
+
 var errNoFederatedClientAssertion = errors.New("no federated client assertion")
 
 var errMetadataClientAuthentication = fosite.ErrInvalidClient.WithHint("A client identified by a metadata document is a public client and must not send client authentication.")
@@ -203,7 +206,7 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 
 	parsed, err := jwt.Parse(rawAssertion,
 		jwt.WithValidate(true),
-		jwt.WithAcceptableSkew(30*time.Second),
+		jwt.WithAcceptableSkew(clientAssertionSkew),
 		jwt.WithRequiredClaim(jwt.ExpirationKey),
 		jwt.WithIssuer(issuer),
 		jwt.WithSubject(subject),
@@ -230,8 +233,8 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 		if exp.UTC().Year() >= 9999 {
 			return nil, fosite.ErrInvalidClient.WithHint("Client assertion expires too far in the future.")
 		}
-		// Store the jti to prevent future reuse
-		if err := a.clients.SetClientAssertionJWT(ctx, jti, exp); err != nil {
+		// Remember the jti for as long as the assertion is accepted, which is longer than until it expires
+		if err := a.clients.SetClientAssertionJWT(ctx, jti, exp.Add(clientAssertionSkew)); err != nil {
 			return nil, fosite.ErrInvalidClient.WithWrap(err)
 		}
 
