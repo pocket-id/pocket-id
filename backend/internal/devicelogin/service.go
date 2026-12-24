@@ -23,9 +23,11 @@ import (
 )
 
 const (
-	RequestDuration        = 5 * time.Minute
-	PollingInterval        = 3
-	longPollingDuration    = 25 * time.Second
+	RequestDuration     = 5 * time.Minute
+	PollingInterval     = 3
+	longPollingDuration = 25 * time.Second
+	// maxLongPolls stays below the 100 calls one replica may have running on another, so waiting requests can't block the others
+	maxLongPolls           = 50
 	signalCompleteTimeout  = 10 * time.Second
 	codePrefix             = "P"
 	codeRandomLength       = 7
@@ -42,6 +44,7 @@ type Service struct {
 	reauth     ReauthenticationTokenConsumer
 	auditLog   AuditLogger
 	ipLocator  iplocation.Resolver
+	longPolls  chan struct{}
 }
 
 type VerificationInfo struct {
@@ -62,6 +65,7 @@ func NewService(actService *actor.Service, decisions *signal.SignalService, db *
 		reauth:     reauth,
 		auditLog:   auditLog,
 		ipLocator:  ipLocator,
+		longPolls:  make(chan struct{}, maxLongPolls),
 	}
 }
 
@@ -202,9 +206,16 @@ func (s *Service) Exchange(ctx context.Context, dbConfig *appconfig.AppConfigMod
 
 	// Hold a pending request open until the decision signal fires, so a decision on any replica answers it at once without polling the actor
 	if result.Status == RequestStatusPending {
+		select {
+		case s.longPolls <- struct{}{}:
+		default:
+			// Too many requests are waiting already, so this one is answered at once and the device asks again after the polling interval
+			return dto.UserDto{}, model.LoginTokens{}, RequestStatusPending, nil
+		}
 		waitCtx, cancel := context.WithTimeout(ctx, min(longPollingDuration, time.Until(result.ExpiresAt)))
 		_, err = s.decisions.Wait(waitCtx, requestID)
 		cancel()
+		<-s.longPolls
 		if err != nil && (ctx.Err() != nil || !errors.Is(err, context.DeadlineExceeded)) {
 			return dto.UserDto{}, model.LoginTokens{}, "", err
 		}
