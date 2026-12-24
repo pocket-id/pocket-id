@@ -580,6 +580,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 	// Apply creates and updates to match the desired LDAP user state
 	savePictures = make([]savePicture, 0, len(desiredUsers))
+	var signOutUserIDs []string
 
 	for _, desiredUser := range desiredUsers {
 		databaseUser := ldapUsersByID[desiredUser.ldapID]
@@ -617,6 +618,11 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 				return nil, nil, nil, fmt.Errorf("error updating user '%s': %w", input.Username, err)
 			}
 			ldapUsersByID[desiredUser.ldapID] = updatedUser
+
+			// Sessions from before the promotion must not gain admin access
+			if !databaseUser.IsAdmin && updatedUser.IsAdmin {
+				signOutUserIDs = append(signOutUserIDs, userID)
+			}
 		}
 
 		// Collect the picture to save after the transaction commits
@@ -651,7 +657,6 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 	// Disable or delete users that are no longer present in LDAP
 	deleteFiles = make([]string, 0, len(ldapUsersInDB))
-	var disabledUserIDs []string
 	for _, user := range ldapUsersInDB {
 		if !isDeprovisioned(user, ldapUserIDs) {
 			continue
@@ -663,7 +668,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 				return nil, nil, nil, fmt.Errorf("failed to disable user %s: %w", user.Username, err)
 			}
 			if !user.Disabled {
-				disabledUserIDs = append(disabledUserIDs, user.ID)
+				signOutUserIDs = append(signOutUserIDs, user.ID)
 			}
 
 			slog.Info("Disabled user", slog.String("username", user.Username))
@@ -686,10 +691,10 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 	endSessions = func() {
 		// Re-enabling a user in LDAP must not bring back the sessions and grants they had before they were disabled
 		if s.sessions != nil {
-			for _, userID := range disabledUserIDs {
+			for _, userID := range signOutUserIDs {
 				err := s.sessions.SignOutEverywhere(ctx, userID, auditlogs.LDAPSync)
 				if err != nil {
-					slog.ErrorContext(ctx, "Failed to end the sessions of a disabled LDAP user", slog.String("userID", userID), slog.Any("error", err))
+					slog.ErrorContext(ctx, "Failed to end the sessions of a disabled or promoted LDAP user", slog.String("userID", userID), slog.Any("error", err))
 				}
 			}
 		}

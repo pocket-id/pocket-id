@@ -549,6 +549,7 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 
 	// Only an admin setting the flag can disable a user, so the previous state is only needed to detect that transition
 	wasDisabled := locked.Disabled
+	wasAdmin := locked.IsAdmin
 
 	// A user's own email change may have to be confirmed first, so that's decided before the update is applied
 	var change ownEmailChange
@@ -586,6 +587,14 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 	// A disabled user cannot sign in again, so end their sessions and grants, which re-enabling the user must not bring back, and tell their clients
 	if !updateOwnUser && !wasDisabled && user.Disabled {
 		s.signOutDisabledUser(ctx, userID, origin)
+	}
+
+	// A session or grant from before the promotion must not gain admin access, as it may come from a login code that can't be used for admins
+	if !wasAdmin && user.IsAdmin && !user.Disabled && s.sessions != nil {
+		err = s.sessions.SignOutEverywhere(ctx, userID, origin)
+		if err != nil {
+			slog.ErrorContext(ctx, "Failed to end the sessions of a user who became an admin", slog.String("userID", userID), slog.Any("error", err))
+		}
 	}
 
 	// The verified email stays in effect until the user confirms the new address through the emailed link
