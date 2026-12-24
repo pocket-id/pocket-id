@@ -144,21 +144,6 @@ func (s *Service) List(ctx context.Context, userID string) ([]Session, error) {
 	return sessions, nil
 }
 
-// ActiveSessionIDs returns the IDs of the user's active sessions
-// It takes the actor service instead of the module, because the module's EndNotifier needs it and the module depends on that notifier
-func ActiveSessionIDs(ctx context.Context, actorService *actor.Service, userID string) ([]string, error) {
-	sessions, err := listSessions(ctx, actorService, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	ids := make([]string, len(sessions))
-	for i, session := range sessions {
-		ids[i] = session.ID
-	}
-	return ids, nil
-}
-
 // IsActive reports whether the user is still signed in with the session
 func (s *Service) IsActive(ctx context.Context, userID, sessionID string) (bool, error) {
 	sessions, err := listSessions(ctx, s.actorService, userID)

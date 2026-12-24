@@ -325,23 +325,26 @@ func TestService_SessionsEnded(t *testing.T) {
 func TestService_NotifyUser(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)
-	s, sessions, received := newServiceWithReceiver(t, db)
+	s, _, received := newServiceWithReceiver(t, db)
 
-	token, err := sessions.Create(t.Context(), user1, "", "", "", time.Hour, true, false)
-	require.NoError(t, err)
-	_, live, err := sessions.Validate(t.Context(), token)
-	require.NoError(t, err)
-	createGrant(t, db, "open-live", user1, "client-open", live.ID)
+	createGrant(t, db, "open-first", user1, "client-open", "first-session")
+	createGrant(t, db, "open-second", user1, "client-open", "second-session")
 	createGrant(t, db, "open-ended", user1, "client-open", "ended-session")
 	createGrant(t, db, "restricted-device", user1, "client-restricted", "")
+
+	s.SessionsEnded(t.Context(), user1, []string{"ended-session"})
+	assert.Equal(t, []string{"logout-token-" + user1 + "-client-open-ended-session"}, receiveLogoutTokens(t, received, 1))
+	require.NoError(t, s.SessionsExpired(t.Context(), user1, []string{"second-session"}))
 
 	s.NotifyUser(t.Context(), user1)
 
 	assert.ElementsMatch(t, []string{
 		"logout-token-" + user1 + "-client-open-",
-		"logout-token-" + user1 + "-client-open-" + live.ID,
+		"logout-token-" + user1 + "-client-open-first-session",
+		"logout-token-" + user1 + "-client-open-second-session",
 		"logout-token-" + user1 + "-client-restricted-",
-	}, receiveLogoutTokens(t, received, 3), "every client gets a token for all sessions, plus one per live session for clients that require a sid")
+	}, receiveLogoutTokens(t, received, 4), "every client gets a token for all sessions, plus one per session its grants were issued in, even an expired one")
+	assert.Never(t, func() bool { return len(received) > 0 }, 500*time.Millisecond, 50*time.Millisecond, "the ended session isn't announced again")
 }
 
 func TestService_sendLogoutToken_refusesRedirects(t *testing.T) {

@@ -595,15 +595,16 @@ func (s *Store) revokeGrants(ctx context.Context, userID, clientID string, condi
 // Grants that requested offline_access are kept, because Back-Channel Logout 1.0 lets them outlive the session they were issued in
 // They lose the session ID, so tokens refreshed from them, and the ID token a code not yet exchanged still mints, no longer name the ended session
 // Revoked grants are read too, so the client that started an RP-initiated logout is notified although its grant was revoked just before
-func EndBrowserSession(ctx context.Context, db *gorm.DB, userID, sessionID string) (clientIDs []string, err error) {
+// They lose the session ID as well unless the session expired, because clients aren't told about that until the user loses access
+func EndBrowserSession(ctx context.Context, db *gorm.DB, userID, sessionID string, expired bool) (clientIDs []string, err error) {
 	err = db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		clientIDs, err = endBrowserSession(ctx, tx, userID, sessionID)
+		clientIDs, err = endBrowserSession(ctx, tx, userID, sessionID, expired)
 		return err
 	})
 	return clientIDs, err
 }
 
-func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID string) ([]string, error) {
+func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID string, expired bool) ([]string, error) {
 	subjectField, err := requestDataField(tx, "subject")
 	if err != nil {
 		return nil, err
@@ -643,7 +644,10 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 		}
 	}
 
-	err = sessions.Where(offline).Update("request_data", gorm.Expr(withoutSessionID)).Error
+	if expired {
+		sessions = sessions.Where(offline)
+	}
+	err = sessions.Update("request_data", gorm.Expr(withoutSessionID)).Error
 	if err != nil {
 		return nil, err
 	}

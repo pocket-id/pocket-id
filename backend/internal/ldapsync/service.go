@@ -631,11 +631,10 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 	}
 
 	// The authorizations of deleted users are gone once the transaction commits, so the clients to notify must be resolved before deprovisioning
-	// Users that a previous sync already disabled are re-disabled on every run and must not be notified again
-	if s.backchannelLogout != nil {
+	if s.backchannelLogout != nil && !dbConfig.LdapSoftDeleteUsers.IsTrue() {
 		deprovisionedUserIDs := make([]string, 0, len(ldapUsersInDB))
 		for _, user := range ldapUsersInDB {
-			if !isDeprovisioned(user, ldapUserIDs) || (dbConfig.LdapSoftDeleteUsers.IsTrue() && user.Disabled) {
+			if !isDeprovisioned(user, ldapUserIDs) {
 				continue
 			}
 
@@ -685,12 +684,15 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 	// Sessions are ended through actors, which must not be invoked while the transaction is open
 	endSessions = func() {
 		// Re-enabling a user in LDAP must not bring back the sessions and grants they had before they were disabled
-		if s.sessions != nil {
-			for _, userID := range disabledUserIDs {
+		for _, userID := range disabledUserIDs {
+			if s.sessions != nil {
 				err := s.sessions.SignOutEverywhere(ctx, userID, auditlogs.LDAPSync)
 				if err != nil {
 					slog.ErrorContext(ctx, "Failed to end the sessions of a disabled LDAP user", slog.String("userID", userID), slog.Any("error", err))
 				}
+			}
+			if s.backchannelLogout != nil {
+				s.backchannelLogout.NotifyUser(ctx, userID)
 			}
 		}
 		notifyLogout()

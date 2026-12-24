@@ -399,7 +399,7 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "other-session-refresh", "", newBrowserSessionRequester("d", "client-d", userID, "other-session")))
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "other-user-refresh", "", newBrowserSessionRequester("e", "client-d", "other-user", sessionID)))
 
-	clientIDs, err := EndBrowserSession(t.Context(), db, userID, sessionID)
+	clientIDs, err := EndBrowserSession(t.Context(), db, userID, sessionID, false)
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"client-a", "client-b", "client-c"}, clientIDs)
 
@@ -445,7 +445,7 @@ func TestEndingAGrantDoesNotLoadItsRows(t *testing.T) {
 			loaded += query.RowsAffected
 		}))
 
-		_, err := EndBrowserSession(t.Context(), db, "user", "session")
+		_, err := EndBrowserSession(t.Context(), db, "user", "session", false)
 		require.NoError(t, err)
 		require.NoError(t, RevokeUserGrants(t.Context(), db, "user"))
 		assert.Less(t, loaded, int64(rows))

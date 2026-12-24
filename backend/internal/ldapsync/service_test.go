@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 
@@ -38,6 +39,22 @@ func (f *fakeSessionTerminator) SignOutEverywhere(_ context.Context, userID stri
 	f.signedOut = append(f.signedOut, userID)
 	return nil
 }
+
+type fakeLogoutNotifier struct {
+	BackchannelLogoutNotifier
+
+	sessions *fakeSessionTerminator
+	notified []string
+}
+
+// NotifyUser only records users whose sessions have ended already
+func (f *fakeLogoutNotifier) NotifyUser(_ context.Context, userID string) {
+	if slices.Contains(f.sessions.signedOut, userID) {
+		f.notified = append(f.notified, userID)
+	}
+}
+
+func (f *fakeLogoutNotifier) NotifyLostGroupAccess(context.Context, []string, string) {}
 
 type nopAuditLogger struct{}
 
@@ -175,6 +192,8 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 
 	sessions := &fakeSessionTerminator{}
 	service.sessions = sessions
+	logout := &fakeLogoutNotifier{sessions: sessions}
+	service.backchannelLogout = logout
 
 	err := service.SyncAll(t.Context(), defaultTestLDAPAppConfig())
 	require.NoError(t, err)
@@ -198,10 +217,12 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 	require.NoError(t, db.First(&missing, "ldap_id = ?", missingLdapID).Error)
 	assert.True(t, missing.Disabled)
 
-	// Only the sync that disables a user ends their sessions
+	// Only the sync that disables a user ends their sessions and then notifies their clients
 	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
+	assert.Equal(t, []string{missing.ID}, logout.notified)
 	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
 	assert.Equal(t, []string{missing.ID}, sessions.signedOut)
+	assert.Equal(t, []string{missing.ID}, logout.notified)
 
 	var oldGroupCount int64
 	require.NoError(t, db.Model(&model.UserGroup{}).Where("ldap_id = ?", oldGroupLdapID).Count(&oldGroupCount).Error)
