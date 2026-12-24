@@ -1,3 +1,62 @@
+## v3.4.0
+
+### Features
+
+- add optional coordinator to the Helm chart to run more than 4 replicas ([\#2035](https://github.com/pocket-id/pocket-id/pull/2035) by @stonith404)
+
+### Bug Fixes
+
+- replicas starting together on an empty Postgres database can fail to create the built-in API ([1622513](https://github.com/pocket-id/pocket-id/commit/162251382a5083540387e690eaddc76d9209d494) by @stonith404)
+- wait for Postgres at startup instead of exiting while it's unreachable ([6854c65](https://github.com/pocket-id/pocket-id/commit/6854c656a0e58fe6da0afa0623ced861a3e934ef) by @stonith404)
+- external network filter in the audit log shows no entries ([26575d3](https://github.com/pocket-id/pocket-id/commit/26575d36b548aa3e4fc32199da74a17790d59979) by @stonith404)
+- merge patches with many members can block the database ([ee28dc7](https://github.com/pocket-id/pocket-id/commit/ee28dc7e01d5ad2fc89d7ffd860629c657b7785c) by @stonith404)
+- group custom claims with many values can block the database ([2cd43f6](https://github.com/pocket-id/pocket-id/commit/2cd43f6c9403f75de7e2e6d2a99999406fe6c5ee) by @stonith404)
+- callback URLs without a path match every path of the host ([5583745](https://github.com/pocket-id/pocket-id/commit/558374508d012335e6fbbdc570245f1e746046c2) by @stonith404)
+- limit the length of API key descriptions and the number of keys per user ([ae8889d](https://github.com/pocket-id/pocket-id/commit/ae8889d39d5f6b5f0df42df3e1c07db35605b551) by @stonith404)
+- limit the length of validated lists in request bodies ([0933291](https://github.com/pocket-id/pocket-id/commit/0933291df73133b243d921fc7ec1b06abe585e28) by @stonith404)
+- a panic in an MCP tool ends the whole process ([d8c237d](https://github.com/pocket-id/pocket-id/commit/d8c237d02e37f8ea4b30772deec3b2b78010983c) by @stonith404)
+- reject JSON-RPC batches on the MCP endpoint ([fba0c2c](https://github.com/pocket-id/pocket-id/commit/fba0c2c5572b6556eb2f925038056cd1aac231a6) by @stonith404)
+- appearance settings can inject CSS into every page ([7ae58dc](https://github.com/pocket-id/pocket-id/commit/7ae58dc83ce250d5031b4d15c0eb0bacabefc1b9) by @stonith404)
+- metadata document clients can skip the consent for Pocket ID's own API ([0b2cd56](https://github.com/pocket-id/pocket-id/commit/0b2cd563db16628da52516e7c5bb44d3f0278701) by @stonith404)
+- a telemetry payload of many empty batches grows to a multiple of its size ([60f67a4](https://github.com/pocket-id/pocket-id/commit/60f67a4b767ffcea766a3cf3141374aa26b3f341) by @stonith404)
+- a user can register passkeys without a limit on the CPU time it takes ([d6e6a15](https://github.com/pocket-id/pocket-id/commit/d6e6a150526fdee5a908833303298ee54f4d2c65) by @stonith404)
+- connections that withhold their body or stay idle are never closed ([4c18032](https://github.com/pocket-id/pocket-id/commit/4c1803227b25f8d53911bee342b00837e341f8df) by @stonith404)
+- a user can store an unlimited number of passkeys ([210e766](https://github.com/pocket-id/pocket-id/commit/210e7668340127ca4e5cfbe3b2ef1ad6fb80e580) by @stonith404)
+- anyone can store large pushed authorization requests ([217b484](https://github.com/pocket-id/pocket-id/commit/217b484b68a822694cf4bb400b392ea6e7f47d25) by @stonith404)
+- anyone can store large device authorization requests ([46b6af4](https://github.com/pocket-id/pocket-id/commit/46b6af435c32f1ab7ed33a940d90e2ea897ff60b) by @stonith404)
+- requests with a wrong secret for a client from v1 or v2 can use all CPU cores ([20b7a4b](https://github.com/pocket-id/pocket-id/commit/20b7a4b7909f991122db88b4ec8d122406d45066) by @stonith404)
+- a SCIM provider that fails every deletion can use up the memory ([087a597](https://github.com/pocket-id/pocket-id/commit/087a5974384919b3f5c637e51e4a4fe9aff014c3) by @stonith404)
+- an LDAP group member outside the user filter passes its membership to a user of the same name ([c45ec9e](https://github.com/pocket-id/pocket-id/commit/c45ec9eb82b3c252cfc5743ad560539d2641beaa) by @stonith404)
+- a SCIM provider can use up the memory with its responses to created users ([089fe3e](https://github.com/pocket-id/pocket-id/commit/089fe3e2d9bd0bbb25f45454e333394287fa3bbb) by @stonith404)
+- a SCIM listing with millions of empty items takes a multiple of its size in memory ([b73b5b3](https://github.com/pocket-id/pocket-id/commit/b73b5b3d4a1ab733afb0dc203f588fad5d42d76d) by @stonith404)
+- signing out loads every stored token of the session's grants into memory ([3ed6fb1](https://github.com/pocket-id/pocket-id/commit/3ed6fb1e18e7b2b195a4bb8a880ecef342fac977) by @stonith404)
+- a failed import lets the first visitor set up an admin account ([299b0a7](https://github.com/pocket-id/pocket-id/commit/299b0a7d0e929dea5bea3130f4c117acdbba56cb) by @stonith404)
+- a NUL byte in one LDAP user's name stops the sync for everyone on Postgres ([75d2e9c](https://github.com/pocket-id/pocket-id/commit/75d2e9c5088e86877c520f4f7222ff89f988f990) by @stonith404)
+- only trust proxies in private IP ranges by default in the Helm chart ([92e3383](https://github.com/pocket-id/pocket-id/commit/92e338335369c62435cb6dfea7ad130a92c1e2d5) by @stonith404)
+- signed-in users behind the same IP share rate limits ([057a3bb](https://github.com/pocket-id/pocket-id/commit/057a3bb45010d43d8c832c319fc1e00013fab01e) by @stonith404)
+- a stalled request can change a client after it gained access to Pocket ID's own API ([3680377](https://github.com/pocket-id/pocket-id/commit/368037772bc2660bfefd03a5ff4b58fdc043edb8) by @stonith404)
+- an upload can block the profile picture upload ([f0a976f](https://github.com/pocket-id/pocket-id/commit/f0a976f80504f7540203f023f4ccb694acbd2391) by @stonith404)
+- only let login codes from an admin or the CLI add a passkey to an admin's account ([493a288](https://github.com/pocket-id/pocket-id/commit/493a288d9729a3cb0052665707fad5b3aa21ccb1) by @stonith404)
+- explain that write access to users can be enough to sign in as them ([cf9b837](https://github.com/pocket-id/pocket-id/commit/cf9b837a5d64f165d2cd804a1c870a6a864dfcd2) by @stonith404)
+- a sign-in approved on another device is reported as a login code ([e67238a](https://github.com/pocket-id/pocket-id/commit/e67238a92e2b71d2a2dce00036f5faadce463183) by @stonith404)
+- startup doesn't wait for Postgres behind PgBouncer ([02e323f](https://github.com/pocket-id/pocket-id/commit/02e323f326dca6a0a1338f6239571f792e2442e5) by @stonith404)
+- login codes are sent to email addresses nobody has confirmed ([90b9e76](https://github.com/pocket-id/pocket-id/commit/90b9e7666248b95b692a06eb979bd11666f28273) by @stonith404)
+- only the first federated credential of an issuer is used ([f1d639a](https://github.com/pocket-id/pocket-id/commit/f1d639ad39999c2b6ac013c6d8c17b4e0fa19a16) by @stonith404)
+
+### Other
+
+- bump go to v1.27.5 ([99dd9a2](https://github.com/pocket-id/pocket-id/commit/99dd9a2c76289690462c38959a5a172ff70bcb6f) by @stonith404)
+- update francis to v0.4.2 ([\#2037](https://github.com/pocket-id/pocket-id/pull/2037) by @ItalyPaleAle)
+- retry pushing the Helm chart ([6fd3016](https://github.com/pocket-id/pocket-id/commit/6fd30167e615365a6765e93ed2bac37778667148) by @stonith404)
+- disallow NULL in columns the app always sets ([6a65c92](https://github.com/pocket-id/pocket-id/commit/6a65c92c0056a022d181963f749f033b7275c98e) by @stonith404)
+- let fosite ignore authorize parameters that were not pushed ([1ad7ba6](https://github.com/pocket-id/pocket-id/commit/1ad7ba6d05ef51e18082a9b62d4507f714b8b85f) by @stonith404)
+- check the size of stored authorization requests only once ([90dfdd6](https://github.com/pocket-id/pocket-id/commit/90dfdd6d9189145bbb70f8aab4affaacebafd639) by @stonith404)
+- remove dead code ([457c6c0](https://github.com/pocket-id/pocket-id/commit/457c6c018ad69b67235e0b6fa73ff534addf7e12) by @stonith404)
+- update fosite to v2 ([b10a2dc](https://github.com/pocket-id/pocket-id/commit/b10a2dc303d4f1991b22f624ef36dadd7713bd03) by @stonith404)
+- update dependencies ([1d218ba](https://github.com/pocket-id/pocket-id/commit/1d218ba3728ec51b8fb5ba11332300e23930e114) by @stonith404)
+- update major dependencies ([8c3c0a6](https://github.com/pocket-id/pocket-id/commit/8c3c0a6e496fa1080716f2f6a3c535cad9df551d) by @stonith404)
+
+**Full Changelog**: https://github.com/pocket-id/pocket-id/compare/v3.3.0...v3.4.0
 ## v3.3.0
 
 ### Features
