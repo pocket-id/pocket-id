@@ -3,6 +3,7 @@ package scimsync
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"time"
 
@@ -42,8 +43,12 @@ type ScimUser struct {
 
 type scimEmails []ScimEmail
 
+// UnmarshalJSON keeps the first maxScimEmails emails, so one user with more of them doesn't stop the sync for everyone
 func (e *scimEmails) UnmarshalJSON(data []byte) (err error) {
 	*e, err = decodeScimList[ScimEmail](data, maxScimEmails)
+	if errors.Is(err, errScimListTooLong) {
+		return nil
+	}
 	return err
 }
 
@@ -91,7 +96,9 @@ func (p *scimPage[T]) UnmarshalJSON(data []byte) (err error) {
 	return err
 }
 
-// decodeScimList refuses a list with more than limit items while it decodes them, because millions of empty items take far more memory than their JSON
+var errScimListTooLong = errors.New("list is too long")
+
+// decodeScimList returns the first limit items and errScimListTooLong for a longer list, because millions of empty items take far more memory than their JSON
 func decodeScimList[T any](data []byte, limit int) ([]T, error) {
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	start, err := decoder.Token()
@@ -105,7 +112,7 @@ func decodeScimList[T any](data []byte, limit int) ([]T, error) {
 	items := []T{}
 	for decoder.More() {
 		if len(items) == limit {
-			return nil, fmt.Errorf("list has more than %d items", limit)
+			return items, fmt.Errorf("%w: more than %d items", errScimListTooLong, limit)
 		}
 		var item T
 		err = decoder.Decode(&item)
