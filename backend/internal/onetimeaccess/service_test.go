@@ -203,6 +203,30 @@ func TestExchangeTokenSuccess(t *testing.T) {
 	require.Equal(t, []auditlogs.Event{auditlogs.EventOneTimeAccessTokenSignIn}, auditLog.events)
 }
 
+func TestDeleteUserTokensDeletesOnlyTheCodesOfTheUser(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service, host, _ := newServiceForTest(t, db)
+	store := func(userID string) string {
+		token, err := StoreToken(t.Context(), host.Service(), TokenState{UserID: userID}, time.Hour)
+		require.NoError(t, err)
+		return token
+	}
+	exchange := func(token string) error {
+		_, _, err := service.ExchangeToken(t.Context(), &appconfig.AppConfigModel{SessionDuration: "60"}, token, "", "", "", "", true)
+		return err
+	}
+	signedOut, other := model.User{Username: "signed-out"}, model.User{Username: "other"}
+	require.NoError(t, db.Create(&signedOut).Error)
+	require.NoError(t, db.Create(&other).Error)
+	first, second, kept := store(signedOut.ID), store(signedOut.ID), store(other.ID)
+
+	require.NoError(t, DeleteUserTokens(t.Context(), host.Service(), signedOut.ID))
+
+	require.True(t, apperror.IsCode(exchange(first), apperror.CodeTokenInvalidOrExpired))
+	require.True(t, apperror.IsCode(exchange(second), apperror.CodeTokenInvalidOrExpired))
+	require.NoError(t, exchange(kept))
+}
+
 func TestExchangeTokenAcceptsAmbiguousAliases(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc, host, _ := newServiceForTest(t, db)

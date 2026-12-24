@@ -2,6 +2,7 @@ package onetimeaccess
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -25,6 +26,7 @@ const (
 	TokenMethodRestore = "restore"
 
 	tokenMethodConsume = "consume"
+	tokenMethodDelete  = "delete"
 )
 
 // tokenConsumeStatus is the outcome of a "consume" invocation.
@@ -85,6 +87,13 @@ func (a *tokenActor) Invoke(parentCtx context.Context, method string, data actor
 		return a.consume(parentCtx, data)
 	case TokenMethodRestore:
 		return nil, a.restore(parentCtx, data)
+	case tokenMethodDelete:
+		// A code that was used in the meantime is gone already
+		err := a.client.DeleteState(parentCtx)
+		if errors.Is(err, actor.ErrStateNotFound) {
+			err = nil
+		}
+		return nil, err
 	default:
 		return nil, common.ErrUnsupportedActorMethod{Method: method}
 	}
