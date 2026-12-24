@@ -4,6 +4,8 @@ import { cleanupBackend } from '../utils/cleanup.util';
 // The WireMock container that stands in for a SIEM and keeps every batch it receives
 const siemURL = process.env.SIEM_URL ?? 'http://localhost:18125';
 
+test.skip(!siemURL, 'Skipping audit log stream tests because SIEM_URL is empty');
+
 type ShippedEvent = {
 	authorization: string;
 	source: string;

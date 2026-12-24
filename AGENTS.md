@@ -12,6 +12,30 @@ the binary for production). This file lists what isn't obvious from reading the 
 - `packages/email-templates/` — React Email templates, built into `backend/resources/email-templates`.
 - `charts/pocket-id/` — Helm chart, which always runs Pocket ID in high-availability mode on Postgres. It configures Pocket ID through the `env` and `secretEnv` maps instead of one value per setting, so a new environment variable needs no chart change, and each file in `ci/` is a values file that CI lints and renders.
 
+## See and test a change
+
+`pnpm sandbox` runs an isolated Pocket ID without Docker: the backend and a Vite dev server on free ports, with the users, groups and clients of the end-to-end tests.
+Every command first builds and starts what is missing or outdated, so frontend edits are live and backend edits only need the next command.
+It never touches a dev server or database of the developer, so use it instead of starting servers by hand.
+
+```sh
+pnpm sandbox shot /settings/apps /settings/admin/users   # screenshots as the admin Tim, plus console errors and failed requests
+pnpm sandbox shot /settings/apps --user craig --phone --dark --locale de   # craig is no admin, "none" is signed out
+pnpm sandbox run <<'EOF'                                 # any Playwright code, already signed in and with a passkey for confirmations
+await page.goto('/settings/admin/user-groups');
+await page.getByRole('button', { name: 'Add group' }).click();
+await shot('add-group');
+console.log(await page.getByRole('dialog').ariaSnapshot());
+EOF
+pnpm sandbox test user-group -g "Create"                 # end-to-end specs by file name, needs no Docker but leaves the data as the last test did
+pnpm sandbox up                                          # prints the URLs, including a sign-in link for a browser that can't use passkeys
+pnpm sandbox reset [--empty] [KEY=value]...              # fresh data, needed after editing a migration, optionally unseeded or with environment variables
+pnpm sandbox down                                        # stop it once you are done
+```
+
+Agents that share a checkout each set their own `SANDBOX=<name>`, because they would otherwise change each other's data.
+The `ldap`, `audit-log-stream`, `dbsc` and `cli` specs, the sync tests in `scim` and the initial sign-up in `user-signup` need the Docker stack below, the last one because only the production build redirects a fresh install to `/signup/setup`.
+
 ## Build / test / lint
 
 ```sh
@@ -25,11 +49,12 @@ golangci-lint run  # lint (config: backend/.golangci.yml - includes build tags)
 
 # frontend/  (or root)
 pnpm check        # svelte-check on packages/ui and frontend — the ONLY frontend type gate (no unit tests exist)
-pnpm lint         # vp check — oxlint + oxfmt check via Vite+ (note: not enforced by CI)
+pnpm -C frontend check --threshold error   # the same for the frontend without the warnings
+pnpm lint         # vp check — oxlint + oxfmt check via Vite+ (note: not enforced by CI, and it always fails with two "Invalid tsconfig" errors because oxlint can't run the Svelte content mapper)
 pnpm format       # vp fmt — REQUIRED before opening a PR
 ```
 
-End-to-end (needs Docker; the stack serves the app on `https://localhost:1511`, so a dev backend on `:1411` can keep running).
+The whole end-to-end suite (needs Docker; the stack serves the app on `https://localhost:1511`, so a dev backend on `:1411` can keep running).
 It uses the self-signed certificate in `packages/tests/setup/tls`, which `playwright.config.ts` trusts for Chromium and Node, and runs the full Chromium build with Device Bound Session Credentials enabled:
 
 ```sh
@@ -46,6 +71,7 @@ cd ../../.. && pnpm test                         # = playwright test in packages
 - **Never edit generated files:** `frontend/src/lib/paraglide/**` (Paraglide i18n output) and
   `backend/frontend/dist/**`. For i18n, only edit `frontend/messages/en.json`; other locales come
   from Crowdin.
+  `pnpm check` and the dev server compile new keys, never run the Paraglide CLI, whose output breaks a running dev server.
 - **UI messages are ICU MessageFormat** (inlang ICU1 plugin), so a count is one message with `{count, plural, one {# user} other {# users}}` instead of a `_one` key or a `count === 1` branch, and a straight `'` before `{` starts a quoted literal (use `’`).
   Bold text and links are tags rendered by `formatted-message.svelte`: `<b>{name}</b>` and a link tag named after a key of its `links` prop (`<license>CC BY 4.0</license>` with `links={{ license: url }}`), so URLs stay out of the message.
 - **Emails are translated at send time.** Their text lives in `backend/resources/i18n/email/en.json` (other locales from Crowdin) and the React Email sources only reference keys through `t()`, so after changing a `.tsx` run `pnpm build` in `packages/email-templates` and commit the generated `.tmpl` files.
@@ -63,6 +89,7 @@ cd ../../.. && pnpm test                         # = playwright test in packages
   and vice versa, so every column must map to the same `DBExportKind` (`backend/internal/utils/db_util.go`)
   on both: JSON/binary is `JSONB`/`BYTEA` ↔ `BLOB`, timestamps are `TIMESTAMPTZ` ↔ `DATETIME` (never
   `INTEGER`/`TEXT`), and nullability must match. `TestDBSchemaParity` enforces this (needs Postgres, see above).
+  `cli.spec.ts` compares an export with `packages/tests/resources/export/database.json`, so a migration also raises the `version` there and adds a new column to every row of its table (BLOB and JSONB values are base64), and it must match what `backend/internal/e2etest/service.go` seeds.
 
 ## Backend (Go)
 
