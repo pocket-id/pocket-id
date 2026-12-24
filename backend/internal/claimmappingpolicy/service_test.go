@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
@@ -13,8 +14,10 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -22,10 +25,27 @@ import (
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
+// noPocketIDClients treats every client as one without access to Pocket ID's own API
+type noPocketIDClients struct{}
+
+func (noPocketIDClients) RequireAdminAccessForClients(context.Context, *gorm.DB, authz.Principal, ...string) error {
+	return nil
+}
+
+// pocketIDClient requires admin access for changes to the client with this ID
+type pocketIDClient string
+
+func (id pocketIDClient) RequireAdminAccessForClients(_ context.Context, _ *gorm.DB, principal authz.Principal, clientIDs ...string) error {
+	if slices.Contains(clientIDs, string(id)) {
+		return principal.RequireAdminAccess()
+	}
+	return nil
+}
+
 func newTestService(t *testing.T) *Service {
 	t.Helper()
 	db := testutils.NewDatabaseForTest(t)
-	return newService(db)
+	return newService(db, noPocketIDClients{})
 }
 
 // getDefaultClaimMappingPolicy loads the policy currently flagged as default
@@ -42,7 +62,7 @@ func getDefaultClaimMappingPolicy(t *testing.T, service *Service) ClaimMappingPo
 func TestDeleteClaimMappingPolicyResetsClients(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
 		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
@@ -715,7 +735,7 @@ func TestListClaimMappingPolicyWithData(t *testing.T) {
 
 func TestListClientsByClaimMappingPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
 		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
@@ -761,7 +781,7 @@ func TestListClientsByClaimMappingPolicy(t *testing.T) {
 
 func TestListClientsByClaimMappingPolicyFiltersBySearchTerm(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
 		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
@@ -790,7 +810,7 @@ func TestListClientsByClaimMappingPolicyFiltersBySearchTerm(t *testing.T) {
 // TestListClientsByClaimMappingPolicyEscapesWildcards checks that LIKE wildcards in the search term are matched literally
 func TestListClientsByClaimMappingPolicyEscapesWildcards(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
 		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
@@ -825,7 +845,7 @@ func TestListClientsByClaimMappingPolicyEscapesWildcards(t *testing.T) {
 
 func TestListClientsByClaimMappingPolicyPaginates(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
 		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
@@ -882,7 +902,7 @@ func newPolicyWithClients(t *testing.T, svc *Service, name string) ClaimMappingP
 
 func TestListAssignableClientsExcludesClientsAlreadyOnThePolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy := newPolicyWithClients(t, service, "Target")
 	otherPolicy := newPolicyWithClients(t, service, "Other")
@@ -913,7 +933,7 @@ func TestListAssignableClientsExcludesClientsAlreadyOnThePolicy(t *testing.T) {
 
 func TestAssignClientToClaimMappingPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy := newPolicyWithClients(t, service, "Target")
 	otherPolicy := newPolicyWithClients(t, service, "Other")
@@ -933,7 +953,7 @@ func TestAssignClientToClaimMappingPolicy(t *testing.T) {
 
 func TestAssignClientToClaimMappingPolicyUnknownClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy := newPolicyWithClients(t, service, "Target")
 
@@ -944,7 +964,7 @@ func TestAssignClientToClaimMappingPolicyUnknownClient(t *testing.T) {
 
 func TestAssignClientToClaimMappingPolicyUnknownPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "Grafana"}).Error)
 
@@ -955,7 +975,7 @@ func TestAssignClientToClaimMappingPolicyUnknownPolicy(t *testing.T) {
 
 func TestRemoveClientFromClaimMappingPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy := newPolicyWithClients(t, service, "Target")
 
@@ -974,7 +994,7 @@ func TestRemoveClientFromClaimMappingPolicy(t *testing.T) {
 // A client that has since been moved to another policy must not be detached by a stale request
 func TestRemoveClientFromClaimMappingPolicyLeavesClientsOfOtherPolicies(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	policy := newPolicyWithClients(t, service, "Target")
 	otherPolicy := newPolicyWithClients(t, service, "Other")
@@ -995,7 +1015,7 @@ func TestRemoveClientFromClaimMappingPolicyLeavesClientsOfOtherPolicies(t *testi
 
 func TestClientCountsAddsUnassignedClientsToTheDefault(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 	require.NoError(t, Bootstrap(t.Context(), db))
 
 	policy, err := service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
@@ -1030,7 +1050,7 @@ func TestCreateClaimMappingPolicyConcurrentDefaults(t *testing.T) {
 		common.EnvConfig.DbProvider = previousProvider
 	})
 	require.NoError(t, Bootstrap(t.Context(), db))
-	service := newService(db)
+	service := newService(db, noPocketIDClients{})
 
 	var wg sync.WaitGroup
 	errs := make([]error, 10)
@@ -1062,4 +1082,39 @@ func TestOversizedClaimMappingsAreRejectedWithoutValidatingEachItem(t *testing.T
 	require.True(t, ok)
 	require.Len(t, violations, 1)
 	require.Equal(t, "max", violations[0].Tag())
+}
+
+func TestChangingClaimsOfPocketIDClientRequiresAdminAccess(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, pocketIDClient("automation"))
+	unused := newPolicyWithClients(t, service, "Unused")
+	assigned := newPolicyWithClients(t, service, "Assigned")
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "automation"}, Name: "Automation", ClaimMappingPolicyId: &assigned.ID}).Error)
+
+	rename := func(name string, isDefault bool) ClaimMappingPolicyDto {
+		return ClaimMappingPolicyDto{ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: name, IsDefault: isDefault}}
+	}
+	requireDenied := func(err error) {
+		t.Helper()
+		require.ErrorIs(t, err, apperror.MissingScope(string(authz.AdminAccessWrite)))
+	}
+
+	requireDenied(service.AssignClientToClaimMappingPolicy(t.Context(), unused.ID, "automation"))
+	requireDenied(service.RemoveClientFromClaimMappingPolicy(t.Context(), assigned.ID, "automation"))
+	requireDenied(service.DeleteClaimMappingPolicy(t.Context(), assigned.ID))
+	_, err := service.UpdateClaimMappingPolicy(t.Context(), assigned.ID, dto.Replace(rename("Renamed", false)))
+	requireDenied(err)
+
+	// A policy the client isn't on can be changed freely
+	_, err = service.UpdateClaimMappingPolicy(t.Context(), unused.ID, dto.Replace(rename("Renamed", false)))
+	require.NoError(t, err)
+
+	admin := authz.ContextWithPrincipal(t.Context(), &authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)})
+	require.NoError(t, service.RemoveClientFromClaimMappingPolicy(admin, assigned.ID, "automation"))
+
+	// Without a policy of its own, the client is on the default one
+	_, err = service.CreateClaimMappingPolicy(t.Context(), rename("New default", true))
+	requireDenied(err)
+	_, err = service.UpdateClaimMappingPolicy(t.Context(), unused.ID, dto.Replace(rename("Renamed", true)))
+	requireDenied(err)
 }

@@ -1,6 +1,7 @@
 package claimmappingpolicy
 
 import (
+	"context"
 	"net/http"
 
 	"gorm.io/gorm"
@@ -12,8 +13,14 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
 
+// PocketIDClients tells whether a change to clients reaches one that may use Pocket ID's own API
+type PocketIDClients interface {
+	RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, principal authz.Principal, clientIDs ...string) error
+}
+
 type Dependencies struct {
-	DB *gorm.DB
+	DB              *gorm.DB
+	PocketIDClients PocketIDClients
 }
 
 type Module struct {
@@ -22,7 +29,7 @@ type Module struct {
 
 func New(deps Dependencies) *Module {
 	return &Module{
-		handler: newHandler(newService(deps.DB)),
+		handler: newHandler(newService(deps.DB, deps.PocketIDClients)),
 	}
 }
 
