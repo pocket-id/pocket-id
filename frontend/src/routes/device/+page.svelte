@@ -268,7 +268,10 @@
 	{:else if view === 'consent' && client}
 		<AuthHeading title={m.auth_sign_in_to_client({ name: clientName })}>
 			{@render status(
-				m.auth_sign_in_to_client_question({ name: clientName, appName: $appConfigStore.appName })
+				m.auth_device_sign_in_to_client_question({
+					name: clientName,
+					appName: $appConfigStore.appName
+				})
 			)}
 		</AuthHeading>
 		<TrustLine {client} />
