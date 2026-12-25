@@ -11,7 +11,7 @@ services:
           # The suite shares this network namespace and its nginx proxies to "server"
           - server
   mongodb:
-    image: mongo:6.0.13
+    image: mongo:6.0.28
   server:
     image: registry.gitlab.com/openid/conformance-suite:${CONFORMANCE_SUITE_VERSION}
     # Lets the suite reach Pocket ID as localhost like the browser does, because the test passkeys only work there
@@ -58,7 +58,7 @@ services:
     build:
       context: https://gitlab.com/openid/conformance-suite.git#${CONFORMANCE_SUITE_VERSION}
       dockerfile_inline: |
-        FROM python:3.13-alpine
+        FROM python:3.15-alpine
         COPY scripts /scripts
         RUN pip install --no-cache-dir -r /scripts/requirements.txt
         ENTRYPOINT ["python3", "/scripts/run-test-plan.py"]
