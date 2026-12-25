@@ -2,18 +2,22 @@ package usergroups
 
 import (
 	"context"
+	"errors"
 	"strconv"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -209,6 +213,81 @@ func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{ClientIDs: []string{client.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"create clients_allowed_user_groups"}, *writes)
+}
+
+// changedPocketIDClients rejects every change to the groups of a client, like for a principal without admin access when all clients may use Pocket ID's own API
+type changedPocketIDClients struct{}
+
+var errAdminAccessRequired = errors.New("admin access required")
+
+func (changedPocketIDClients) RequireAdminAccessForClients(_ context.Context, _ *gorm.DB, _ authz.Principal, clientIDs ...string) error {
+	if len(clientIDs) > 0 {
+		return errAdminAccessRequired
+	}
+	return nil
+}
+
+// Only Postgres runs both transactions at the same time, because a SQLite transaction takes the write lock before it reads
+func TestUpdateAllowedClientCannotUndoAConcurrentRemoval(t *testing.T) {
+	db := testutils.NewPostgresDatabaseForTest(t)
+
+	// Column types such as DateTime pick their encoding from the configured provider
+	previousProvider := common.EnvConfig.DbProvider
+	common.EnvConfig.DbProvider = common.DbProviderPostgres
+	t.Cleanup(func() {
+		common.EnvConfig.DbProvider = previousProvider
+	})
+
+	waiting := func(count int64) func() bool {
+		return func() bool {
+			var current int64
+			err := db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&current).Error
+			return err == nil && current == count
+		}
+	}
+
+	// An admin can remove the group from the client or the client from the group
+	for _, side := range []string{"client", "group"} {
+		t.Run(side, func(t *testing.T) {
+			group := model.UserGroup{Name: side, FriendlyName: side}
+			require.NoError(t, db.Create(&group).Error)
+			client := model.Client{Name: "Admin CLI", AllowedUserGroups: []model.UserGroup{group}}
+			require.NoError(t, db.Create(&client).Error)
+
+			update := func(clients PocketIDClients, clientIDs ...string) <-chan error {
+				updated := make(chan error, 1)
+				go func() {
+					_, err := newService(db, nil, nil, &fakeAuditLogger{}, clients).UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{ClientIDs: clientIDs}, auditlogs.Origin{})
+					updated <- err
+				}()
+				return updated
+			}
+
+			// The removal holds the client and hasn't committed yet
+			holder := db.Begin()
+			defer holder.Rollback()
+			require.NoError(t, holder.Clauses(clause.Locking{Strength: "UPDATE"}).First(&model.Client{}, "id = ?", client.ID).Error)
+			queued := int64(1)
+			var removed <-chan error
+			if side == "client" {
+				require.NoError(t, holder.Exec("DELETE FROM clients_allowed_user_groups WHERE user_group_id = ?", group.ID).Error)
+			} else {
+				removed = update(noPocketIDClients{})
+				require.Eventually(t, waiting(queued), 5*time.Second, 10*time.Millisecond)
+				queued++
+			}
+
+			// Someone without admin access saves the clients the group had before
+			restored := update(changedPocketIDClients{}, client.ID)
+			require.Eventually(t, waiting(queued), 5*time.Second, 10*time.Millisecond)
+
+			require.NoError(t, holder.Commit().Error)
+			if removed != nil {
+				require.NoError(t, <-removed)
+			}
+			require.ErrorIs(t, <-restored, errAdminAccessRequired)
+		})
+	}
 }
 
 func TestFillMemberCounts(t *testing.T) {

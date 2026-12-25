@@ -460,6 +460,22 @@ func (s *Service) UpdateAllowedClient(ctx context.Context, id string, input dto.
 		tx.Rollback()
 	}()
 
+	// Lock the requested and the current clients of the group before reading the group
+	// Every other change of which groups may use a client locks it as well, so this one sees the outcome instead of undoing it unnoticed
+	// Locking in the order of the IDs prevents deadlocks between concurrent requests
+	var clients []model.Client
+	err = tx.
+		WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("id IN (?) OR id IN (SELECT client_id FROM clients_allowed_user_groups WHERE user_group_id = ?)", input.ClientIDs, id).
+		Order("id").
+		Find(&clients).
+		Error
+	if err != nil {
+		return model.UserGroup{}, err
+	}
+	clients = slices.DeleteFunc(clients, func(client model.Client) bool { return !slices.Contains(input.ClientIDs, client.ID) })
+
 	group, err = s.getInternal(ctx, id, tx)
 	if err != nil {
 		return model.UserGroup{}, err
@@ -473,19 +489,6 @@ func (s *Service) UpdateAllowedClient(ctx context.Context, id string, input dto.
 			if client.IsGroupRestricted && !slices.Contains(input.ClientIDs, client.ID) {
 				removedClientIDs = append(removedClientIDs, client.ID)
 			}
-		}
-	}
-
-	// Fetch the clients based on the client IDs
-	var clients []model.Client
-	if len(input.ClientIDs) > 0 {
-		err = tx.
-			WithContext(ctx).
-			Where("id IN (?)", input.ClientIDs).
-			Find(&clients).
-			Error
-		if err != nil {
-			return model.UserGroup{}, err
 		}
 	}
 

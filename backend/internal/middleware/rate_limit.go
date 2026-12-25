@@ -155,9 +155,11 @@ func (m *RateLimitMiddleware) limit(policy string, key func(c *gin.Context) stri
 
 // rateLimitKey keys IPv6 clients by their /64, since a single host usually controls a whole /64 and could otherwise get a fresh budget per address
 func rateLimitKey(clientIP string) string {
+	// Gin reports no address for a client on an IPv6 link-local one, and the limiter refuses an empty key
+	// Clients without a usable address therefore share one budget instead of skipping the limit
 	addr, err := netip.ParseAddr(clientIP)
 	if err != nil {
-		return clientIP
+		return "unknown"
 	}
 
 	addr = addr.Unmap().WithZone("")

@@ -60,6 +60,16 @@ func (h *handler) listAuditLogsForUserHandler(c *gin.Context) (dto.Paginated[aud
 		return dto.Paginated[auditLogDto]{}, err
 	}
 
+	// The user learns who acted on their account, but not where that person was and what they used
+	// An entry without an actor keeps its details, as they show the user where a sign-in or a requested login code came from
+	for i, log := range logsDtos {
+		if log.ActorType == "" || log.ActorID == userID {
+			continue
+		}
+		logsDtos[i].IpAddress, logsDtos[i].Country, logsDtos[i].City, logsDtos[i].Device = "", "", "", ""
+		delete(log.Data, "viaName")
+	}
+
 	return dto.Paginated[auditLogDto]{
 		Data:       logsDtos,
 		Pagination: pagination,

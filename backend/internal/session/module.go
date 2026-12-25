@@ -29,7 +29,7 @@ type EndNotifier interface {
 	SessionsEnded(ctx context.Context, userID string, sessionIDs []string)
 	// SessionsExpired is called for sessions that ran out, and an error makes the expiry alarm retry
 	SessionsExpired(ctx context.Context, userID string, sessionIDs []string) error
-	// SignedOutEverywhere is called after an admin signed the user out of every session, after SessionsEnded for those sessions
+	// SignedOutEverywhere is called after the user was signed out of every session because an admin asked for it or the user was disabled, after SessionsEnded for those sessions
 	SignedOutEverywhere(ctx context.Context, userID string) error
 }
 
@@ -147,4 +147,10 @@ func (m *Module) Revoke(ctx context.Context, userID, sessionID string, origin au
 // It invokes an actor, so it must not be called while a database transaction is open
 func (m *Module) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
 	return m.service.SignOutEverywhere(ctx, userID, origin)
+}
+
+// SignOutDeletedUser ends every session and grant a deleted user left behind
+// It invokes an actor, so it must only be called after the deletion has been committed
+func (m *Module) SignOutDeletedUser(ctx context.Context, userID string) error {
+	return m.service.SignOutDeletedUser(ctx, userID)
 }

@@ -64,6 +64,8 @@ type OwnAccountLimiter interface {
 // SessionTerminator ends every session and grant of a user
 type SessionTerminator interface {
 	SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error
+	// SignOutDeletedUser is called after the deletion has been committed
+	SignOutDeletedUser(ctx context.Context, userID string) error
 }
 
 type AuditLogger interface {

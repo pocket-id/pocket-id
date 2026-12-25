@@ -7,6 +7,8 @@
     "dev": "vp -C frontend run dev",
     "build": "vp -C frontend run build",
     "test": "vp -C packages/tests run test",
+    "sandbox": "node packages/tests/sandbox.ts",
+    "conformance": "node packages/tests/conformance.ts",
     "check": "vp -C packages/ui run check && vp -C frontend run check",
     "lint": "vp check",
     "format": "vp fmt",

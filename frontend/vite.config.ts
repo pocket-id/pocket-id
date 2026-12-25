@@ -18,6 +18,7 @@ export default defineConfig(() => {
 	frontendSbom.applyToEnvironment = (environment) => environment.name === 'client';
 
 	return {
+		cacheDir: process.env.VITE_CACHE_DIR,
 		plugins: lazyPlugins(() => [
 			sveltekit({
 				preprocess: vitePreprocess(),

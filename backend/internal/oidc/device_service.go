@@ -68,7 +68,7 @@ func (s *deviceService) createDeviceAuthorization(ctx context.Context, req *http
 	audience, grantedScopes, _, err := s.authorizationService.resolveGrant(ctx, client.GetID(), "", resource, request.GetRequestedScopes())
 	if err != nil {
 		if resource != "" && errors.Is(err, fosite.ErrAccessDenied) {
-			return nil, request, fosite.ErrInvalidTarget.WithHintf("The requested resource '%s' is invalid, missing, unknown, or malformed.", resource)
+			return nil, request, fosite.ErrInvalidTarget
 		}
 		return nil, request, err
 	}

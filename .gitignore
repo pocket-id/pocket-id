@@ -13,6 +13,7 @@ node_modules
 .svelte-kit
 /frontend/build
 /packages/ui/dist
+/frontend/project.inlang/cache
 /backend/bin
 pocket-id
 !/charts/pocket-id

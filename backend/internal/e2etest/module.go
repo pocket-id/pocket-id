@@ -62,9 +62,10 @@ func (m *Module) Middleware() gin.HandlerFunc {
 	}
 }
 
-// RegisterRoutes mounts the endpoints the Playwright suite uses to reset the instance and to mint tokens
+// RegisterRoutes mounts the endpoints the Playwright suite uses to reset the instance, to sign in and to mint tokens
 func (m *Module) RegisterRoutes(r *authz.Router) {
 	r.POST("/test/reset", authz.Public, httpserver.Handle(m.handler.resetAndSeedHandler))
+	r.GET("/test/sign-in", authz.Public, httpserver.Handle(m.handler.signIn))
 	r.POST("/test/accesstoken", authz.Public, httpserver.Handle(m.handler.signAccessToken))
 	r.POST("/test/refreshtoken", authz.Public, httpserver.Handle(m.handler.signRefreshToken))
 

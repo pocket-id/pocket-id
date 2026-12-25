@@ -148,6 +148,17 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrInvalidClient)
 	})
 
+	t.Run("jti is remembered for as long as the clock skew keeps the expired assertion valid", func(t *testing.T) {
+		authenticator, store := newAuthenticator(t, true)
+		assertion := signAssertion(t, func(b *jwt.Builder) *jwt.Builder {
+			return b.JwtID("just-expired-token").Expiration(time.Now().Add(-10 * time.Second))
+		})
+
+		_, err := authenticator.authenticateAssertion(t.Context(), assertion, clientID)
+		require.NoError(t, err)
+		require.True(t, store.jtis["just-expired-token"].After(time.Now()))
+	})
+
 	t.Run("valid assertion with jti can be reused when replay protection is disabled", func(t *testing.T) {
 		authenticator, store := newAuthenticator(t, false)
 		assertion := signAssertion(t, func(b *jwt.Builder) *jwt.Builder {

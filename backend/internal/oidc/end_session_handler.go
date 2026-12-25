@@ -51,8 +51,8 @@ func (h *endSessionHandler) endSession(c *gin.Context) {
 		return
 	}
 
-	// RP-Initiated Logout 1.0 requires asking the user when the ID token doesn't belong to the browser's session
-	if principal.SessionID == "" || (req.sessionID != "" && req.sessionID != principal.SessionID) {
+	// RP-Initiated Logout 1.0 requires asking the user when the ID token doesn't belong to the browser's session, which one without a sid can't prove
+	if principal.SessionID == "" || req.sessionID != principal.SessionID {
 		c.Redirect(http.StatusFound, h.baseURL+"/end-session?"+endSessionQuery(input))
 		return
 	}

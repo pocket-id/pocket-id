@@ -68,6 +68,22 @@ func TestVerifyRegistrationAttestation(t *testing.T) {
 			wantVerified: true,
 		},
 		{
+			name:         "rejects a U2F attestation because it doesn't sign the model",
+			attestation:  "l1",
+			format:       "fido-u2f",
+			listedAAGUID: authenticator.aaguid,
+			reports:      certifiedL1,
+			wantCode:     apperror.CodeAuthenticatorNotCertified,
+		},
+		{
+			name:         "rejects a compound attestation because it can consist of U2F ones",
+			attestation:  "l1",
+			format:       "compound",
+			listedAAGUID: authenticator.aaguid,
+			reports:      certifiedL1,
+			wantCode:     apperror.CodeAuthenticatorNotCertified,
+		},
+		{
 			name:         "rejects a passkey without attestation",
 			attestation:  "verified",
 			format:       "none",
@@ -290,14 +306,24 @@ func (a testAuthenticator) registrationResponse(t *testing.T, challenge protocol
 	})
 	require.NoError(t, err)
 
-	// Sign the authenticator data and client data hash with the attestation key
-	attStmt := map[string]any{}
-	if format == "packed" {
-		clientDataHash := sha256.Sum256(clientDataJSON)
+	// Sign what the format covers with the attestation key, which in U2F leaves out the AAGUID
+	clientDataHash := sha256.Sum256(clientDataJSON)
+	var attStmt any = map[string]any{}
+	switch format {
+	case "packed":
 		digest := sha256.Sum256(slices.Concat(authData, clientDataHash[:]))
 		sig, err := ecdsa.SignASN1(rand.Reader, a.attKey, digest[:])
 		require.NoError(t, err)
 		attStmt = map[string]any{"alg": int64(webauthncose.AlgES256), "sig": sig, "x5c": [][]byte{a.attCert}}
+	case "fido-u2f", "compound":
+		digest := sha256.Sum256(slices.Concat([]byte{0}, rpIDHash[:], clientDataHash[:], credentialID, point))
+		sig, err := ecdsa.SignASN1(rand.Reader, a.attKey, digest[:])
+		require.NoError(t, err)
+		attStmt = map[string]any{"sig": sig, "x5c": [][]byte{a.attCert}}
+		if format == "compound" {
+			statement := map[string]any{"fmt": "fido-u2f", "attStmt": attStmt}
+			attStmt = []any{statement, statement}
+		}
 	}
 	attestationObject, err := webauthncbor.Marshal(map[string]any{"fmt": format, "attStmt": attStmt, "authData": authData})
 	require.NoError(t, err)
