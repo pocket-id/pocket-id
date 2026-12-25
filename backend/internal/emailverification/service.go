@@ -242,7 +242,8 @@ func (s *Service) Verify(ctx context.Context, userID, token string, origin audit
 	isEmailChange := result.State.ReplacesEmail != ""
 	if isEmailChange {
 		updates["email"] = result.State.Email
-		query = query.Where("email = ?", result.State.ReplacesEmail)
+		// An admin's email only changes with admin access, so a change requested before the user became an admin no longer applies
+		query = query.Where("email = ? AND is_admin = ?", result.State.ReplacesEmail, false)
 	} else {
 		query = query.Where("email = ?", result.State.Email)
 	}

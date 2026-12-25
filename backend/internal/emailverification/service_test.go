@@ -398,6 +398,23 @@ func TestVerifyEmailChangeRejectsTokenAfterEmailChangedElsewhere(t *testing.T) {
 	require.Equal(t, "admin-set@example.test", *updated.Email)
 }
 
+func TestVerifyEmailChangeRejectsTokenAfterUserBecameAdmin(t *testing.T) {
+	emailSender := &testEmailSender{}
+	service, _, db := newServiceForTest(t, emailSender)
+	user := createTestUser(t, db, "user-promoted", "old@example.test")
+
+	require.NoError(t, service.RequestEmailChange(t.Context(), &appconfig.AppConfigModel{}, user.ID, "new@example.test"))
+	token := verificationTokenFromEmail(t, emailSender.sent[0])
+	require.NoError(t, db.Model(&user).Update("is_admin", true).Error)
+
+	err := service.Verify(t.Context(), user.ID, token, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeEmailVerificationTokenInvalid))
+
+	var unchanged model.User
+	require.NoError(t, db.Where("id = ?", user.ID).First(&unchanged).Error)
+	require.Equal(t, "old@example.test", *unchanged.Email)
+}
+
 func TestVerifyEmailChangeRejectsAddressTakenInTheMeantime(t *testing.T) {
 	emailSender := &testEmailSender{}
 	service, _, db := newServiceForTest(t, emailSender)
