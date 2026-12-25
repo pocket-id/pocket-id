@@ -140,7 +140,7 @@ func TestEndSessionService(t *testing.T) {
 		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
 		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		store := NewStore(db, nil)
-		return newEndSessionService(db, store, signer, baseURL), store
+		return newEndSessionService(db, store, signer, baseURL, cimdPolicy{}), store
 	}
 
 	validToken := tokenOptions{issuer: baseURL, subject: userID, audience: clientID, jti: jti}
@@ -210,6 +210,21 @@ func TestEndSessionService(t *testing.T) {
 		require.NoError(t, service.db.Model(&model.Client{}).Where("id = ?", clientID).Update("disabled", true).Error)
 		token := signToken(t, validToken)
 		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
+		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled))
+	})
+
+	t.Run("a metadata document client is rejected once it is off the allowlist", func(t *testing.T) {
+		service, _ := newService(t)
+		allowlist := []string{clientID}
+		service.cimdPolicy.getURLAllowlist = func() []string { return allowlist }
+		require.NoError(t, service.db.Model(&model.Client{}).Where("id = ?", clientID).Update("client_type", model.ClientTypeCIMD).Error)
+		token := signToken(t, validToken)
+
+		_, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
+		require.NoError(t, err)
+
+		allowlist = nil
+		_, err = service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
 		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled))
 	})
 

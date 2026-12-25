@@ -16,18 +16,20 @@ import (
 )
 
 type endSessionService struct {
-	db      *gorm.DB
-	store   *Store
-	signer  TokenSigner
-	baseURL string
+	db         *gorm.DB
+	store      *Store
+	signer     TokenSigner
+	baseURL    string
+	cimdPolicy cimdPolicy
 }
 
-func newEndSessionService(db *gorm.DB, store *Store, signer TokenSigner, baseURL string) *endSessionService {
+func newEndSessionService(db *gorm.DB, store *Store, signer TokenSigner, baseURL string, cimdPolicy cimdPolicy) *endSessionService {
 	return &endSessionService{
-		db:      db,
-		store:   store,
-		signer:  signer,
-		baseURL: baseURL,
+		db:         db,
+		store:      store,
+		signer:     signer,
+		baseURL:    baseURL,
+		cimdPolicy: cimdPolicy,
 	}
 }
 
@@ -91,8 +93,8 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 		return endSessionRequest{}, err
 	}
 
-	// The client is loaded here without going through Store.GetClient, so a disabled client must be refused before it can end the user's session
-	if authorizedClient.Client.Disabled {
+	// The client is loaded here without going through Store.GetClient, so a disabled client or one taken off the metadata document allowlist must be refused before it can end the user's session
+	if authorizedClient.Client.Disabled || (authorizedClient.Client.IsMetadataDocument() && !s.cimdPolicy.cimdURLAllowed(clientID)) {
 		return endSessionRequest{}, apperror.ClientDisabled()
 	}
 
