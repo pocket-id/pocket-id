@@ -442,6 +442,37 @@ func TestOnlyAnEmailTheUserEnteredIsUnconfirmed(t *testing.T) {
 	require.False(t, user.EmailUnconfirmed)
 }
 
+func TestRemovingOwnEmailIsGuardedLikeChangingIt(t *testing.T) {
+	config := appconfig.NewTestConfig(nil)
+	config.RequireUserEmail = "false"
+	config.AllowOwnAccountEdit = "true"
+	userService := newTestUserService(t)
+	admin := model.User{Username: "admin", Email: new("admin@example.com"), IsAdmin: true}
+	require.NoError(t, userService.db.Create(&admin).Error)
+	user := model.User{Username: "user", Email: new("user@example.com")}
+	require.NoError(t, userService.db.Create(&user).Error)
+
+	removeEmail := func(user model.User, kind authz.PrincipalKind) error {
+		origin := auditlogs.Origin{Principal: authz.Principal{Kind: kind, UserID: user.ID, Scopes: authz.UserScopes(user.IsAdmin, kind)}}
+		_, err := userService.UpdateUser(t.Context(), config, user.ID, dto.Replace(dto.UserCreateDto{Username: user.Username}), true, false, origin)
+		return err
+	}
+
+	// Neither an admin outside sudo mode nor an API key may take the email away
+	require.True(t, apperror.IsCode(removeEmail(admin, authz.KindSession), apperror.CodeSudoRequired))
+	require.Error(t, removeEmail(user, authz.KindAPIKey))
+	require.Empty(t, userService.auditLog.(*fakeAuditLogger).events[auditlogs.EventEmailChanged])
+
+	require.NoError(t, removeEmail(user, authz.KindSession))
+	require.Equal(t, []auditlogs.Data{{"previousEmail": "user@example.com"}}, userService.auditLog.(*fakeAuditLogger).events[auditlogs.EventEmailChanged])
+
+	// The email stays when the user may not edit it, so an API key can still save the other fields without sending it
+	config.AllowOwnAccountEdit = "false"
+	require.NoError(t, removeEmail(admin, authz.KindAPIKey))
+	require.NoError(t, userService.db.First(&admin, "id = ?", admin.ID).Error)
+	require.Equal(t, "admin@example.com", *admin.Email)
+}
+
 func TestMarkingEmailVerifiedClearsSignupDeadline(t *testing.T) {
 	config := appconfig.NewTestConfig(nil)
 	userService := newTestUserService(t)
@@ -598,7 +629,7 @@ func TestAccessChangesAreRecorded(t *testing.T) {
 }
 
 func TestManagingAdminsRequiresAdminAccess(t *testing.T) {
-	config := &appconfig.AppConfigModel{RequireUserEmail: "false"}
+	config := &appconfig.AppConfigModel{RequireUserEmail: "false", AllowOwnAccountEdit: "true"}
 	userService := newTestUserService(t)
 	usersWrite := auditlogs.Origin{Principal: authz.Principal{Scopes: authz.NewScopeSet(authz.UsersWrite)}}
 	admin := model.User{Username: "admin", IsAdmin: true}

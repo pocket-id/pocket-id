@@ -541,7 +541,8 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 
 	// Editing an admin or making someone one decides who holds admin access
 	// An admin moving their own email elsewhere counts too, since a login code sent to the new address signs in with all of their access
-	emailChanged := updatedUser.Email != nil && (locked.Email == nil || *locked.Email != *updatedUser.Email)
+	// An email the user may not edit is ignored by the update, so leaving it out doesn't count as removing it
+	emailChanged := canEditProfile(cfg, &locked, updateOwnUser, isLdapSync) && emailsDiffer(locked.Email, updatedUser.Email)
 	if !isLdapSync && ((!updateOwnUser && (locked.IsAdmin || updatedUser.IsAdmin)) || (updateOwnUser && locked.IsAdmin && emailChanged)) {
 		if err := origin.Principal.RequireAdminAccess(); err != nil {
 			return model.User{}, err
@@ -664,6 +665,14 @@ func (s *Service) prepareOwnEmailChange(ctx context.Context, cfg *appconfig.AppC
 	return change, nil
 }
 
+// emailsDiffer reports whether an email was set, replaced or removed
+func emailsDiffer(previous, updated *string) bool {
+	if previous == nil || updated == nil {
+		return previous != updated
+	}
+	return *previous != *updated
+}
+
 // canEditProfile reports whether an update may change the user's personal fields, such as their name and email
 // LDAP users are managed by the directory and users may be barred from editing their own account, while the LDAP sync itself can always update them
 func canEditProfile(cfg *appconfig.AppConfigModel, user *model.User, updateOwnUser bool, isLdapSync bool) bool {
@@ -719,14 +728,17 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		user.Username = updatedUser.Username
 		user.Locale = updatedUser.Locale
 
-		if (user.Email == nil && updatedUser.Email != nil) || (user.Email != nil && updatedUser.Email != nil && *user.Email != *updatedUser.Email) {
-			// Email has changed, reset email verification status
-			user.EmailVerified = cfg.EmailsVerified.IsTrue()
-			user.EmailUnconfirmed = updateOwnUser
-
-			emailChange = auditlogs.Data{"email": *updatedUser.Email}
+		if emailsDiffer(user.Email, updatedUser.Email) {
+			emailChange = auditlogs.Data{}
 			if user.Email != nil {
 				emailChange["previousEmail"] = *user.Email
+			}
+			if updatedUser.Email != nil {
+				emailChange["email"] = *updatedUser.Email
+
+				// A new email has to be verified again
+				user.EmailVerified = cfg.EmailsVerified.IsTrue()
+				user.EmailUnconfirmed = updateOwnUser
 			}
 		}
 
