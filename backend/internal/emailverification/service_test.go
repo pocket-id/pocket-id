@@ -34,18 +34,18 @@ func (s *testEmailSender) SendEmailUnconfirmed(_ context.Context, _ *appconfig.A
 }
 
 type sentVerificationEmail struct {
-	userFullName     string
+	username         string
 	userEmail        string
 	verificationLink string
 }
 
-func (s *testEmailSender) SendEmailVerification(_ context.Context, _ *appconfig.AppConfigModel, userFullName, userEmail string, _ *string, verificationLink string, _ time.Duration) error {
+func (s *testEmailSender) SendEmailVerification(_ context.Context, _ *appconfig.AppConfigModel, username, userEmail string, _ *string, verificationLink string, _ time.Duration) error {
 	if s.err != nil {
 		return s.err
 	}
 
 	s.sent = append(s.sent, sentVerificationEmail{
-		userFullName:     userFullName,
+		username:         username,
 		userEmail:        userEmail,
 		verificationLink: verificationLink,
 	})
@@ -125,6 +125,7 @@ func TestSendBindsAddressAndReplacesOutstandingToken(t *testing.T) {
 	user := createTestUser(t, db, "user-1", "user@example.test")
 
 	require.NoError(t, service.Send(t.Context(), &appconfig.AppConfigModel{}, user.ID))
+	require.Equal(t, user.Username, emailSender.sent[0].username, "the user's own choice of name must not reach an address nobody has confirmed")
 	firstToken := verificationTokenFromEmail(t, emailSender.sent[0])
 	require.NoError(t, service.Send(t.Context(), &appconfig.AppConfigModel{}, user.ID))
 	secondToken := verificationTokenFromEmail(t, emailSender.sent[1])

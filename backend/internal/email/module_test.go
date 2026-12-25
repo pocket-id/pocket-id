@@ -71,12 +71,11 @@ func TestModuleSendsEveryEmailType(t *testing.T) {
 			},
 		},
 		{
-			name:          "email verification",
-			subject:       "Verify your Pocket ID Test email address",
-			recipientName: "Test User",
-			bodyContains:  []string{"Verify your email address", "Hello Test User", "The link expires in 1 day", "https://id.example.test/verify-token"},
+			name:         "email verification",
+			subject:      "Verify your Pocket ID Test email address",
+			bodyContains: []string{"Verify your email address", "Hello email-recipient", "The link expires in 1 day", "https://id.example.test/verify-token"},
 			send: func(ctx context.Context, config *appconfig.AppConfigModel) error {
-				return module.SendEmailVerification(ctx, config, user.FullName(), userEmail, nil, "https://id.example.test/verify-token", 24*time.Hour)
+				return module.SendEmailVerification(ctx, config, user.Username, userEmail, nil, "https://id.example.test/verify-token", 24*time.Hour)
 			},
 		},
 		{

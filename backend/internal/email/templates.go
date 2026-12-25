@@ -103,7 +103,7 @@ type apiKeyExpiringSoonTemplateData struct {
 }
 
 type emailVerificationTemplateData struct {
-	UserFullName     string
+	Username         string
 	VerificationLink string
 	Expiration       time.Duration
 }
