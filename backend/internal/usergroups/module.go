@@ -93,7 +93,8 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
 	)
-	group.PUT("/:id/allowed-clients", authz.GroupsWrite, httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedClients),
+	// This changes who can use a client, just like the client's own allowed groups do
+	group.PUT("/:id/allowed-clients", authz.AllOf(authz.GroupsWrite, authz.ClientsWrite), httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedClients),
 		option.Summary("Update allowed clients"),
 		option.Description("Update the clients allowed for a specific user group"),
 		option.Tags("Clients"),
