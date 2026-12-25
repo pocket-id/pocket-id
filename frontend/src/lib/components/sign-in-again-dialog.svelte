@@ -44,6 +44,7 @@
 			// Its unsaved changes can't be saved by this account, so they're dropped rather than making the browser ask to leave
 			if (user.id !== $userStore?.id) {
 				unsavedChangesStore.discardAll();
+				userStore.clearUser();
 				window.location.assign('/settings');
 				return;
 			}
