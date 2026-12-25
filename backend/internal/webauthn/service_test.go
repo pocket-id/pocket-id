@@ -67,18 +67,6 @@ func TestCreateReauthenticationTokenWithSession(t *testing.T) {
 	}
 }
 
-func TestWebAuthnDisplayNameUsesRequestConfig(t *testing.T) {
-	service, err := newService(Dependencies{
-		DB:     testutils.NewDatabaseForTest(t),
-		AppURL: "https://example.com",
-	})
-	require.NoError(t, err)
-	require.Equal(t, defaultRPDisplayName, service.webAuthn.Config.RPDisplayName)
-
-	service.updateWebAuthnConfig(&appconfig.AppConfigModel{AppName: "Custom App"})
-	require.Equal(t, "Custom App", service.webAuthn.Config.RPDisplayName)
-}
-
 func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 	tests := []struct {
 		name                 string
@@ -146,6 +134,8 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 
 			registration, err := service.BeginRegistration(t.Context(), dbConfig, authz.Principal{UserID: user.ID})
 			require.NoError(t, err)
+			assert.Equal(t, "Configured App", registration.Response.RelyingParty.Name)
+			assert.Equal(t, defaultRPDisplayName, service.webAuthn.Config.RPDisplayName)
 			assert.Equal(t, tc.wantAttestation, registration.Response.Attestation)
 			assert.Equal(t, tc.wantUserVerification, registration.Response.AuthenticatorSelection.UserVerification)
 			assert.Equal(t, tc.wantAuthenticator, registration.Response.AuthenticatorSelection.AuthenticatorAttachment)

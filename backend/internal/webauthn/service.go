@@ -111,8 +111,6 @@ func newService(deps Dependencies) (*Service, error) {
 }
 
 func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.AppConfigModel, principal authz.Principal) (*PublicKeyCredentialCreationOptions, error) {
-	s.updateWebAuthnConfig(dbConfig)
-
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -156,6 +154,8 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 			gowebauthn.WithExtensionPRFSupport(),
 		),
 		gowebauthn.WithConveyancePreference(conveyance),
+		// The app name can change at runtime, while the configuration is shared by all requests
+		gowebauthn.WithRegistrationRelyingPartyName(dbConfig.AppName.String()),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("failed to begin WebAuthn registration: %w", err)
@@ -510,11 +510,6 @@ func (s *Service) UpdateCredential(ctx context.Context, userID, credentialID, na
 
 	s.describe(&credential)
 	return credential, nil
-}
-
-// updateWebAuthnConfig updates the WebAuthn configuration with the app name as it can change during runtime
-func (s *Service) updateWebAuthnConfig(dbConfig *appconfig.AppConfigModel) {
-	s.webAuthn.Config.RPDisplayName = dbConfig.AppName.String()
 }
 
 func userVerificationRequirement(dbConfig *appconfig.AppConfigModel) protocol.UserVerificationRequirement {
