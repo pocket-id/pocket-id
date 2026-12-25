@@ -29,6 +29,7 @@ export function getAuthRedirectPath(
 			'/interaction',
 			'/interaction/error',
 			'/end-session',
+			'/logout',
 			'/login/alternative/code',
 			'/device',
 			'/release-email',

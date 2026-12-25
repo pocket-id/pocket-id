@@ -3,6 +3,7 @@ package session
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -184,6 +185,9 @@ func listSessions(ctx context.Context, actorService *actor.Service, userID strin
 // Revoke signs the user out of one session on behalf of origin
 // Revoking the session the request itself was made with is audited as signing out
 func (s *Service) Revoke(ctx context.Context, userID, sessionID string, origin auditlogs.Origin) error {
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
+
 	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevoke, sessionRequest{SessionID: sessionID})
 	if err != nil {
 		return fmt.Errorf("error revoking session: %w", err)
@@ -209,22 +213,15 @@ func (s *Service) Revoke(ctx context.Context, userID, sessionID string, origin a
 
 // RevokeAll signs the user out of every session except the one with exceptSessionID, which may be empty, on behalf of origin
 func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string, origin auditlogs.Origin) error {
-	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevokeAll, revokeAllRequest{ExceptSessionID: exceptSessionID})
-	if err != nil {
-		return fmt.Errorf("error revoking sessions: %w", err)
-	}
-	var res revokeAllResponse
-	err = envelope.Decode(&res)
-	if err != nil {
-		return fmt.Errorf("error decoding session revocation response: %w", err)
-	}
-	if len(res.SessionIDs) == 0 {
-		return nil
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
+
+	count, err := s.endAll(ctx, userID, exceptSessionID)
+	if err != nil || count == 0 {
+		return err
 	}
 
-	s.endNotifier.SessionsEnded(ctx, userID, res.SessionIDs)
-
-	data := auditlogs.Data{"sessionCount": strconv.Itoa(len(res.SessionIDs))}
+	data := auditlogs.Data{"sessionCount": strconv.Itoa(count)}
 	if exceptSessionID != "" {
 		data["exceptCurrent"] = "true"
 	}
@@ -232,14 +229,42 @@ func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string,
 	return nil
 }
 
+// endAll ends every session of the user except the one with exceptSessionID and returns how many it ended
+func (s *Service) endAll(ctx context.Context, userID, exceptSessionID string) (int, error) {
+	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevokeAll, revokeAllRequest{ExceptSessionID: exceptSessionID})
+	if err != nil {
+		return 0, fmt.Errorf("error revoking sessions: %w", err)
+	}
+	var res revokeAllResponse
+	err = envelope.Decode(&res)
+	if err != nil {
+		return 0, fmt.Errorf("error decoding session revocation response: %w", err)
+	}
+	if len(res.SessionIDs) > 0 {
+		s.endNotifier.SessionsEnded(ctx, userID, res.SessionIDs)
+	}
+	return len(res.SessionIDs), nil
+}
+
 // SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions, such as offline_access ones
 func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
-	err := s.RevokeAll(ctx, userID, "", origin)
-	if err != nil {
-		return err
-	}
+	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
+	ctx = context.WithoutCancel(ctx)
 
-	return s.endNotifier.SignedOutEverywhere(ctx, userID)
+	// The clients must also be told when the sessions could not be ended
+	return errors.Join(
+		s.RevokeAll(ctx, userID, "", origin),
+		s.endNotifier.SignedOutEverywhere(ctx, userID),
+	)
+}
+
+// SignOutDeletedUser ends what SignOutEverywhere does, but records nothing because the audit log can't reference a user who no longer exists
+func (s *Service) SignOutDeletedUser(ctx context.Context, userID string) error {
+	// Clients can hang up at any time, which must not leave sessions behind for a user who is created with the same ID
+	ctx = context.WithoutCancel(ctx)
+
+	_, err := s.endAll(ctx, userID, "")
+	return errors.Join(err, s.endNotifier.SignedOutEverywhere(ctx, userID))
 }
 
 // Remember keeps a session that was started without being remembered until it expires, and returns it

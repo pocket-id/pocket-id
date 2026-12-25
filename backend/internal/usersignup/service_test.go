@@ -13,6 +13,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/backup"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -239,6 +240,31 @@ func TestSignUpInitialAdminRejectsExistingInstallation(t *testing.T) {
 	// Reject setup when the installation already contains a user
 	_, _, err := svc.SignUpInitialAdmin(t.Context(), appconfig.NewTestConfig(nil), signUpDto{Username: "new-admin"}, "", "")
 	require.True(t, apperror.IsCode(err, apperror.CodeSetupAlreadyCompleted))
+}
+
+func TestSignUpInitialAdminDoesNotWaitOnAnExistingInstallation(t *testing.T) {
+	db := testutils.NewPostgresDatabaseForTest(t)
+
+	// Column types such as DateTime pick their encoding from the configured provider
+	previousProvider := common.EnvConfig.DbProvider
+	common.EnvConfig.DbProvider = common.DbProviderPostgres
+	t.Cleanup(func() {
+		common.EnvConfig.DbProvider = previousProvider
+	})
+
+	user := model.User{Username: "existing-admin", IsAdmin: true}
+	require.NoError(t, db.Create(&user).Error)
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{})
+
+	// An LDAP sync of a large directory keeps such a transaction open for a while
+	sync := db.Begin()
+	defer sync.Rollback()
+	require.NoError(t, sync.Model(&user).Update("username", "renamed-admin").Error)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	_, _, err := svc.SignUpInitialAdmin(ctx, appconfig.NewTestConfig(nil), signUpDto{Username: "new-admin"}, "", "")
+	require.True(t, apperror.IsCode(err, apperror.CodeSetupAlreadyCompleted), err)
 }
 
 // A sync that deletes every LDAP user must not hand the instance to the next visitor of the setup page

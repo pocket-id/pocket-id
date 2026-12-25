@@ -47,7 +47,11 @@ func (f *fakeAuditLogger) DeviceStringFromUserAgent(userAgent string) string {
 // endRecorder reports each call as how the sessions ended, the user ID and the session IDs
 type endRecorder chan []string
 
-func (r endRecorder) SessionsEnded(_ context.Context, userID string, sessionIDs []string) {
+func (r endRecorder) SessionsEnded(ctx context.Context, userID string, sessionIDs []string) {
+	// The notifier can't do anything with a canceled context
+	if ctx.Err() != nil {
+		return
+	}
 	r <- append([]string{"ended", userID}, sessionIDs...)
 }
 
@@ -56,7 +60,10 @@ func (r endRecorder) SessionsExpired(_ context.Context, userID string, sessionID
 	return nil
 }
 
-func (r endRecorder) SignedOutEverywhere(_ context.Context, userID string) error {
+func (r endRecorder) SignedOutEverywhere(ctx context.Context, userID string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
 	r <- []string{"everywhere", userID}
 	return nil
 }
@@ -336,6 +343,58 @@ func TestSignOutEverywhere(t *testing.T) {
 
 	require.NoError(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
 	require.Equal(t, []string{"ended", testutils.UserID("everywhere"), sessionID}, ended.next(t))
+	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
+}
+
+func TestSignOutDeletedUser(t *testing.T) {
+	service, ended := newServiceForTest(t)
+	auditLog := service.auditLog.(*fakeAuditLogger)
+	userID := testutils.UserID("deleted")
+	token, err := service.Create(t.Context(), userID, "phr", "", "", time.Hour, true, false)
+	require.NoError(t, err)
+	_, sessionID, _, _ := parseToken(token)
+
+	auditLog.events = nil
+	require.NoError(t, service.SignOutDeletedUser(t.Context(), userID))
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
+	require.Empty(t, auditLog.events, "an entry can't reference a user who no longer exists")
+
+	_, _, err = service.Validate(t.Context(), token)
+	require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
+}
+
+func TestSigningOutSurvivesAClientThatHangsUp(t *testing.T) {
+	service, ended := newServiceForTest(t)
+	userID := testutils.UserID("hangs-up")
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	createSession := func() string {
+		token, err := service.Create(t.Context(), userID, "phr", "", "", time.Hour, true, false)
+		require.NoError(t, err)
+		_, sessionID, _, _ := parseToken(token)
+		return sessionID
+	}
+
+	sessionID := createSession()
+	require.NoError(t, service.Revoke(canceled, userID, sessionID, auditlogs.Origin{}))
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+
+	sessionID = createSession()
+	require.NoError(t, service.RevokeAll(canceled, userID, "", auditlogs.Origin{}))
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+
+	require.NoError(t, service.SignOutEverywhere(canceled, userID, auditlogs.Origin{}))
+	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
+}
+
+func TestSignOutEverywhereNotifiesWhenTheSessionsCannotBeEnded(t *testing.T) {
+	ended := make(endRecorder, 16)
+	host := testutils.NewActorHostForTest(t, func(*testing.T, *local.Host) {})
+	service := newService(host.Service(), fakeIPLocator{}, &fakeAuditLogger{}, ended)
+
+	require.Error(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 

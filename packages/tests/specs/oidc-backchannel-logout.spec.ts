@@ -207,7 +207,9 @@ test('An app’s logout from another browser ends the session only after the use
 
 	const cookieless = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 	const page = await cookieless.newPage();
-	await page.goto(`/api/oidc/end-session?id_token_hint=${id_token}`);
+	await page.goto(
+		`/api/oidc/end-session?id_token_hint=${id_token}&post_logout_redirect_uri=${oidcClients.nextcloud.logoutCallbackUrl}`
+	);
 	await expect(page.getByText(`${oidcClients.nextcloud.name} asked`)).toBeVisible();
 	expect((await other.context.request.get('/api/users/me')).status()).toBe(200);
 
@@ -249,9 +251,9 @@ test('An app’s cross-site logout POST is repeated as a GET that carries the se
 			body: `<form method="post" action="${baseURL}/api/oidc/end-session"><input name="id_token_hint" value="${id_token}"></form><script>document.forms[0].submit()</script>`
 		})
 	);
-	await interceptCallbackRedirect(page, '/auth/logout/callback', () =>
-		page.goto('http://rp.test/logout')
-	);
+	await page.goto('http://rp.test/logout');
+	// The app didn't say where to go next, so the user stays at Pocket ID
+	await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
 
 	expect((await other.context.request.get('/api/users/me')).status()).toBe(401);
 	await expect.poll(() => receiver.deliveries.length).toBe(1);
@@ -281,15 +283,18 @@ test('An admin signing a user out everywhere also ends their offline_access gran
 
 	expect((await request.delete(`/api/admin/users/${users.craig.id}/sessions`)).status()).toBe(204);
 
-	// The ended session is still announced, and waiting for it keeps its retries from reaching later tests
-	await expect.poll(() => receiver.deliveries.length).toBe(1);
-	await verifyLogoutToken(
-		request,
-		receiver.deliveries[0],
-		oidcClients.nextcloud.id,
-		users.craig.id,
-		decodeJwt(id_token).sid as string
-	);
+	// The ended session is announced first, then a token without a sid ends the sessions that belong to none in Pocket ID
+	await expect.poll(() => receiver.deliveries.length).toBe(2);
+	const sessionIds = [decodeJwt(id_token).sid as string, undefined];
+	for (const [index, sessionId] of sessionIds.entries()) {
+		await verifyLogoutToken(
+			request,
+			receiver.deliveries[index],
+			oidcClients.nextcloud.id,
+			users.craig.id,
+			sessionId
+		);
+	}
 	expect((await refresh(request, oidcClients.nextcloud, refresh_token)).ok()).toBe(false);
 });
 

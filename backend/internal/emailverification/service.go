@@ -27,7 +27,7 @@ const TokenLifetime = 24 * time.Hour
 const emailClaim = "email"
 
 type EmailSender interface {
-	SendEmailVerification(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, verificationLink string, expiration time.Duration) error
+	SendEmailVerification(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, verificationLink string, expiration time.Duration) error
 	SendEmailUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, releaseLink string, expiration time.Duration) error
 }
 
@@ -188,7 +188,7 @@ func (s *Service) issue(ctx context.Context, dbConfig *appconfig.AppConfigModel,
 	err = s.emailSender.SendEmailVerification(
 		ctx,
 		dbConfig,
-		user.FullName(),
+		user.Username,
 		state.Email,
 		user.Locale,
 		s.appURL+"/verify-email?token="+token,

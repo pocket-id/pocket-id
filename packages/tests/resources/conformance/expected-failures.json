@@ -1,0 +1,65 @@
+[
+	{
+		"test-name": "oidcc-discovery-endpoint-verification",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "",
+		"condition": "CheckDiscEndpointRequestObjectSigningAlgValuesSupportedIncludesRS256",
+		"expected-result": "warning",
+		"comment": "Pocket ID only supports unsigned request objects, and RS256 is a recommendation"
+	},
+	{
+		"test-name": "oidcc-server",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "",
+		"condition": "EnsureIdTokenDoesNotContainNonRequestedClaims",
+		"expected-result": "warning",
+		"comment": "The ID token carries Pocket ID's own claims rat and type, where type tells ID tokens and access tokens apart"
+	},
+	{
+		"test-name": "oidcc-scope-profile",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "",
+		"condition": "VerifyScopesReturnedInUserInfoClaims",
+		"expected-result": "warning",
+		"comment": "Pocket ID has no fields for the other optional profile claims, such as birthdate or website"
+	},
+	{
+		"test-name": "oidcc-scope-email",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "Verify authorization endpoint response",
+		"condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+		"expected-result": "warning",
+		"comment": "Pocket ID also returns the claims of the granted scopes in the ID token, which the specification allows"
+	},
+	{
+		"test-name": "oidcc-alternate-happy-flow",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "Verify authorization endpoint response",
+		"condition": "EnsureIdTokenDoesNotContainEmailForScopeEmail",
+		"expected-result": "warning",
+		"comment": "Pocket ID also returns the claims of the granted scopes in the ID token, which the specification allows"
+	},
+	{
+		"test-name": "oidcc-ensure-request-with-acr-values-succeeds",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "Verify authorization endpoint response",
+		"condition": "ValidateIdTokenACRClaimAgainstAcrValuesRequest",
+		"expected-result": "warning",
+		"comment": "Pocket ID doesn't support acr_values, which is a voluntary claim"
+	},
+	{
+		"test-name": "oidcc-claims-essential",
+		"variant": "*",
+		"configuration-filename": "*",
+		"current-block": "",
+		"condition": "EnsureUserInfoContainsName",
+		"expected-result": "warning",
+		"comment": "Pocket ID doesn't support the optional claims parameter"
+	}
+]

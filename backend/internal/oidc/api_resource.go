@@ -64,7 +64,7 @@ func resolveResource(ctx context.Context, tx *gorm.DB, provider APIAccessProvide
 		audience = clientID
 	} else {
 		if !fosite.IsValidResourceIndicatorURI(resource) || provider == nil {
-			return "", nil, fosite.ErrInvalidTarget.WithHintf("The requested resource '%s' is invalid, missing, unknown, or malformed.", resource)
+			return "", nil, fosite.ErrInvalidTarget
 		}
 		resource = canonicalResource(resource)
 
@@ -73,7 +73,7 @@ func resolveResource(ctx context.Context, tx *gorm.DB, provider APIAccessProvide
 			return "", nil, err
 		}
 		if !apiExists {
-			return "", nil, fosite.ErrInvalidTarget.WithHintf("The requested resource '%s' is invalid, missing, unknown, or malformed.", resource)
+			return "", nil, fosite.ErrInvalidTarget
 		}
 		// Access is per API: a client allowed to reach one without any permission still gets a token, only without a scope
 		if !hasAccess {

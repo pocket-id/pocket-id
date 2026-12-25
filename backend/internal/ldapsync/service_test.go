@@ -711,11 +711,11 @@ func TestLdapServiceSyncAllKeepsStoredValueOfRejectedAttributes(t *testing.T) {
 		),
 	))
 
-	// Both were synced as admins, then Alice was removed from the admin group while her new username is taken and her first name is too long, and Bob got a taken email
+	// Both were synced as admins, then Alice was removed from the admin group while her new username is taken and her first name is too long, and Bob got a taken email after entering one himself while LDAP was off
 	require.NoError(t, db.Create(&model.User{Username: "taken", Email: new("taken@example.com")}).Error)
 	aliceLdapID, bobLdapID := "u-alice", "u-bob"
 	require.NoError(t, db.Create(&model.User{Username: "alice", Email: new("alice@example.com"), FirstName: "Alice", LastName: "Jones", IsAdmin: true, LdapID: &aliceLdapID}).Error)
-	require.NoError(t, db.Create(&model.User{Username: "bob", Email: new("bob@example.com"), FirstName: "Bob", LastName: "Brown", IsAdmin: true, LdapID: &bobLdapID}).Error)
+	require.NoError(t, db.Create(&model.User{Username: "bob", Email: new("bob@example.com"), EmailUnconfirmed: true, FirstName: "Bob", LastName: "Brown", IsAdmin: true, LdapID: &bobLdapID}).Error)
 
 	err := service.SyncAll(t.Context(), defaultTestLDAPAppConfig())
 	require.NoError(t, err)
@@ -726,12 +726,15 @@ func TestLdapServiceSyncAllKeepsStoredValueOfRejectedAttributes(t *testing.T) {
 	assert.Equal(t, "Alice", alice.FirstName)
 	assert.Equal(t, "Changed", alice.LastName)
 	assert.Equal(t, new("alice.new@example.com"), alice.Email)
+	assert.True(t, alice.EmailVerified)
 	assert.False(t, alice.IsAdmin)
 	assert.False(t, alice.Disabled)
 
 	var bob model.User
 	require.NoError(t, db.First(&bob, "ldap_id = ?", bobLdapID).Error)
 	assert.Equal(t, new("bob@example.com"), bob.Email)
+	assert.False(t, bob.EmailVerified)
+	assert.True(t, bob.EmailUnconfirmed)
 	assert.Equal(t, "Bobby", bob.FirstName)
 	assert.True(t, bob.IsAdmin)
 

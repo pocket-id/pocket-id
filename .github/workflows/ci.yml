@@ -27,6 +27,7 @@ jobs:
       frontend: ${{ steps.filter.outputs.frontend }}
       e2e: ${{ steps.filter.outputs.e2e }}
       chart: ${{ steps.filter.outputs.chart }}
+      conformance: ${{ steps.filter.outputs.conformance }}
       locale-files: ${{ steps.filter.outputs.locale-files }}
 
     steps:
@@ -75,6 +76,8 @@ jobs:
             matches '.' "$e2e_files" && echo "e2e=true" || echo "e2e=false"
             # The chart pins the version of Francis that the backend is built with
             matches '^(charts/|backend/go\.mod$)' "$files" && echo "chart=true" || echo "chart=false"
+            # The OIDC side of Pocket ID, the pages that the conformance tests go through and the tests themselves
+            matches '^(backend/|docker/|frontend/src/routes/(interaction|logout|end-session)/|frontend/src/lib/components/auth/|packages/tests/(conformance\.ts|playwright\.config\.ts|utils/passkey\.util\.ts|resources/conformance/|setup/))' "$files" && echo "conformance=true" || echo "conformance=false"
           } >> "$GITHUB_OUTPUT"
 
           # Every locale except en.json is committed to main by the Crowdin download workflow, so pull requests must not change them
@@ -685,10 +688,63 @@ jobs:
           include-hidden-files: true
           retention-days: 15
 
+  conformance:
+    name: OIDC conformance
+    needs: changes
+    if: needs.changes.outputs.conformance == 'true'
+    runs-on: depot-ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Depot CLI
+        uses: depot/setup-action@91bc8495a33ebfc504ffc89e5674379ccf23c29c # v1.7.2
+        with:
+          configure-docker: true
+
+      - name: Setup Vite+
+        uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        with:
+          node-version-file: .node-version
+          cache: true
+          run-install: false
+
+      - name: Cache Playwright Browsers
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: playwright-cache
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('pnpm-lock.yaml') }}
+
+      - name: Install test dependencies
+        run: vp -C packages/tests install --frozen-lockfile
+
+      - name: Install Playwright Browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: vp -C packages/tests exec playwright install --with-deps chromium
+
+      - name: Run the OpenID conformance suite
+        run: node packages/tests/conformance.ts
+
+      - name: Upload Conformance Reports
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: conformance-reports
+          path: .tmp/conformance
+          include-hidden-files: true
+          retention-days: 15
+
   # The only check the ruleset requires, so jobs can be added, renamed or skipped without touching the ruleset
   ci-success:
     name: CI success
-    needs: [changes, translations, backend-lint, backend-test, backend-test-race, svelte-check, chart-lint, e2e, e2e-chart]
+    needs: [changes, translations, backend-lint, backend-test, backend-test-race, svelte-check, chart-lint, e2e, e2e-chart, conformance]
     if: always()
     runs-on: ubuntu-latest
 

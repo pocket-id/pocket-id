@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"maps"
 	"reflect"
 	"slices"
 	"strings"
@@ -110,7 +111,10 @@ func mergePatch(target, patch any) any {
 		names[foldMemberName(name)] = name
 	}
 
-	for key, value := range patchObject {
+	// Two spellings of the same name must give the same result every time, because callers can evaluate a patch more than once and rely on both results being equal
+	for _, key := range slices.Sorted(maps.Keys(patchObject)) {
+		value := patchObject[key]
+
 		// Match members case-insensitively like encoding/json does, so "FirstName" replaces the current "firstName"
 		folded := foldMemberName(key)
 		existing, ok := names[folded]

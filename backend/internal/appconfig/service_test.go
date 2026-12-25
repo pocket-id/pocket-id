@@ -246,15 +246,25 @@ func TestService_UpdateAppConfig(t *testing.T) {
 			require.True(t, apperror.IsCode(err, apperror.CodeForbidden), key)
 		}
 
+		// The mode of the login codes only opens a way into admin accounts while admins are included
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpEnabled": "true", "smtpHost": "smtp.example.com", "smtpPort": "587", "smtpFrom": "pocket-id@example.com"}), adminAccess)
+		require.NoError(t, err)
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"emailLoginCodes": EmailLoginCodesOptIn}), authz.Principal{})
+		require.NoError(t, err)
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"emailLoginCodesForAdmins": "true"}), adminAccess)
+		require.NoError(t, err)
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"emailLoginCodes": EmailLoginCodesEnabled}), authz.Principal{})
+		require.True(t, apperror.IsCode(err, apperror.CodeForbidden))
+
 		// A browser session with admin access also has to be in sudo mode
 		session := adminAccess
 		session.Kind = authz.KindSession
-		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpHost": "smtp.example.com"}), session)
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpHost": "smtp2.example.com"}), session)
 		require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired))
 		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"appName": "No sudo needed"}), session)
 		require.NoError(t, err)
 		session.SudoUntil = time.Now().Add(time.Minute)
-		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpHost": "smtp.example.com"}), session)
+		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpHost": "smtp2.example.com"}), session)
 		require.NoError(t, err)
 	})
 

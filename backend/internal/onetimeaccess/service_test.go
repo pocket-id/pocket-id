@@ -304,6 +304,46 @@ func TestExchangeTokenRejectsMailedCodeAfterEmailChange(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
 }
 
+func TestExchangeTokenRejectsRequestedCodeOnceCodesAreTurnedOff(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, _ := newServiceForTest(t, db)
+	user := model.User{Username: "user"}
+	require.NoError(t, db.Create(&user).Error)
+	admin := model.User{Username: "admin", IsAdmin: true}
+	require.NoError(t, db.Create(&admin).Error)
+
+	for _, tc := range []struct {
+		name      string
+		userID    string
+		requested bool
+		mode      appconfig.AppConfigValue
+		allowed   bool
+	}{
+		{"requested while codes are on", user.ID, true, appconfig.EmailLoginCodesEnabled, true},
+		{"requested before codes were turned off", user.ID, true, appconfig.EmailLoginCodesDisabled, false},
+		{"requested by an admin while admins are left out", admin.ID, true, appconfig.EmailLoginCodesEnabled, false},
+		{"created by an admin while codes are off", admin.ID, false, appconfig.EmailLoginCodesDisabled, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			state := TokenState{UserID: tc.userID}
+			if tc.requested {
+				state.DeviceToken = new(utils.CreateSha256Hash("device-token"))
+			}
+			token, err := StoreToken(t.Context(), svc.actorService, state, time.Minute)
+			require.NoError(t, err)
+
+			dbConfig := appconfig.NewTestConfig(nil)
+			dbConfig.EmailLoginCodes = tc.mode
+			_, _, err = svc.ExchangeToken(t.Context(), dbConfig, token, "device-token", "", "", "", false)
+			if tc.allowed {
+				require.NoError(t, err)
+			} else {
+				require.True(t, apperror.IsCode(err, apperror.CodeTokenInvalidOrExpired))
+			}
+		})
+	}
+}
+
 // Whoever can read an admin's mailbox could otherwise request a code and keep the account with a passkey of their own
 func TestExchangeTokenAllowsPasskeyEnrollmentOnlyForCodesTheUserDidNotRequest(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)

@@ -16,6 +16,7 @@ export default defineConfig({
 			'.github/**',
 			'.vscode/**',
 			'backend/**',
+			'charts/**',
 			'dist/**',
 			'docker/**',
 			'scripts/**',

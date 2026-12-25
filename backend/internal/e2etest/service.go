@@ -3,6 +3,7 @@
 package e2etest
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
@@ -10,6 +11,7 @@ import (
 	"encoding/base64"
 	"fmt"
 	"log/slog"
+	"os"
 	"sync"
 	"time"
 	"uuid"
@@ -78,7 +80,7 @@ const (
 	e2eEmailVerificationUserID         = "1cd19686-f9a6-43f4-a41f-14a0bf5b4036"
 	e2eEmailVerificationUserEmail      = "craig.federighi@test.com"
 	e2eEmailVerificationToken          = "2FZFSoupBdHyqIL65bWTsgCgHIhxlXup"
-	e2eSessionID                       = "e2e-session-tim"
+	e2eSessionIDPrefix                 = "e2e-session-"
 	e2eSessionSecret                   = "Tq4mV8cY2nB6xR1wK9pL3sD7fG5hJ0zA"
 
 	// authenticationMethodPhishingResistant is how a passkey sign-in is recorded
@@ -93,6 +95,7 @@ const (
 const (
 	accessTokenDuration  = time.Duration(model.DefaultAccessTokenDurationMinutes) * time.Minute
 	refreshTokenDuration = time.Duration(model.DefaultRefreshTokenDurationMinutes) * time.Minute
+	e2eSessionDuration   = 24 * time.Hour
 )
 
 // Initializes the "external IdP"
@@ -136,6 +139,9 @@ func seededClientSecrets(secretID string, value string) []model.ClientSecret {
 
 //nolint:gocognit
 func (s *Service) SeedDatabase(baseURL string) error {
+	// The tests listen for requests of Pocket ID on their own host, which a container reaches under another name
+	testHost := cmp.Or(os.Getenv("E2E_TEST_HOST"), "host.docker.internal")
+
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		users := []model.User{
 			{
@@ -226,7 +232,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Credentials:          seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000001", "w2mUeZISmEvIDMEDvpY0PnxQIpj1m3zY"),
 				CallbackURLs:         datatype.StringList{"http://nextcloud.localhost/auth/callback"},
 				LogoutCallbackURLs:   datatype.StringList{"http://nextcloud.localhost/auth/logout/callback"},
-				BackchannelLogoutURL: "http://host.docker.internal:18124/nextcloud",
+				BackchannelLogoutURL: "http://" + testHost + ":18124/nextcloud",
 				ImageType:            new("png"),
 				CreatedByID:          new(users[0].ID),
 			},
@@ -252,7 +258,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Credentials:          seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000003", "n4VfQeXlTzA6yKpWbR9uJcMdSx2qH0Lo"),
 				CallbackURLs:         datatype.StringList{"http://tailscale.localhost/auth/callback"},
 				LogoutCallbackURLs:   datatype.StringList{"http://tailscale.localhost/auth/logout/callback"},
-				BackchannelLogoutURL: "http://host.docker.internal:18124/tailscale",
+				BackchannelLogoutURL: "http://" + testHost + ":18124/tailscale",
 				IsGroupRestricted:    true,
 				DeviceCodeDisabled:   true,
 				CreatedByID:          new(users[0].ID),
@@ -602,7 +608,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 		return fmt.Errorf("failed to seed email verification token: %w", err)
 	}
 
-	err = s.seedSession(context.Background())
+	_, err = s.SeedSession(context.Background(), "tim")
 	if err != nil {
 		return fmt.Errorf("failed to seed session: %w", err)
 	}
@@ -610,20 +616,28 @@ func (s *Service) SeedDatabase(baseURL string) error {
 	return nil
 }
 
-// seedSession restores the browser session the E2E tests share, since a test that signs out revokes it for every later test
-func (s *Service) seedSession(ctx context.Context) error {
+// SeedSession creates or restores the browser session a user has in the E2E tests, which is in sudo mode, and returns its token
+// Tim's session is shared by the tests, so every reset restores it in case a test signed out
+func (s *Service) SeedSession(ctx context.Context, username string) (string, error) {
+	var user model.User
+	err := s.db.WithContext(ctx).Where("username = ?", username).First(&user).Error
+	if err != nil {
+		return "", err
+	}
+
 	now := time.Now()
-	_, err := s.actors.Service().Invoke(ctx, session.ActorType, e2eRefreshTokenUserID, session.MethodCreate, session.Session{
-		ID:                   e2eSessionID,
+	sessionID := e2eSessionIDPrefix + username
+	_, err = s.actors.Service().Invoke(ctx, session.ActorType, user.ID, session.MethodCreate, session.Session{
+		ID:                   sessionID,
 		TokenHash:            utils.CreateSha256Hash(e2eSessionSecret),
 		AuthenticationMethod: authenticationMethodPhishingResistant,
 		CreatedAt:            now,
 		LastActiveAt:         now,
-		ExpiresAt:            now.Add(24 * time.Hour),
+		ExpiresAt:            now.Add(e2eSessionDuration),
 		SudoStartedAt:        now,
 		SudoUsedAt:           now,
 	})
-	return err
+	return user.ID + "." + sessionID + "." + e2eSessionSecret, err
 }
 
 // seedEmailVerificationToken replaces the outstanding verification state so every E2E reset starts from the same valid token

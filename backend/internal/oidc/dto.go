@@ -56,7 +56,7 @@ type endSessionRequestDto struct {
 }
 
 type endSessionConfirmationDto struct {
-	// RedirectURL is the client's post-logout URL, or empty when the client registered none
+	// RedirectURL is the client's post-logout URL, or empty when the client asked for none or registered none
 	RedirectURL string `json:"redirectUrl"`
 }
 
