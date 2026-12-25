@@ -743,6 +743,7 @@
 	"auth_taking_you_to_your_account": "Taking you to your account…",
 	"auth_passkey_prompt_closed": "The passkey prompt was closed before you finished.",
 	"auth_passkeys_not_supported": "This browser doesn’t support passkeys. Sign in another way, or switch to a browser that supports them.",
+	"auth_signup_passkeys_not_supported": "This browser doesn’t support passkeys, so you couldn’t sign in to a new account. Open this page in a browser that supports them to create your account.",
 	"auth_confirm_its_you_to_continue": "Confirm it’s you to continue.",
 	"auth_new_here": "New here?",
 	"auth_create_an_account": "Create an account",

@@ -14,12 +14,15 @@
 	import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { tryCatch } from '#lib/utils/try-catch-util.ts';
 	import { goto } from '$app/navigation';
+	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 
 	let { data } = $props();
 	const userService = new UserService();
 
 	const mode = $appConfigStore.allowUserSignups;
 	const closed = !data.token && mode !== 'open';
+	// Without WebAuthn the new user could never add a passkey and would be locked out of the account
+	const passkeysSupported = browserSupportsWebAuthn();
 
 	let error: string | undefined = $state();
 
@@ -44,7 +47,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile error={!!error} />
+	<AuthTile error={!!error || (!closed && !passkeysSupported)} />
 	{#if closed}
 		<AuthHeading
 			title={mode === 'withToken' ? m.auth_signups_invite_only() : m.auth_signups_closed_title()}
@@ -52,6 +55,11 @@
 			{mode === 'withToken'
 				? m.auth_signups_invite_only_description()
 				: m.auth_signups_closed_description({ appName: $appConfigStore.appName })}
+		</AuthHeading>
+		<Button class={authPrimaryClass} href="/login">{m.auth_go_to_sign_in()}</Button>
+	{:else if !passkeysSupported}
+		<AuthHeading title={data.token ? m.auth_accept_invite() : m.signup()}>
+			{m.auth_signup_passkeys_not_supported()}
 		</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_go_to_sign_in()}</Button>
 	{:else}
