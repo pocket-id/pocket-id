@@ -684,6 +684,59 @@ func TestLdapServiceSyncAllSetsAdminFromGroupMembership(t *testing.T) {
 	}
 }
 
+// Whoever may create groups in one OU must not become an admin by reusing the name of the admin group, nor lock out the real admins
+func TestLdapServiceSyncAllIgnoresSecondGroupWithAdminGroupName(t *testing.T) {
+	newService := func(t *testing.T, aliceIsAdmin bool) (*Service, *gorm.DB) {
+		service, db := newTestLdapService(t, newFakeLDAPClient(
+			ldapSearchResult(
+				ldapEntry("uid=alice,ou=people,dc=example,dc=com", map[string][]string{"entryUUID": {"u-alice"}, "uid": {"alice"}, "mail": {"alice@example.com"}}),
+				ldapEntry("uid=mallory,ou=sales,dc=example,dc=com", map[string][]string{"entryUUID": {"u-mallory"}, "uid": {"mallory"}, "mail": {"mallory@example.com"}}),
+			),
+			ldapSearchResult(
+				ldapEntry("cn=admins,ou=sales,dc=example,dc=com", map[string][]string{"entryUUID": {"g-sales"}, "cn": {"admins"}, "member": {"uid=mallory,ou=sales,dc=example,dc=com"}}),
+				ldapEntry("cn=admins,ou=groups,dc=example,dc=com", map[string][]string{"entryUUID": {"g-admins"}, "cn": {"admins"}, "member": {"uid=alice,ou=people,dc=example,dc=com"}}),
+			),
+		))
+		require.NoError(t, db.Create(&model.User{Username: "alice", LdapID: new("u-alice"), IsAdmin: aliceIsAdmin}).Error)
+		return service, db
+	}
+
+	requireOnlyAliceIsAdmin := func(t *testing.T, db *gorm.DB) {
+		t.Helper()
+		var admins []model.User
+		require.NoError(t, db.Find(&admins, "is_admin = ?", true).Error)
+		require.Equal(t, []string{"alice"}, usernames(admins))
+	}
+
+	t.Run("the group stored under the name stays the admin group", func(t *testing.T) {
+		service, db := newService(t, false)
+		require.NoError(t, db.Create(&model.UserGroup{Name: "admins", FriendlyName: "admins", LdapID: new("g-admins")}).Error)
+
+		require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+		requireOnlyAliceIsAdmin(t, db)
+	})
+
+	t.Run("admins stay the same while no group is stored under the name", func(t *testing.T) {
+		service, db := newService(t, true)
+		require.NoError(t, db.Create(&model.User{Username: "removed", LdapID: new("u-removed")}).Error)
+
+		// The second sync would trust a group that the first one stored
+		for range 2 {
+			require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+			requireOnlyAliceIsAdmin(t, db)
+
+			var groups []model.UserGroup
+			require.NoError(t, db.Find(&groups).Error)
+			require.Empty(t, groups)
+		}
+
+		// Users who are gone from LDAP still lose their access
+		var removed model.User
+		require.NoError(t, db.First(&removed, "username = ?", "removed").Error)
+		require.True(t, removed.Disabled)
+	})
+}
+
 func TestLdapServiceSyncAllKeepsStoredValueOfRejectedAttributes(t *testing.T) {
 	service, db := newTestLdapService(t, newFakeLDAPClient(
 		ldapSearchResult(

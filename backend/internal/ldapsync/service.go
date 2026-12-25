@@ -143,6 +143,12 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 	}
 	defer tx.Rollback()
 
+	// Decide who is an admin before the users are saved
+	err = s.applyAdminGroupMembership(ctx, tx, desiredState, dbConfig)
+	if err != nil {
+		return fmt.Errorf("failed to determine the admins: %w", err)
+	}
+
 	// Reconcile users
 	savePictures, deleteFiles, endSessions, err := s.reconcileUsers(ctx, tx, desiredState.users, desiredState.userIDs, dbConfig)
 	if err != nil {
@@ -207,11 +213,6 @@ func (s *Service) fetchDesiredState(ctx context.Context, client ldapClient, dbCo
 		return ldapDesiredState{}, err
 	}
 
-	// Apply user admin flags from the desired group membership snapshot.
-	// This intentionally uses the configured group member attribute rather than
-	// relying on a user-side reverse-membership attribute such as memberOf.
-	s.applyAdminGroupMembership(users, groups, dbConfig)
-
 	return ldapDesiredState{
 		users:    users,
 		userIDs:  userIDs,
@@ -220,26 +221,64 @@ func (s *Service) fetchDesiredState(ctx context.Context, client ldapClient, dbCo
 	}, nil
 }
 
-func (s *Service) applyAdminGroupMembership(desiredUsers []ldapDesiredUser, desiredGroups []ldapDesiredGroup, dbConfig *appconfig.AppConfigModel) {
-	if dbConfig.LdapAdminGroupName == "" {
-		return
+// applyAdminGroupMembership makes the members of the configured admin group admins
+// It intentionally uses the configured group member attribute rather than relying on a user-side reverse-membership attribute such as memberOf
+func (s *Service) applyAdminGroupMembership(ctx context.Context, tx *gorm.DB, desiredState ldapDesiredState, dbConfig *appconfig.AppConfigModel) error {
+	adminGroupName := dbConfig.LdapAdminGroupName.String()
+	if adminGroupName == "" {
+		return nil
 	}
 
-	adminLdapIDs := make(map[string]struct{})
-	for _, group := range desiredGroups {
-		if group.input.Name != string(dbConfig.LdapAdminGroupName) {
-			continue
+	var adminGroups []ldapDesiredGroup
+	for _, group := range desiredState.groups {
+		if group.input.Name == adminGroupName {
+			adminGroups = append(adminGroups, group)
 		}
+	}
 
+	// A group name is only unique within its OU, so whoever may create groups in one OU could add a second admin group
+	// Only the group that already holds the name in Pocket ID counts then
+	if len(adminGroups) > 1 {
+		slog.WarnContext(ctx, "Several LDAP groups have the name of the admin group", slog.String("name", adminGroupName))
+
+		_, storedGroups, err := s.loadLDAPGroupsInDB(ctx, tx)
+		if err != nil {
+			return fmt.Errorf("failed to fetch groups from database: %w", err)
+		}
+		adminGroups = slices.DeleteFunc(adminGroups, func(group ldapDesiredGroup) bool {
+			return storedGroups[group.ldapID].Name != adminGroupName
+		})
+
+		// If that doesn't single out one group, nobody gains or loses admin access until the name is unique again
+		// None of the groups may take the name either, as the next sync would then trust it
+		if len(adminGroups) != 1 {
+			_, storedUsers, err := s.loadLDAPUsersInDB(ctx, tx)
+			if err != nil {
+				return fmt.Errorf("failed to fetch users from database: %w", err)
+			}
+			for i, user := range desiredState.users {
+				desiredState.users[i].input.IsAdmin = storedUsers[user.ldapID].IsAdmin
+			}
+			for i, group := range desiredState.groups {
+				if group.input.Name == adminGroupName {
+					desiredState.groups[i].input.Name = ""
+				}
+			}
+			return nil
+		}
+	}
+
+	// Make exactly the members of the admin group admins
+	adminLdapIDs := make(map[string]struct{})
+	for _, group := range adminGroups {
 		for _, ldapID := range group.memberLdapIDs {
 			adminLdapIDs[ldapID] = struct{}{}
 		}
 	}
-
-	for i := range desiredUsers {
-		_, isAdmin := adminLdapIDs[desiredUsers[i].ldapID]
-		desiredUsers[i].input.IsAdmin = desiredUsers[i].input.IsAdmin || isAdmin
+	for i, user := range desiredState.users {
+		_, desiredState.users[i].input.IsAdmin = adminLdapIDs[user.ldapID]
 	}
+	return nil
 }
 
 func (s *Service) fetchGroupsFromLDAP(ctx context.Context, client ldapClient, userIndex ldapUserIndex, dbConfig *appconfig.AppConfigModel) (desiredGroups []ldapDesiredGroup, ldapGroupIDs map[string]struct{}, err error) {
