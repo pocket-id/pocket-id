@@ -551,10 +551,22 @@ func TestService_UpdateAppConfigNeedsThePasswordAgainForANewServer(t *testing.T)
 		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpPort": "2525"}), adminAccess)
 		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
 
+		// Without certificate checks, anyone between Pocket ID and the server can read the password
+		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpSkipCertVerify": "true"}), adminAccess)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"ldapSkipCertVerify": "true"}), adminAccess)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+
 		// The same password counts as entered again, and the other settings of the server need none
-		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpHost": "smtp2.example.com", "smtpPassword": "secret"}), adminAccess)
+		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpHost": "smtp2.example.com", "smtpPort": "2525", "smtpPassword": "secret"}), adminAccess)
 		require.NoError(t, err)
 		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpFrom": "id@example.com"}), adminAccess)
+		require.NoError(t, err)
+
+		// Clearing the port switches to the default one, while clearing the host leaves no server the password could go to
+		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpPort": ""}), adminAccess)
+		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+		_, err = svc.UpdateAppConfig(t.Context(), patch(map[string]any{"smtpHost": "", "smtpPort": ""}), adminAccess)
 		require.NoError(t, err)
 	})
 

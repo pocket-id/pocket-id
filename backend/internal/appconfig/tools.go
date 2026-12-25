@@ -23,7 +23,7 @@ func (s *AppConfigService) RegisterTools(t *mcp.Tools) {
 		Name: "update_application_configuration",
 		Description: "Change settings of the application configuration. Only the given settings change, and an empty string resets a text setting to its default. " +
 			"Changing any ldap* or smtp* setting or cimdUrlAllowlist needs the admin-access:write scope. " +
-			"Passwords can't be set here, so changing smtpHost, smtpPort or ldapUrl while a password is stored fails, and the admin has to make that change in the Pocket ID settings. " +
+			"Passwords can't be set here, so changing smtpHost, smtpPort or ldapUrl or turning on smtpSkipCertVerify or ldapSkipCertVerify while a password is stored fails, and the admin has to make that change in the Pocket ID settings. " +
 			"Ask before weakening security: open sign-ups let anyone join the default groups and claims, emailLoginCodes lets whoever reads a user's mailbox sign in as them (and emailLoginCodesForAdmins as an admin), emailsVerified trusts every new email address, and a very short sessionDuration signs users out constantly.",
 		Effect: mcp.Write,
 	}, authz.ConfigWrite, s.updateConfigTool)

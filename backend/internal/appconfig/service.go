@@ -185,14 +185,23 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 		changes[key] = value
 	}
 
-	// A password that is kept only goes to the server it was saved for, or else anyone who may change the server could have it sent to their own
-	keepsPassword := func(passwordKey, password string, serverKeys ...string) bool {
-		_, fromEnv := s.envOverrides[passwordKey]
-		serverChanges := slices.ContainsFunc(serverKeys, func(key string) bool { return changes[key] != "" })
-		return serverChanges && (fromEnv || password == redactedValue)
+	// Apply the changes to the configuration in effect, where the environment has the last word
+	effective := current.Clone()
+	err = effective.Update(changes)
+	if err != nil {
+		return nil, err
 	}
-	if keepsPassword("smtpPassword", input.SmtpPassword, "smtpHost", "smtpPort") || keepsPassword("ldapBindPassword", input.LdapBindPassword, "ldapUrl") {
-		return nil, apperror.ValidationMessage("Enter the password again when you change the server")
+
+	// A password that is kept only goes to the server it was saved for, and only while its certificate is checked as before
+	// Otherwise anyone who may change the server could have the password sent to their own
+	keepsPassword := func(passwordKey, password string) bool {
+		_, fromEnv := s.envOverrides[passwordKey]
+		return fromEnv || password == redactedValue
+	}
+	smtpServerChanges := effective.SmtpHost != current.SmtpHost || effective.SmtpPort != current.SmtpPort || (effective.SmtpSkipCertVerify.IsTrue() && !current.SmtpSkipCertVerify.IsTrue())
+	ldapServerChanges := effective.LdapUrl != current.LdapUrl || (effective.LdapSkipCertVerify.IsTrue() && !current.LdapSkipCertVerify.IsTrue())
+	if (effective.SmtpHost != "" && smtpServerChanges && keepsPassword("smtpPassword", input.SmtpPassword)) || (effective.LdapUrl != "" && ldapServerChanges && keepsPassword("ldapBindPassword", input.LdapBindPassword)) {
+		return nil, apperror.ValidationMessage("Enter the password again when you change the server or turn off certificate checks")
 	}
 
 	// A caller without admin access may change everything except the settings that could hand it admin access
@@ -209,12 +218,7 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 		break
 	}
 
-	// Refuse the rule violations the changes introduce to the configuration in effect, where the environment has the last word
-	effective := current.Clone()
-	err = effective.Update(changes)
-	if err != nil {
-		return nil, err
-	}
+	// Refuse the rule violations the changes introduce
 	var currentDto, effectiveDto AppConfigUpdateDto
 	err = errors.Join(dto.MapStruct(current, &currentDto), dto.MapStruct(effective, &effectiveDto))
 	if err != nil {
