@@ -1,9 +1,11 @@
 package oidc
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"strconv"
@@ -240,6 +242,22 @@ func TestClientService_updateClientLogoType(t *testing.T) {
 		err := s.updateClientLogoType(t.Context(), "non-existent-client-id", "png", true)
 		require.Error(t, err)
 		require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
+	})
+
+	t.Run("Stores no file for non-existent client", func(t *testing.T) {
+		var body bytes.Buffer
+		writer := multipart.NewWriter(&body)
+		part, err := writer.CreateFormFile("file", "logo.png")
+		require.NoError(t, err)
+		_, err = part.Write([]byte("image"))
+		require.NoError(t, err)
+		require.NoError(t, writer.Close())
+		form, err := multipart.NewReader(&body, writer.Boundary()).ReadForm(1 << 20)
+		require.NoError(t, err)
+
+		err = s.UpdateClientLogo(t.Context(), "non-existent-client-id", form.File["file"][0], true)
+		require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
+		assert.False(t, fileExists(t, ClientImagePath("non-existent-client-id", "", "png")))
 	})
 }
 

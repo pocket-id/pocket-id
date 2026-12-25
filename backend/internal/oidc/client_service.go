@@ -704,6 +704,12 @@ func (s *clientService) UpdateClientLogo(ctx context.Context, clientID string, f
 		return apperror.UnsupportedFileType("")
 	}
 
+	// Nothing would ever delete the file of a client that doesn't exist
+	_, err := s.getClientInternal(ctx, clientID, s.db, false)
+	if err != nil {
+		return err
+	}
+
 	var darkSuffix string
 	if !light {
 		darkSuffix = "-dark"
