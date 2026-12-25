@@ -346,6 +346,24 @@ func TestSignOutEverywhere(t *testing.T) {
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 
+func TestSignOutDeletedUser(t *testing.T) {
+	service, ended := newServiceForTest(t)
+	auditLog := service.auditLog.(*fakeAuditLogger)
+	userID := testutils.UserID("deleted")
+	token, err := service.Create(t.Context(), userID, "phr", "", "", time.Hour, true, false)
+	require.NoError(t, err)
+	_, sessionID, _, _ := parseToken(token)
+
+	auditLog.events = nil
+	require.NoError(t, service.SignOutDeletedUser(t.Context(), userID))
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
+	require.Empty(t, auditLog.events, "an entry can't reference a user who no longer exists")
+
+	_, _, err = service.Validate(t.Context(), token)
+	require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
+}
+
 func TestSigningOutSurvivesAClientThatHangsUp(t *testing.T) {
 	service, ended := newServiceForTest(t)
 	userID := testutils.UserID("hangs-up")

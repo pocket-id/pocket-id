@@ -148,3 +148,9 @@ func (m *Module) Revoke(ctx context.Context, userID, sessionID string, origin au
 func (m *Module) SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error {
 	return m.service.SignOutEverywhere(ctx, userID, origin)
 }
+
+// SignOutDeletedUser ends every session and grant a deleted user left behind
+// It invokes an actor, so it must only be called after the deletion has been committed
+func (m *Module) SignOutDeletedUser(ctx context.Context, userID string) error {
+	return m.service.SignOutDeletedUser(ctx, userID)
+}

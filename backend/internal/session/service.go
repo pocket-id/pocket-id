@@ -216,27 +216,34 @@ func (s *Service) RevokeAll(ctx context.Context, userID, exceptSessionID string,
 	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
 	ctx = context.WithoutCancel(ctx)
 
-	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevokeAll, revokeAllRequest{ExceptSessionID: exceptSessionID})
-	if err != nil {
-		return fmt.Errorf("error revoking sessions: %w", err)
-	}
-	var res revokeAllResponse
-	err = envelope.Decode(&res)
-	if err != nil {
-		return fmt.Errorf("error decoding session revocation response: %w", err)
-	}
-	if len(res.SessionIDs) == 0 {
-		return nil
+	count, err := s.endAll(ctx, userID, exceptSessionID)
+	if err != nil || count == 0 {
+		return err
 	}
 
-	s.endNotifier.SessionsEnded(ctx, userID, res.SessionIDs)
-
-	data := auditlogs.Data{"sessionCount": strconv.Itoa(len(res.SessionIDs))}
+	data := auditlogs.Data{"sessionCount": strconv.Itoa(count)}
 	if exceptSessionID != "" {
 		data["exceptCurrent"] = "true"
 	}
 	s.auditLog.Record(ctx, auditlogs.EventSessionRevoked, origin, userID, data, nil)
 	return nil
+}
+
+// endAll ends every session of the user except the one with exceptSessionID and returns how many it ended
+func (s *Service) endAll(ctx context.Context, userID, exceptSessionID string) (int, error) {
+	envelope, err := s.actorService.Invoke(ctx, ActorType, userID, methodRevokeAll, revokeAllRequest{ExceptSessionID: exceptSessionID})
+	if err != nil {
+		return 0, fmt.Errorf("error revoking sessions: %w", err)
+	}
+	var res revokeAllResponse
+	err = envelope.Decode(&res)
+	if err != nil {
+		return 0, fmt.Errorf("error decoding session revocation response: %w", err)
+	}
+	if len(res.SessionIDs) > 0 {
+		s.endNotifier.SessionsEnded(ctx, userID, res.SessionIDs)
+	}
+	return len(res.SessionIDs), nil
 }
 
 // SignOutEverywhere signs the user out of every session on behalf of origin and also ends the grants that outlive sessions, such as offline_access ones
@@ -249,6 +256,15 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin a
 		s.RevokeAll(ctx, userID, "", origin),
 		s.endNotifier.SignedOutEverywhere(ctx, userID),
 	)
+}
+
+// SignOutDeletedUser ends what SignOutEverywhere does, but records nothing because the audit log can't reference a user who no longer exists
+func (s *Service) SignOutDeletedUser(ctx context.Context, userID string) error {
+	// Clients can hang up at any time, which must not leave sessions behind for a user who is created with the same ID
+	ctx = context.WithoutCancel(ctx)
+
+	_, err := s.endAll(ctx, userID, "")
+	return errors.Join(err, s.endNotifier.SignedOutEverywhere(ctx, userID))
 }
 
 // Remember keeps a session that was started without being remembered until it expires, and returns it

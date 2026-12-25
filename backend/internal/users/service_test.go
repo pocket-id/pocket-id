@@ -51,7 +51,13 @@ func newTestUserServiceOn(t *testing.T, db *gorm.DB) *Service {
 }
 
 type fakeSessionTerminator struct {
-	signedOut []string
+	signedOut        []string
+	signedOutDeleted []string
+}
+
+func (f *fakeSessionTerminator) SignOutDeletedUser(_ context.Context, userID string) error {
+	f.signedOutDeleted = append(f.signedOutDeleted, userID)
+	return nil
 }
 
 func (f *fakeSessionTerminator) SignOutEverywhere(_ context.Context, userID string, _ auditlogs.Origin) error {
@@ -478,6 +484,23 @@ func TestUpdateUserEndsTheSessionsOfADisabledUser(t *testing.T) {
 		require.NoError(t, err)
 	}
 	assert.Equal(t, []string{user.ID}, sessions.signedOut)
+}
+
+// The ID can be used again, for example by a declarative setup, which must not bring the sessions and grants of the deleted user back
+func TestDeleteUserEndsTheirSessions(t *testing.T) {
+	userService := newTestUserService(t)
+	sessions := &fakeSessionTerminator{}
+	userService.sessions = sessions
+	user := model.User{Username: "member", LdapID: new("uid=member")}
+	require.NoError(t, userService.db.Create(&user).Error)
+
+	// A user who can't be deleted stays signed in
+	err := userService.DeleteUser(t.Context(), &appconfig.AppConfigModel{LdapEnabled: "true"}, user.ID, false, auditlogs.Origin{})
+	require.Error(t, err)
+	require.Empty(t, sessions.signedOutDeleted)
+
+	require.NoError(t, userService.DeleteUser(t.Context(), &appconfig.AppConfigModel{}, user.ID, false, auditlogs.Origin{}))
+	require.Equal(t, []string{user.ID}, sessions.signedOutDeleted)
 }
 
 // The setting can be turned on while users without an email exist, and an admin must still be able to change or disable them
