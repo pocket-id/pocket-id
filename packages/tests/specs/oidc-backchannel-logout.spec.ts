@@ -207,7 +207,9 @@ test('An app’s logout from another browser ends the session only after the use
 
 	const cookieless = await browser.newContext({ storageState: { cookies: [], origins: [] } });
 	const page = await cookieless.newPage();
-	await page.goto(`/api/oidc/end-session?id_token_hint=${id_token}`);
+	await page.goto(
+		`/api/oidc/end-session?id_token_hint=${id_token}&post_logout_redirect_uri=${oidcClients.nextcloud.logoutCallbackUrl}`
+	);
 	await expect(page.getByText(`${oidcClients.nextcloud.name} asked`)).toBeVisible();
 	expect((await other.context.request.get('/api/users/me')).status()).toBe(200);
 
@@ -249,9 +251,9 @@ test('An app’s cross-site logout POST is repeated as a GET that carries the se
 			body: `<form method="post" action="${baseURL}/api/oidc/end-session"><input name="id_token_hint" value="${id_token}"></form><script>document.forms[0].submit()</script>`
 		})
 	);
-	await interceptCallbackRedirect(page, '/auth/logout/callback', () =>
-		page.goto('http://rp.test/logout')
-	);
+	await page.goto('http://rp.test/logout');
+	// The app didn't say where to go next, so the user stays at Pocket ID
+	await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
 
 	expect((await other.context.request.get('/api/users/me')).status()).toBe(401);
 	await expect.poll(() => receiver.deliveries.length).toBe(1);

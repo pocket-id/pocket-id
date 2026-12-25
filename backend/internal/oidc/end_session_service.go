@@ -145,11 +145,9 @@ func (s *endSessionService) verifyIDTokenHint(tokenString string) (jwt.Token, er
 }
 
 func logoutCallbackURL(client *model.Client, inputLogoutCallbackURL string) (string, error) {
-	if len(client.LogoutCallbackURLs) == 0 {
+	// RP-Initiated Logout 1.0 only allows a redirect to a URL the client asked for, so without one the user stays on the signed-out page
+	if len(client.LogoutCallbackURLs) == 0 || inputLogoutCallbackURL == "" {
 		return "", nil
-	}
-	if inputLogoutCallbackURL == "" {
-		return client.LogoutCallbackURLs[0], nil
 	}
 
 	matched, err := utils.GetCallbackURLFromList(client.LogoutCallbackURLs, inputLogoutCallbackURL)

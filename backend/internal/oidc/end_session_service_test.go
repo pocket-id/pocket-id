@@ -35,15 +35,15 @@ func TestLogoutCallbackURL(t *testing.T) {
 	}}
 
 	t.Run("no configured logout URLs yields no callback", func(t *testing.T) {
-		got, err := logoutCallbackURL(noURLs, "")
+		got, err := logoutCallbackURL(noURLs, "https://app.example/logout")
 		require.NoError(t, err)
 		require.Empty(t, got)
 	})
 
-	t.Run("empty input falls back to first registered URL", func(t *testing.T) {
+	t.Run("empty input yields no callback even with registered URLs", func(t *testing.T) {
 		got, err := logoutCallbackURL(withURLs, "")
 		require.NoError(t, err)
-		require.Equal(t, "https://app.example/logout", got)
+		require.Empty(t, got)
 	})
 
 	t.Run("exact match is honored", func(t *testing.T) {
@@ -238,7 +238,7 @@ func TestEndSessionService(t *testing.T) {
 		require.True(t, apperror.IsCode(err, apperror.CodeOidcInvalidCallbackURL))
 	})
 
-	t.Run("valid logout returns the callback URL and revokes the sessions", func(t *testing.T) {
+	t.Run("valid logout revokes the sessions", func(t *testing.T) {
 		service, store := newService(t)
 
 		// Seed an active refresh/access token pair tied to this user, client and ID token.
@@ -249,8 +249,6 @@ func TestEndSessionService(t *testing.T) {
 		req, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, userID)
 		require.NoError(t, err)
 		require.NoError(t, service.revokeClientGrant(t.Context(), req))
-		callback := req.callbackURL
-		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
 		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-sig")).Error)
@@ -275,8 +273,6 @@ func TestEndSessionService(t *testing.T) {
 		req, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, userID)
 		require.NoError(t, err)
 		require.NoError(t, service.revokeClientGrant(t.Context(), req))
-		callback := req.callbackURL
-		require.Equal(t, "https://app.example/logout", callback)
 
 		var matchingRefresh OAuth2Session
 		require.NoError(t, service.db.First(&matchingRefresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-matching")).Error)
@@ -311,8 +307,6 @@ func TestEndSessionService(t *testing.T) {
 		req, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, "")
 		require.NoError(t, err)
 		require.NoError(t, service.revokeClientGrant(t.Context(), req))
-		callback := req.callbackURL
-		require.Equal(t, "https://app.example/logout", callback)
 
 		var refresh OAuth2Session
 		require.NoError(t, service.db.First(&refresh, "kind = ? AND key = ?", sessionKindRefreshToken, sessionKey("rt-no-session")).Error)
