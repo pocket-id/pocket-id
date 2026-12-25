@@ -9,6 +9,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
+	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 )
 
 type handler struct {
@@ -54,6 +55,18 @@ func (tc *handler) resetAndSeedHandler(c *gin.Context) error {
 	}
 
 	c.Status(http.StatusNoContent)
+	return nil
+}
+
+// signIn signs the browser in without a passkey, which embedded browsers often can't use
+func (tc *handler) signIn(c *gin.Context) error {
+	token, err := tc.service.SeedSession(c.Request.Context(), c.DefaultQuery("user", "tim"))
+	if err != nil {
+		return err
+	}
+
+	cookie.AddSessionTokenCookie(c, int(e2eSessionDuration.Seconds()), token)
+	c.Redirect(http.StatusFound, c.DefaultQuery("redirect", "/"))
 	return nil
 }
 

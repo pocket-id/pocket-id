@@ -3,6 +3,11 @@ import { oneTimeAccessTokens } from '../data';
 import { signedOutState } from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 
+test.skip(
+	({ baseURL }) => !baseURL!.startsWith('https:'),
+	'Skipping DBSC tests because browsers only bind sessions over HTTPS'
+);
+
 test.beforeEach(async () => await cleanupBackend());
 
 // The seeded session of the other tests is never bound, so these tests sign in themselves

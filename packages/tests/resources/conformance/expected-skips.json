@@ -1,0 +1,20 @@
+[
+	{
+		"test-name": "oidcc-scope-address",
+		"variant": "*",
+		"configuration-filename": "*",
+		"comment": "Pocket ID doesn't support the address scope"
+	},
+	{
+		"test-name": "oidcc-scope-phone",
+		"variant": "*",
+		"configuration-filename": "*",
+		"comment": "Pocket ID doesn't support the phone scope"
+	},
+	{
+		"test-name": "oidcc-scope-all",
+		"variant": "*",
+		"configuration-filename": "*",
+		"comment": "Pocket ID doesn't support the address and phone scopes"
+	}
+]

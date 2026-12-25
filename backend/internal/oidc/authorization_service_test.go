@@ -530,6 +530,64 @@ func TestAuthorizationServiceRequiresReauthenticationForAdminAccess(t *testing.T
 	}
 }
 
+func TestAuthorizationServiceRequiresReauthenticationForAdminAccessGainedDuringTheInteraction(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+
+	const (
+		userID    = "test-user"
+		clientID  = "test-client"
+		sessionID = "session"
+	)
+	pocketIDAPI := authz.ResourceURI(common.EnvConfig.AppURL)
+	scope := string(authz.AdminAccessWrite)
+	apiAccess := userAccess(map[string][]string{pocketIDAPI: {scope}})
+	apiAccess.unheld = []string{scope}
+	reauth := &fakeReauthenticationConsumer{token: testReauthenticationToken, userID: userID, reauthenticatedAt: time.Now().UTC()}
+	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), reauth, nil, apiAccess)
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
+
+	parameters := map[string]string{"resource": pocketIDAPI, "prompt": "consent", "scope": "openid " + scope}
+	authorize := func(interactionID string) (authorizationResult, fosite.AuthorizeRequester) {
+		requester := newTestAuthorizeRequesterWithForm("request", clientID, url.Values{"resource": {pocketIDAPI}, "prompt": {"consent"}})
+		requester.(*fosite.AuthorizeRequest).RequestedScope = fosite.Arguments{"openid", scope}
+		result, err := service.authorize(t.Context(), authorizeInput{
+			userID:             userID,
+			sessionID:          sessionID,
+			authenticationTime: time.Now().UTC(),
+			requester:          requester,
+			interactionID:      interactionID,
+			requestParams:      parameters,
+		})
+		require.NoError(t, err)
+		return result, requester
+	}
+	complete := func(interactionID string, step interactionStep, reauthenticationToken string) {
+		_, err := service.completeInteractionStep(t.Context(), interactionID, userID, sessionID, step, nil, reauthenticationToken, time.Now().UTC(), requestMeta{})
+		require.NoError(t, err)
+	}
+
+	// The user can't grant admin access when the interaction starts, so it only asks for the consent
+	started, _ := authorize("")
+	require.True(t, started.RequiresInteraction)
+
+	// The user becomes an admin before finishing it
+	service.apiAccess = userAccess(map[string][]string{pocketIDAPI: {scope}})
+	complete(started.InteractionID, interactionStepConsent, "")
+	resumed, _ := authorize(started.InteractionID)
+	require.True(t, resumed.RequiresInteraction)
+	interaction, err := service.getInteractionSession(t.Context(), started.InteractionID, userID)
+	require.NoError(t, err)
+	require.Equal(t, interactionStepReauthenticate, interaction.CurrentStep)
+
+	// The passkey completes it
+	complete(started.InteractionID, interactionStepReauthenticate, testReauthenticationToken)
+	granted, requester := authorize(started.InteractionID)
+	require.False(t, granted.RequiresInteraction)
+	require.Contains(t, requester.GetGrantedScopes(), scope)
+}
+
 func TestAuthorizationServiceNamesTheRequestedAPI(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	const (

@@ -78,6 +78,42 @@ func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 	}
 }
 
+func TestOwnAuditLogHidesWhereOtherActorsWere(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	h := &handler{service: newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})}
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
+
+	for id, actor := range map[string]AuditLog{
+		"own":       {ActorType: ActorUser, ActorID: "alice", ActorName: "alice"},
+		"admin":     {ActorType: ActorUser, ActorID: "admin", ActorName: "admin"},
+		"anonymous": {},
+	} {
+		actor.ID, actor.UserID, actor.Event = id, "alice", EventLoginCodeCreated
+		actor.IpAddress, actor.Country, actor.City, actor.UserAgent = new("192.0.2.1"), "Switzerland", "Zurich", "Firefox"
+		actor.Data = Data{"viaName": "key"}
+		require.NoError(t, db.Create(&actor).Error)
+	}
+
+	c, _ := gin.CreateTestContext(httptest.NewRecorder())
+	c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/audit-logs", nil)
+	authz.SetPrincipal(c, &authz.Principal{UserID: "alice"})
+	logs, err := h.listAuditLogsForUserHandler(c)
+	require.NoError(t, err)
+	require.Len(t, logs.Data, 3)
+
+	for _, log := range logs.Data {
+		details := []string{log.IpAddress, log.Country, log.City, log.Data["viaName"]}
+		if log.ID == "admin" {
+			require.Equal(t, []string{"", "", "", ""}, details)
+			require.Empty(t, log.Device)
+			require.Equal(t, "admin", log.ActorName)
+		} else {
+			require.Equal(t, []string{"192.0.2.1", "Switzerland", "Zurich", "key"}, details, log.ID)
+			require.NotEmpty(t, log.Device)
+		}
+	}
+}
+
 // auditLogTestAuthenticator signs in as alice with the role named in the X-Test-Role header
 type auditLogTestAuthenticator struct{}
 

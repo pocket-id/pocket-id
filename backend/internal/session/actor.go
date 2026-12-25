@@ -419,9 +419,9 @@ func (a *sessionsActor) bind(ctx context.Context, req bindRequest) (bool, error)
 		return false, err
 	}
 
-	// A bound session keeps its key, so whoever holds the session token can't replace the browser's key with their own
+	// A bound session keeps its key, so whoever holds the session token can't replace the browser's key with their own, nor bind the session of a browser without DBSC to it later
 	session, ok := state.Sessions[req.SessionID]
-	if !ok || len(session.BindingKey) > 0 {
+	if !ok || len(session.BindingKey) > 0 || time.Since(session.CreatedAt) > bindingRegistrationWindow {
 		return false, nil
 	}
 

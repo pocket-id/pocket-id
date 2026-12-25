@@ -41,7 +41,7 @@ class OidcService extends APIService {
 		return data;
 	};
 
-	// Returns the app's post-logout URL, which is empty when the app registered none
+	// Returns the app's post-logout URL, which is empty when the app asked for none or registered none
 	confirmEndSession = async (params: EndSessionParams) => {
 		const { data } = await this.api.post<{ redirectUrl: string }>(
 			'/oidc/end-session/confirm',

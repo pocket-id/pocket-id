@@ -196,6 +196,15 @@ func (s *Service) releaseSignupToken(parentCtx context.Context, token string) {
 }
 
 func (s *Service) SignUpInitialAdmin(ctx context.Context, config *appconfig.AppConfigModel, signUpData signUpDto, ipAddress, userAgent string) (model.User, string, error) {
+	// Anyone can call this, so an instance that is set up must not let them wait for the lock below while something else writes users
+	setupCompleted, err := s.isInitialAdminSetupCompleted(ctx, s.db, config)
+	if err != nil {
+		return model.User{}, "", err
+	}
+	if setupCompleted {
+		return model.User{}, "", apperror.SetupAlreadyCompleted()
+	}
+
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -207,8 +216,8 @@ func (s *Service) SignUpInitialAdmin(ctx context.Context, config *appconfig.AppC
 		return model.User{}, "", err
 	}
 
-	// Reject setup when a committed user already exists or the first admin comes from LDAP
-	setupCompleted, err := s.isInitialAdminSetupCompleted(ctx, tx, config)
+	// Check again, because a concurrent setup may have created the first user before the lock was acquired
+	setupCompleted, err = s.isInitialAdminSetupCompleted(ctx, tx, config)
 	if err != nil {
 		return model.User{}, "", err
 	}

@@ -196,8 +196,10 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 	}
 
 	// A caller without admin access may change everything except the settings that could hand it admin access
+	// The mode of the login codes is one of them while admins are included, because it then turns on theirs too
 	for key := range changes {
-		if !needsAdminAccess(key) {
+		opensAdminCodes := key == "emailLoginCodes" && current.EmailLoginCodesForAdmins.IsTrue()
+		if !needsAdminAccess(key) && !opensAdminCodes {
 			continue
 		}
 		err = principal.RequireAdminAccess()

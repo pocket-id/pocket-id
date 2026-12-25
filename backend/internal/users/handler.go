@@ -31,14 +31,14 @@ func newHandler(appConfig appconfig.AppConfigResolver, service *Service, webAuth
 	return &handler{appConfig: appConfig, service: service, webAuthn: webAuthn, groupMembers: groupMembers}
 }
 
-func (h *handler) getUserGroupsHandler(c *gin.Context) ([]dto.UserGroupDto, error) {
+func (h *handler) getUserGroupsHandler(c *gin.Context) ([]dto.UserGroupRefDto, error) {
 	userID := c.Param("id")
 	groups, err := h.service.GetUserGroups(c.Request.Context(), userID)
 	if err != nil {
 		return nil, err
 	}
 
-	var groupsDto []dto.UserGroupDto
+	var groupsDto []dto.UserGroupRefDto
 	if err := dto.MapStructList(groups, &groupsDto); err != nil {
 		return nil, err
 	}

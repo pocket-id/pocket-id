@@ -239,17 +239,6 @@ func (s *Service) PrepareClientNotifications(ctx context.Context, tx *gorm.DB, c
 	return func() { s.notifyAuthorizations(ctx, authorizations) }, nil
 }
 
-// NotifyUser delivers logout tokens to every client the user has authorized that is registered for back-channel logout
-// It must be called after the change that revoked the user's access has been committed, and logs instead of failing because delivery is best effort
-func (s *Service) NotifyUser(ctx context.Context, userID string) {
-	authorizations, err := s.authorizationsForUsers(ctx, s.db, []string{userID})
-	if err != nil {
-		slog.ErrorContext(ctx, "Failed to find clients to notify for back-channel logout", slog.String("userId", userID), slog.Any("error", err))
-		return
-	}
-	s.notifyAuthorizations(ctx, authorizations)
-}
-
 // NotifyLostGroupAccess delivers logout tokens for group-restricted clients that the matched users can no longer access
 // Callers pass the users whose membership changed, the client whose allowed groups changed, or both to narrow the match
 // It must be called after the group change has been committed, and logs instead of failing because delivery is best effort
@@ -309,9 +298,10 @@ func (s *Service) SessionsExpired(ctx context.Context, userID string, sessionIDs
 }
 
 // SignedOutEverywhere deletes the user's login codes and revokes their remaining grants, which are those that outlive sessions such as offline_access and device grants
-// Like Keycloak's sign-out of a user, it notifies no clients for them
+// It then tells every client the user authorized to end all of the user's sessions, as SessionsEnded can't reach the clients of a grant that belongs to no session
 // It implements session.EndNotifier
 func (s *Service) SignedOutEverywhere(ctx context.Context, userID string) error {
+	// No step depends on another, so one that fails must not keep the user signed in elsewhere
 	var errs []error
 	err := oidc.RevokeUserGrants(ctx, s.db, userID)
 	if err != nil {
@@ -321,6 +311,11 @@ func (s *Service) SignedOutEverywhere(ctx context.Context, userID string) error 
 	if err != nil {
 		errs = append(errs, fmt.Errorf("error deleting the user's login codes: %w", err))
 	}
+	authorizations, err := s.authorizationsForUsers(ctx, s.db, []string{userID})
+	if err != nil {
+		errs = append(errs, fmt.Errorf("error finding clients to notify for back-channel logout: %w", err))
+	}
+	s.notifyAuthorizations(ctx, authorizations)
 	return errors.Join(errs...)
 }
 

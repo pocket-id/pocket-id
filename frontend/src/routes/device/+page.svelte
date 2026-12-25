@@ -213,7 +213,7 @@
 		<AuthHeading title={m.auth_denied()}>{m.auth_close_this_tab()}</AuthHeading>
 	{:else if view === 'review'}
 		<AuthHeading title={m.auth_approve_sign_in()}>
-			{@render status(m.auth_check_code_matches({ device: deviceLoginInfo!.device }))}
+			{@render status(m.auth_check_code_matches_other_device())}
 		</AuthHeading>
 		<div
 			class="mb-4 flex items-center font-mono text-xl font-medium"
@@ -231,6 +231,11 @@
 			{/each}
 		</div>
 		<dl class="mb-6 flex flex-col gap-1.5">
+			<div class="grid grid-cols-[100px_minmax(0,1fr)] items-baseline gap-2">
+				<dt class="text-caption text-fg-muted">{m.device()}</dt>
+				<!-- The other device chooses this text, so it stays on one line and out of the instructions -->
+				<dd class="text-control truncate">{deviceLoginInfo!.device || m.unknown()}</dd>
+			</div>
 			<div class="grid grid-cols-[100px_minmax(0,1fr)] items-baseline gap-2">
 				<dt class="text-caption text-fg-muted">{m.auth_location()}</dt>
 				<dd class="text-control">{deviceLoginLocation}</dd>

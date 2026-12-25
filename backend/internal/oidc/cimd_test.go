@@ -578,7 +578,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "Old", IsPublic: true, PkceEnabled: true,
+			Base: model.Base{ID: id}, Name: "Old", IsPublic: true, PkceEnabled: true, SkipConsent: true,
 			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/cb"},
 			MetadataExpiresAt: &stale,
@@ -591,6 +591,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		fc, err := s.GetClient(t.Context(), id)
 		require.NoError(t, err)
 		assert.Equal(t, "App", fc.(Client).Name)
+		assert.True(t, fc.(Client).SkipConsent)
 
 		var consent int64
 		require.NoError(t, s.db.Table("user_authorized_clients").
@@ -605,7 +606,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
+			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true, SkipConsent: true,
 			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/previous-cb"},
 			MetadataExpiresAt: &stale,
@@ -616,8 +617,9 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 			id, "user-1", "openid", time.Now()).Error)
 		require.NoError(t, s.CreateRefreshTokenSession(t.Context(), "refresh", "", newTestRequester("request", id, "user-1", "")))
 
-		_, err := s.GetClient(t.Context(), id)
+		fc, err := s.GetClient(t.Context(), id)
 		require.NoError(t, err)
+		assert.False(t, fc.(Client).SkipConsent, "the consent screen must come back for a client that is no longer the one it was turned off for")
 
 		var consent int64
 		require.NoError(t, s.db.Table("user_authorized_clients").

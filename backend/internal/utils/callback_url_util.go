@@ -350,9 +350,10 @@ func writeNormalizedPath(result *strings.Builder, patternPath string) {
 				result.WriteString("*")
 				i++ // skip next *
 			} else {
-				// Replace single asterisk with :p{index}
-				result.WriteString(":p")
+				// Replace single asterisk with {:p{index}}, whose braces keep the characters that follow out of the name
+				result.WriteString("{:p")
 				result.WriteString(strconv.Itoa(i))
+				result.WriteByte('}')
 			}
 		} else {
 			// A literal colon or other urlpattern syntax in the path would otherwise widen what the pattern matches

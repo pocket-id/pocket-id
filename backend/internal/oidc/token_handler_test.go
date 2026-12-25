@@ -1049,20 +1049,63 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 	})
 }
 
-func TestTokenHandlerValidateGrantSessionForAuthorizationCode(t *testing.T) {
-	handler := &tokenHandler{sessions: fakeSessions{}}
-	session := NewEmptySession()
-	session.SessionID = "ended-session"
+// A request held open while its session ends is only granted afterwards, so its code still names the ended session
+func TestTokenHandlerRefusesCodesOfEndedSessions(t *testing.T) {
+	gin.SetMode(gin.TestMode)
 
-	// The code grant reaches the check with its requested scopes set and nothing granted yet
-	codeRequest := func(scopes ...string) *fosite.AccessRequest {
-		request := fosite.NewAccessRequest(session)
-		request.RequestedScope = append(fosite.Arguments{"openid"}, scopes...)
-		return request
+	const (
+		baseURL     = "https://issuer.example.com"
+		redirectURI = "https://app.example.com/callback"
+		clientID    = "client"
+		userID      = "user"
+
+		codeVerifier  = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+		codeChallenge = "ZtNPunH49FD35FWYhT5Tv8I7vRKQJ8uxMaL0_9eHjNA"
+	)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	client := model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true, CallbackURLs: datatype.StringList{redirectURI}}
+	require.NoError(t, db.Create(&client).Error)
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
+	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+		BaseURL:           baseURL,
+		TokenBaseURL:      baseURL,
+		Secret:            []byte("test-secret"),
+		InternalTokenKeys: testInternalTokenKeys,
+	}, nil)
+	require.NoError(t, err)
+	handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, fakeSessions{"live-session": true})
+
+	for sessionID, wantStatus := range map[string]int{"live-session": http.StatusOK, "ended-session": http.StatusBadRequest} {
+		for _, scopes := range []fosite.Arguments{{"openid"}, {"openid", "offline_access"}} {
+			t.Run(sessionID+" with "+strings.Join(scopes, " "), func(t *testing.T) {
+				callback, err := url.Parse(redirectURI)
+				require.NoError(t, err)
+				request := fosite.NewAuthorizeRequest()
+				request.Client = Client{Client: client}
+				request.ResponseTypes = fosite.Arguments{"code"}
+				request.RedirectURI = callback
+				request.State = "long-enough-state"
+				request.Form = url.Values{"redirect_uri": {redirectURI}, "code_challenge": {codeChallenge}, "code_challenge_method": {"S256"}}
+				request.RequestedScope = scopes
+				request.GrantedScope = scopes
+				session := NewAuthenticatedSession(userID, "", time.Now().UTC(), time.Now().UTC())
+				session.SessionID = sessionID
+				response, err := provider.NewAuthorizeResponse(t.Context(), request, session)
+				require.NoError(t, err)
+
+				form := url.Values{"grant_type": {"authorization_code"}, "code": {response.GetCode()}, "client_id": {clientID}, "redirect_uri": {redirectURI}, "code_verifier": {codeVerifier}}
+				rec := httptest.NewRecorder()
+				c, _ := gin.CreateTestContext(rec)
+				c.Request = httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/oidc/token", strings.NewReader(form.Encode()))
+				c.Request.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+				handler.token(c)
+				require.Equal(t, wantStatus, rec.Code, rec.Body.String())
+			})
+		}
 	}
-
-	require.ErrorIs(t, handler.validateGrantSession(t.Context(), session, codeRequest()), fosite.ErrInvalidGrant)
-	require.NoError(t, handler.validateGrantSession(t.Context(), session, codeRequest("offline_access")))
 }
 
 // fakeSessions reports the session IDs mapped to true as active, until they are revoked

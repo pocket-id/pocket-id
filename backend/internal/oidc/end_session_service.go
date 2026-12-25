@@ -16,18 +16,20 @@ import (
 )
 
 type endSessionService struct {
-	db      *gorm.DB
-	store   *Store
-	signer  TokenSigner
-	baseURL string
+	db         *gorm.DB
+	store      *Store
+	signer     TokenSigner
+	baseURL    string
+	cimdPolicy cimdPolicy
 }
 
-func newEndSessionService(db *gorm.DB, store *Store, signer TokenSigner, baseURL string) *endSessionService {
+func newEndSessionService(db *gorm.DB, store *Store, signer TokenSigner, baseURL string, cimdPolicy cimdPolicy) *endSessionService {
 	return &endSessionService{
-		db:      db,
-		store:   store,
-		signer:  signer,
-		baseURL: baseURL,
+		db:         db,
+		store:      store,
+		signer:     signer,
+		baseURL:    baseURL,
+		cimdPolicy: cimdPolicy,
 	}
 }
 
@@ -91,8 +93,8 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 		return endSessionRequest{}, err
 	}
 
-	// The client is loaded here without going through Store.GetClient, so a disabled client must be refused before it can end the user's session
-	if authorizedClient.Client.Disabled {
+	// The client is loaded here without going through Store.GetClient, so a disabled client or one taken off the metadata document allowlist must be refused before it can end the user's session
+	if authorizedClient.Client.Disabled || (authorizedClient.Client.IsMetadataDocument() && !s.cimdPolicy.cimdURLAllowed(clientID)) {
 		return endSessionRequest{}, apperror.ClientDisabled()
 	}
 
@@ -143,11 +145,9 @@ func (s *endSessionService) verifyIDTokenHint(tokenString string) (jwt.Token, er
 }
 
 func logoutCallbackURL(client *model.Client, inputLogoutCallbackURL string) (string, error) {
-	if len(client.LogoutCallbackURLs) == 0 {
+	// RP-Initiated Logout 1.0 only allows a redirect to a URL the client asked for, so without one the user stays on the signed-out page
+	if len(client.LogoutCallbackURLs) == 0 || inputLogoutCallbackURL == "" {
 		return "", nil
-	}
-	if inputLogoutCallbackURL == "" {
-		return client.LogoutCallbackURLs[0], nil
 	}
 
 	matched, err := utils.GetCallbackURLFromList(client.LogoutCallbackURLs, inputLogoutCallbackURL)

@@ -297,6 +297,15 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 
 	if requirements.any() {
 		if interactionSession != nil {
+			// The interaction page only shows stored steps, so one that was added since the interaction started must be saved
+			if requirements.ReauthenticationRequired != interactionSession.ReauthenticationRequired {
+				interactionSession.ReauthenticationRequired = requirements.ReauthenticationRequired
+				err = s.interactionSessionService.update(ctx, *interactionSession)
+				if err != nil {
+					return authorizationResult{}, err
+				}
+			}
+
 			return authorizationResult{RequiresInteraction: true, InteractionID: interactionSession.ID}, nil
 		}
 
@@ -398,9 +407,12 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 	}
 
 	if interactionSession != nil {
+		// A user who became an admin since the interaction started now gets admin access from it, which always takes the passkey
+		adminAccessAdded := interactionSession.ReauthenticatedAt == nil && grantsAdminAccess(audience, grantedScopes)
+
 		requirements = interactionRequirements{
 			ConsentRequired:          interactionSession.ConsentRequired,
-			ReauthenticationRequired: interactionSession.ReauthenticationRequired,
+			ReauthenticationRequired: interactionSession.ReauthenticationRequired || adminAccessAdded,
 			AccountSelectionRequired: interactionSession.AccountSelectionRequired,
 			AuthenticationRequired:   interactionSession.AuthenticationRequired,
 		}

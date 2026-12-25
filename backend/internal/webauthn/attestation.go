@@ -46,6 +46,13 @@ var hardwareRootedFormats = []string{
 	string(protocol.AttestationFormatApple),
 }
 
+// unsignedModelFormats are the attestation formats that don't prove the AAGUID, so a key could claim any model that shares its vendor's roots
+// U2F doesn't sign the AAGUID, and a compound attestation may consist of U2F statements only
+var unsignedModelFormats = []string{
+	string(protocol.AttestationFormatFIDOUniversalSecondFactor),
+	string(protocol.AttestationFormatCompound),
+}
+
 func requiredAttestation(dbConfig *appconfig.AppConfigModel) (minCertification metadata.AuthenticatorStatus, required bool) {
 	minCertification, required = minCertifications[dbConfig.WebauthnAttestation.String()]
 	return minCertification, required
@@ -57,6 +64,9 @@ func (s *Service) verifyAttestation(ctx context.Context, provider metadata.Provi
 	// Synced passkeys send no attestation at all, so they end up here too
 	if !slices.Contains(trustedAttestationTypes, credential.AttestationType) {
 		return apperror.PasskeyAttestationRequired()
+	}
+	if slices.Contains(unsignedModelFormats, credential.AttestationFormat) {
+		return apperror.AuthenticatorNotCertified(nil)
 	}
 
 	// Look up the authenticator model, which the Metadata Service lists with its trusted roots and certification history

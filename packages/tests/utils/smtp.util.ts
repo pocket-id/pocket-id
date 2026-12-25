@@ -1,5 +1,6 @@
 import base from '@playwright/test';
 import { createServer, type AddressInfo } from 'node:net';
+import { testHost } from '../data';
 
 type CapturedEmail = {
 	recipients: string[];
@@ -90,7 +91,7 @@ async function startSmtpSink(): Promise<SmtpSink> {
 		emails,
 		config: {
 			smtpEnabled: 'true',
-			smtpHost: 'host.docker.internal',
+			smtpHost: testHost,
 			smtpPort: String((server.address() as AddressInfo).port),
 			smtpFrom: 'pocket-id@test.com',
 			smtpTls: 'none'

@@ -10,19 +10,15 @@
 	import userStore from '#lib/stores/user-store.js';
 
 	const webauthnService = new WebAuthnService();
-	const user = $userStore!;
-	const name = user.displayName || user.username;
 
 	let isLoading = $state(false);
 	let failed = $state(false);
-	let signedOut = $state(false);
 
 	async function signOut() {
 		isLoading = true;
 		failed = false;
 		try {
 			await webauthnService.logout();
-			signedOut = true;
 		} catch {
 			failed = true;
 		}
@@ -36,17 +32,20 @@
 
 <SignInWrapper>
 	<AuthTile error={failed} />
-	{#if signedOut}
+	<!-- An app that signs someone out without saying where to go next also sends them here -->
+	{#if !$userStore}
 		<AuthHeading title={m.auth_signed_out()}>
 			{m.auth_signed_out_description()}
 		</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_sign_in_again()}</Button>
 	{:else}
 		<AuthHeading title={m.auth_sign_out_confirm()}>
-			{failed ? m.auth_sign_out_failed() : m.auth_signed_in_as({ name })}
+			{failed
+				? m.auth_sign_out_failed()
+				: m.auth_signed_in_as({ name: $userStore.displayName || $userStore.username })}
 		</AuthHeading>
 		<div class="mb-6">
-			<IdentityRow {user} />
+			<IdentityRow user={$userStore} />
 		</div>
 		<div class="flex flex-col items-center gap-3">
 			<Button class={authPrimaryClass} {isLoading} onclick={signOut}>

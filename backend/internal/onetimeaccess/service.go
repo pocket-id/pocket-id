@@ -146,8 +146,7 @@ func (s *Service) requestOneTimeAccessEmailInternal(ctx context.Context, userID,
 		return apperror.UserEmailNotSet()
 	}
 
-	// A code the user asks for must stop working if they become an admin while admins are left out
-	forbidAdmin := !byAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue()
+	var forbidAdmin bool
 	if byAdmin {
 		forbidAdmin, err = adminCodeRestriction(user, origin)
 		if err != nil {
@@ -284,6 +283,12 @@ func (s *Service) completeTokenExchange(ctx context.Context, dbConfig *appconfig
 
 	// The code's creator couldn't have created it for an admin, so it must not sign in as one either
 	if state.ForbidAdmin && user.IsAdmin {
+		return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
+	}
+
+	// Only a code the user requested themselves is bound to the browser that asked for it, and it stops working once such codes are turned off for them
+	codesOff := dbConfig.EmailLoginCodes.String() == appconfig.EmailLoginCodesDisabled || (user.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue())
+	if state.DeviceToken != nil && codesOff {
 		return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
 	}
 
