@@ -76,6 +76,13 @@ func ReencryptSecrets(ctx context.Context, store actor.Host, oldKey []byte, newK
 		if !encrypted {
 			continue
 		}
+
+		// A rotation that stopped halfway may already have re-encrypted the value
+		_, err := datatype.DecryptEncryptedStringWithKey(newKey, ciphertext)
+		if err == nil {
+			continue
+		}
+
 		decrypted, err := datatype.DecryptEncryptedStringWithKey(oldKey, ciphertext)
 		if err != nil {
 			return nil, fmt.Errorf("failed to decrypt the value of %s: %w", key, err)

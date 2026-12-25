@@ -145,7 +145,7 @@ func encryptionKeyRotate(ctx context.Context, flags encryptionKeyRotateFlags, db
 	if appConfig != nil {
 		err = actorStore.SetState(context.WithoutCancel(ctx), appconfig.AppConfigActorType, actor.SingletonActorID, appConfig, nil)
 		if err != nil {
-			return fmt.Errorf("failed to save the re-encrypted app config secrets: %w", err)
+			return fmt.Errorf("failed to save the re-encrypted app config secrets, run the command again with the same ENCRYPTION_KEY and --new-key to finish the rotation: %w", err)
 		}
 	}
 
@@ -171,6 +171,12 @@ func rotateScimTokens(db *gorm.DB, oldEncKey []byte, newEncKey []byte) error {
 
 	for _, row := range rows {
 		if row.Token == "" {
+			continue
+		}
+
+		// A rotation that stopped halfway may already have re-encrypted the token
+		_, err = datatype.DecryptEncryptedStringWithKey(newEncKey, row.Token)
+		if err == nil {
 			continue
 		}
 

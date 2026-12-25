@@ -242,13 +242,18 @@ func (f *KeyProviderDatabase) encrypt(data []byte) (string, error) {
 
 // ReencryptKeyRow re-encrypts the key or key set stored in the row with a new key encryption key
 func ReencryptKeyRow(ctx context.Context, db *gorm.DB, oldKek []byte, newKek []byte, dbKey string) error {
+	// A rotation that stopped halfway may already have re-encrypted the row
+	updated := &KeyProviderDatabase{db: db, kek: newKek, dbKey: dbKey}
+	_, _, err := updated.loadRow(ctx)
+	if !errors.Is(err, cryptoutils.ErrDecrypt) {
+		return err
+	}
+
 	old := &KeyProviderDatabase{db: db, kek: oldKek, dbKey: dbKey}
 	_, data, err := old.loadRow(ctx)
 	if err != nil || data == nil {
 		return err
 	}
-
-	updated := &KeyProviderDatabase{db: db, kek: newKek, dbKey: dbKey}
 	return updated.replaceRow(ctx, data)
 }
 

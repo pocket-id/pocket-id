@@ -1,6 +1,8 @@
 package cmds
 
 import (
+	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +20,15 @@ import (
 	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
 	testingutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
+
+// unavailableActorStore fails to save, like a store that goes away in the middle of the rotation
+type unavailableActorStore struct {
+	actor.Host
+}
+
+func (unavailableActorStore) SetState(context.Context, string, string, any, *actor.SetStateOpts) error {
+	return errors.New("store unavailable")
+}
 
 func TestEncryptionKeyRotate(t *testing.T) {
 	oldKey := []byte("old-encryption-key-123456")
@@ -94,6 +105,10 @@ func TestEncryptionKeyRotate(t *testing.T) {
 		NewKey: string(newKey),
 		Yes:    true,
 	}
+
+	// The database is already rotated when saving the app config fails, so running the command again has to finish the rest
+	err = encryptionKeyRotate(t.Context(), flags, db, unavailableActorStore{actorStore}, instanceID, envConfig)
+	require.ErrorContains(t, err, "store unavailable")
 	err = encryptionKeyRotate(t.Context(), flags, db, actorStore, instanceID, envConfig)
 	require.NoError(t, err)
 
