@@ -61,10 +61,10 @@ func (s *service) CreateSignIn(ctx context.Context, event Event, ipAddress, user
 	query := tx.WithContext(ctx).Model(&AuditLog{}).
 		Where("user_id = ? AND user_agent = ? AND id <> ?", userID, userAgent, entry.ID).
 		Where("event IN ?", signInEvents)
-	if ipAddress == "" {
+	if entry.IpAddress == nil {
 		query = query.Where("ip_address IS NULL")
 	} else {
-		query = query.Where("ip_address = ?", ipAddress)
+		query = query.Where("ip_address = ?", *entry.IpAddress)
 	}
 	if err := query.Count(&count).Error; err != nil {
 		slog.ErrorContext(ctx, "Failed to check sign-in history", slog.Any("error", err))

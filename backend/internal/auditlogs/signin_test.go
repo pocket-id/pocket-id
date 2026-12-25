@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/stretchr/testify/require"
+	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -84,6 +85,24 @@ func TestSignInWithoutAddress(t *testing.T) {
 	require.Nil(t, first.AuditLog.IpAddress)
 	second := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db)
 	require.False(t, second.Notify)
+}
+
+// A misconfigured trusted platform header can hold something else than an IP address, which must neither fail the login's transaction nor hide the notification
+func TestSignInWithInvalidAddress(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
+		user := model.User{Username: "user"}
+		testutils.CreateUser(t, db, &user)
+
+		tx := db.Begin()
+		require.NoError(t, tx.Error)
+		first := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1, 192.0.2.2", "browser", user.ID, "", tx)
+		second := s.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1, 192.0.2.2", "browser", user.ID, "", tx)
+		require.NoError(t, tx.Commit().Error)
+		require.True(t, first.Created)
+		require.True(t, first.Notify)
+		require.False(t, second.Notify)
+	})
 }
 
 func TestSignInWithOverlongUserAgent(t *testing.T) {
