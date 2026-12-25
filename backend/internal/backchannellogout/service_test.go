@@ -1,7 +1,6 @@
 package backchannellogout
 
 import (
-	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -19,7 +18,6 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
-	"github.com/pocket-id/pocket-id/backend/internal/session"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
@@ -246,14 +244,8 @@ func TestService_PrepareUserNotifications(t *testing.T) {
 	})
 }
 
-type noIPLocation struct{}
-
-func (noIPLocation) GetLocationByIP(context.Context, string) (string, string, error) {
-	return "", "", nil
-}
-
 // newServiceWithReceiver points the back-channel logout URLs of the seeded clients at a test server and returns the logout tokens it receives
-func newServiceWithReceiver(t *testing.T, db *gorm.DB) (*Service, *session.Module, <-chan string) {
+func newServiceWithReceiver(t *testing.T, db *gorm.DB) (*Service, <-chan string) {
 	t.Helper()
 
 	received := make(chan string, 16)
@@ -268,15 +260,12 @@ func newServiceWithReceiver(t *testing.T, db *gorm.DB) (*Service, *session.Modul
 	}
 
 	var s *Service
-	var sessions *session.Module
 	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
 		var err error
 		s, err = NewService(db, stubSigner{}, server.Client(), h)
 		require.NoError(t, err)
-		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, EndNotifier: s})
-		require.NoError(t, err)
 	})
-	return s, sessions, received
+	return s, received
 }
 
 func receiveLogoutTokens(t *testing.T, received <-chan string, count int) []string {
@@ -297,7 +286,7 @@ func receiveLogoutTokens(t *testing.T, received <-chan string, count int) []stri
 func TestService_SessionsEnded(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)
-	s, _, received := newServiceWithReceiver(t, db)
+	s, received := newServiceWithReceiver(t, db)
 
 	createGrant(t, db, "open", user1, "client-open", "ended-session")
 	createGrant(t, db, "restricted", user1, "client-restricted", "ended-session", "offline_access")
@@ -322,18 +311,19 @@ func TestService_SessionsEnded(t *testing.T) {
 	assert.Equal(t, map[string]bool{"open": false, "restricted": true, "silent": false, "other-session": true}, activeByRequest)
 }
 
-func TestService_PrepareUserNotificationsNamesLiveSessions(t *testing.T) {
+func TestService_PrepareUserNotificationsNamesSessions(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)
-	s, sessions, received := newServiceWithReceiver(t, db)
+	s, received := newServiceWithReceiver(t, db)
 
-	token, err := sessions.Create(t.Context(), user1, "", "", "", time.Hour, true, false)
-	require.NoError(t, err)
-	_, live, err := sessions.Validate(t.Context(), token)
-	require.NoError(t, err)
-	createGrant(t, db, "open-live", user1, "client-open", live.ID)
+	createGrant(t, db, "open-live", user1, "client-open", "live-session")
+	createGrant(t, db, "open-expired", user1, "client-open", "expired-session")
 	createGrant(t, db, "open-ended", user1, "client-open", "ended-session")
 	createGrant(t, db, "restricted-device", user1, "client-restricted", "")
+
+	require.NoError(t, s.SessionsExpired(t.Context(), user1, []string{"expired-session"}))
+	s.SessionsEnded(t.Context(), user1, []string{"ended-session"})
+	assert.Equal(t, []string{"logout-token-" + user1 + "-client-open-ended-session"}, receiveLogoutTokens(t, received, 1), "clients aren't told about an expired session yet")
 
 	notify, err := s.PrepareUserNotifications(t.Context(), db, []string{user1})
 	require.NoError(t, err)
@@ -341,15 +331,17 @@ func TestService_PrepareUserNotificationsNamesLiveSessions(t *testing.T) {
 
 	assert.ElementsMatch(t, []string{
 		"logout-token-" + user1 + "-client-open-",
-		"logout-token-" + user1 + "-client-open-" + live.ID,
+		"logout-token-" + user1 + "-client-open-live-session",
+		"logout-token-" + user1 + "-client-open-expired-session",
 		"logout-token-" + user1 + "-client-restricted-",
-	}, receiveLogoutTokens(t, received, 3), "every client gets a token for all sessions, plus one per live session for clients that require a sid")
+	}, receiveLogoutTokens(t, received, 4), "every client gets a token for all sessions, plus one per session it wasn't told about yet")
+	assert.Never(t, func() bool { return len(received) > 0 }, 500*time.Millisecond, 50*time.Millisecond, "the ended session isn't announced again")
 }
 
 func TestService_SignedOutEverywhere(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)
-	s, _, received := newServiceWithReceiver(t, db)
+	s, received := newServiceWithReceiver(t, db)
 
 	// A sign-in without staying signed in and a device login leave a grant that belongs to no session
 	createGrant(t, db, "open", user1, "client-open", "")

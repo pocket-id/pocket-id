@@ -134,7 +134,7 @@ func (s *Service) Validate(ctx context.Context, token string) (string, Session, 
 
 // List returns the active sessions of the user, most recently active first
 func (s *Service) List(ctx context.Context, userID string) ([]Session, error) {
-	sessions, err := listSessions(ctx, s.actorService, userID)
+	sessions, err := s.listSessions(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -145,32 +145,17 @@ func (s *Service) List(ctx context.Context, userID string) ([]Session, error) {
 	return sessions, nil
 }
 
-// ActiveSessionIDs returns the IDs of the user's active sessions
-// It takes the actor service instead of the module, because the module's EndNotifier needs it and the module depends on that notifier
-func ActiveSessionIDs(ctx context.Context, actorService *actor.Service, userID string) ([]string, error) {
-	sessions, err := listSessions(ctx, actorService, userID)
-	if err != nil {
-		return nil, err
-	}
-
-	ids := make([]string, len(sessions))
-	for i, session := range sessions {
-		ids[i] = session.ID
-	}
-	return ids, nil
-}
-
 // IsActive reports whether the user is still signed in with the session
 func (s *Service) IsActive(ctx context.Context, userID, sessionID string) (bool, error) {
-	sessions, err := listSessions(ctx, s.actorService, userID)
+	sessions, err := s.listSessions(ctx, userID)
 	if err != nil {
 		return false, err
 	}
 	return slices.ContainsFunc(sessions, func(session Session) bool { return session.ID == sessionID }), nil
 }
 
-func listSessions(ctx context.Context, actorService *actor.Service, userID string) ([]Session, error) {
-	envelope, err := actorService.Peek(ctx, ActorType, userID, methodList, nil)
+func (s *Service) listSessions(ctx context.Context, userID string) ([]Session, error) {
+	envelope, err := s.actorService.Peek(ctx, ActorType, userID, methodList, nil)
 	if err != nil {
 		return nil, fmt.Errorf("error listing sessions: %w", err)
 	}
@@ -354,7 +339,7 @@ func (s *Service) RefreshBinding(ctx context.Context, userID, sessionID, challen
 
 // find returns the user's active session with the ID, or the zero Session when there is none
 func (s *Service) find(ctx context.Context, userID, sessionID string) (Session, error) {
-	sessions, err := listSessions(ctx, s.actorService, userID)
+	sessions, err := s.listSessions(ctx, userID)
 	if err != nil {
 		return Session{}, err
 	}

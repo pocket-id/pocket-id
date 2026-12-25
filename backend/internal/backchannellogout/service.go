@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
-	"slices"
 	"strings"
 	"time"
 
@@ -19,7 +18,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
 	"github.com/pocket-id/pocket-id/backend/internal/onetimeaccess"
-	"github.com/pocket-id/pocket-id/backend/internal/session"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -181,27 +179,15 @@ func (s *Service) scanAuthorizations(ctx context.Context, tx *gorm.DB, query *go
 }
 
 // notifyAuthorizations tells each client that the user's access ended, with one token without a sid that ends every session of the user at the client
-// Clients that require a sid also get one token per session the user is still signed in to Pocket ID with and the client's grants were issued in
-// It lists sessions through their actor, so it must be called after the transaction has committed
+// Clients that require a sid also get one token per session the client's grants were issued in, even an expired one, as the user can still be signed in to the app
+// Sessions the client was already told about are left out, because SessionsEnded removes them from the grants
+// It must be called after the transaction has committed
 func (s *Service) notifyAuthorizations(ctx context.Context, authorizations []authorization) {
-	liveSessionIDs := map[string][]string{}
 	targets := make([]target, 0, len(authorizations))
 	for _, a := range authorizations {
 		targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SigningAlg: a.SigningAlg})
-
-		live, ok := liveSessionIDs[a.UserID]
-		if !ok {
-			var err error
-			live, err = session.ActiveSessionIDs(ctx, s.actors, a.UserID)
-			if err != nil {
-				slog.ErrorContext(ctx, "Failed to list the sessions to notify for back-channel logout", slog.String("userId", a.UserID), slog.Any("error", err))
-			}
-			liveSessionIDs[a.UserID] = live
-		}
 		for _, sessionID := range a.GrantSessionIDs {
-			if slices.Contains(live, sessionID) {
-				targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SigningAlg: a.SigningAlg, SessionID: sessionID})
-			}
+			targets = append(targets, target{UserID: a.UserID, ClientID: a.ClientID, LogoutURL: a.LogoutURL, SigningAlg: a.SigningAlg, SessionID: sessionID})
 		}
 	}
 	s.notifyClients(ctx, targets)
@@ -255,7 +241,7 @@ func (s *Service) NotifyLostGroupAccess(ctx context.Context, userIDs []string, c
 // It implements session.EndNotifier and logs instead of failing because delivery is best effort
 func (s *Service) SessionsEnded(ctx context.Context, userID string, sessionIDs []string) {
 	for _, sessionID := range sessionIDs {
-		clientIDs, err := oidc.EndBrowserSession(ctx, s.db, userID, sessionID)
+		clientIDs, err := oidc.EndBrowserSession(ctx, s.db, userID, sessionID, false)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to end the grants of an ended session", slog.String("userId", userID), slog.Any("error", err))
 			continue
@@ -289,7 +275,7 @@ func (s *Service) SessionsEnded(ctx context.Context, userID string, sessionIDs [
 func (s *Service) SessionsExpired(ctx context.Context, userID string, sessionIDs []string) error {
 	var errs []error
 	for _, sessionID := range sessionIDs {
-		_, err := oidc.EndBrowserSession(ctx, s.db, userID, sessionID)
+		_, err := oidc.EndBrowserSession(ctx, s.db, userID, sessionID, true)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("error ending the grants of an expired session: %w", err))
 		}
