@@ -29,8 +29,9 @@ const (
 // The database is streamed to a temporary file next to the target and moved into place only once it has been verified, atomically
 func downloadDatabase(ctx context.Context, httpClient *http.Client, downloadURL string, licenseKey string, targetPath string) error {
 	// When downloadURL contains a "%s" placeholder, it is replaced with the license key
+	// Unescaped, a key with a trailing newline would make the URL invalid and end up in the logged error
 	if strings.Contains(downloadURL, "%s") {
-		downloadURL = fmt.Sprintf(downloadURL, licenseKey)
+		downloadURL = fmt.Sprintf(downloadURL, url.QueryEscape(licenseKey))
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, downloadURL, nil)

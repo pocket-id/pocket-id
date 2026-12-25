@@ -128,7 +128,7 @@ func TestDownloadDatabase(t *testing.T) {
 			}),
 		}
 
-		err := downloadDatabase(t.Context(), httpClient, "https://example.com/download?license_key=%s", "secret-key", filepath.Join(t.TempDir(), "db.mmdb"))
+		err := downloadDatabase(t.Context(), httpClient, "https://example.com/download?license_key=%s", "secret-key\n", filepath.Join(t.TempDir(), "db.mmdb"))
 		require.ErrorContains(t, err, "connection refused")
 		require.NotContains(t, err.Error(), "secret-key")
 	})
