@@ -64,6 +64,17 @@ cd packages/tests/setup && docker compose up -d --build   # rebuild after ANY co
 cd ../../.. && pnpm test                         # = playwright test in packages/tests/
 ```
 
+The official OpenID conformance suite (needs Docker, starts and removes its own stack).
+`packages/tests/conformance.ts` only plays the person in the browser, the tests and the verdict come from the suite:
+
+```sh
+pnpm conformance                # every plan, with the reports and screenshots in .tmp/conformance
+pnpm conformance --rerun 1:17   # a single module, as <plan>:<module> counted from 1 like the output does
+```
+
+Findings we accept are listed with a reason in `packages/tests/resources/conformance/`, and the run also fails when a listed one no longer occurs, so fix a new finding instead of listing it unless the specification leaves it open.
+To update the suite, raise `suiteVersion` in `conformance.ts`.
+
 ## Critical gotchas
 
 - **`exclude_frontend` and `unit` build tags.** Without them plain `go run`/`go test`/`golangci-lint` fail

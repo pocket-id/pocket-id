@@ -1,0 +1,71 @@
+# Adds the OpenID conformance suite to docker-compose.yml, started by conformance.ts
+services:
+  pocket-id:
+    environment:
+      AUDIT_LOG_STREAM_URL: !reset null
+      AUDIT_LOG_STREAM_KEY: !reset null
+    depends_on: !reset null
+    networks:
+      default:
+        aliases:
+          # The suite shares this network namespace and its nginx proxies to "server"
+          - server
+  mongodb:
+    image: mongo:6.0.13
+  server:
+    image: registry.gitlab.com/openid/conformance-suite:${CONFORMANCE_SUITE_VERSION}
+    # Lets the suite reach Pocket ID as localhost like the browser does, because the test passkeys only work there
+    network_mode: service:pocket-id
+    environment:
+      BASE_URL: https://localhost.emobix.co.uk:8443
+      # Disables the sign-in of the suite
+      SPRING_PROFILES_ACTIVE: dev
+      # The suite doesn't start without these, even though nobody signs in
+      OIDC_GOOGLE_CLIENTID: unused
+      OIDC_GITLAB_CLIENTID: unused
+    healthcheck:
+      # The suite rejects requests that didn't arrive over HTTPS
+      test:
+        [
+          'CMD',
+          'curl',
+          '-fs',
+          '-H',
+          'X-Forwarded-Proto: https',
+          'http://localhost:8080/api/plan?length=1'
+        ]
+      interval: 1s
+      timeout: 5s
+      retries: 180
+    depends_on:
+      - mongodb
+  nginx:
+    image: registry.gitlab.com/openid/conformance-suite/nginx:${CONFORMANCE_SUITE_VERSION}
+    ports:
+      - '127.0.0.1:8443:8443'
+    networks:
+      default:
+        aliases:
+          - localhost.emobix.co.uk
+    volumes:
+      # Pocket ID verifies the certificate when it sends back-channel logouts
+      - ./tls/cert.pem:/etc/ssl/certs/nginx-selfsigned.crt:ro
+      - ./tls/key.pem:/etc/ssl/private/nginx-selfsigned.key:ro
+    depends_on:
+      server:
+        condition: service_healthy
+  runner:
+    build:
+      context: https://gitlab.com/openid/conformance-suite.git#${CONFORMANCE_SUITE_VERSION}
+      dockerfile_inline: |
+        FROM python:3.13-alpine
+        COPY scripts /scripts
+        RUN pip install --no-cache-dir -r /scripts/requirements.txt
+        ENTRYPOINT ["python3", "/scripts/run-test-plan.py"]
+    environment:
+      CONFORMANCE_SERVER: https://localhost.emobix.co.uk:8443/
+      CONFORMANCE_DEV_MODE: 1
+    working_dir: /plans
+    volumes:
+      - ../../../.tmp/conformance:/plans:ro
+      - ../resources/conformance:/expected:ro
