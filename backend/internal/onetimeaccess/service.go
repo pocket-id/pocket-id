@@ -90,7 +90,7 @@ func (s *Service) RequestOneTimeAccessEmailAsUnauthenticatedUser(ctx context.Con
 }
 
 func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfig.AppConfigModel, email, redirectPath, deviceToken string, origin auditlogs.Origin) error {
-	// An unknown address gets nothing
+	// An unknown address gets nothing, and neither does a disabled user, whose code would be refused anyway
 	var recipient struct {
 		ID               string
 		IsAdmin          bool
@@ -99,7 +99,7 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 	}
 	err := s.db.WithContext(ctx).Model(&model.User{}).Select("users.id, users.is_admin, users.email_unconfirmed, user_preferences.email_login_codes").
 		Joins("JOIN user_preferences ON user_preferences.user_id = users.id").
-		Where("users.email = ?", email).
+		Where("users.email = ? AND users.disabled = ?", email, false).
 		First(&recipient).Error
 	if err != nil {
 		return err

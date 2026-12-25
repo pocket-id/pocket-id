@@ -523,6 +523,21 @@ func TestRequestOneTimeAccessEmailSendsNoCodeToAnUnconfirmedEmail(t *testing.T) 
 	require.Equal(t, []string{"unconfirmed to victim@example.com"}, svc.emailSender.(*fakeEmailSender).sent)
 }
 
+func TestRequestOneTimeAccessEmailSendsNothingToADisabledUser(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	svc, _, auditLog := newServiceForTest(t, db)
+	testutils.CreateUser(t, db, &model.User{Username: "disabled", Email: new("disabled@example.com"), Disabled: true})
+
+	dbConfig := appconfig.NewTestConfig(nil)
+	dbConfig.EmailLoginCodes = appconfig.EmailLoginCodesEnabled
+	_, err := svc.RequestOneTimeAccessEmailAsUnauthenticatedUser(t.Context(), dbConfig, "disabled@example.com", "", auditlogs.Origin{})
+	require.NoError(t, err)
+	require.NoError(t, background.Wait(t.Context()))
+
+	require.Empty(t, auditLog.events)
+	require.Empty(t, svc.emailSender.(*fakeEmailSender).sent)
+}
+
 // A user who never chose follows the mode, while an admin gets the admin notice instead of a code as long as admins are left out
 func TestRequestOneTimeAccessEmailFollowsTheMode(t *testing.T) {
 	for _, tt := range []struct {
