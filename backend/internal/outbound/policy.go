@@ -7,6 +7,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode"
 )
 
 const (
@@ -159,6 +160,12 @@ func (p Policy) AllowAddr(addr netip.Addr) bool {
 
 // AllowURL reports whether the URL's host is trusted without checking the addresses it resolves to
 func (p Policy) AllowURL(u *url.URL) bool {
+	// Lowercasing can turn other characters into ASCII letters, such as İ into i, while the HTTP client connects to the punycode form of the original name
+	isNotASCII := func(r rune) bool { return r > unicode.MaxASCII }
+	if strings.ContainsFunc(u.Hostname(), isNotASCII) {
+		return false
+	}
+
 	host := normalizeHostname(u.Hostname())
 	if host == "" {
 		return false
