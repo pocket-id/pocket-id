@@ -213,15 +213,22 @@ func TestDeviceServiceCreateRejectsResourceWithoutUserDelegatedGrant(t *testing.
 	}}
 	service, store, _ := newTestDeviceService(t, clientID, userID, false, nil, apiAccess)
 
-	form := url.Values{
-		"client_id": {clientID},
-		"resource":  {audience},
-		"scope":     {"write:orders"},
+	requestResource := func(resource string) error {
+		form := url.Values{
+			"client_id": {clientID},
+			"resource":  {resource},
+			"scope":     {"write:orders"},
+		}
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/oidc/device/authorize", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		_, _, err := service.createDeviceAuthorization(t.Context(), req)
+		return err
 	}
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/oidc/device/authorize", strings.NewReader(form.Encode()))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	_, _, err := service.createDeviceAuthorization(t.Context(), req)
+	err := requestResource(audience)
 	require.ErrorIs(t, err, fosite.ErrInvalidTarget)
+
+	// Anyone can call this endpoint, so an API the client can't use is answered like one that doesn't exist
+	require.Equal(t, requestResource("https://api.unknown.example.com"), err)
 
 	var count int64
 	require.NoError(t, store.db.Model(&OAuth2Session{}).Where("kind IN ?", []string{sessionKindDeviceCode, sessionKindUserCode}).Count(&count).Error)
@@ -350,6 +357,15 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 	_, err := exchangeDeviceCode(t, provider, clientID, deviceCode)
 	require.ErrorIs(t, err, fosite.ErrAuthorizationPending)
 	require.True(t, sessions["test-session"])
+
+	// A request whose body arrives only after the session ended must not approve the device either
+	sessions["test-session"] = false
+	_, ginErr = verify("{}")
+	require.NotNil(t, ginErr)
+	require.True(t, apperror.IsCode(ginErr.Err, apperror.CodeNotSignedIn))
+	_, err = exchangeDeviceCode(t, provider, clientID, deviceCode)
+	require.ErrorIs(t, err, fosite.ErrAuthorizationPending)
+	sessions["test-session"] = true
 
 	// The device page always sends a JSON body, and an empty one still approves every requested scope
 	rec, ginErr := verify("{}")

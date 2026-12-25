@@ -246,6 +246,7 @@ func (s *Store) StoreCIMDClient(ctx context.Context, resolved fosite.Client, _ *
 }
 
 // revokeClientGrants deletes every consent users gave to a client together with the tokens issued under it, and returns how many of both it deleted
+// It also makes the client ask for consent again, because an admin who let it skip the consent screen decided that for the client as it was
 // The caller runs it in a transaction so a client never keeps tokens whose consent is gone
 func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64, error) {
 	consents := s.dbFor(ctx).
@@ -261,6 +262,15 @@ func (s *Store) revokeClientGrants(ctx context.Context, clientID string) (int64,
 		Delete(&OAuth2Session{})
 	if tokens.Error != nil {
 		return 0, fmt.Errorf("failed to revoke the tokens of the client: %w", tokens.Error)
+	}
+
+	err := s.dbFor(ctx).
+		Model(&model.Client{}).
+		Where("id = ? AND skip_consent = ?", clientID, true).
+		Update("skip_consent", false).
+		Error
+	if err != nil {
+		return 0, fmt.Errorf("failed to make the client ask for consent again: %w", err)
 	}
 	return consents.RowsAffected + tokens.RowsAffected, nil
 }
@@ -677,18 +687,26 @@ func GrantSessions(ctx context.Context, db *gorm.DB, userIDs, clientIDs []string
 		return nil, err
 	}
 
+	// Callers pass one entry per authorization, which can be more than one statement may bind parameters
+	userIDs = slices.Compact(slices.Sorted(slices.Values(userIDs)))
+	clientIDs = slices.Compact(slices.Sorted(slices.Values(clientIDs)))
+
 	var grantSessions []GrantSession
-	err = db.
-		WithContext(ctx).
-		Model(&OAuth2Session{}).
-		Select("DISTINCT client_id, "+subjectField+" AS user_id, "+sessionIDField+" AS session_id").
-		Where("kind = ? AND client_id IN ?", sessionKindRefreshToken, clientIDs).
-		Where(subjectField+" IN ?", userIDs).
-		Where(sessionIDField + " <> ''").
-		Scan(&grantSessions).
-		Error
-	if err != nil {
-		return nil, err
+	for chunk := range slices.Chunk(userIDs, 1000) {
+		var found []GrantSession
+		err = db.
+			WithContext(ctx).
+			Model(&OAuth2Session{}).
+			Select("DISTINCT client_id, "+subjectField+" AS user_id, "+sessionIDField+" AS session_id").
+			Where("kind = ? AND client_id IN ?", sessionKindRefreshToken, clientIDs).
+			Where(subjectField+" IN ?", chunk).
+			Where(sessionIDField + " <> ''").
+			Scan(&found).
+			Error
+		if err != nil {
+			return nil, err
+		}
+		grantSessions = append(grantSessions, found...)
 	}
 	return grantSessions, nil
 }

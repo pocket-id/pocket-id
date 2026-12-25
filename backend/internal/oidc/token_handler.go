@@ -101,12 +101,7 @@ func (h *tokenHandler) token(c *gin.Context) {
 
 	// A grant without a resource owner has no source and carries no user claims
 	if claimsSource != nil {
-		// Fosite grants a code's scopes only when it builds the response, but the requested scopes already are the ones the user approved
-		scopes := accessRequest.GetGrantedScopes()
-		if accessRequest.GetGrantTypes().HasOneOf(string(fosite.GrantTypeAuthorizationCode), string(fosite.GrantTypeDeviceCode)) {
-			scopes = accessRequest.GetRequestedScopes()
-		}
-		err = h.claimsService.applyTokenClaims(requestSession, client, scopes, claimsSource)
+		err = h.claimsService.applyTokenClaims(requestSession, client, accessRequest.GetGrantedScopes(), claimsSource)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to apply token claims", "error", err)
 			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, err)
@@ -132,12 +127,12 @@ func (h *tokenHandler) token(c *gin.Context) {
 	h.provider.WriteAccessResponse(ctx, c.Writer, accessRequest, response)
 }
 
-// validateGrantSession rejects a grant whose Pocket ID session has ended, unless it requested offline_access
+// validateGrantSession rejects a grant whose Pocket ID session has ended, unless it is refreshed with offline_access
 // Ending a session revokes these grants as well, but this check also covers a failed revocation and a grant stored while its session was being ended
 func (h *tokenHandler) validateGrantSession(ctx context.Context, session *Session, accessRequest fosite.AccessRequester) error {
-	// Fosite grants a code's scopes only when it builds the response, but the requested scopes already are the ones the user approved
-	offline := accessRequest.GetGrantedScopes().Has("offline_access") || accessRequest.GetRequestedScopes().Has("offline_access")
-	if session.SessionID == "" || offline {
+	// Ending a session takes its ID out of the offline_access grants that outlive it, so a code that still names an ended session was issued by a request that was held open until after the sign-out
+	offlineRefresh := accessRequest.GetGrantTypes().Has(string(fosite.GrantTypeRefreshToken)) && accessRequest.GetGrantedScopes().Has("offline_access")
+	if session.SessionID == "" || offlineRefresh {
 		return nil
 	}
 

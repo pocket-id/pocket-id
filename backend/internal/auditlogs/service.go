@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"net"
 	"slices"
 	"time"
 
@@ -52,8 +53,8 @@ func (s *service) insert(ctx context.Context, entry AuditLog, ipAddress string, 
 	entry.Country = country
 	entry.City = city
 
-	if ipAddress != "" {
-		// Only set ipAddress if not empty, because on Postgres we use INET columns that don't allow non-null empty values
+	// The INET column on Postgres rejects anything else, which a client can send in the header of a trusted platform to stay out of the log
+	if net.ParseIP(ipAddress) != nil {
 		entry.IpAddress = &ipAddress
 	}
 

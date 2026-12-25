@@ -156,7 +156,7 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 	interactionSessionService := newInteractionSessionService(deps.DB)
 	authorizationService := newAuthorizationService(deps.DB, interactionSessionService, claimsService, deps.Reauth, deps.AuditLog, deps.APIAccess)
 	deviceService := newDeviceService(provider, store, provider.deviceStrategy, authorizationService, claimsService, deps.AuditLog, deps.DB)
-	endSessionService := newEndSessionService(deps.DB, store, deps.Signer, deps.Config.BaseURL)
+	endSessionService := newEndSessionService(deps.DB, store, deps.Signer, deps.Config.BaseURL, cimdResolver.policy)
 
 	// Register the cleanup jobs for expired OIDC rows
 	if !deps.CleanupDisabled {

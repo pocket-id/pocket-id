@@ -254,6 +254,14 @@ func (s *Service) DeleteUser(ctx context.Context, dbConfig *appconfig.AppConfigM
 	}
 	notifyLogout()
 
+	// A user created again with the same ID must not inherit the sessions and grants
+	if s.sessions != nil {
+		err = s.sessions.SignOutDeletedUser(ctx, userID)
+		if err != nil {
+			slog.ErrorContext(ctx, "Failed to end the sessions of a deleted user", slog.String("userID", userID), slog.Any("error", err))
+		}
+	}
+
 	// Storage operations must be executed outside of a transaction
 	profilePicturePath := path.Join("profile-pictures", userID+".png")
 	err = s.fileStorage.Delete(ctx, profilePicturePath)
@@ -976,9 +984,6 @@ func (s *Service) signOutDisabledUser(ctx context.Context, userID string, origin
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to end the sessions of a disabled user", slog.String("userID", userID), slog.Any("error", err))
 		}
-	}
-	if s.backchannelLogout != nil {
-		s.backchannelLogout.NotifyUser(ctx, userID)
 	}
 }
 

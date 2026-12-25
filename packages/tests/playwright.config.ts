@@ -3,7 +3,7 @@ import 'dotenv/config';
 import { createHash, X509Certificate } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import tls from 'node:tls';
-import { authFile, pathFromRoot } from './utils/fs.util';
+import { authFile, pathFromRoot } from './utils/fs.util.ts';
 
 const shard = process.env.E2E_SHARD;
 

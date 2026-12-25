@@ -369,6 +369,11 @@ test('Required email verification turns off treating new addresses as verified',
 });
 
 test('Save LDAP configuration while LDAP remains disabled', async ({ page }) => {
+	test.skip(
+		process.env.SKIP_LDAP_TESTS === 'true',
+		'The form can only be saved with the settings of the LDAP server, which are not seeded'
+	);
+
 	await page.goto(`${configUrl}/ldap`);
 
 	// isVisible does not wait, so wait for the status region that renders together with its action

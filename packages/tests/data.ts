@@ -1,3 +1,6 @@
+// Where Pocket ID reaches the servers that the tests start
+export const testHost = process.env.E2E_TEST_HOST ?? 'host.docker.internal';
+
 export const users = {
 	tim: {
 		id: 'f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e',
@@ -30,7 +33,7 @@ export const oidcClients = {
 		name: 'Nextcloud',
 		callbackUrl: 'http://nextcloud.localhost/auth/callback',
 		logoutCallbackUrl: 'http://nextcloud.localhost/auth/logout/callback',
-		backchannelLogoutURL: 'http://host.docker.internal:18124/nextcloud',
+		backchannelLogoutURL: `http://${testHost}:18124/nextcloud`,
 		secret: 'w2mUeZISmEvIDMEDvpY0PnxQIpj1m3zY',
 		launchURL: 'https://nextcloud.local'
 	},
@@ -45,7 +48,7 @@ export const oidcClients = {
 		id: '7c21a609-96b5-4011-9900-272b8d31a9d1',
 		name: 'Tailscale',
 		callbackUrl: 'http://tailscale.localhost/auth/callback',
-		backchannelLogoutURL: 'http://host.docker.internal:18124/tailscale',
+		backchannelLogoutURL: `http://${testHost}:18124/tailscale`,
 		secret: 'n4VfQeXlTzA6yKpWbR9uJcMdSx2qH0Lo'
 	},
 	federated: {
@@ -128,10 +131,6 @@ export const oneTimeAccessTokens = [
 	{ token: 'HPe6k6u1DRRV', expired: false },
 	{ token: 'YCGDtftvsvYW', expired: true }
 ];
-
-// The session the tests share, which every backend reset restores
-export const sessionToken =
-	'f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e.e2e-session-tim.Tq4mV8cY2nB6xR1wK9pL3sD7fG5hJ0zA';
 
 export const emailVerificationTokens = [
 	{ token: '2FZFSoupBdHyqIL65bWTsgCgHIhxlXup', expired: false },

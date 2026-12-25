@@ -10,7 +10,7 @@
 		"dev": "vp dev --port 3000",
 		"build": "vp build",
 		"preview": "vp preview --port 3000",
-		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"check": "node sync-messages.ts && svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"check:watch": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json --watch",
 		"lint": "vp lint",
 		"format": "vp fmt",

@@ -95,6 +95,19 @@ func TestMergePatchMatchesTheMembersEncodingJSONMatches(t *testing.T) {
 	require.Equal(t, "Tim", merged.FirstName)
 }
 
+// Saving a user previews the patch to limit username changes and evaluates it again under the lock, so both must agree
+func TestMergePatchIsDeterministicForTwoSpellings(t *testing.T) {
+	type input struct {
+		Username string `json:"username"`
+	}
+
+	for range 100 {
+		merged, err := MergePatch[input](map[string]any{"username": "own", "Username": "candidate"})(input{Username: "own"})
+		require.NoError(t, err)
+		require.Equal(t, "own", merged.Username)
+	}
+}
+
 func TestMergePatchValidatesMergedResult(t *testing.T) {
 	var patch any
 	require.NoError(t, DecodeJSON(strings.NewReader(`{"name":null}`), &patch))

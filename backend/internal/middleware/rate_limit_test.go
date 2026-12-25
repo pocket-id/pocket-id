@@ -195,7 +195,8 @@ func TestRateLimitKey(t *testing.T) {
 		"::ffff:203.0.113.7":   "203.0.113.7",
 		"2001:db8:1:2:3:4:5:6": "2001:db8:1:2::",
 		"fe80::1%eth0":         "fe80::",
-		"not-an-ip":            "not-an-ip",
+		"":                     "unknown",
+		"203.0.113.7/1":        "unknown",
 	}
 	for in, want := range tests {
 		assert.Equal(t, want, rateLimitKey(in), in)

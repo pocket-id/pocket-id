@@ -101,13 +101,13 @@ func (m *Module) SendTestEmail(ctx context.Context, dbConfig *appconfig.AppConfi
 	}, testTemplate, nil)
 }
 
-func (m *Module) SendEmailVerification(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, verificationLink string, expiration time.Duration) error {
+// SendEmailVerification names only the username, as nobody has confirmed yet that the recipient is the person who entered the account's name
+func (m *Module) SendEmailVerification(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, verificationLink string, expiration time.Duration) error {
 	return send(ctx, m, dbConfig, address{
-		name:   userFullName,
 		email:  userEmail,
 		locale: userLocale,
 	}, emailVerificationTemplate, &emailVerificationTemplateData{
-		UserFullName:     userFullName,
+		Username:         username,
 		VerificationLink: verificationLink,
 		Expiration:       expiration,
 	})

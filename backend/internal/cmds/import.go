@@ -150,7 +150,12 @@ func askForConfirmation() (bool, error) {
 	if common.EnvConfig.DbProvider == common.DbProviderSqlite {
 		fmt.Printf("Database:      %s\n", absolutePathOrOriginal(common.EnvConfig.SqliteFolder()))
 	} else {
-		fmt.Printf("Database:      %s\n", common.EnvConfig.DbConnectionString)
+		// The connection string can hold the password in several places, so print only what identifies the database
+		cfg, err := pgxpool.ParseConfig(common.EnvConfig.DbConnectionString)
+		if err != nil {
+			return false, fmt.Errorf("failed to parse Postgres connection string: %w", err)
+		}
+		fmt.Printf("Database:      %s:%d/%s\n", cfg.ConnConfig.Host, cfg.ConnConfig.Port, cfg.ConnConfig.Database)
 	}
 	fmt.Printf("Uploads Path:  %s\n", absolutePathOrOriginal(common.EnvConfig.UploadPath))
 

@@ -5,7 +5,7 @@ import { Muted, MutedLink } from '../components/text';
 import { type SharedProps, sharedPreviewProps, sharedTemplateProps } from '../props';
 
 interface EmailVerificationData {
-	userFullName: string;
+	username: string;
 	verificationLink: string;
 	expiration: string;
 }
@@ -21,7 +21,7 @@ export const EmailVerification = ({ data, ...props }: EmailVerificationProps) =>
 	>
 		<CardHeader title={props.t('email_verification_title')}>
 			{props.t('email_verification_description', {
-				name: data.userFullName,
+				name: data.username,
 				appName: props.appName,
 				expiration: data.expiration
 			})}
@@ -42,7 +42,7 @@ export default EmailVerification;
 EmailVerification.TemplateProps = {
 	...sharedTemplateProps,
 	data: {
-		userFullName: '{{.Data.UserFullName}}',
+		username: '{{.Data.Username}}',
 		verificationLink: '{{.Data.VerificationLink}}',
 		expiration: '{{.Duration .Data.Expiration}}'
 	}
@@ -51,7 +51,7 @@ EmailVerification.TemplateProps = {
 EmailVerification.PreviewProps = {
 	...sharedPreviewProps,
 	data: {
-		userFullName: 'Tim Cook',
+		username: 'tim.cook',
 		verificationLink: 'https://id.example.com/user/verify-email?code=abcdefg12345',
 		expiration: '1 day'
 	}

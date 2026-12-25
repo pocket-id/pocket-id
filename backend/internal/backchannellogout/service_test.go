@@ -322,7 +322,7 @@ func TestService_SessionsEnded(t *testing.T) {
 	assert.Equal(t, map[string]bool{"open": false, "restricted": true, "silent": false, "other-session": true}, activeByRequest)
 }
 
-func TestService_NotifyUser(t *testing.T) {
+func TestService_PrepareUserNotificationsNamesLiveSessions(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)
 	s, sessions, received := newServiceWithReceiver(t, db)
@@ -335,13 +335,34 @@ func TestService_NotifyUser(t *testing.T) {
 	createGrant(t, db, "open-ended", user1, "client-open", "ended-session")
 	createGrant(t, db, "restricted-device", user1, "client-restricted", "")
 
-	s.NotifyUser(t.Context(), user1)
+	notify, err := s.PrepareUserNotifications(t.Context(), db, []string{user1})
+	require.NoError(t, err)
+	notify()
 
 	assert.ElementsMatch(t, []string{
 		"logout-token-" + user1 + "-client-open-",
 		"logout-token-" + user1 + "-client-open-" + live.ID,
 		"logout-token-" + user1 + "-client-restricted-",
 	}, receiveLogoutTokens(t, received, 3), "every client gets a token for all sessions, plus one per live session for clients that require a sid")
+}
+
+func TestService_SignedOutEverywhere(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	seedFixtures(t, db)
+	s, _, received := newServiceWithReceiver(t, db)
+
+	// A sign-in without staying signed in and a device login leave a grant that belongs to no session
+	createGrant(t, db, "open", user1, "client-open", "")
+
+	require.NoError(t, s.SignedOutEverywhere(t.Context(), user1))
+
+	assert.ElementsMatch(t, []string{
+		"logout-token-" + user1 + "-client-open-",
+		"logout-token-" + user1 + "-client-restricted-",
+	}, receiveLogoutTokens(t, received, 2))
+	var refreshToken oidc.OAuth2Session
+	require.NoError(t, db.First(&refreshToken, "request_id = ?", "open").Error)
+	assert.False(t, refreshToken.Active)
 }
 
 func TestService_sendLogoutToken_refusesRedirects(t *testing.T) {
