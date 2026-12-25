@@ -113,9 +113,13 @@ func (s *Service) createClient(dbConfig *appconfig.AppConfigModel) (ldapClient, 
 		return nil, fmt.Errorf("failed to connect to LDAP: %w", err)
 	}
 
+	// Without a timeout, a server that stops answering would block every later sync, and a large directory still needs minutes for a single search
+	client.SetTimeout(5 * time.Minute)
+
 	// Bind as service account
 	err = client.Bind(dbConfig.LdapBindDn.String(), dbConfig.LdapBindPassword.String())
 	if err != nil {
+		_ = client.Close()
 		return nil, fmt.Errorf("failed to bind to LDAP: %w", err)
 	}
 	return client, nil

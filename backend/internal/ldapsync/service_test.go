@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/go-ldap/ldap/v3"
 	"github.com/stretchr/testify/assert"
@@ -65,6 +68,33 @@ func (c *fakeLDAPClient) Search(searchRequest *ldap.SearchRequest) (*ldap.Search
 
 func (c *fakeLDAPClient) Close() error {
 	return nil
+}
+
+func TestCreateLDAPClientClosesConnectionWhenBindFails(t *testing.T) {
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", "127.0.0.1:0")
+	require.NoError(t, err)
+	defer listener.Close()
+
+	// The server refuses the bind with invalidCredentials and then waits for the client to hang up
+	closed := make(chan error, 1)
+	go func() {
+		conn, err := listener.Accept()
+		if err != nil {
+			closed <- err
+			return
+		}
+		defer conn.Close()
+		_, _ = conn.Read(make([]byte, 1024))
+		_, _ = conn.Write([]byte{0x30, 0x0c, 0x02, 0x01, 0x01, 0x61, 0x07, 0x0a, 0x01, 0x31, 0x04, 0x00, 0x04, 0x00})
+		_ = conn.SetReadDeadline(time.Now().Add(5 * time.Second))
+		_, err = io.Copy(io.Discard, conn)
+		closed <- err
+	}()
+
+	service := &Service{}
+	_, err = service.createClient(&appconfig.AppConfigModel{LdapEnabled: "true", LdapUrl: appconfig.AppConfigValue("ldap://" + listener.Addr().String()), LdapBindDn: "cn=pocket-id", LdapBindPassword: "wrong"})
+	require.True(t, ldap.IsErrorWithCode(err, ldap.LDAPResultInvalidCredentials), err)
+	require.NoError(t, <-closed)
 }
 
 func TestSaveProfilePictureRejectsOversizedDownload(t *testing.T) {
