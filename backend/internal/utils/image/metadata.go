@@ -60,6 +60,12 @@ func stripJPEGMetadata(data []byte) []byte {
 		if pos+2 > len(data) || data[pos] != 0xFF {
 			return data
 		}
+
+		// Any number of 0xFF fill bytes may precede a marker
+		if data[pos+1] == 0xFF {
+			pos++
+			continue
+		}
 		marker := data[pos+1]
 
 		// Markers without a length field carry no payload

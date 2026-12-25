@@ -39,7 +39,8 @@ func TestStripMetadata(t *testing.T) {
 		app1 := func(payload string) []byte {
 			return append([]byte{0xFF, 0xE1, 0, byte(len(payload) + 2)}, payload...) //nolint:gosec
 		}
-		input := append([]byte{0xFF, 0xD8}, app1("Exif\x00\x00gps")...)
+		// Fill bytes may precede each marker
+		input := append([]byte{0xFF, 0xD8, 0xFF, 0xFF}, app1("Exif\x00\x00gps")...)
 		input = append(input, app1("http://ns.adobe.com/xap/1.0/\x00xmp")...)
 		input = append(input, encoded.Bytes()[2:]...)
 
