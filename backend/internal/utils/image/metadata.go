@@ -9,7 +9,7 @@ import (
 	"net/http"
 )
 
-// StripMetadata removes EXIF/XMP metadata from JPG, PNG and WEBP images
+// StripMetadata removes metadata such as EXIF and XMP from JPG, PNG and WEBP images
 // Returns a *bytes.Reader so that storage backends receive a seekable reader with a known content length,
 // which is required for correct checksum calculation on S3-compatible services
 func StripMetadata(file io.Reader) (*bytes.Reader, error) {
@@ -60,6 +60,12 @@ func stripJPEGMetadata(data []byte) []byte {
 			continue
 		}
 
+		// Photos can continue after the end of the image with previews that have EXIF data of their own or with a video
+		if marker == 0xD9 {
+			out.Write(data[pos : pos+2])
+			break
+		}
+
 		// Markers without a length field carry no payload
 		if marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) {
 			out.Write(data[pos : pos+2])
@@ -67,20 +73,30 @@ func stripJPEGMetadata(data []byte) []byte {
 			continue
 		}
 
-		// The entropy-coded image data follows the SOS segment, so everything from here on is copied as is
-		if marker == 0xDA {
-			out.Write(data[pos:])
-			break
-		}
-
 		// The length field counts itself but not the marker
 		if pos+4 > len(data) {
 			break
 		}
-		segmentEnd := min(pos+2+int(binary.BigEndian.Uint16(data[pos+2:pos+4])), len(data))
+		segmentEnd := min(pos+max(4, 2+int(binary.BigEndian.Uint16(data[pos+2:pos+4]))), len(data))
 
-		// APP1 segments hold the EXIF and XMP data
-		if marker != 0xE1 {
+		// The entropy-coded image data follows the SOS segment up to the next marker that is neither an escaped 0xFF nor a restart marker
+		if marker == 0xDA {
+			for segmentEnd+1 < len(data) && (data[segmentEnd] != 0xFF || data[segmentEnd+1] == 0 || (data[segmentEnd+1] >= 0xD0 && data[segmentEnd+1] <= 0xD7)) {
+				segmentEnd++
+			}
+		}
+
+		// Comments and application segments hold metadata, apart from the few that decoders need to show the right colors
+		keep := marker != 0xFE && (marker < 0xE0 || marker > 0xEF)
+		switch marker {
+		case 0xE0: // A longer or shorter JFIF segment carries a preview of the photo
+			keep = segmentEnd-pos == 18
+		case 0xE2: // Color profiles share their marker with the index of the previews that follow the image
+			keep = bytes.HasPrefix(data[pos+4:segmentEnd], []byte("ICC_PROFILE\x00"))
+		case 0xEE: // The Adobe segment says how the colors are stored
+			keep = true
+		}
+		if keep {
 			out.Write(data[pos:segmentEnd])
 		}
 		pos = segmentEnd

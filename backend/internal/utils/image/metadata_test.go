@@ -50,6 +50,25 @@ func TestStripMetadata(t *testing.T) {
 		assert.Equal(t, encoded.Bytes(), output)
 	})
 
+	t.Run("removes JPEG metadata outside the EXIF segment", func(t *testing.T) {
+		segment := func(marker byte, payload string) []byte {
+			return append([]byte{0xFF, marker, 0, byte(len(payload) + 2)}, payload...) //nolint:gosec
+		}
+		start := slices.Concat([]byte{0xFF, 0xD8}, segment(0xE0, "JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00"), segment(0xE2, "ICC_PROFILE\x00profile"), segment(0xEE, "Adobe"))
+		// Escaped bytes and restart markers belong to the image data, and a progressive image has several scans with tables in between
+		scans := slices.Concat(segment(0xDA, "scan"), []byte{1, 0xFF, 0x00, 2, 0xFF, 0xD0, 3}, segment(0xC4, "table"), segment(0xDA, "scan"), []byte{4, 5, 0xFF, 0xD9})
+		preview := slices.Concat([]byte{0xFF, 0xD8}, segment(0xE1, "Exif gps"), []byte{0xFF, 0xD9})
+
+		output := stripReader(t, slices.Concat(start, segment(0xE0, "JFXX\x00\x10preview"), segment(0xED, "Photoshop author"), segment(0xEB, "provenance"), segment(0xE2, "MPF\x00index"), segment(0xFE, "comment"), scans, preview))
+
+		assert.Equal(t, slices.Concat(start, scans), output)
+	})
+
+	t.Run("reads a JPEG segment with an impossible length", func(t *testing.T) {
+		output := stripReader(t, []byte{0xFF, 0xD8, 0xFF, 0xE1, 0, 0, 0xFF, 0xD9})
+		assert.Equal(t, []byte{0xFF, 0xD8, 0xFF, 0xD9}, output)
+	})
+
 	t.Run("removes PNG EXIF and text chunks", func(t *testing.T) {
 		var encoded bytes.Buffer
 		require.NoError(t, png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 4, 4))))
@@ -74,7 +93,7 @@ func TestStripMetadata(t *testing.T) {
 
 	t.Run("removes metadata from irregular files", func(t *testing.T) {
 		exif := []byte{0xFF, 0xE1, 0, 5, 'g', 'p', 's'}
-		jpegStart := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 2}
+		jpegStart := []byte{0xFF, 0xD8, 0xFF, 0xEE, 0, 2}
 		scan := []byte{0xFF, 0xDA, 0, 2, 1, 2, 3, 0xFF, 0xD9}
 		for name, tc := range map[string]struct{ input, expected []byte }{
 			"JPEG with bytes between the segments": {slices.Concat(jpegStart, exif, []byte{0, 0}, scan), slices.Concat(jpegStart, scan)},
