@@ -268,6 +268,18 @@ func TestService_UpdateAppConfig(t *testing.T) {
 		require.NoError(t, err)
 	})
 
+	t.Run("answers a right and a wrong guess of a saved secret the same without admin access", func(t *testing.T) {
+		setUIConfigDisabled(t, false)
+		svc := newActorBackedService(t)
+		_, err := svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpPassword": "right"}), adminAccess)
+		require.NoError(t, err)
+
+		for _, guess := range []string{"right", "wrong"} {
+			_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpPassword": guess}), authz.Principal{})
+			require.True(t, apperror.IsCode(err, apperror.CodeForbidden), guess)
+		}
+	})
+
 	t.Run("resets fields omitted from the DTO to their defaults", func(t *testing.T) {
 		setUIConfigDisabled(t, false)
 		svc := newActorBackedService(t)

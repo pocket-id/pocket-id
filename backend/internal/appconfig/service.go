@@ -179,7 +179,10 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 		modelField, _ := savedValue.Type().FieldByName(field.Name)
 		_, overridden := s.envOverrides[key]
 		redacted := value == redactedValue && modelField.Tag.Get("sensitive") == "true"
-		if overridden || redacted || value == savedValue.FieldByName(field.Name).String() {
+		unchanged := value == savedValue.FieldByName(field.Name).String()
+		// A secret that was sent counts as a change even if it is the saved one, because the admin access check below would otherwise tell a right guess from a wrong one
+		sentSecret := value != "" && modelField.Tag.Get("sensitive") == "true"
+		if overridden || redacted || (unchanged && !sentSecret) {
 			continue
 		}
 		changes[key] = value
