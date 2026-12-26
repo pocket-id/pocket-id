@@ -62,7 +62,7 @@ type endSessionConfirmationDto struct {
 
 type claimMappingsPreviewInput struct {
 	UserID        string                               `json:"userId" binding:"required"`
-	Scopes        []string                             `json:"scopes"`
+	Scopes        []string                             `json:"scopes" binding:"max=1000"`
 	ClaimMappings []claimmappingpolicy.ClaimMappingDto `json:"claimMappings" binding:"max=200,dive"`
 }
 
