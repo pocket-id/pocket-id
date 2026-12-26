@@ -101,7 +101,7 @@ func TestS3StorageOpenRange(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	store, err := NewS3Storage(t.Context(), S3Config{
+	store := NewS3Storage(S3Config{
 		Bucket:          "bucket",
 		Region:          "us-east-1",
 		Endpoint:        server.URL,
@@ -110,7 +110,6 @@ func TestS3StorageOpenRange(t *testing.T) {
 		ForcePathStyle:  true,
 		Root:            "root",
 	})
-	require.NoError(t, err)
 
 	reader, err := store.OpenRange(t.Context(), "ranges/data.txt", 3, 4)
 	require.NoError(t, err)
@@ -130,7 +129,7 @@ func TestS3StorageListStaysInsideFolder(t *testing.T) {
 	}))
 	t.Cleanup(server.Close)
 
-	store, err := NewS3Storage(t.Context(), S3Config{
+	store := NewS3Storage(S3Config{
 		Bucket:          "bucket",
 		Region:          "us-east-1",
 		Endpoint:        server.URL,
@@ -139,9 +138,8 @@ func TestS3StorageListStaysInsideFolder(t *testing.T) {
 		ForcePathStyle:  true,
 		Root:            "pocket-id",
 	})
-	require.NoError(t, err)
 
-	_, err = store.List(t.Context(), "/")
+	_, err := store.List(t.Context(), "/")
 	require.NoError(t, err)
 	require.NoError(t, store.DeleteAll(t.Context(), FidoMetadataPrefix))
 	assert.Equal(t, []string{"pocket-id/", "pocket-id/fido/"}, prefixes)

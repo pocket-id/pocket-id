@@ -49,7 +49,7 @@ func runExport(ctx context.Context, flags exportFlags) error {
 		_ = sqlDB.Close()
 	}()
 
-	storage, err := bootstrap.InitStorage(ctx, db)
+	storage, err := bootstrap.InitStorage(db)
 	if err != nil {
 		return fmt.Errorf("failed to initialize storage: %w", err)
 	}

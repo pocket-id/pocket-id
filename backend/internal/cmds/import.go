@@ -105,7 +105,7 @@ func runImport(ctx context.Context, flags importFlags) error {
 // importData overwrites the database, the storage and, with an embedded runtime, the actor data with the archive's
 func importData(importCtx context.Context, db *gorm.DB, pg *pgxpool.Pool, zipReader *zip.ReadCloser, embeddedRuntime bool) error {
 	// Init the storage provider
-	storage, err := bootstrap.InitStorage(importCtx, db)
+	storage, err := bootstrap.InitStorage(db)
 	if err != nil {
 		return fmt.Errorf("failed to initialize storage: %w", err)
 	}

@@ -79,7 +79,7 @@ func Bootstrap(ctx context.Context) error {
 	}
 
 	// Init storage
-	fileStorage, err := InitStorage(ctx, db)
+	fileStorage, err := InitStorage(db)
 	if err != nil {
 		return fmt.Errorf("failed to initialize file storage (backend: %s): %w", common.EnvConfig.FileBackend, err)
 	}
@@ -240,7 +240,7 @@ func actorsRunServiceFn(actors francishost.Host, stop <-chan struct{}) (servicer
 	return fn, actorsReady
 }
 
-func InitStorage(ctx context.Context, db *gorm.DB) (fileStorage storage.FileStorage, err error) {
+func InitStorage(db *gorm.DB) (fileStorage storage.FileStorage, err error) {
 	switch common.EnvConfig.FileBackend {
 	case storage.TypeFileSystem, storage.SharedFileSystem:
 		fileStorage, err = storage.NewFilesystemStorage(common.EnvConfig.UploadPath)
@@ -257,7 +257,7 @@ func InitStorage(ctx context.Context, db *gorm.DB) (fileStorage storage.FileStor
 			DisableDefaultIntegrityChecks: common.EnvConfig.S3DisableDefaultIntegrityChecks,
 			Root:                          common.EnvConfig.UploadPath,
 		}
-		fileStorage, err = storage.NewS3Storage(ctx, s3Cfg)
+		fileStorage = storage.NewS3Storage(s3Cfg)
 	default:
 		err = fmt.Errorf("unknown file storage backend: %s", common.EnvConfig.FileBackend)
 	}
