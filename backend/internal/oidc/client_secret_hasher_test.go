@@ -3,6 +3,7 @@ package oidc
 import (
 	"context"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
 	"golang.org/x/crypto/bcrypt"
@@ -87,10 +88,37 @@ func TestClientSecretHasherAcceptsModelEncoding(t *testing.T) {
 }
 
 func TestClientSecretHasherStopsWaitingWhenTheRequestIsGone(t *testing.T) {
-	const value = "client-secret-value"
-	hash, err := bcrypt.GenerateFromPassword([]byte(value), bcrypt.MinCost)
-	require.NoError(t, err)
+	hash := newBcryptHash(t)
+	occupyBcryptSlots(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
 
+	err := clientSecretHasher{}.Compare(ctx, hash, []byte("client-secret-value"))
+	require.ErrorIs(t, err, context.Canceled)
+}
+
+// Anyone can fill the slots by sending wrong secrets, which must not keep a client in use from signing in
+func TestClientSecretHasherNeedsNoSlotForAVerifiedSecret(t *testing.T) {
+	hash := newBcryptHash(t)
+	require.NoError(t, clientSecretHasher{}.Compare(t.Context(), hash, []byte("client-secret-value")))
+	occupyBcryptSlots(t)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+
+	require.NoError(t, clientSecretHasher{}.Compare(ctx, hash, []byte("client-secret-value")))
+	err := clientSecretHasher{}.Compare(ctx, hash, []byte("some-other-value"))
+	require.ErrorContains(t, err, "does not match")
+}
+
+func newBcryptHash(t *testing.T) []byte {
+	t.Helper()
+	hash, err := bcrypt.GenerateFromPassword([]byte("client-secret-value"), bcrypt.MinCost)
+	require.NoError(t, err)
+	return append([]byte("bcrypt:"), hash...)
+}
+
+func occupyBcryptSlots(t *testing.T) {
+	t.Helper()
 	for range cap(bcryptSlots) {
 		bcryptSlots <- struct{}{}
 	}
@@ -99,9 +127,4 @@ func TestClientSecretHasherStopsWaitingWhenTheRequestIsGone(t *testing.T) {
 			<-bcryptSlots
 		}
 	})
-	ctx, cancel := context.WithCancel(t.Context())
-	cancel()
-
-	err = clientSecretHasher{}.Compare(ctx, []byte("bcrypt:"+string(hash)), []byte(value))
-	require.ErrorIs(t, err, context.Canceled)
 }
