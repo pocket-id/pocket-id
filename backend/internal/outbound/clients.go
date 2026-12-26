@@ -96,7 +96,7 @@ func New(config *common.EnvConfigSchema) (*Clients, error) {
 		// The operator configured the icon library, which lets a self-hosted mirror live on the local network
 		if purpose == PurposeClientLogo && config.IconLibraryEnabled() {
 			if u, err := url.Parse(config.IconLibraryURL); err == nil && u.Hostname() != "" {
-				policy.allowedHosts = append(policy.allowedHosts, normalizeHostname(u.Hostname()))
+				policy.allowedOrigin = urlOrigin(u)
 			}
 		}
 

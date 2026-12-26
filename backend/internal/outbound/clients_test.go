@@ -66,6 +66,18 @@ func TestNewKeepsPurposeAllowlistsSeparate(t *testing.T) {
 	}
 }
 
+func TestIconLibraryOnlyOpensItsOwnOrigin(t *testing.T) {
+	iconLibrary := newTestServer(t)
+	otherService := newTestServer(t)
+
+	clients, err := New(&common.EnvConfigSchema{IconLibraryURL: iconLibrary.URL + "/icons"})
+	require.NoError(t, err)
+
+	require.NoError(t, get(t, clients.Client(PurposeClientLogo), iconLibrary.URL+"/icons/svg/app.svg"))
+	_, blocked := errors.AsType[*BlockedError](get(t, clients.Client(PurposeClientLogo), otherService.URL))
+	assert.True(t, blocked)
+}
+
 func TestSCIMSkipCertVerifyClient(t *testing.T) {
 	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)

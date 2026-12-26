@@ -3,6 +3,7 @@ package outbound
 import (
 	"errors"
 	"fmt"
+	"net"
 	"net/netip"
 	"net/url"
 	"slices"
@@ -70,6 +71,8 @@ type Policy struct {
 	allowedHosts []string
 	// allowedHostSuffixes come from "*.example.com" entries and include the leading dot
 	allowedHostSuffixes []string
+	// allowedOrigin is trusted like a host in allowedHosts, but only with its scheme and port, so other services on that host stay blocked
+	allowedOrigin string
 }
 
 // ParsePolicy parses a comma-separated allowlist of keywords, IP addresses, CIDR ranges and hostnames
@@ -171,7 +174,7 @@ func (p Policy) AllowURL(u *url.URL) bool {
 		return false
 	}
 
-	if slices.Contains(p.allowedHosts, host) {
+	if slices.Contains(p.allowedHosts, host) || urlOrigin(u) == p.allowedOrigin {
 		return true
 	}
 
@@ -190,7 +193,7 @@ func (p Policy) AllowURL(u *url.URL) bool {
 
 // hasTrustedHosts reports whether some requests may skip the address check
 func (p Policy) hasTrustedHosts() bool {
-	return len(p.allowedHosts) > 0 || len(p.allowedHostSuffixes) > 0
+	return len(p.allowedHosts) > 0 || len(p.allowedHostSuffixes) > 0 || p.allowedOrigin != ""
 }
 
 // isBlocked reports whether the address is anything other than a public unicast address
@@ -213,6 +216,19 @@ func (p Policy) isBlocked(addr netip.Addr) bool {
 	}
 
 	return false
+}
+
+// urlOrigin returns the scheme, host and port of an HTTP URL, with the port spelled out so a default port compares equal to an omitted one
+// The host stays as written, because a trailing dot can resolve to another server
+func urlOrigin(u *url.URL) string {
+	port := u.Port()
+	if port == "" {
+		port = "80"
+		if u.Scheme == "https" {
+			port = "443"
+		}
+	}
+	return u.Scheme + "://" + net.JoinHostPort(u.Hostname(), port)
 }
 
 // normalizeHostname lowercases a hostname and drops the trailing dot of a fully qualified name

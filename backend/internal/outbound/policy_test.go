@@ -113,6 +113,27 @@ func TestPolicyAllowURL(t *testing.T) {
 	}
 }
 
+func TestPolicyAllowURLWithOrigin(t *testing.T) {
+	tests := []struct {
+		url     string
+		allowed bool
+	}{
+		{url: "https://icons.lan/svg/app.svg", allowed: true},
+		{url: "https://icons.lan:443/svg/app.svg", allowed: true},
+		{url: "https://icons.lan./svg/app.svg", allowed: false},
+		{url: "http://icons.lan:443/svg/app.svg", allowed: false},
+		{url: "https://icons.lan:8443/svg/app.svg", allowed: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.url, func(t *testing.T) {
+			u, err := url.Parse(tt.url)
+			require.NoError(t, err)
+			assert.Equal(t, tt.allowed, Policy{allowedOrigin: "https://icons.lan:443"}.AllowURL(u))
+		})
+	}
+}
+
 func TestParseLocalIPv6Ranges(t *testing.T) {
 	prefixes, err := ParseLocalIPv6Ranges("2a01:abcd::/32, 2001:db8:1::/48")
 	require.NoError(t, err)
