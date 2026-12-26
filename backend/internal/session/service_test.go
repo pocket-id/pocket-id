@@ -127,6 +127,15 @@ func TestValidate(t *testing.T) {
 	expiredToken, err := service.Create(t.Context(), testutils.UserID("user-1"), "phr", "198.51.100.1", "test-agent", -time.Minute, true, false)
 	require.NoError(t, err)
 
+	t.Run("starts a session for a client that hung up", func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		cancel()
+		token, err := service.Create(ctx, testutils.UserID("hung-up"), "phr", "", "browser", time.Hour, true, false)
+		require.NoError(t, err)
+		_, _, err = service.Validate(t.Context(), token)
+		require.NoError(t, err)
+	})
+
 	t.Run("accepts a token of an active session", func(t *testing.T) {
 		userID, session, err := service.Validate(t.Context(), token)
 		require.NoError(t, err)

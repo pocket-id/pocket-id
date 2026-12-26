@@ -47,6 +47,9 @@ func newService(actorService *actor.Service, ipLocator iplocation.Resolver, audi
 // mayEnrollPasskey lets an admin add a passkey right after the sign-in without proving an existing one, so it must stay off unless the sign-in is meant to replace lost passkeys
 // It invokes an actor, so it must not be called while a database transaction is open, which would deadlock on SQLite
 func (s *Service) Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error) {
+	// Callers have recorded the sign-in by now, so a client that hangs up must not be able to leave the user without a session but with a sign-in in the audit log
+	ctx = context.WithoutCancel(ctx)
+
 	sessionID, err := utils.GenerateRandomAlphanumericString(16)
 	if err != nil {
 		return "", err
