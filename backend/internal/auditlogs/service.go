@@ -8,6 +8,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/italypaleale/francis/builtin/ratelimit"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
@@ -24,6 +25,8 @@ type service struct {
 	ipLocator        iplocation.Resolver
 	appConfigService appconfig.AppConfigResolver
 	browserTokens    browserTokenService
+	// unconfirmedLimiter limits the notifications to email addresses the users never confirmed
+	unconfirmedLimiter *ratelimit.RateLimitService
 	// stream is nil when the audit log stream is off
 	stream *stream
 }

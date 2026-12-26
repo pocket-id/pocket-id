@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/go-fuego/fuego/option"
+	"github.com/italypaleale/francis/builtin/ratelimit"
 	francishost "github.com/italypaleale/francis/host"
 	"gorm.io/gorm"
 
@@ -89,6 +90,19 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		return nil, fmt.Errorf("error registering the %s actor: %w", StreamActorType, err)
 	}
 
+	unconfirmedLimiter, err := ratelimit.New("unconfirmed-sign-in-notification",
+		ratelimit.WithRate(maxHourlyUnconfirmedNotifications),
+		ratelimit.WithPer(time.Hour),
+		ratelimit.WithBurst(maxHourlyUnconfirmedNotifications),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("error creating the sign-in notification rate limiter: %w", err)
+	}
+	err = deps.Actors.RegisterBuiltInActor(unconfirmedLimiter)
+	if err != nil {
+		return nil, fmt.Errorf("error registering the sign-in notification rate limiter: %w", err)
+	}
+
 	browserTokens, err := newBrowserTokens(deps.InternalTokenKeys, deps.AppURL)
 	if err != nil {
 		return nil, err
@@ -96,6 +110,7 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 
 	service := newService(deps.DB, deps.EmailSender, deps.IPLocator, deps.AppConfig, browserTokens)
 	service.stream = auditStream
+	service.unconfirmedLimiter = unconfirmedLimiter.Service(deps.Actors.Service())
 
 	m := &Module{
 		service: service,

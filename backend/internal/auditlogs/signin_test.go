@@ -8,10 +8,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/italypaleale/francis/host/local"
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/background"
+	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
@@ -182,6 +186,44 @@ func TestSignInNotificationsForEveryMethod(t *testing.T) {
 			}
 		})
 	}
+}
+
+func TestSignInNotificationsToAnUnconfirmedAddressAreLimited(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{Username: "user", Email: new("stranger@example.test"), EmailUnconfirmed: true}
+	testutils.CreateUser(t, db, &user)
+	sender := loginNotificationSender{sent: make(chan loginNotification, 2*maxHourlyUnconfirmedNotifications)}
+	var module *Module
+	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+		var err error
+		module, err = New(t.Context(), Dependencies{
+			DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{}, AppURL: testAppURL, InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte(testInternalTokenSecret)), CleanupDisabled: true,
+			EmailSender: sender, IPLocator: signInLocationResolver{}, AppConfig: notificationConfig{&appconfig.AppConfigModel{SmtpEnabled: "true"}},
+		})
+		require.NoError(t, err)
+	})
+
+	signIn := func(attempt int) {
+		result := module.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "browser "+strconv.Itoa(attempt), user.ID, "", db)
+		module.SendSignInNotification(t.Context(), result)
+		require.NoError(t, background.Wait(t.Context()))
+	}
+
+	// Signing in with a known browser sends no email, so it must not use up the limit
+	for range maxHourlyUnconfirmedNotifications {
+		signIn(0)
+	}
+	require.Len(t, sender.sent, 1)
+
+	for attempt := range maxHourlyUnconfirmedNotifications + 2 {
+		signIn(attempt)
+	}
+	require.Len(t, sender.sent, maxHourlyUnconfirmedNotifications)
+
+	// An address that is known to be the user's gets every notification
+	require.NoError(t, db.Model(&user).Update("email_unconfirmed", false).Error)
+	signIn(100)
+	require.Len(t, sender.sent, maxHourlyUnconfirmedNotifications+1)
 }
 
 // browserTokenStub exercises sign-in decisions while JWT validation is covered by the token service tests

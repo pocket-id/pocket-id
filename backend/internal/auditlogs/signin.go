@@ -112,6 +112,9 @@ func browserFamily(userAgent string) string {
 	return ua.Name + "|" + ua.OS
 }
 
+// maxHourlyUnconfirmedNotifications limits the sign-in notifications to an address the user entered without confirming it
+const maxHourlyUnconfirmedNotifications = 5
+
 // SendSignInNotification sends only after the caller has completed the login successfully
 func (s *service) SendSignInNotification(ctx context.Context, result SignInResult) {
 	if !result.Created || !result.Notify {
@@ -153,6 +156,18 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 
 		if user.Email == nil {
 			return
+		}
+
+		// An address the user entered without confirming it may be a stranger's, whom signing in again and again must not flood
+		if user.EmailUnconfirmed {
+			allowed, _, innerErr := s.unconfirmedLimiter.Allow(innerCtx, user.ID)
+			if innerErr != nil {
+				slog.ErrorContext(innerCtx, "Failed to check the limit of notification emails", slog.Any("error", innerErr))
+				return
+			}
+			if !allowed {
+				return
+			}
 		}
 
 		innerErr = s.emailSender.SendNewLogin(
