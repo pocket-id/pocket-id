@@ -120,7 +120,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 	)
 	r.GET("/audit-logs", authz.AccountAuditLogs, httpserver.JSON(http.StatusOK, m.handler.listAuditLogsForUserHandler),
 		option.Summary("List audit logs"),
-		option.Description("Get a paginated list of the audit logs about the current user"),
+		option.Description("Get a paginated list of the audit logs about the current user, which can only be sorted by createdAt and event"),
 		option.Tags("Audit Logs"),
 		openapi.List[AuditLog](),
 		option.Query("from", "Only entries created at or after this RFC 3339 time"),

@@ -113,6 +113,11 @@ func (r DateRange) apply(query *gorm.DB) *gorm.DB {
 
 // ListAuditLogsForUser retrieves the entries about the user, leaving out what they did to other users, clients and groups
 func (s *service) ListAuditLogsForUser(ctx context.Context, userID string, dateRange DateRange, listRequestOptions utils.ListRequestOptions) ([]AuditLog, utils.PaginationResponse, error) {
+	// The handler hides where other actors were and what they used, which sorting by those columns would still give away
+	if column := listRequestOptions.Sort.Column; column != "createdAt" && column != "event" {
+		listRequestOptions.Sort.Column = "createdAt"
+	}
+
 	var logs []AuditLog
 	query := dateRange.apply(s.db.
 		WithContext(ctx).

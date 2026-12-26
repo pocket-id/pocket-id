@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/italypaleale/francis/host/local"
@@ -16,6 +17,8 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
@@ -112,6 +115,22 @@ func TestOwnAuditLogHidesWhereOtherActorsWere(t *testing.T) {
 			require.NotEmpty(t, log.Device)
 		}
 	}
+}
+
+func TestOwnAuditLogIsNotSortedByHiddenDetails(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
+	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "old"}, UserID: "alice", UserAgent: "Z"}).Error)
+	require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", "old").Update("created_at", datatype.DateTime(time.Now().Add(-time.Hour))).Error)
+	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "new"}, UserID: "alice", UserAgent: "A"}).Error)
+
+	var options utils.ListRequestOptions
+	options.Sort.Column, options.Sort.Direction = "userAgent", "desc"
+	logs, _, err := service.ListAuditLogsForUser(t.Context(), "alice", DateRange{}, options)
+	require.NoError(t, err)
+	require.Len(t, logs, 2)
+	require.Equal(t, "new", logs[0].ID)
 }
 
 // auditLogTestAuthenticator signs in as alice with the role named in the X-Test-Role header
