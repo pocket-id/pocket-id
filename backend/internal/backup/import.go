@@ -34,6 +34,9 @@ type ImportService struct {
 	actors  ActorsBackupProvider
 }
 
+// insertBatchSize keeps the values of a batch below the 32766 parameters SQLite allows for the widest table
+const insertBatchSize = 200
+
 type DatabaseExport struct {
 	Provider   string                      `json:"provider"`
 	Version    int64                       `json:"version"`
@@ -346,6 +349,7 @@ func (s *ImportService) insertData(dbData DatabaseExport) error {
 
 		// Insert rows
 		for _, table := range tables {
+			rows := make([]map[string]any, 0, len(dbData.Tables[table]))
 			for _, row := range dbData.Tables[table] {
 				// The audit log stream's order and cursor only hold in the database that assigned them, so imported entries are numbered anew and the stream starts after them
 				if table == "audit_logs" {
@@ -359,7 +363,10 @@ func (s *ImportService) insertData(dbData DatabaseExport) error {
 				if err != nil {
 					return fmt.Errorf("failed to normalize row for table '%s': %w", table, err)
 				}
-				err = tx.Table(table).Create(row).Error
+				rows = append(rows, row)
+			}
+			for batch := range slices.Chunk(rows, insertBatchSize) {
+				err = tx.Table(table).Create(batch).Error
 				if err != nil {
 					return fmt.Errorf("failed inserting into table '%s': %w", table, err)
 				}
