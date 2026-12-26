@@ -19,6 +19,8 @@ const (
 	cleanupJobInterval = 24 * time.Hour
 	// cleanupJobJitter spreads each occurrence around its scheduled time, so the cleanup jobs don't all hit the database at once
 	cleanupJobJitter = 5 * time.Minute
+	// cleanupBatchSize bounds how many entries one statement deletes, since other writes wait for it in SQLite
+	cleanupBatchSize = 5000
 	// streamRetentionGrace is how much longer than the retention the cleanup keeps entries the audit log stream hasn't shipped yet
 	streamRetentionGrace = 30 * 24 * time.Hour
 	// streamOrderMargin is how much older than the newest shipped entry an unshipped one can be, since the stream orders entries by transaction rather than by time
@@ -71,14 +73,28 @@ func (j *cleanupJobs) clearAuditLogs(ctx context.Context) error {
 		cutoff = j.streamCutoff(ctx, cutoff)
 	}
 
-	st := j.db.
-		WithContext(ctx).
-		Delete(&AuditLog{}, "created_at < ?", datatype.DateTime(cutoff))
-	if st.Error != nil {
-		return fmt.Errorf("failed to delete old audit logs: %w", st.Error)
+	// Delete in batches, so removing a large backlog doesn't block the other writes until it is done
+	var deleted int64
+	for {
+		batch := j.db.
+			Model(&AuditLog{}).
+			Select("id").
+			Where("created_at < ?", datatype.DateTime(cutoff)).
+			Limit(cleanupBatchSize)
+		st := j.db.
+			WithContext(ctx).
+			Delete(&AuditLog{}, "id IN (?)", batch)
+		if st.Error != nil {
+			return fmt.Errorf("failed to delete old audit logs: %w", st.Error)
+		}
+
+		deleted += st.RowsAffected
+		if st.RowsAffected < cleanupBatchSize {
+			break
+		}
 	}
 
-	slog.InfoContext(ctx, "Deleted old audit logs", slog.Int64("count", st.RowsAffected))
+	slog.InfoContext(ctx, "Deleted old audit logs", slog.Int64("count", deleted))
 
 	return nil
 }
