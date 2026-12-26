@@ -1,6 +1,8 @@
 package bootstrap
 
 import (
+	"archive/zip"
+	"bytes"
 	"io"
 	"net"
 	"net/url"
@@ -222,15 +224,24 @@ func TestMigrateDatabaseRefusesAnUnfinishedImport(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		sqlDb, err := db.DB()
 		require.NoError(t, err)
-		export := backup.DatabaseExport{Version: 20261114130000, Tables: map[string][]map[string]any{"users": {{"unknown_column": true}}}}
-		service := backup.NewImportService(db, nil, nil)
+		importTables := func(tables string) error {
+			var archive bytes.Buffer
+			zipWriter := zip.NewWriter(&archive)
+			databaseJson, err := zipWriter.Create("database.json")
+			require.NoError(t, err)
+			_, err = databaseJson.Write([]byte(`{"version":20261114130000,"tables":` + tables + `}`))
+			require.NoError(t, err)
+			require.NoError(t, zipWriter.Close())
+			zipReader, err := zip.NewReader(bytes.NewReader(archive.Bytes()), int64(archive.Len()))
+			require.NoError(t, err)
+			return backup.NewImportService(db, nil, nil).ImportFromZip(t.Context(), zipReader)
+		}
 
 		// The archive fails only after the existing data is gone
-		require.Error(t, service.ImportDatabase(t.Context(), export))
+		require.Error(t, importTables(`{"users":[{"unknown_column":true}]}`))
 		require.ErrorContains(t, migrateDatabase(t.Context(), sqlDb), "the last import didn't finish")
 
-		delete(export.Tables, "users")
-		require.NoError(t, service.ImportDatabase(t.Context(), export))
+		require.NoError(t, importTables("{}"))
 		require.NoError(t, migrateDatabase(t.Context(), sqlDb))
 	})
 }

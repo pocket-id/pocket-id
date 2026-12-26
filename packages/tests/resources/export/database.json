@@ -7,7 +7,6 @@
 		"claim_mapping_policies",
 		"clients",
 		"oauth2_sessions",
-		"signup_tokens",
 		"apis",
 		"api_permissions",
 		"clients_allowed_apis",

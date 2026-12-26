@@ -1,8 +1,11 @@
 package backup
 
 import (
+	"archive/zip"
 	"database/sql"
+	"fmt"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/libtnb/sqlite"
@@ -11,6 +14,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
+	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
 // importResetTargetVersion is the version of the baseline migration, the oldest schema an import can reset to
@@ -81,11 +85,7 @@ func importAndRestart(importCfg func(*sql.DB)) func(t *testing.T) {
 		// Import: reset the schema (drop + migrate) and load data. Empty tables keep the test focused
 		// on the schema reset.
 		imp := openImportTestDB(t, dbPath, importCfg)
-		err = NewImportService(imp, nil, nil).ImportDatabase(t.Context(), DatabaseExport{
-			Provider: "sqlite",
-			Version:  importResetTargetVersion,
-			Tables:   map[string][]map[string]any{},
-		})
+		err = importDatabaseJson(t, imp, fmt.Sprintf(`{"provider":"sqlite","version":%d,"tableOrder":[],"tables":{}}`, importResetTargetVersion))
 		closeImportTestDB(imp)
 		require.NoError(t, err)
 
@@ -110,4 +110,47 @@ func TestImportResetSchema(t *testing.T) {
 // Before dropPocketIDTablesSQLite this reproduced the CI failure where DROP TABLE tripped foreign-key cascades/triggers and left the database dirty, breaking the container restart.
 func TestImportResetSchemaFreshConnections(t *testing.T) {
 	importAndRestart(func(db *sql.DB) { db.SetMaxIdleConns(0) })(t)
+}
+
+func importDatabaseJson(t *testing.T, db *gorm.DB, databaseJson string) error {
+	t.Helper()
+	files := readZip(t, buildZip(t, map[string][]byte{"database.json": []byte(databaseJson)}))
+	return NewImportService(db, nil, nil).ImportFromZip(t.Context(), &zip.Reader{File: files})
+}
+
+func TestImportDatabase(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		require.NoError(t, db.Exec(`INSERT INTO kv ("key", "value") VALUES ('existing', 'v')`).Error)
+		kvKeys := func() (keys []string) {
+			require.NoError(t, db.Table("kv").Order(`"key"`).Pluck("key", &keys).Error)
+			return keys
+		}
+
+		// The tables are in the alphabetical order of earlier exports, which puts the ones with references before the ones they refer to
+		const createdAt = `"created_at":"2026-01-01T00:00:00Z"`
+		users, groups, members := make([]string, insertBatchSize+1), make([]string, insertBatchSize+1), make([]string, insertBatchSize+1)
+		for i := range users {
+			id := fmt.Sprintf("00000000-0000-4000-8000-%012d", i)
+			users[i] = fmt.Sprintf(`{"id":%q,%s,"username":%q,"first_name":"","last_name":"","display_name":""}`, id, createdAt, id)
+			groups[i] = fmt.Sprintf(`{"id":%q,%s,"name":%q,"friendly_name":""}`, id, createdAt, id)
+			members[i] = fmt.Sprintf(`{"user_id":%q,"user_group_id":%q}`, id, id)
+		}
+		databaseJson := fmt.Sprintf(
+			`{"provider":"sqlite","version":%d,"tables":{"kv":[{"key":"imported","value":"v"}],"user_groups":[%s],"user_groups_users":[%s],"users":[%s]},"tableOrder":["users","user_groups"]}`,
+			importResetTargetVersion, strings.Join(groups, ","), strings.Join(members, ","), strings.Join(users, ","),
+		)
+
+		// A damaged or malformed file is noticed before the existing data is gone
+		require.Error(t, importDatabaseJson(t, db, databaseJson[:len(databaseJson)-1]))
+		require.Error(t, importDatabaseJson(t, db, fmt.Sprintf(`{"version":%d,"tables":{"kv":[1]}}`, importResetTargetVersion)))
+		require.Equal(t, []string{"existing"}, kvKeys())
+
+		require.NoError(t, importDatabaseJson(t, db, databaseJson))
+		require.Equal(t, []string{"imported"}, kvKeys())
+		for _, table := range []string{"users", "user_groups", "user_groups_users"} {
+			var count int64
+			require.NoError(t, db.Table(table).Count(&count).Error)
+			require.Equal(t, int64(insertBatchSize+1), count, table)
+		}
+	})
 }

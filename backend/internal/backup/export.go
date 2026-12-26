@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"path"
+	"slices"
 	"strings"
 
 	"gorm.io/gorm"
@@ -69,7 +70,7 @@ func (s *ExportService) ExportToZip(ctx context.Context, w io.Writer) error {
 	return nil
 }
 
-// exportDatabase writes all tables as the JSON of a DatabaseExport
+// exportDatabase writes all tables as the database.json of an export
 // It writes row by row, because the audit log alone can be larger than the memory
 //
 // Every table is read inside a single read transaction, so the dump is a consistent snapshot of one point in time
@@ -111,21 +112,28 @@ func exportDatabaseTx(tx *gorm.DB, w io.Writer) error {
 
 	// These tables need to be inserted in a specific order because of foreign key constraints
 	// Not all tables are listed here, because not all tables are order-dependent
-	tableOrder, err := json.Marshal([]string{"users", "user_groups", "claim_mapping_policies", "clients", "oauth2_sessions", "signup_tokens", "apis", "api_permissions", "clients_allowed_apis", "clients_allowed_api_permissions"})
+	tableOrder := []string{"users", "user_groups", "claim_mapping_policies", "clients", "oauth2_sessions", "apis", "api_permissions", "clients_allowed_apis", "clients_allowed_api_permissions"}
+	tableOrderJSON, err := json.Marshal(tableOrder)
 	if err != nil {
 		return err
 	}
 
-	_, err = fmt.Fprintf(w, `{"provider":%q,"version":%d,"tableOrder":%s,"tables":{`, tx.Name(), version, tableOrder)
+	// Writing the ordered tables first lets the import read the file only once
+	tables := slices.Clone(tableOrder)
+	for table := range schema {
+		// Skip internal tables and the actor host's own "francis_" tables
+		if table == "storage" || utils.IsMigrationTable(table) || strings.HasPrefix(table, "francis_") || slices.Contains(tableOrder, table) {
+			continue
+		}
+		tables = append(tables, table)
+	}
+
+	_, err = fmt.Fprintf(w, `{"provider":%q,"version":%d,"tableOrder":%s,"tables":{`, tx.Name(), version, tableOrderJSON)
 	if err != nil {
 		return err
 	}
 	separator := ""
-	for table := range schema {
-		// Skip internal tables and the actor host's own "francis_" tables
-		if table == "storage" || utils.IsMigrationTable(table) || strings.HasPrefix(table, "francis_") {
-			continue
-		}
+	for _, table := range tables {
 		dumped, err := dumpTable(tx, table, schema[table], separator, w)
 		if err != nil {
 			return err
