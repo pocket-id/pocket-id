@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"log/slog"
 	"net/http"
 
@@ -9,6 +10,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/session"
+	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 )
 
 // CrossOriginProtectionMiddleware rejects state-changing browser requests that come from another origin to prevent CSRF
@@ -38,6 +40,15 @@ func (m *CrossOriginProtectionMiddleware) Add() gin.HandlerFunc {
 
 		if err := m.protection.Check(c.Request); err != nil {
 			_ = c.Error(apperror.CrossOriginRequestForbidden(err))
+			c.Abort()
+			return
+		}
+
+		// An authorization response with response_mode=form_post is a form on Pocket ID's own origin, so a redirect URI on Pocket ID's host would turn a link into a same-origin request with the user's session
+		// The frontend never submits such forms, while scripts that do so authenticate without a session
+		_, err := c.Cookie(cookie.SessionTokenCookieName)
+		if err == nil && c.ContentType() == gin.MIMEPOSTForm {
+			_ = c.Error(apperror.CrossOriginRequestForbidden(errors.New("form submissions with a session are not accepted")))
 			c.Abort()
 			return
 		}
