@@ -34,7 +34,13 @@ type fakeLDAPClient struct {
 }
 
 type fakeSessionTerminator struct {
-	signedOut []string
+	signedOut        []string
+	signedOutDeleted []string
+}
+
+func (f *fakeSessionTerminator) SignOutDeletedUser(_ context.Context, userID string) error {
+	f.signedOutDeleted = append(f.signedOutDeleted, userID)
+	return nil
 }
 
 func (f *fakeSessionTerminator) SignOutEverywhere(_ context.Context, userID string, _ auditlogs.Origin) error {
@@ -242,6 +248,12 @@ func TestLdapServiceSyncAllReconcilesUsersAndGroups(t *testing.T) {
 	assert.Equal(t, "team", team.Name)
 	assert.Equal(t, "team", team.FriendlyName)
 	assert.ElementsMatch(t, []string{"alice", "bob"}, usernames(team.Users))
+
+	// A sync that deletes users instead of disabling them ends their sessions too
+	hardDelete := defaultTestLDAPAppConfig()
+	hardDelete.LdapSoftDeleteUsers = "false"
+	require.NoError(t, service.SyncAll(t.Context(), hardDelete))
+	assert.Equal(t, []string{missing.ID}, sessions.signedOutDeleted)
 }
 
 // Regression: posixGroup uses memberUid (bare uid values), not member DNs — issue #1408.

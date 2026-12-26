@@ -54,9 +54,10 @@ type BackchannelLogoutNotifier interface {
 	NotifyLostGroupAccess(ctx context.Context, userIDs []string, clientID string)
 }
 
-// SessionTerminator ends every session and grant of a user the sync disables
+// SessionTerminator ends every session and grant of a user the sync disables or deletes
 type SessionTerminator interface {
 	SignOutEverywhere(ctx context.Context, userID string, origin auditlogs.Origin) error
+	SignOutDeletedUser(ctx context.Context, userID string) error
 }
 
 type Dependencies struct {

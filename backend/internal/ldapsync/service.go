@@ -692,7 +692,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 	// Disable or delete users that are no longer present in LDAP
 	deleteFiles = make([]string, 0, len(ldapUsersInDB))
-	var disabledUserIDs []string
+	var disabledUserIDs, deletedUserIDs []string
 	for _, user := range ldapUsersInDB {
 		if !isDeprovisioned(user, ldapUserIDs) {
 			continue
@@ -721,6 +721,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 		slog.Info("Deleted user", slog.String("username", user.Username))
 		deleteFiles = append(deleteFiles, path.Join("profile-pictures", user.ID+".png"))
+		deletedUserIDs = append(deletedUserIDs, user.ID)
 	}
 
 	// Sessions are ended through actors, which must not be invoked while the transaction is open
@@ -731,6 +732,14 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 				err := s.sessions.SignOutEverywhere(ctx, userID, auditlogs.LDAPSync)
 				if err != nil {
 					slog.ErrorContext(ctx, "Failed to end the sessions of a disabled LDAP user", slog.String("userID", userID), slog.Any("error", err))
+				}
+			}
+
+			// Neither must creating a user with the ID of a deleted one
+			for _, userID := range deletedUserIDs {
+				err := s.sessions.SignOutDeletedUser(ctx, userID)
+				if err != nil {
+					slog.ErrorContext(ctx, "Failed to end the sessions of a deleted LDAP user", slog.String("userID", userID), slog.Any("error", err))
 				}
 			}
 		}
