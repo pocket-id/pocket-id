@@ -1017,6 +1017,38 @@ func TestLdapServiceSyncAllFallsBackToValuesSavedEarlierInTheSameRun(t *testing.
 	assert.Equal(t, "old", bob.Username)
 }
 
+func TestLdapServiceSyncAllWritesNothingWhenNothingChanged(t *testing.T) {
+	alice := map[string][]string{"entryUUID": {"u-alice"}, "uid": {"alice"}, "mail": {"alice@example.com"}, "givenName": {"Alice"}, "sn": {"Jones"}}
+	bob := map[string][]string{"entryUUID": {"u-bob"}, "uid": {"bob"}, "givenName": {"Bob"}, "sn": {"Brown"}}
+	team := map[string][]string{"entryUUID": {"g-team"}, "cn": {"team"}, "member": {"uid=alice,ou=people,dc=example,dc=com", "uid=bob,ou=people,dc=example,dc=com"}}
+	service, db := newTestLdapService(t, &fakeLDAPClient{searchFn: func(request *ldap.SearchRequest) (*ldap.SearchResult, error) {
+		if request.Filter == "(objectClass=person)" {
+			return ldapSearchResult(ldapEntry("uid=alice,ou=people,dc=example,dc=com", alice), ldapEntry("uid=bob,ou=people,dc=example,dc=com", bob)), nil
+		}
+		return ldapSearchResult(ldapEntry("cn=team,ou=groups,dc=example,dc=com", team)), nil
+	}})
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+
+	// The same directory leaves the database alone
+	writes := testutils.RecordWrites(t, db)
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+	assert.Empty(t, *writes)
+
+	// Any difference is still saved, whether it comes from the directory or from Pocket ID
+	alice["sn"] = []string{"Smith"}
+	team["member"] = team["member"][:1]
+	require.NoError(t, db.Model(&model.User{}).Where("username = ?", "bob").Update("disabled", true).Error)
+	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+
+	var users []model.User
+	require.NoError(t, db.Preload("UserGroups").Order("username").Find(&users).Error)
+	require.Len(t, users, 2)
+	assert.Equal(t, "Smith", users[0].LastName)
+	assert.Len(t, users[0].UserGroups, 1)
+	assert.False(t, users[1].Disabled)
+	assert.Empty(t, users[1].UserGroups)
+}
+
 func TestLoadGroupMembers(t *testing.T) {
 	svc, db := newTestLdapService(t, nil)
 
@@ -1037,17 +1069,6 @@ func TestLoadGroupMembers(t *testing.T) {
 	require.NoError(t, err)
 	assert.ElementsMatch(t, []string{"user-1", "user-2"}, membersByGroup["group-1"])
 	assert.Empty(t, membersByGroup["group-2"])
-}
-
-func TestCollectRemovedMembers(t *testing.T) {
-	removedMembers := map[string]struct{}{}
-
-	collectRemovedMembers(removedMembers, []string{"user-1", "user-2"}, []string{"user-2", "user-3"})
-	assert.Equal(t, map[string]struct{}{"user-1": {}}, removedMembers)
-
-	// Deleting a group passes no remaining members, and a user removed from two groups is only collected once
-	collectRemovedMembers(removedMembers, []string{"user-1", "user-4"}, nil)
-	assert.Equal(t, map[string]struct{}{"user-1": {}, "user-4": {}}, removedMembers)
 }
 
 func newTestLdapService(t *testing.T, client ldapClient) (*Service, *gorm.DB) {

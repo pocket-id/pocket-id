@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/url"
 	"path"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -470,14 +471,10 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		return nil, fmt.Errorf("failed to fetch users from database: %w", err)
 	}
 
-	// Capture the memberships before they are reconciled, as removals are only visible by comparing against the desired state
-	var membersByGroup map[string][]string
-	if s.backchannelLogout != nil {
-		membersByGroup, err = s.loadGroupMembers(ctx, tx, ldapGroupsInDB)
-		if err != nil {
-			// Notifications are best effort and must never fail the sync
-			slog.Warn("Failed to load group members to notify for back-channel logout", slog.Any("error", err))
-		}
+	// Load the memberships all at once, so only the groups whose members changed are saved
+	membersByGroup, err := s.loadGroupMembers(ctx, tx, ldapGroupsInDB)
+	if err != nil {
+		return nil, fmt.Errorf("failed to fetch group members from database: %w", err)
 	}
 	removedMembers := map[string]struct{}{}
 
@@ -499,7 +496,9 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		slog.Info("Deleted group", slog.String("group", group.Name))
 
 		// Deleting the group removes every member from it
-		collectRemovedMembers(removedMembers, membersByGroup[group.ID], nil)
+		for _, memberID := range membersByGroup[group.ID] {
+			removedMembers[memberID] = struct{}{}
+		}
 	}
 
 	// Apply creates and updates to match the desired LDAP group state
@@ -544,44 +543,38 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 			}
 			ldapGroupsByID[desiredGroup.ldapID] = newGroup
 
-			_, err = s.groups.UpdateUsersInternal(ctx, newGroup.ID, memberUserIDs, tx)
-			if err != nil {
-				return nil, fmt.Errorf("failed to sync users for group '%s': %w", desiredGroup.input.Name, err)
-			}
-			continue
-		}
-
-		if desiredGroup.input.Name != "" {
-			_, err = s.groups.UpdateInternal(ctx, dbConfig, databaseGroup.ID, desiredGroup.input, true, tx)
+			databaseGroup = newGroup
+		} else if desiredGroup.input.Name != "" && (desiredGroup.input.Name != databaseGroup.Name || desiredGroup.input.FriendlyName != databaseGroup.FriendlyName) {
+			// Keep the map current, as a later entry with the same LDAP ID is compared to the values saved here
+			ldapGroupsByID[desiredGroup.ldapID], err = s.groups.UpdateInternal(ctx, dbConfig, databaseGroup.ID, desiredGroup.input, true, tx)
 			if err != nil {
 				return nil, fmt.Errorf("failed to update group '%s': %w", desiredGroup.input.Name, err)
 			}
 		}
 
+		// Saving the members loads and locks a lot for a large group, so it's left out when they are the same
+		added, removed := utils.Changes(membersByGroup[databaseGroup.ID], memberUserIDs, func(userID string) string { return userID })
+		if len(added) == 0 && len(removed) == 0 {
+			continue
+		}
 		_, err = s.groups.UpdateUsersInternal(ctx, databaseGroup.ID, memberUserIDs, tx)
 		if err != nil {
 			return nil, fmt.Errorf("failed to sync users for group '%s': %w", desiredGroup.input.Name, err)
 		}
+		membersByGroup[databaseGroup.ID] = memberUserIDs
 
-		collectRemovedMembers(removedMembers, membersByGroup[databaseGroup.ID], memberUserIDs)
+		for _, memberID := range removed {
+			removedMembers[memberID] = struct{}{}
+		}
 	}
 
 	return slices.Collect(maps.Keys(removedMembers)), nil
 }
 
-// collectRemovedMembers adds the previous members that are not part of the group's new member list to removedMembers
-func collectRemovedMembers(removedMembers map[string]struct{}, previousMemberIDs []string, memberIDs []string) {
-	for _, previousMemberID := range previousMemberIDs {
-		if !slices.Contains(memberIDs, previousMemberID) {
-			removedMembers[previousMemberID] = struct{}{}
-		}
-	}
-}
-
 // loadGroupMembers returns the IDs of the users that are currently members of the given groups, indexed by group ID
 func (s *Service) loadGroupMembers(ctx context.Context, tx *gorm.DB, groups []model.UserGroup) (map[string][]string, error) {
 	if len(groups) == 0 {
-		return nil, nil
+		return map[string][]string{}, nil
 	}
 
 	groupIDs := make([]string, len(groups))
@@ -653,7 +646,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 			userID = createdUser.ID
 			ldapUsersByID[desiredUser.ldapID] = createdUser
-		} else {
+		} else if !isUpToDate(databaseUser, input) {
 			// Keep the map current, as a later entry with the same LDAP ID falls back to the values saved here
 			updatedUser, err := s.users.UpdateUserInternal(ctx, dbConfig, databaseUser.ID, input, false, true, tx)
 			if err != nil {
@@ -776,7 +769,7 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 		}
 	}
 
-	// Fall back for a username or email that another user already uses
+	// Fall back for a username or email that another user already uses, which can't be the case for the ones the user already has
 	// Checking up front keeps the transaction usable, as Postgres aborts it on a unique constraint violation
 	others := tx.WithContext(ctx).Model(&model.User{})
 	if stored.ID != "" {
@@ -785,13 +778,17 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 	others = others.Session(&gorm.Session{})
 
 	var usernameTaken, emailTaken int64
-	err = others.Where("username = ?", input.Username).Count(&usernameTaken).Error
-	if err != nil {
-		return input, err
+	if input.Username != stored.Username {
+		err = others.Where("username = ?", input.Username).Count(&usernameTaken).Error
+		if err != nil {
+			return input, err
+		}
 	}
-	err = others.Where("email = ?", input.Email).Count(&emailTaken).Error
-	if err != nil {
-		return input, err
+	if !reflect.DeepEqual(input.Email, stored.Email) {
+		err = others.Where("email = ?", input.Email).Count(&emailTaken).Error
+		if err != nil {
+			return input, err
+		}
 	}
 
 	if usernameTaken > 0 {
@@ -809,6 +806,21 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 	}
 
 	return input, nil
+}
+
+// isUpToDate reports whether the stored user already has everything the sync would save, so an unchanged directory causes no writes
+func isUpToDate(stored model.User, input dto.UserCreateDto) bool {
+	return stored.Username == input.Username &&
+		reflect.DeepEqual(stored.Email, input.Email) &&
+		stored.EmailVerified == input.EmailVerified &&
+		stored.FirstName == input.FirstName &&
+		stored.LastName == input.LastName &&
+		stored.DisplayName == input.DisplayName &&
+		stored.IsAdmin == input.IsAdmin &&
+		reflect.DeepEqual(stored.Locale, input.Locale) &&
+		stored.Disabled == input.Disabled &&
+		// Saving a verified user also clears these
+		(!input.EmailVerified || (stored.EmailVerificationDeadline == nil && !stored.EmailUnconfirmed))
 }
 
 // isDeprovisioned reports whether an LDAP-managed user is no longer present in the directory and is therefore disabled or deleted by this sync
