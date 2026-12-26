@@ -1027,12 +1027,16 @@ func TestLdapServiceSyncAllWritesNothingWhenNothingChanged(t *testing.T) {
 		}
 		return ldapSearchResult(ldapEntry("cn=team,ou=groups,dc=example,dc=com", team)), nil
 	}})
+	scimSync := &fakeScimSync{}
+	service.scimSync = scimSync
 	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
+	assert.Equal(t, 1, scimSync.scheduled)
 
-	// The same directory leaves the database alone
+	// The same directory leaves the database alone and has nothing to pass on
 	writes := testutils.RecordWrites(t, db)
 	require.NoError(t, service.SyncAll(t.Context(), defaultTestLDAPAppConfig()))
 	assert.Empty(t, *writes)
+	assert.Equal(t, 1, scimSync.scheduled)
 
 	// Any difference is still saved, whether it comes from the directory or from Pocket ID
 	alice["sn"] = []string{"Smith"}
@@ -1047,6 +1051,15 @@ func TestLdapServiceSyncAllWritesNothingWhenNothingChanged(t *testing.T) {
 	assert.Len(t, users[0].UserGroups, 1)
 	assert.False(t, users[1].Disabled)
 	assert.Empty(t, users[1].UserGroups)
+	assert.Equal(t, 2, scimSync.scheduled)
+}
+
+type fakeScimSync struct {
+	scheduled int
+}
+
+func (f *fakeScimSync) ScheduleSync(context.Context) {
+	f.scheduled++
 }
 
 func TestLoadGroupMembers(t *testing.T) {

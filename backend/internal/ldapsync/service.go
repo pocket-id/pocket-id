@@ -155,13 +155,13 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 	}
 
 	// Reconcile users
-	savePictures, deleteFiles, endSessions, err := s.reconcileUsers(ctx, tx, desiredState.users, desiredState.userIDs, dbConfig)
+	savePictures, deleteFiles, endSessions, usersChanged, err := s.reconcileUsers(ctx, tx, desiredState.users, desiredState.userIDs, dbConfig)
 	if err != nil {
 		return fmt.Errorf("failed to sync users: %w", err)
 	}
 
 	// Reconcile groups
-	usersRemovedFromGroups, err := s.reconcileGroups(ctx, tx, desiredState.groups, desiredState.groupIDs, dbConfig)
+	usersRemovedFromGroups, groupsChanged, err := s.reconcileGroups(ctx, tx, desiredState.groups, desiredState.groupIDs, dbConfig)
 	if err != nil {
 		return fmt.Errorf("failed to sync groups: %w", err)
 	}
@@ -173,7 +173,8 @@ func (s *Service) SyncAll(ctx context.Context, dbConfig *appconfig.AppConfigMode
 	}
 
 	// Schedule downstream SCIM reconciliation only after the LDAP transaction releases its database locks
-	if s.scimSync != nil {
+	// A sync that changed nothing leaves it to the recurring SCIM sync
+	if s.scimSync != nil && (usersChanged || groupsChanged) {
 		s.scimSync.ScheduleSync(ctx)
 	}
 
@@ -461,23 +462,23 @@ func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppC
 	return desiredUsers, ldapUserIDs, userIndex, nil
 }
 
-// reconcileGroups returns the IDs of the users this sync removed from a group, which may cost them access to clients restricted to it
-func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroups []ldapDesiredGroup, ldapGroupIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) ([]string, error) {
+// reconcileGroups returns the IDs of the users this sync removed from a group, which may cost them access to clients restricted to it, and whether it changed any group
+func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroups []ldapDesiredGroup, ldapGroupIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) (removedUserIDs []string, changed bool, err error) {
 	// Load the current LDAP-managed state from the database
 	ldapGroupsInDB, ldapGroupsByID, err := s.loadLDAPGroupsInDB(ctx, tx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch groups from database: %w", err)
+		return nil, false, fmt.Errorf("failed to fetch groups from database: %w", err)
 	}
 
 	_, ldapUsersByID, err := s.loadLDAPUsersInDB(ctx, tx)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch users from database: %w", err)
+		return nil, false, fmt.Errorf("failed to fetch users from database: %w", err)
 	}
 
 	// Load the memberships all at once, so only the groups whose members changed are saved
 	membersByGroup, err := s.loadGroupMembers(ctx, tx, ldapGroupsInDB)
 	if err != nil {
-		return nil, fmt.Errorf("failed to fetch group members from database: %w", err)
+		return nil, false, fmt.Errorf("failed to fetch group members from database: %w", err)
 	}
 	removedMembers := map[string]struct{}{}
 
@@ -493,9 +494,10 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 
 		err = s.groups.DeleteInternal(ctx, group, tx)
 		if err != nil {
-			return nil, fmt.Errorf("failed to delete group '%s': %w", group.Name, err)
+			return nil, false, fmt.Errorf("failed to delete group '%s': %w", group.Name, err)
 		}
 
+		changed = true
 		slog.Info("Deleted group", slog.String("group", group.Name))
 
 		// Deleting the group removes every member from it
@@ -511,7 +513,7 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		var nameHolderIDs []string
 		err = tx.WithContext(ctx).Model(&model.UserGroup{}).Where("name = ?", desiredGroup.input.Name).Pluck("id", &nameHolderIDs).Error
 		if err != nil {
-			return nil, fmt.Errorf("failed to check the name of group '%s': %w", desiredGroup.input.Name, err)
+			return nil, false, fmt.Errorf("failed to check the name of group '%s': %w", desiredGroup.input.Name, err)
 		}
 		storedGroup := ldapGroupsByID[desiredGroup.ldapID]
 		if len(nameHolderIDs) > 0 && nameHolderIDs[0] != storedGroup.ID {
@@ -542,8 +544,9 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 
 			newGroup, err := s.groups.CreateInternal(ctx, desiredGroup.input, tx)
 			if err != nil {
-				return nil, fmt.Errorf("failed to create group '%s': %w", desiredGroup.input.Name, err)
+				return nil, false, fmt.Errorf("failed to create group '%s': %w", desiredGroup.input.Name, err)
 			}
+			changed = true
 			ldapGroupsByID[desiredGroup.ldapID] = newGroup
 
 			databaseGroup = newGroup
@@ -551,8 +554,9 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 			// Keep the map current, as a later entry with the same LDAP ID is compared to the values saved here
 			ldapGroupsByID[desiredGroup.ldapID], err = s.groups.UpdateInternal(ctx, dbConfig, databaseGroup.ID, desiredGroup.input, true, tx)
 			if err != nil {
-				return nil, fmt.Errorf("failed to update group '%s': %w", desiredGroup.input.Name, err)
+				return nil, false, fmt.Errorf("failed to update group '%s': %w", desiredGroup.input.Name, err)
 			}
+			changed = true
 		}
 
 		// Saving the members loads and locks a lot for a large group, so it's left out when they are the same
@@ -562,8 +566,9 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		}
 		_, err = s.groups.UpdateUsersInternal(ctx, databaseGroup.ID, memberUserIDs, tx)
 		if err != nil {
-			return nil, fmt.Errorf("failed to sync users for group '%s': %w", desiredGroup.input.Name, err)
+			return nil, false, fmt.Errorf("failed to sync users for group '%s': %w", desiredGroup.input.Name, err)
 		}
+		changed = true
 		membersByGroup[databaseGroup.ID] = memberUserIDs
 
 		for _, memberID := range removed {
@@ -571,7 +576,7 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		}
 	}
 
-	return slices.Collect(maps.Keys(removedMembers)), nil
+	return slices.Collect(maps.Keys(removedMembers)), changed, nil
 }
 
 // loadGroupMembers returns the IDs of the users that are currently members of the given groups, indexed by group ID
@@ -608,13 +613,13 @@ func (s *Service) loadGroupMembers(ctx context.Context, tx *gorm.DB, groups []mo
 }
 
 //nolint:gocognit
-func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) (savePictures []savePicture, deleteFiles []string, endSessions func(), err error) {
+func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, dbConfig *appconfig.AppConfigModel) (savePictures []savePicture, deleteFiles []string, endSessions func(), changed bool, err error) {
 	notifyLogout := func() {}
 
 	// Load the current LDAP-managed state from the database
 	ldapUsersInDB, ldapUsersByID, err := s.loadLDAPUsersInDB(ctx, tx)
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("failed to fetch users from database: %w", err)
+		return nil, nil, nil, false, fmt.Errorf("failed to fetch users from database: %w", err)
 	}
 
 	// Apply creates and updates to match the desired LDAP user state
@@ -626,7 +631,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		// Keep the stored value of each attribute the database would reject, so one bad attribute doesn't stop the rest of the user, including the admin flag, from syncing
 		input, err := keepRejectedFields(ctx, tx, desiredUser.input, databaseUser, dbConfig.RequireUserEmail.IsTrue())
 		if err != nil {
-			return nil, nil, nil, fmt.Errorf("failed to check LDAP user '%s': %w", desiredUser.input.Username, err)
+			return nil, nil, nil, false, fmt.Errorf("failed to check LDAP user '%s': %w", desiredUser.input.Username, err)
 		}
 
 		// A language saved in Pocket ID wins, so the directory's only fills in a missing one and never undoes the user's own pick
@@ -644,17 +649,19 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		if databaseUser.ID == "" {
 			createdUser, err := s.users.CreateUserInternal(ctx, dbConfig, input, true, tx)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("error creating user '%s': %w", input.Username, err)
+				return nil, nil, nil, false, fmt.Errorf("error creating user '%s': %w", input.Username, err)
 			}
 
+			changed = true
 			userID = createdUser.ID
 			ldapUsersByID[desiredUser.ldapID] = createdUser
 		} else if !isUpToDate(databaseUser, input) {
 			// Keep the map current, as a later entry with the same LDAP ID falls back to the values saved here
 			updatedUser, err := s.users.UpdateUserInternal(ctx, dbConfig, databaseUser.ID, input, false, true, tx)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("error updating user '%s': %w", input.Username, err)
+				return nil, nil, nil, false, fmt.Errorf("error updating user '%s': %w", input.Username, err)
 			}
+			changed = true
 			ldapUsersByID[desiredUser.ldapID] = updatedUser
 		}
 
@@ -697,9 +704,10 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		if dbConfig.LdapSoftDeleteUsers.IsTrue() {
 			err = s.users.DisableUserInternal(ctx, tx, user.ID)
 			if err != nil {
-				return nil, nil, nil, fmt.Errorf("failed to disable user %s: %w", user.Username, err)
+				return nil, nil, nil, false, fmt.Errorf("failed to disable user %s: %w", user.Username, err)
 			}
 			if !user.Disabled {
+				changed = true
 				disabledUserIDs = append(disabledUserIDs, user.ID)
 			}
 
@@ -710,11 +718,12 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		err = s.users.DeleteUserInternal(ctx, dbConfig, tx, user.ID, true)
 		if err != nil {
 			if apperror.IsCode(err, apperror.CodeLdapUserUpdate) {
-				return nil, nil, nil, fmt.Errorf("failed to delete user %s: LDAP user must be disabled before deletion", user.Username)
+				return nil, nil, nil, false, fmt.Errorf("failed to delete user %s: LDAP user must be disabled before deletion", user.Username)
 			}
-			return nil, nil, nil, fmt.Errorf("failed to delete user %s: %w", user.Username, err)
+			return nil, nil, nil, false, fmt.Errorf("failed to delete user %s: %w", user.Username, err)
 		}
 
+		changed = true
 		slog.Info("Deleted user", slog.String("username", user.Username))
 		deleteFiles = append(deleteFiles, path.Join("profile-pictures", user.ID+".png"))
 		deletedUserIDs = append(deletedUserIDs, user.ID)
@@ -742,7 +751,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 		notifyLogout()
 	}
 
-	return savePictures, deleteFiles, endSessions, nil
+	return savePictures, deleteFiles, endSessions, changed, nil
 }
 
 // keepRejectedFields replaces each attribute that is invalid, missing while required or already used by another user with the user's stored value, which is empty for a new user
