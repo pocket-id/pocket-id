@@ -205,3 +205,34 @@ func TestCreateApiKeyCapsKeysPerUser(t *testing.T) {
 	}, auditlogs.Origin{})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }
+
+func TestValidateApiKeyThrottlesLastUse(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, "", nopAuditLogger{})
+
+	user := model.User{Username: "key-owner", FirstName: "Key", DisplayName: "Key"}
+	require.NoError(t, db.Create(&user).Error)
+	key, token, err := service.CreateApiKey(t.Context(), user.ID, authz.NewScopeSet(authz.AccountRead), apiKeyCreateDto{
+		Name:      "used",
+		ExpiresAt: datatype.DateTime(time.Now().Add(time.Hour)),
+		Scopes:    datatype.StringList{string(authz.AccountRead)},
+	}, auditlogs.Origin{})
+	require.NoError(t, err)
+
+	// Only the first of several requests in a row writes
+	writes := testutils.RecordWrites(t, db)
+	for range 3 {
+		validated, err := service.ValidateApiKey(t.Context(), token)
+		require.NoError(t, err)
+		require.Equal(t, user.ID, validated.User.ID)
+		require.WithinDuration(t, time.Now(), validated.LastUsedAt.ToTime(), time.Minute)
+	}
+	require.Equal(t, []string{"update api_keys"}, *writes)
+
+	// A later request writes again
+	require.NoError(t, db.Model(&ApiKey{}).Where("id = ?", key.ID).Update("last_used_at", datatype.DateTime(time.Now().Add(-lastUsedInterval))).Error)
+	_, err = service.ValidateApiKey(t.Context(), token)
+	require.NoError(t, err)
+	require.NoError(t, db.First(&key).Error)
+	require.WithinDuration(t, time.Now(), key.LastUsedAt.ToTime(), time.Minute)
+}

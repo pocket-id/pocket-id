@@ -26,6 +26,9 @@ const tokenPrefix = common.TokenPrefix + "_ak_"
 // maxAPIKeysPerUser bounds what a user can store, and the expiration job loads the expiring keys of all users at once
 const maxAPIKeysPerUser = 100
 
+// lastUsedInterval throttles how often a key's last use is written, so most requests only read the key
+const lastUsedInterval = 5 * time.Minute
+
 // Service holds the business logic for managing user API keys
 type Service struct {
 	db           *gorm.DB
@@ -284,12 +287,7 @@ func (s *Service) ValidateApiKey(ctx context.Context, apiKey string) (ApiKey, er
 	var key ApiKey
 	err := s.db.
 		WithContext(ctx).
-		Model(&ApiKey{}).
-		Clauses(clause.Returning{}).
 		Where("(key = ? AND expires_at > ?) OR (previous_key = ? AND previous_key_expires_at > ?)", hashedKey, datatype.DateTime(now), hashedKey, datatype.DateTime(now)).
-		Updates(&ApiKey{
-			LastUsedAt: new(datatype.DateTime(now)),
-		}).
 		Preload("User").
 		First(&key).
 		Error
@@ -297,6 +295,20 @@ func (s *Service) ValidateApiKey(ctx context.Context, apiKey string) (ApiKey, er
 		return ApiKey{}, apperror.InvalidAPIKey()
 	} else if err != nil {
 		return ApiKey{}, fmt.Errorf("error loading API key: %w", err)
+	}
+
+	// Record the last use, unless a recent request already did
+	if key.LastUsedAt == nil || now.Sub(key.LastUsedAt.ToTime()) >= lastUsedInterval {
+		key.LastUsedAt = new(datatype.DateTime(now))
+		err = s.db.
+			WithContext(ctx).
+			Model(&ApiKey{}).
+			Where("id = ?", key.ID).
+			Update("last_used_at", key.LastUsedAt).
+			Error
+		if err != nil {
+			return ApiKey{}, fmt.Errorf("error saving the last use of the API key: %w", err)
+		}
 	}
 
 	return key, nil
