@@ -1,7 +1,9 @@
 package profilepicture
 
 import (
+	"bytes"
 	"context"
+	"encoding/xml"
 	"errors"
 	"fmt"
 	"io"
@@ -75,7 +77,34 @@ func Download(ctx context.Context, client *http.Client, rawURL string, maxSize i
 	if int64(len(data)) > maxSize {
 		return nil, "", utils.ErrSizeExceeded
 	}
+	if !isImage(data) {
+		return nil, "", ErrUnsupportedType
+	}
 	return data, ext, nil
+}
+
+// isImage reports whether the content starts like one of the supported image formats
+// The images are served to anyone, so a URL must not get them to show another file of a host that only the server can reach
+func isImage(data []byte) bool {
+	// AVIF and HEIC files start with a box of this type, which the standard library doesn't know as an image
+	isHEIF := len(data) >= 8 && string(data[4:8]) == "ftyp"
+	return isHEIF || strings.HasPrefix(http.DetectContentType(data), "image/") || isSVG(data)
+}
+
+// isSVG reports whether the first element of an XML document is an svg element
+func isSVG(data []byte) bool {
+	decoder := xml.NewDecoder(bytes.NewReader(data))
+	decoder.Strict = false
+	decoder.CharsetReader = func(_ string, input io.Reader) (io.Reader, error) { return input, nil }
+	for {
+		token, err := decoder.RawToken()
+		if err != nil {
+			return false
+		}
+		if start, ok := token.(xml.StartElement); ok {
+			return start.Name.Local == "svg"
+		}
+	}
 }
 
 // imageExtension trusts an image content type, because a CDN may serve another format than the path names

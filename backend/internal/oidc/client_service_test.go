@@ -299,7 +299,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 
 	t.Run("Successfully downloads and saves PNG logo from URL", func(t *testing.T) {
 		// Create mock PNG content
-		pngContent := []byte("fake-png-content")
+		pngContent := []byte("\x89PNG\r\n\x1a\n")
 
 		// Create a mock HTTP response with headers
 		//nolint:bodyclose
@@ -346,7 +346,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 
 	t.Run("Successfully downloads and saves dark logo", func(t *testing.T) {
 		// Create mock WEBP content
-		webpContent := []byte("fake-webp-content")
+		webpContent := []byte("RIFF\x0c\x00\x00\x00WEBPVP8 \x00\x00\x00\x00")
 
 		//nolint:bodyclose
 		webpResponse := testutils.NewMockResponse(http.StatusOK, string(webpContent))
@@ -416,7 +416,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 	})
 
 	t.Run("Detects extension from Content-Type when path has no extension", func(t *testing.T) {
-		jpgContent := []byte("fake-jpg-content")
+		jpgContent := []byte("\xff\xd8\xff\xd9")
 
 		//nolint:bodyclose
 		jpgResponse := testutils.NewMockResponse(http.StatusOK, string(jpgContent))
@@ -571,7 +571,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 
 	t.Run("Returns error for non-existent client", func(t *testing.T) {
 		//nolint:bodyclose
-		pngResponse := testutils.NewMockResponse(http.StatusOK, "content")
+		pngResponse := testutils.NewMockResponse(http.StatusOK, "\x89PNG\r\n\x1a\n")
 		pngResponse.Header.Set("Content-Type", "image/png")
 
 		mockResponses := map[string]*http.Response{
