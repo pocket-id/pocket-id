@@ -122,6 +122,27 @@ test('Not staying signed in during a client sign-in ends the session once the cl
 	await context.close();
 });
 
+test('Not staying signed in ends the session when another app was opened in a second tab', async ({
+	browser
+}) => {
+	const context = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+	const page = await context.newPage();
+	const otherTab = await context.newPage();
+	const oidcClient = oidcClients.nextcloud;
+
+	await expectCallbackRedirect(page, oidcClient.callbackUrl, async () => {
+		await page.goto(`/authorize?${createUrlParams(oidcClient).toString()}`);
+		await otherTab.goto(`/authorize?${createUrlParams(oidcClients.immich).toString()}`);
+		await (await passkeyUtil.init(page)).addPasskey();
+		await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+		await page.getByRole('button', { name: 'Don’t stay signed in', exact: true }).click();
+	});
+
+	await page.goto('/settings/account');
+	await page.waitForURL(/\/login/);
+	await context.close();
+});
+
 test('Authorize existing client after signing in with a login code', async ({ page }) => {
 	const oidcClient = oidcClients.nextcloud;
 	const urlParams = createUrlParams(oidcClient);

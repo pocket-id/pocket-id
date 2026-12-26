@@ -356,6 +356,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 			} else {
 				require.NotEqual(t, "access_denied", location.Query().Get("error"))
 				require.EqualValues(t, 1, remaining)
+				require.Empty(t, rec.Result().Cookies(), "a link to an interaction must not make it one that this browser started")
 			}
 		})
 	}

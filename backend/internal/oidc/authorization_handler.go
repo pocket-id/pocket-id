@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 
 	"github.com/gin-gonic/gin"
@@ -91,6 +92,8 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 		return
 	}
 
+	startedInteractions, _ := c.Cookie(cookie.InteractionCookieName)
+	startedInteractionIDs := strings.Split(startedInteractions, ".")
 	authorization, err := h.authorizationService.authorize(ctx, authorizeInput{
 		userID:                        principal.UserID,
 		sessionID:                     principal.SessionID,
@@ -100,6 +103,7 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 		requester:                     ar,
 		hasPushedAuthorizationRequest: hasPushedAuthorizationRequest,
 		interactionID:                 interactionID,
+		interactionStartedInBrowser:   slices.Contains(startedInteractionIDs, interactionID),
 		requestParams:                 authorizeRequestParams(ar),
 		meta:                          requestMetaFromGin(c),
 	})
@@ -110,6 +114,11 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 	}
 
 	if authorization.RequiresInteraction {
+		if interactionID == "" {
+			// The user may sign in to several apps in different tabs, so the latest interactions are kept and not only this one
+			startedInteractionIDs = append(startedInteractionIDs[max(0, len(startedInteractionIDs)-9):], authorization.InteractionID)
+			cookie.AddInteractionCookie(c, strings.Join(startedInteractionIDs, "."), interactionSessionLifetime)
+		}
 		c.Redirect(http.StatusFound, "/interaction?interaction="+authorization.InteractionID)
 		return
 	}

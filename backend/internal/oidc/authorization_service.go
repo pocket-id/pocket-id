@@ -134,6 +134,7 @@ type authorizeInput struct {
 	requester                     fosite.AuthorizeRequester
 	hasPushedAuthorizationRequest bool
 	interactionID                 string
+	interactionStartedInBrowser   bool
 	requestParams                 map[string]string
 	meta                          requestMeta
 }
@@ -343,8 +344,9 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 
 	session := s.buildAuthorizedSession(req, interactionSession, authenticationTime)
 
+	// An interaction that another browser started says nothing about why the user signed in, or anyone could sign a user out with a link to one
 	// A session that ends with this grant must not take the grant with it, so the grant is not tied to a session, like a device grant
-	endSession := interactionSession != nil && signedInOnlyFor(req.sessionRemembered, req.authenticationTime, interactionSession.RequestedAt.ToTime())
+	endSession := interactionSession != nil && req.interactionStartedInBrowser && signedInOnlyFor(req.sessionRemembered, req.authenticationTime, interactionSession.RequestedAt.ToTime())
 	if endSession {
 		session.SessionID = ""
 	}

@@ -46,6 +46,11 @@ func AddReauthenticationTokenCookie(c *gin.Context, reauthenticationToken string
 	addCookie(c, ReauthenticationTokenCookieName, reauthenticationToken, int(3*time.Minute.Seconds()), "/")
 }
 
+// AddInteractionCookie remembers that the authorization requests of the interactions were made in this browser
+func AddInteractionCookie(c *gin.Context, interactionIDs string, maxAge time.Duration) {
+	addCookie(c, InteractionCookieName, interactionIDs, int(maxAge.Seconds()), "/")
+}
+
 func AddSessionBindingCookie(c *gin.Context, sessionID, value string, maxAgeInSeconds int) {
 	addCookie(c, SessionBindingCookieName(sessionID), value, maxAgeInSeconds, "/")
 }

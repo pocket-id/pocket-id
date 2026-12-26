@@ -14,6 +14,7 @@ var (
 	DeviceTokenCookieName           = "__Host-device_token"
 	DeviceLoginTokenCookieName      = "__Secure-device_login_token"
 	ReauthenticationTokenCookieName = "__Secure-reauthentication_token"
+	InteractionCookieName           = "__Host-interaction"
 )
 
 func init() {
@@ -24,6 +25,7 @@ func init() {
 		DeviceTokenCookieName = "device_token"
 		DeviceLoginTokenCookieName = "device_login_token"
 		ReauthenticationTokenCookieName = "reauthentication_token"
+		InteractionCookieName = "interaction"
 	}
 }
 

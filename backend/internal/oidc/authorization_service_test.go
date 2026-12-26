@@ -1816,11 +1816,13 @@ func TestAuthorizationServiceAuthorizeEndsSessionSignedInOnlyForTheRequest(t *te
 		name               string
 		authenticationTime time.Time
 		sessionRemembered  bool
+		otherBrowser       bool
 		endSession         bool
 	}{
 		{name: "signed in for the request without staying", authenticationTime: requestedAt.Add(30 * time.Second), endSession: true},
 		{name: "signed in for the request and stayed", authenticationTime: requestedAt.Add(30 * time.Second), sessionRemembered: true},
 		{name: "signed in before the request", authenticationTime: requestedAt.Add(-time.Hour)},
+		{name: "opened a request that another browser made", authenticationTime: requestedAt.Add(30 * time.Second), otherBrowser: true},
 	}
 
 	for _, tt := range tests {
@@ -1857,6 +1859,8 @@ func TestAuthorizationServiceAuthorizeEndsSessionSignedInOnlyForTheRequest(t *te
 				sessionRemembered:  tt.sessionRemembered,
 				requester:          newTestAuthorizeRequester(interactionID, clientID, ""),
 				interactionID:      interactionID,
+
+				interactionStartedInBrowser: !tt.otherBrowser,
 			})
 			require.NoError(t, err)
 			require.False(t, authorization.RequiresInteraction)
