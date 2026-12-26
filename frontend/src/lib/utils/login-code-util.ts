@@ -2,7 +2,7 @@ import type { AppConfig } from '#lib/types/application-configuration.type.ts';
 import type { User, UserPreferences } from '#lib/types/user.type.ts';
 
 // Admins can't get login codes by email while they are left out, since no user setting could turn codes on for them
-export function loginCodesOffered(user: User, appConfig: AppConfig) {
+export function loginCodesOffered(user: Pick<User, 'isAdmin'>, appConfig: AppConfig) {
 	return (
 		appConfig.emailLoginCodes !== 'disabled' &&
 		(!user.isAdmin || appConfig.emailLoginCodesForAdmins)

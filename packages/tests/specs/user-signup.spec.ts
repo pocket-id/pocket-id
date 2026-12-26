@@ -230,6 +230,9 @@ test.describe('User Signup', () => {
 			await page.getByLabel('Username').fill('janesmith');
 			await page.getByLabel('Email').fill('jane.smith@test.com');
 
+			// Hovering the link preloads the signed-out sign-in page, which must not show up once the account exists
+			await page.getByRole('link', { name: 'Back' }).hover();
+			await page.waitForTimeout(500);
 			await page.getByRole('button', { name: 'Create account' }).click();
 
 			await page.waitForURL('/signup/add-passkey');
@@ -388,6 +391,19 @@ test.describe('User Signup', () => {
 
 			await page.goto('/settings/apps');
 			await expect(page).toHaveURL('/settings/account');
+		});
+
+		test('Signup is blocked in a browser without passkeys while nobody can get login codes by email', async ({
+			page
+		}) => {
+			await setSignupMode(page, 'Open Signup');
+			await page.addInitScript(() => Reflect.deleteProperty(window, 'PublicKeyCredential'));
+
+			await page.goto('/signup');
+
+			await expect(page.getByText('This browser doesn’t support passkeys')).toBeVisible();
+			await expect(page.getByRole('button', { name: 'Create account' })).toBeHidden();
+			await expect(page.getByRole('button', { name: 'Continue anyway' })).toBeHidden();
 		});
 
 		test('Token usage limit is enforced', async ({ page }) => {

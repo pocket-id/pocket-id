@@ -310,6 +310,7 @@
 	--color-success-solid: var(--success-solid);
 	--color-success-soft: var(--success-soft);
 	--color-warning-solid: var(--warning-solid);
+	--color-warning-soft: var(--warning-soft);
 	--color-warning-fg: var(--warning-fg);
 	--color-danger-solid: var(--danger-solid);
 	--color-danger-fg: var(--danger-fg);

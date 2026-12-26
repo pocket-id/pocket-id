@@ -3,10 +3,15 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
+	import WarningIcon from '~icons/solar/danger-triangle-bold';
 
-	let { success = false, error = false }: { success?: boolean; error?: boolean } = $props();
+	let {
+		success = false,
+		warning = false,
+		error = false
+	}: { success?: boolean; warning?: boolean; error?: boolean } = $props();
 
-	const outcome = $derived(success || error);
+	const outcome = $derived(success || warning || error);
 </script>
 
 <!-- An outcome ends on the same colored box as the authorize tiles: the color floods out from the middle while the logo gives way to the glyph -->
@@ -15,7 +20,7 @@
 	class="bg-surface-raised inset-ring-border relative mb-6 grid size-14 shrink-0 place-items-center rounded-md inset-ring"
 	aria-hidden="true"
 >
-	{#each [{ on: success, fill: 'bg-success-soft' }, { on: error, fill: 'bg-danger-soft' }] as layer (layer.fill)}
+	{#each [{ on: success, fill: 'bg-success-soft' }, { on: warning, fill: 'bg-warning-soft' }, { on: error, fill: 'bg-danger-soft' }] as layer (layer.fill)}
 		<div
 			class={cn(
 				'absolute inset-0 rounded-[inherit] transition-[clip-path] duration-(--dur-slow) ease-(--ease-out)',
@@ -35,6 +40,12 @@
 		class={cn(
 			'text-success-solid transition-motion relative col-start-1 row-start-1 size-7 duration-(--dur-base)',
 			success ? 'delay-(--dur-fast)' : 'scale-60 opacity-0'
+		)}
+	/>
+	<WarningIcon
+		class={cn(
+			'text-warning-solid transition-motion relative col-start-1 row-start-1 size-7 duration-(--dur-base)',
+			warning ? 'delay-(--dur-fast)' : 'scale-60 opacity-0'
 		)}
 	/>
 	<CrossIcon

@@ -217,8 +217,8 @@
 		pinnedTop = stack.offsetTop - main.offsetTop - parseFloat(getComputedStyle(main).paddingTop);
 	}
 
-	// A new window size centers the step again before pinning it there
-	function repin() {
+	// A new window size, or a page that swaps its whole content, centers the step again before pinning it there
+	export function repin() {
 		pinnedTop = undefined;
 		void tick().then(() => stack && pin(stack));
 	}

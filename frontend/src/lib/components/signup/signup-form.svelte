@@ -3,20 +3,20 @@
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
-	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { UserSignUp } from '#lib/types/user.type.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { emailSchema, emptyToUndefined, usernameSchema } from '#lib/utils/zod-util.ts';
-	import { get } from 'svelte/store';
 	import { z } from 'zod/v4';
 
 	let {
 		callback,
-		submitLabel
+		submitLabel,
+		emailRequired
 	}: {
 		callback: (user: UserSignUp) => Promise<void>;
 		submitLabel: string;
+		emailRequired: boolean;
 	} = $props();
 
 	const initialData: UserSignUp = {
@@ -30,9 +30,7 @@
 		firstName: z.string().max(50),
 		lastName: emptyToUndefined(z.string().max(50).optional()),
 		username: usernameSchema,
-		email: get(appConfigStore).requireUserEmail
-			? emailSchema()
-			: emptyToUndefined(emailSchema().optional())
+		email: emailRequired ? emailSchema() : emptyToUndefined(emailSchema().optional())
 	});
 	type FormSchema = typeof formSchema;
 
@@ -75,7 +73,7 @@
 	/>
 	<FormInput
 		label={m.email_address()}
-		optional={!$appConfigStore.requireUserEmail}
+		optional={!emailRequired}
 		type="email"
 		autocomplete="email"
 		inputClass="h-(--h-xl)"

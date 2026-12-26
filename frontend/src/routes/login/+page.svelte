@@ -59,7 +59,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile {success} error={!!failure || !passkeysSupported} />
+	<AuthTile {success} warning={!passkeysSupported} error={!!failure} />
 	<AuthHeading
 		title={success
 			? m.auth_signed_in()

@@ -173,7 +173,8 @@
 	<AuthorizeTiles
 		{client}
 		success={!!redirectUrl}
-		error={!!failure || passkeysUnsupported}
+		warning={passkeysUnsupported}
+		error={!!failure}
 		onsuccessshown={redirect}
 	/>
 

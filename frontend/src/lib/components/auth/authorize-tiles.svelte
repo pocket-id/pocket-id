@@ -9,17 +9,26 @@
 	import { Tween } from 'svelte/motion';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
+	import WarningIcon from '~icons/solar/danger-triangle-bold';
 
-	type Outcome = 'success' | 'error';
+	type Outcome = 'success' | 'warning' | 'error';
+
+	const fills = {
+		success: 'bg-success-soft',
+		warning: 'bg-warning-soft',
+		error: 'bg-danger-soft'
+	};
 
 	const {
 		success,
+		warning,
 		error,
 		client,
 		onsuccessshown,
 		motion
 	}: {
 		success?: boolean;
+		warning?: boolean;
 		error?: boolean;
 		client?: InteractionClient;
 		onsuccessshown?: () => void;
@@ -63,7 +72,7 @@
 	let hasMounted = false;
 
 	$effect(() => {
-		const outcome = success ? 'success' : error ? 'error' : null;
+		const outcome = success ? 'success' : warning ? 'warning' : error ? 'error' : null;
 		untrack(() => show(outcome));
 	});
 
@@ -89,8 +98,8 @@
 		result = outcome;
 		if (animate) {
 			try {
-				await resultTile?.animate(outcome === 'success' ? SQUASH : SHAKE, {
-					duration: outcome === 'success' ? 380 : 620,
+				await resultTile?.animate(outcome === 'error' ? SHAKE : SQUASH, {
+					duration: outcome === 'error' ? 620 : 380,
 					easing: 'ease-out'
 				}).finished;
 			} catch {
@@ -135,9 +144,7 @@
 			<!-- The outcome color floods in from the edge where the tiles collided -->
 			<!-- The tile itself does not clip, because clipping at its own radius eats into the client tile's 1px ring on fractional positions -->
 			<div
-				class="fill absolute inset-0 rounded-[inherit] {result === 'error'
-					? 'bg-danger-soft'
-					: 'bg-success-soft'}"
+				class="fill absolute inset-0 rounded-[inherit] {fills[result ?? 'success']}"
 				class:flooded={result}
 			></div>
 
@@ -145,6 +152,8 @@
 				<div class="glyph absolute inset-0 grid place-items-center">
 					{#if result === 'success'}
 						<CheckIcon class="text-success-solid size-7" />
+					{:else if result === 'warning'}
+						<WarningIcon class="text-warning-solid size-7" />
 					{:else}
 						<CrossIcon class="text-danger-solid size-5.5" />
 					{/if}

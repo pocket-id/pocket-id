@@ -222,6 +222,40 @@ test.describe('Login codes for an email that was entered at sign-up', () => {
 		await expect(page.getByRole('switch', { name: 'Login codes by email' })).toBeChecked();
 	});
 
+	test('Someone whose browser has no passkeys signs up, confirms the email and signs in with a code', async ({
+		page,
+		smtp
+	}) => {
+		const email = 'no.passkeys@test.com';
+		await page.context().clearCookies();
+		await page.addInitScript(() => Reflect.deleteProperty(window, 'PublicKeyCredential'));
+
+		// The codes go to the email, so it can't be left out here
+		await page.goto('/signup');
+		await page.getByRole('button', { name: 'Continue anyway' }).click();
+		await page.getByLabel('Username').fill('nopasskeys');
+		await page.getByRole('button', { name: 'Create account' }).click();
+		await expect(page.getByRole('alert')).toHaveText('Required');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Create account' }).click();
+
+		await expect(page.getByRole('heading', { name: 'Confirm your email' })).toBeVisible();
+		await page.getByRole('button', { name: 'Send email' }).click();
+		await page.waitForURL('/settings/account');
+		await page.goto(verificationLinkPath(smtp, email));
+		await page.waitForURL('/settings/account?emailVerificationState=success');
+
+		await page.context().clearCookies();
+		await page.goto('/login/alternative/email');
+		await page.getByLabel('Email').fill(email);
+		await page.getByRole('button', { name: 'Email me a code' }).click();
+		await page.waitForURL('/login/alternative/code');
+		await expect.poll(() => lastEmailTo(smtp, email).body).toMatch(/\/lc\/\w+/);
+		await page.goto(lastEmailTo(smtp, email).body.match(/\/lc\/\w+/)![0]);
+		await page.getByRole('button', { name: 'Sign in', exact: true }).click();
+		await page.waitForURL('/signup/add-passkey');
+	});
+
 	test('The owner of the mailbox gets no code but can free the email for their own account', async ({
 		page,
 		smtp
