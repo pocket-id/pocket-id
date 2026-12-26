@@ -41,8 +41,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   CGO_ENABLED=0 \
   GOOS=linux \
   go build \
-    -tags "${BUILD_TAGS}" \
-    -ldflags="-X github.com/pocket-id/pocket-id/backend/internal/version.Current=${VERSION} -buildid=${VERSION}" \
+    -tags "nomsgpack,${BUILD_TAGS}" \
+    -ldflags="-w -s -X github.com/pocket-id/pocket-id/backend/internal/version.Current=${VERSION} -buildid=${VERSION}" \
     -trimpath \
     -o /build/pocket-id \
     .

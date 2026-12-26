@@ -59,6 +59,9 @@ builds:
       - -w -s
       - -buildid={{ .Version }}
       - -X github.com/pocket-id/pocket-id/backend/internal/version.Current={{ .Version }}
+    # Gin's MessagePack support is unused and adds 6 MB to the binary
+    tags:
+      - nomsgpack
     flags:
       - -trimpath
       - -p=2
@@ -79,6 +82,9 @@ builds:
       - -w -s
       - -buildid={{ .Version }}
       - -X github.com/pocket-id/pocket-id/backend/internal/version.Current={{ .Env.NEXT_VERSION }}
+    # Gin's MessagePack support is unused and adds 6 MB to the binary
+    tags:
+      - nomsgpack
     flags:
       - -trimpath
       - -p=2
