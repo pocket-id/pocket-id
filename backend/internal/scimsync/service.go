@@ -159,7 +159,7 @@ func (s *Service) CreateServiceProvider(ctx context.Context, input *ScimServiceP
 		tx.Rollback()
 	}()
 
-	err := ensureScimClientExists(ctx, tx, input.ClientID)
+	err := ensureScimClientAvailable(ctx, tx, input.ClientID)
 	if err != nil {
 		return ServiceProvider{}, err
 	}
@@ -211,9 +211,11 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 		return ServiceProvider{}, err
 	}
 
-	err = ensureScimClientExists(ctx, tx, input.ClientID)
-	if err != nil {
-		return ServiceProvider{}, err
+	if input.ClientID != provider.ClientID {
+		err = ensureScimClientAvailable(ctx, tx, input.ClientID)
+		if err != nil {
+			return ServiceProvider{}, err
+		}
 	}
 
 	// Keeping the stored token for a new endpoint, or without certificate checks, would let anyone with write access send it to a server they control
@@ -244,17 +246,30 @@ func (s *Service) UpdateServiceProvider(ctx context.Context, serviceProviderID s
 	return provider, nil
 }
 
-func ensureScimClientExists(ctx context.Context, db *gorm.DB, clientID string) error {
+// ensureScimClientAvailable rejects a client that already has a provider, because only one is ever shown and another would keep receiving the directory unnoticed
+func ensureScimClientAvailable(ctx context.Context, tx *gorm.DB, clientID string) error {
+	// Locking the client keeps two requests from each adding a provider to it
 	var client model.Client
-	err := db.WithContext(ctx).
+	err := tx.WithContext(ctx).
+		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Select("id").
 		First(&client, "id = ?", clientID).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return apperror.NotFound("Client")
+	} else if err != nil {
+		return err
 	}
 
-	return err
+	var count int64
+	err = tx.WithContext(ctx).Model(&ServiceProvider{}).Where("client_id = ?", clientID).Count(&count).Error
+	if err != nil {
+		return err
+	}
+	if count > 0 {
+		return apperror.AlreadyInUse("clientId")
+	}
+	return nil
 }
 
 func (s *Service) DeleteServiceProvider(ctx context.Context, serviceProviderID string) error {

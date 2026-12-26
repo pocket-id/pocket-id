@@ -74,6 +74,25 @@ func TestServiceProviderCreateAndUpdate(t *testing.T) {
 	require.Equal(t, provider.ID, snapshot.provider.ID)
 }
 
+// Only one provider of a client is ever shown, so another one would keep receiving the directory unnoticed
+func TestClientHasASingleServiceProvider(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newService(db, nil, nil, appconfig.StaticResolver{})
+	require.NoError(t, db.Create(&[]model.Client{
+		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
+		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
+	}).Error)
+	_, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", ClientID: "client-1"})
+	require.NoError(t, err)
+	other, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://two.example.com", ClientID: "client-2"})
+	require.NoError(t, err)
+
+	_, err = service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://three.example.com", ClientID: "client-1"})
+	require.True(t, apperror.IsCode(err, apperror.CodeAlreadyInUse), "got %v", err)
+	_, err = service.UpdateServiceProvider(t.Context(), other.ID, dto.MergePatch[ScimServiceProviderCreateDTO](map[string]any{"clientId": "client-1"}))
+	require.True(t, apperror.IsCode(err, apperror.CodeAlreadyInUse), "got %v", err)
+}
+
 func TestDisabledServiceProviderIsNotSynced(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
