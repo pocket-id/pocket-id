@@ -217,11 +217,11 @@ func (s *Service) CreateToken(ctx context.Context, userID string, ttl time.Durat
 		return "", err
 	}
 
-	token, err = StoreToken(ctx, s.actorService, TokenState{UserID: userID, ForbidAdmin: forbidAdmin, MayEnrollPasskey: true}, ttl)
+	token, err = StoreToken(ctx, s.actorService, TokenState{UserID: user.ID, ForbidAdmin: forbidAdmin, MayEnrollPasskey: true}, ttl)
 	if err != nil {
 		return "", err
 	}
-	s.auditLog.Record(ctx, auditlogs.EventLoginCodeCreated, origin, userID, auditlogs.Data{"delivery": "link"}, nil)
+	s.auditLog.Record(ctx, auditlogs.EventLoginCodeCreated, origin, user.ID, auditlogs.Data{"delivery": "link"}, nil)
 
 	return token, nil
 }

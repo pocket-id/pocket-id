@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -225,6 +226,30 @@ func TestDeleteUserTokensDeletesOnlyTheCodesOfTheUser(t *testing.T) {
 	require.True(t, apperror.IsCode(exchange(first), apperror.CodeTokenInvalidOrExpired))
 	require.True(t, apperror.IsCode(exchange(second), apperror.CodeTokenInvalidOrExpired))
 	require.NoError(t, exchange(kept))
+}
+
+// canonicalUserProvider finds a user under any spelling of their ID, like the uuid column on Postgres does
+type canonicalUserProvider struct {
+	fakeUserProvider
+}
+
+func (p canonicalUserProvider) GetUser(ctx context.Context, userID string) (model.User, error) {
+	return p.fakeUserProvider.GetUser(ctx, strings.ToLower(userID))
+}
+
+func TestDeleteUserTokensDeletesCodesCreatedWithAnotherSpellingOfTheUserID(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service, host, _ := newServiceForTest(t, db)
+	service.userProvider = canonicalUserProvider{fakeUserProvider{db: db}}
+	user := model.User{Username: "user"}
+	require.NoError(t, db.Create(&user).Error)
+
+	token, err := service.CreateToken(t.Context(), strings.ToUpper(user.ID), time.Hour, auditlogs.Origin{})
+	require.NoError(t, err)
+	require.NoError(t, DeleteUserTokens(t.Context(), host.Service(), user.ID))
+
+	err = host.GetState(t.Context(), TokenActorType, utils.CreateSha256Hash(token), &TokenState{})
+	require.ErrorIs(t, err, actor.ErrStateNotFound)
 }
 
 func TestExchangeTokenAcceptsAmbiguousAliases(t *testing.T) {
