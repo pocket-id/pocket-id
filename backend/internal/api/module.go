@@ -86,6 +86,23 @@ func (m *Module) RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, 
 	return principal.RequireAdminAccess()
 }
 
+// RequireAdminAccessForNewMembers rejects a principal without admin access that adds an admin to a group of a client that may use Pocket ID's own API
+// Leaving a group blocks a client's tokens without revoking them, so joining it again would hand the client the admin's scopes back
+func (m *Module) RequireAdminAccessForNewMembers(ctx context.Context, tx *gorm.DB, principal authz.Principal, groupIDs, userIDs []string) error {
+	var clientIDs []string
+	err := tx.WithContext(ctx).
+		Table("clients_allowed_user_groups").
+		Where("user_group_id IN ?", groupIDs).
+		Where("EXISTS (SELECT 1 FROM users WHERE is_admin = ? AND id IN ?)", true, userIDs).
+		Distinct().
+		Pluck("client_id", &clientIDs).
+		Error
+	if err != nil {
+		return fmt.Errorf("failed to load the clients of the groups: %w", err)
+	}
+	return m.RequireAdminAccessForClients(ctx, tx, principal, clientIDs...)
+}
+
 // RemoveClientSubjectAccess implements the OIDC module's APIAccessProvider interface
 func (m *Module) RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, clientID string) error {
 	err := tx.WithContext(ctx).

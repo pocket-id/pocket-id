@@ -194,6 +194,10 @@ func (noPocketIDClients) RequireAdminAccessForClients(context.Context, *gorm.DB,
 	return nil
 }
 
+func (noPocketIDClients) RequireAdminAccessForNewMembers(context.Context, *gorm.DB, authz.Principal, []string, []string) error {
+	return nil
+}
+
 func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	groupService := newService(db, nil, nil, &fakeAuditLogger{}, noPocketIDClients{})
@@ -225,6 +229,36 @@ func (changedPocketIDClients) RequireAdminAccessForClients(_ context.Context, _ 
 		return errAdminAccessRequired
 	}
 	return nil
+}
+
+func (changedPocketIDClients) RequireAdminAccessForNewMembers(_ context.Context, _ *gorm.DB, _ authz.Principal, _, userIDs []string) error {
+	if len(userIDs) > 0 {
+		return errAdminAccessRequired
+	}
+	return nil
+}
+
+func TestUpdateUsersChecksOnlyNewMembers(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	member := model.User{Username: "member"}
+	joiner := model.User{Username: "joiner"}
+	require.NoError(t, db.Create(&joiner).Error)
+	group := model.UserGroup{Name: "operators", FriendlyName: "Operators", Users: []model.User{member}}
+	require.NoError(t, db.Create(&group).Error)
+	memberID := group.Users[0].ID
+	groupService := newService(db, nil, nil, &fakeAuditLogger{}, changedPocketIDClients{})
+
+	_, err := groupService.UpdateUsers(t.Context(), group.ID, []string{memberID, joiner.ID}, auditlogs.Origin{})
+	require.ErrorIs(t, err, errAdminAccessRequired)
+	memberIDs, err := groupService.memberIDs(t.Context(), db, group.ID)
+	require.NoError(t, err)
+	require.Equal(t, []string{memberID}, memberIDs)
+
+	// Keeping or removing members gives no client access to anyone
+	for _, userIDs := range [][]string{{memberID}, nil} {
+		_, err = groupService.UpdateUsers(t.Context(), group.ID, userIDs, auditlogs.Origin{})
+		require.NoError(t, err)
+	}
 }
 
 // Only Postgres runs both transactions at the same time, because a SQLite transaction takes the write lock before it reads

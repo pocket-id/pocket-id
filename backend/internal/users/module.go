@@ -73,6 +73,11 @@ type AuditLogger interface {
 	KeepUsername(ctx context.Context, userID, username string, tx *gorm.DB) error
 }
 
+// PocketIDClients is implemented by the API module
+type PocketIDClients interface {
+	RequireAdminAccessForNewMembers(ctx context.Context, tx *gorm.DB, principal authz.Principal, groupIDs, userIDs []string) error
+}
+
 type Dependencies struct {
 	DB                *gorm.DB
 	AppConfig         appconfig.AppConfigResolver
@@ -88,6 +93,7 @@ type Dependencies struct {
 	EmailVerification EmailVerificationSender
 	OwnAccountLimiter OwnAccountLimiter
 	AuditLog          AuditLogger
+	PocketIDClients   PocketIDClients
 }
 
 type Module struct {

@@ -332,6 +332,18 @@ func (s *Service) ChangeUsers(ctx context.Context, id string, change func(member
 		return model.UserGroup{}, err
 	}
 
+	// Adding an admin lets the group's clients act for them, which needs admin access when one of the clients may use Pocket ID's own API
+	// The saved members are compared, because Postgres also accepts other spellings of their IDs in the request
+	memberIDs := make([]string, len(group.Users))
+	for i, user := range group.Users {
+		memberIDs[i] = user.ID
+	}
+	addedUserIDs, _ := utils.Changes(previousMemberIDs, memberIDs, func(userID string) string { return userID })
+	err = s.pocketIDClients.RequireAdminAccessForNewMembers(ctx, tx, origin.Principal, []string{id}, addedUserIDs)
+	if err != nil {
+		return model.UserGroup{}, err
+	}
+
 	err = tx.Commit().Error
 	if err != nil {
 		return model.UserGroup{}, err

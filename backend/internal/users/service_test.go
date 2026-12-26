@@ -47,7 +47,44 @@ func newTestUserServiceOn(t *testing.T, db *gorm.DB) *Service {
 		AppAssets:    appAssets,
 		FileStorage:  fileStorage,
 		AuditLog:     &fakeAuditLogger{},
+
+		PocketIDClients: noPocketIDClients{},
 	})
+}
+
+// noPocketIDClients treats every client as one without access to Pocket ID's own API
+type noPocketIDClients struct{}
+
+func (noPocketIDClients) RequireAdminAccessForNewMembers(context.Context, *gorm.DB, authz.Principal, []string, []string) error {
+	return nil
+}
+
+// deniedNewMembers rejects every user that joins a group
+type deniedNewMembers struct{}
+
+func (deniedNewMembers) RequireAdminAccessForNewMembers(_ context.Context, _ *gorm.DB, _ authz.Principal, groupIDs, _ []string) error {
+	if len(groupIDs) > 0 {
+		return apperror.MissingPermission()
+	}
+	return nil
+}
+
+func TestUpdateUserGroupsChecksOnlyJoinedGroups(t *testing.T) {
+	userService := newTestUserService(t)
+	current := createTestGroup(t, userService.db, "current", "Current")
+	joined := createTestGroup(t, userService.db, "joined", "Joined")
+	user := model.User{Username: "member", UserGroups: []model.UserGroup{current}}
+	require.NoError(t, userService.db.Create(&user).Error)
+	userService.pocketIDClients = deniedNewMembers{}
+
+	_, err := userService.UpdateUserGroups(t.Context(), user.ID, []string{current.ID, joined.ID}, auditlogs.Origin{})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	groups, err := userService.GetUserGroups(t.Context(), user.ID)
+	require.NoError(t, err)
+	require.Len(t, groups, 1)
+
+	_, err = userService.UpdateUserGroups(t.Context(), user.ID, nil, auditlogs.Origin{})
+	require.NoError(t, err)
 }
 
 type fakeSessionTerminator struct {

@@ -282,3 +282,31 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos"))
 }
+
+func TestAddingAdminsToGroupsOfClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	m := New(Dependencies{DB: db, Issuer: bootstrapTestAppURL})
+	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
+
+	admin := model.User{Username: "admin", IsAdmin: true}
+	member := model.User{Username: "member"}
+	require.NoError(t, db.Create(&admin).Error)
+	require.NoError(t, db.Create(&member).Error)
+	operators := model.UserGroup{Name: "operators", AllowedClients: []model.Client{{Base: model.Base{ID: "automation"}, Name: "Automation"}}}
+	family := model.UserGroup{Name: "family", AllowedClients: []model.Client{{Base: model.Base{ID: "photos"}, Name: "Photos"}}}
+	require.NoError(t, db.Create(&operators).Error)
+	require.NoError(t, db.Create(&family).Error)
+
+	usersRead := findPermission(loadBuiltInAPI(t, db), string(authz.UsersRead))
+	_, err := m.service.SetAPIClientAccess(t.Context(), BuiltInAPIID, "automation", APIClientGrant{UserDelegatedPermissionIDs: []string{usersRead.ID}})
+	require.NoError(t, err)
+
+	groupsWrite := authz.Principal{Scopes: authz.NewScopeSet(authz.GroupsWrite)}
+	err = m.RequireAdminAccessForNewMembers(t.Context(), db, groupsWrite, []string{operators.ID, family.ID}, []string{admin.ID, member.ID})
+	require.True(t, apperror.IsCode(err, apperror.CodeForbidden), err)
+	require.NoError(t, m.RequireAdminAccessForNewMembers(t.Context(), db, authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}, []string{operators.ID}, []string{admin.ID}))
+
+	// Neither other users nor clients without access to the API carry admin scopes
+	require.NoError(t, m.RequireAdminAccessForNewMembers(t.Context(), db, groupsWrite, []string{operators.ID}, []string{member.ID}))
+	require.NoError(t, m.RequireAdminAccessForNewMembers(t.Context(), db, groupsWrite, []string{family.ID}, []string{admin.ID}))
+}

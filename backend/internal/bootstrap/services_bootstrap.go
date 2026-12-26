@@ -303,6 +303,7 @@ func initServices(
 		EmailVerification: svc.emailVerificationModule,
 		OwnAccountLimiter: ownAccountLimiter,
 		AuditLog:          svc.auditLogsModule,
+		PocketIDClients:   svc.apiModule,
 	})
 
 	svc.ldapSyncModule, err = ldapsync.New(ldapsync.Dependencies{

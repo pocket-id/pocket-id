@@ -26,9 +26,10 @@ type ScimSyncScheduler interface {
 	ScheduleSync(ctx context.Context)
 }
 
-// PocketIDClients tells whether a change to clients reaches one that may use Pocket ID's own API
+// PocketIDClients tells whether a change to clients or their groups reaches a client that may use Pocket ID's own API
 type PocketIDClients interface {
 	RequireAdminAccessForClients(ctx context.Context, tx *gorm.DB, principal authz.Principal, clientIDs ...string) error
+	RequireAdminAccessForNewMembers(ctx context.Context, tx *gorm.DB, principal authz.Principal, groupIDs, userIDs []string) error
 }
 
 type Dependencies struct {

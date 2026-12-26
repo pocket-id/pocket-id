@@ -45,6 +45,7 @@ type Service struct {
 	emailVerification EmailVerificationSender
 	ownAccountLimiter OwnAccountLimiter
 	auditLog          AuditLogger
+	pocketIDClients   PocketIDClients
 }
 
 // ownEmailChange records how a user's change of their own email is handled once the update is committed
@@ -68,6 +69,7 @@ func newService(deps Dependencies) *Service {
 		emailVerification: deps.EmailVerification,
 		ownAccountLimiter: deps.OwnAccountLimiter,
 		auditLog:          deps.AuditLog,
+		pocketIDClients:   deps.PocketIDClients,
 	}
 }
 
@@ -883,6 +885,17 @@ func (s *Service) UpdateUserGroups(ctx context.Context, id string, userGroupIds 
 	}
 
 	joined, left := utils.Changes(previousGroups, groups, func(group model.UserGroup) string { return group.ID })
+
+	// Adding an admin to a group lets its clients act for them, which needs admin access when one of the clients may use Pocket ID's own API
+	joinedGroupIDs := make([]string, len(joined))
+	for i, group := range joined {
+		joinedGroupIDs[i] = group.ID
+	}
+	err = s.pocketIDClients.RequireAdminAccessForNewMembers(ctx, tx, origin.Principal, joinedGroupIDs, []string{id})
+	if err != nil {
+		return model.User{}, err
+	}
+
 	for _, group := range joined {
 		s.auditLog.Record(ctx, auditlogs.EventGroupMemberAdded, origin, id, auditlogs.Data{"groupID": group.ID, "groupName": group.FriendlyName}, tx)
 	}
