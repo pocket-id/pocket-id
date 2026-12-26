@@ -1,4 +1,4 @@
-import { WebAuthnError } from '@simplewebauthn/browser';
+import { browserSupportsWebAuthn, WebAuthnError } from '@simplewebauthn/browser';
 import { goto } from '$app/navigation';
 import { match } from '$app/paths';
 import { page } from '$app/state';
@@ -26,6 +26,11 @@ export const focusPrimary: Attachment<HTMLElement> = (node) => {
 	window.addEventListener('keydown', showFocusRing);
 	return () => window.removeEventListener('keydown', showFocusRing);
 };
+
+// Some browsers expose PublicKeyCredential without a way to request a credential.
+export function supportsPasskeySignIn() {
+	return browserSupportsWebAuthn() && typeof navigator.credentials?.get === 'function';
+}
 
 // Other ways to sign in carries the current page, so signing in there returns to the app that asked
 export function alternativeSignInHref() {
