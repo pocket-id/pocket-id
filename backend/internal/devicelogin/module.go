@@ -22,8 +22,9 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/openapi"
 )
 
-type SessionCreator interface {
+type Sessions interface {
 	Create(ctx context.Context, userID, authenticationMethod, ipAddress, userAgent string, duration time.Duration, remember, mayEnrollPasskey bool) (string, error)
+	IsActive(ctx context.Context, userID, sessionID string) (bool, error)
 }
 
 type ReauthenticationTokenConsumer interface {
@@ -41,7 +42,7 @@ type Dependencies struct {
 	Actors  francishost.Host
 	BaseURL string
 
-	Sessions  SessionCreator
+	Sessions  Sessions
 	Reauth    ReauthenticationTokenConsumer
 	AuditLog  AuditLogger
 	IPLocator iplocation.Resolver

@@ -37,6 +37,7 @@ type requestActorState struct {
 	IPAddress       string
 	UserAgent       string
 	UserID          string
+	SessionID       string
 }
 
 type requestActorResult struct {
@@ -47,6 +48,7 @@ type requestActorResult struct {
 	UserAgent string
 	ExpiresAt time.Time
 	UserID    string
+	SessionID string
 }
 
 type requestActorCreateInput struct {
@@ -61,8 +63,9 @@ type requestActorPollInput struct {
 }
 
 type requestActorDecisionInput struct {
-	Decision string
-	UserID   string
+	Decision  string
+	UserID    string
+	SessionID string
 }
 
 type requestActorConsumeInput struct {
@@ -198,6 +201,7 @@ func (a *requestActor) poll(ctx context.Context, input requestActorPollInput) (r
 			return requestActorResult{Code: requestActorResultInvalid}, nil
 		}
 		result.UserID = state.UserID
+		result.SessionID = state.SessionID
 		return result, nil
 	case RequestStatusDenied:
 		if !state.ExpiresAt.After(time.Now()) {
@@ -226,6 +230,7 @@ func (a *requestActor) decide(ctx context.Context, input requestActorDecisionInp
 	case "approve":
 		state.Status = RequestStatusApproved
 		state.UserID = input.UserID
+		state.SessionID = input.SessionID
 	default:
 		return requestActorResult{}, fmt.Errorf("unsupported device login decision %q", input.Decision)
 	}
