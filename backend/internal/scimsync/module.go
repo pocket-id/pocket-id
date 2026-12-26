@@ -32,7 +32,7 @@ type Dependencies struct {
 
 type Module struct {
 	handler          *handler
-	actors           *actor.Service
+	actors           actor.Host
 	scheduleDisabled bool
 }
 
@@ -47,7 +47,7 @@ func New(deps Dependencies) (*Module, error) {
 
 	return &Module{
 		handler:          &handler{service: service, actors: deps.Actors.Service()},
-		actors:           deps.Actors.Service(),
+		actors:           deps.Actors,
 		scheduleDisabled: deps.ScheduleDisabled,
 	}, nil
 }
@@ -97,9 +97,14 @@ func (m *Module) ScheduleSync(ctx context.Context) {
 		return
 	}
 
+	// A pending sync covers this change too, and moving it back would let a user who keeps changing their account hold it off
+	pending, err := m.actors.GetAlarm(ctx, ActorType, actor.SingletonActorID, alarmScheduledSync)
+	if err == nil && pending.DueTime.After(time.Now()) {
+		return
+	}
+
 	// The alarm is set without the actor, because a running sync holds its turn and would stall every caller until it ends
-	// Setting the same alarm replaces its due time, which debounces changes across every replica
-	err := m.actors.SetAlarm(ctx, ActorType, actor.SingletonActorID, alarmScheduledSync, actor.AlarmProperties{
+	err = m.actors.SetAlarm(ctx, ActorType, actor.SingletonActorID, alarmScheduledSync, actor.AlarmProperties{
 		DueTime: time.Now().Add(scheduledSyncDelay),
 	})
 	if err != nil {

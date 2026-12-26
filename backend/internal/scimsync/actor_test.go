@@ -78,7 +78,7 @@ func TestActorBootstrapRemovesAutomaticAlarmsWhenDisabled(t *testing.T) {
 
 func TestScheduleSyncDebounces(t *testing.T) {
 	host := testutils.NewActorHostForTest(t, nil)
-	m := &Module{actors: host.Service()}
+	m := &Module{actors: host}
 
 	m.ScheduleSync(t.Context())
 	first, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
@@ -89,13 +89,20 @@ func TestScheduleSyncDebounces(t *testing.T) {
 	m.ScheduleSync(t.Context())
 	second, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.NoError(t, err)
-	assert.False(t, second.DueTime.Before(first.DueTime))
+	assert.Equal(t, first.DueTime, second.DueTime, "another change must not hold off the pending sync")
+
+	// A sync that is due already may have read the data before this change
+	require.NoError(t, host.SetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync, actor.AlarmProperties{DueTime: time.Now().Add(-time.Second)}))
+	m.ScheduleSync(t.Context())
+	third, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
+	require.NoError(t, err)
+	assert.WithinDuration(t, time.Now().Add(scheduledSyncDelay), third.DueTime, time.Second)
 }
 
 func TestScheduleSyncDoesNothingWhenDisabled(t *testing.T) {
 	host := testutils.NewActorHostForTest(t, nil)
 
-	(&Module{actors: host.Service(), scheduleDisabled: true}).ScheduleSync(t.Context())
+	(&Module{actors: host, scheduleDisabled: true}).ScheduleSync(t.Context())
 
 	_, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.ErrorIs(t, err, actor.ErrAlarmNotFound)
@@ -129,7 +136,7 @@ func TestScheduleSyncDoesNotWaitForARunningSync(t *testing.T) {
 
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
-	(&Module{actors: host.Service()}).ScheduleSync(ctx)
+	(&Module{actors: host}).ScheduleSync(ctx)
 
 	_, err := host.GetAlarm(t.Context(), ActorType, actor.SingletonActorID, alarmScheduledSync)
 	require.NoError(t, err)
