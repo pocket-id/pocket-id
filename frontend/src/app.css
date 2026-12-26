@@ -24,6 +24,13 @@ html.theme-switching *::after {
 	border-radius: calc(--value(integer) * 1px * var(--tile-radius-scale, 1));
 }
 
+/* Circles stay circles */
+:not([class*='rounded-full']),
+:not([class*='rounded-full'])::before,
+:not([class*='rounded-full'])::after {
+	corner-shape: var(--corner-shape, round);
+}
+
 /* A key in a shortcut hint, in the palette footer and on its trigger */
 @utility keycap {
 	display: inline-flex;
