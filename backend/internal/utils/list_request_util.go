@@ -138,7 +138,7 @@ func applyFilters(filters map[string][]any, query *gorm.DB, meta map[string]Fiel
 			continue
 		}
 
-		query = query.Where(fieldMeta.ColumnName+" IN ?", values)
+		query = query.Where(CamelCaseToSnakeCase(fieldName)+" IN ?", values)
 	}
 	return query
 }
@@ -160,14 +160,14 @@ func applySorting(sortColumn string, sortDirection string, query *gorm.DB, meta 
 		return query.Clauses(clause.OrderBy{
 			Expression: clause.Expr{
 				SQL:  expression,
-				Vars: []any{clause.Column{Name: fieldMeta.ColumnName}},
+				Vars: []any{clause.Column{Name: CamelCaseToSnakeCase(fieldName)}},
 			},
 		})
 	}
 
 	query = query.Clauses(clause.OrderBy{
 		Columns: []clause.OrderByColumn{
-			{Column: clause.Column{Name: fieldMeta.ColumnName}, Desc: sortDirection == "desc"},
+			{Column: clause.Column{Name: CamelCaseToSnakeCase(fieldName)}, Desc: sortDirection == "desc"},
 		},
 	})
 	return query
@@ -203,7 +203,6 @@ func ModelMetadata(model any) map[string]FieldMeta {
 			sortMode := field.Tag.Get("sortable")
 			meta[name] = FieldMeta{
 				Type:              ft,
-				ColumnName:        CamelCaseToSnakeCase(name),
 				IsSortable:        sortMode == "true" || sortMode == "case-insensitive",
 				IsFilterable:      field.Tag.Get("filterable") == "true",
 				IsCaseInsensitive: sortMode == "case-insensitive",
