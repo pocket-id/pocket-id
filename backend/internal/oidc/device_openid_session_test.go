@@ -7,7 +7,6 @@ import (
 	"net/url"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite/v2"
@@ -23,7 +22,7 @@ func TestDeviceCodeExchangeConsumesOpenIDConnectSession(t *testing.T) {
 		clientID = "test-client"
 	)
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 
 	signature, err := provider.deviceStrategy.DeviceCodeSignature(t.Context(), deviceCode)
@@ -67,7 +66,7 @@ func TestTokenHandlerDeviceCodeExchangeBuildsClaimsFromCurrentUserData(t *testin
 		{ClaimName: "mail", SourceType: claimmappingpolicy.MappingSourceUserField, SourceValue: "email", Scope: []string{"openid"}, AccessToken: true, IDToken: true},
 	}).Error)
 	require.NoError(t, store.db.Model(&model.User{}).Where("id = ?", userID).Update("email", "approved@example.com").Error)
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 	require.NoError(t, store.db.Model(&model.User{}).Where("id = ?", userID).Update("email", "current@example.com").Error)
 
@@ -97,7 +96,7 @@ func TestRevokeUserClientSessionsRevokesApprovedDeviceCode(t *testing.T) {
 		clientID = "test-client"
 	)
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 
 	require.NoError(t, RevokeUserClientSessions(t.Context(), store.db, userID, clientID))
@@ -124,7 +123,7 @@ func TestDeviceCodeLostRedemptionRaceRevokesGrant(t *testing.T) {
 		clientID = "test-client"
 	)
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 
 	// The loser reads the device code before the winner redeems it

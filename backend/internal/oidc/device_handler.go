@@ -58,24 +58,10 @@ func (h *deviceHandler) verifyDeviceCode(c *gin.Context) {
 		return
 	}
 
-	// A device grant doesn't name the session it was approved in, so a request held open until after the session ended must be refused here
-	active, err := h.sessions.IsActive(c.Request.Context(), principal.UserID, principal.SessionID)
-	if err != nil {
-		_ = c.Error(err)
-		return
-	}
-	if !active {
-		_ = c.Error(apperror.NotSignedIn())
-		return
-	}
-
 	endSession, err := h.deviceService.acceptDeviceCode(
 		c.Request.Context(),
 		userCode,
-		principal.UserID,
-		principal.AuthenticationMethod,
-		principal.AuthenticationTime,
-		principal.SessionRemembered,
+		principal,
 		request.Scopes,
 		reauthenticationToken,
 		requestMetaFromGin(c),

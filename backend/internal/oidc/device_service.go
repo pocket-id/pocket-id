@@ -14,6 +14,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -25,6 +26,7 @@ type deviceService struct {
 	authorizationService *authorizationService
 	claimsService        *ClaimsService
 	auditLog             AuditLogger
+	sessions             Sessions
 	db                   *gorm.DB
 }
 
@@ -35,6 +37,7 @@ func newDeviceService(
 	authorizationService *authorizationService,
 	claimsService *ClaimsService,
 	auditLog AuditLogger,
+	sessions Sessions,
 	db *gorm.DB,
 ) *deviceService {
 	return &deviceService{
@@ -44,6 +47,7 @@ func newDeviceService(
 		authorizationService: authorizationService,
 		claimsService:        claimsService,
 		auditLog:             auditLog,
+		sessions:             sessions,
 		db:                   db,
 	}
 }
@@ -90,10 +94,20 @@ func (s *deviceService) createDeviceAuthorization(ctx context.Context, req *http
 	}, request, nil
 }
 
-func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, authenticationMethod string, authenticationTime time.Time, sessionRemembered bool, approvedScopes []string, reauthenticationToken string, meta requestMeta) (endSession bool, err error) {
+func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, principal authz.Principal, approvedScopes []string, reauthenticationToken string, meta requestMeta) (endSession bool, err error) {
 	request, userCodeSignature, err := s.deviceRequestFromUserCode(ctx, userCode)
 	if err != nil {
 		return false, err
+	}
+
+	// A device grant doesn't name the session it was approved in, so a request held open until after the session ended must be refused here
+	// Loading the code can fetch the document of a metadata document client, whose host could hold the request open until then
+	active, err := s.sessions.IsActive(ctx, principal.UserID, principal.SessionID)
+	if err != nil {
+		return false, err
+	}
+	if !active {
+		return false, apperror.NotSignedIn()
 	}
 
 	// A user code may be approved only once. Rejecting an already-approved code prevents a second
@@ -103,6 +117,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 		return false, apperror.OidcInvalidDeviceCode()
 	}
 
+	userID, authenticationTime := principal.UserID, principal.AuthenticationTime
 	client := request.GetClient().(Client)
 	// Load the user and the claim mapping policy once, they back both the group restriction and the token claims
 	claimsSource, err := s.claimsService.loadUserClaimsSource(ctx, userID, client.Client)
@@ -140,7 +155,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 	grantResourceIndicator(request, audience, grantedScopes)
 
 	// Decide before reauthentication replaces authenticationTime, because the session's own start counts
-	endSession = signedInOnlyFor(sessionRemembered, authenticationTime, request.GetRequestedAt())
+	endSession = signedInOnlyFor(principal.SessionRemembered, authenticationTime, request.GetRequestedAt())
 
 	err = withTx(ctx, s.db, func(ctx context.Context) error {
 		if client.RequiresReauthentication || grantsAdminAccess(audience, grantedScopes) {
@@ -158,7 +173,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode, userID, 
 			authenticationTime = time.Now().UTC()
 		}
 
-		session := NewAuthenticatedSession(userID, authenticationMethod, authenticationTime, request.GetRequestedAt())
+		session := NewAuthenticatedSession(userID, principal.AuthenticationMethod, authenticationTime, request.GetRequestedAt())
 
 		// Keep the lifetimes of the pending device authorization, so its codes and the OpenID Connect session created below still expire
 		copyDeviceCodeExpiry(request.GetSession(), session)

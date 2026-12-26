@@ -56,7 +56,7 @@ func TestDeviceServiceAcceptRequiresReauthenticationTokenWhenClientRequiresIt(t 
 	}
 	service, _, _, userCode, _ := newTestDeviceServiceWithCode(t, clientID, userID, true, reauth)
 
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.True(t, apperror.IsCode(err, apperror.CodeReauthenticationRequired))
 	require.Zero(t, reauth.calls)
 
@@ -64,7 +64,7 @@ func TestDeviceServiceAcceptRequiresReauthenticationTokenWhenClientRequiresIt(t 
 	require.NoError(t, err)
 	require.True(t, info.ReauthenticationRequired)
 
-	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, reauth.token, requestMeta{})
+	_, err = service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, reauth.token, requestMeta{})
 	require.NoError(t, err)
 	require.Equal(t, 1, reauth.calls)
 }
@@ -81,7 +81,7 @@ func TestDeviceServiceInfoIgnoresConsentAndSkipConsent(t *testing.T) {
 	userCode, _ := createTestDeviceCode(t, service, clientID, "openid email")
 	firstInfo, err := service.getDeviceCodeInfo(t.Context(), userCode, userID)
 	require.NoError(t, err)
-	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err = service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 	require.NoError(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error)
 
@@ -114,7 +114,9 @@ func TestDeviceServiceAcceptUsesReauthenticationTimeForDeviceSession(t *testing.
 	}
 	service, store, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, true, reauth)
 
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().Add(-time.Hour).UTC(), true, nil, reauth.token, requestMeta{})
+	approver := testApprover(userID)
+	approver.AuthenticationTime = time.Now().Add(-time.Hour).UTC()
+	_, err := service.acceptDeviceCode(t.Context(), userCode, approver, nil, reauth.token, requestMeta{})
 	require.NoError(t, err)
 
 	deviceCodeSignature, err := provider.deviceStrategy.DeviceCodeSignature(t.Context(), deviceCode)
@@ -135,7 +137,7 @@ func TestDeviceServiceAcceptGrantsOnlyApprovedScopes(t *testing.T) {
 	userCode, deviceCode := createTestDeviceCode(t, service, clientID, "openid email groups")
 
 	// The user deselects email and does not send openid, which must still be kept
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, []string{"groups"}, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), []string{"groups"}, "", requestMeta{})
 	require.NoError(t, err)
 
 	// Consent is only recorded for the approved scopes
@@ -174,7 +176,7 @@ func TestDeviceServiceAcceptDropsScopesTheUserCantHold(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, []string{"users:read"}, info.Scope)
 
-	_, err = service.acceptDeviceCode(t.Context(), authorization.UserCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err = service.acceptDeviceCode(t.Context(), authorization.UserCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 
 	response, err := exchangeDeviceCode(t, provider, clientID, authorization.DeviceCode)
@@ -191,12 +193,12 @@ func TestDeviceServiceAcceptRejectsUnrequestedScopes(t *testing.T) {
 	userCode, _ := createTestDeviceCode(t, service, clientID, "openid email")
 
 	// The approval may only remove scopes, so a scope the device never requested is rejected
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, []string{"email", "groups"}, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), []string{"email", "groups"}, "", requestMeta{})
 	require.Error(t, err)
 
 	// Nothing is consented to and the user code can still be approved
 	require.ErrorIs(t, store.db.First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error, gorm.ErrRecordNotFound)
-	_, err = service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err = service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 }
 
@@ -262,10 +264,27 @@ func TestDeviceServiceAcceptDoesNotResolveClientInsideTransaction(t *testing.T) 
 		return next(ctx, id)
 	})
 
-	_, err := service.acceptDeviceCode(t.Context(), userCode, userID, "phr", time.Now().UTC(), true, nil, "", requestMeta{})
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
 	require.NoError(t, err)
 	require.Positive(t, resolved)
 	require.Zero(t, resolvedInTx, "a metadata document client could be fetched while the database write lock is held")
+}
+
+// A metadata document client's host decides how long its document takes, so it could hold an approval open until after the user is signed out
+func TestDeviceServiceAcceptChecksTheSessionAfterResolvingTheClient(t *testing.T) {
+	const userID = "test-user"
+	service, store, _, userCode, _ := newTestDeviceServiceWithCode(t, "test-client", userID, false, nil)
+	store.clientResolver = fosite.ClientResolverFunc(func(ctx context.Context, id string, next fosite.ClientLookupFunc) (fosite.Client, error) {
+		service.sessions = fakeSessions{"test-session": false}
+		return next(ctx, id)
+	})
+
+	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), nil, "", requestMeta{})
+	require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn), "got %v", err)
+}
+
+func testApprover(userID string) authz.Principal {
+	return authz.Principal{Kind: authz.KindSession, UserID: userID, SessionID: "test-session", AuthenticationMethod: "phr", AuthenticationTime: time.Now().UTC(), SessionRemembered: true}
 }
 
 func newTestDeviceServiceWithCode(t *testing.T, clientID, userID string, requiresReauthentication bool, reauth ReauthenticationTokenConsumer) (*deviceService, *Store, *oidcProvider, string, string) {
@@ -320,7 +339,7 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 
 	claimsService := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 	authorizationService := newAuthorizationService(db, newInteractionSessionService(db), claimsService, reauth, &fakeAuditLogger{}, apiAccess)
-	service := newDeviceService(provider, store, provider.deviceStrategy, authorizationService, claimsService, &fakeAuditLogger{}, db)
+	service := newDeviceService(provider, store, provider.deviceStrategy, authorizationService, claimsService, &fakeAuditLogger{}, fakeSessions{"test-session": true}, db)
 
 	return service, store, provider
 }
@@ -332,6 +351,7 @@ func TestDeviceHandlerVerifyRequiresJSONBody(t *testing.T) {
 	)
 	service, _, provider, userCode, deviceCode := newTestDeviceServiceWithCode(t, clientID, userID, false, nil)
 	sessions := fakeSessions{"test-session": true}
+	service.sessions = sessions
 	handler := newDeviceHandler(provider, service, sessions)
 
 	verify := func(body string) (*httptest.ResponseRecorder, *gin.Error) {
