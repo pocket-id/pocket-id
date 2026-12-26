@@ -284,8 +284,8 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authoriz
 
 	admin := api.Group("/admin")
 
-	// The preview renders a user's claims, so it is guarded by the user scope like the client preview
-	admin.POST("/claim-mapping-policies/preview", authz.UsersRead, httpserver.BodyJSON(http.StatusOK, m.claimMappingsPreviewHandler.previewClaimMappings),
+	// The preview renders a user's claims, so it is guarded by the user scope as well
+	admin.POST("/claim-mapping-policies/preview", authz.AllOf(authz.ClaimMappingPoliciesRead, authz.UsersRead), httpserver.BodyJSON(http.StatusOK, m.claimMappingsPreviewHandler.previewClaimMappings),
 		option.Summary("Preview claim mappings"),
 		option.Description("Get the claims that claim mappings, saved or not, release for a user and set of scopes"),
 		option.Tags("Claim Mapping Policies"),
@@ -383,8 +383,8 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authoriz
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
 	)
 
-	// The preview renders a user's claims, so it is guarded by the user scope rather than the client scope
-	admin.GET("/clients/:id/preview/:userId", authz.UsersRead, httpserver.JSON(http.StatusOK, m.clientHandler.getClientPreviewHandler),
+	// The preview renders a user's claims, so it is guarded by the user scope as well
+	admin.GET("/clients/:id/preview/:userId", authz.AllOf(authz.ClientsRead, authz.UsersRead), httpserver.JSON(http.StatusOK, m.clientHandler.getClientPreviewHandler),
 		option.Summary("Preview client data for user"),
 		option.Description("Get a preview of the OIDC data (ID token, access token, userinfo) that would be sent to the client for a specific user"),
 		option.Tags("Clients"),
