@@ -39,6 +39,9 @@ const (
 	// Browsers register right after the sign-in response asks them to, so a later registration comes from someone who holds the session token
 	bindingRegistrationWindow = time.Minute
 
+	// maxBindingKeySize leaves room for the JWK of the largest RSA key
+	maxBindingKeySize = 2048
+
 	proofHeader = "Secure-Session-Response"
 )
 
@@ -96,6 +99,12 @@ func (h *handler) bind(c *gin.Context) error {
 	keyJSON, err := json.Marshal(key)
 	if err != nil {
 		return fmt.Errorf("failed to encode device key: %w", err)
+	}
+
+	// The key is stored as sent, including members that mean nothing, and all sessions of a user are rewritten together
+	if len(keyJSON) > maxBindingKeySize {
+		c.Status(http.StatusForbidden)
+		return nil
 	}
 
 	nextChallenge, bound, err := h.service.Bind(c.Request.Context(), principal.UserID, principal.SessionID, keyJSON)

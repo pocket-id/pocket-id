@@ -10,10 +10,14 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/lestrrat-go/jwx/v4/jwa"
+	"github.com/lestrrat-go/jwx/v4/jwk"
+	"github.com/lestrrat-go/jwx/v4/jws"
 	"github.com/stretchr/testify/require"
 
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
@@ -135,6 +139,20 @@ func TestBind(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, recorder.Code)
 	})
 
+	t.Run("rejects a key padded with other members", func(t *testing.T) {
+		publicKey, err := jwk.PublicKeyOf(b.deviceKey)
+		require.NoError(t, err)
+		require.NoError(t, publicKey.Set("padding", strings.Repeat("a", maxBindingKeySize)))
+		headers := jws.NewHeaders()
+		require.NoError(t, headers.Set(jws.TypeKey, "dbsc+jwt"))
+		require.NoError(t, headers.Set(jws.JWKKey, publicKey))
+		proof, err := jws.Sign([]byte(`{"jti":"`+challenge+`"}`), jws.WithKey(jwa.ES256(), b.deviceKey, jws.WithProtectedHeaders(headers)))
+		require.NoError(t, err)
+
+		recorder := b.register(t, token, principal, string(proof))
+		require.Equal(t, http.StatusForbidden, recorder.Code)
+	})
+
 	t.Run("binds the session without requiring a binding cookie yet", func(t *testing.T) {
 		recorder := b.register(t, token, principal, testutils.DBSCProof(t, b.deviceKey, challenge, b.deviceKey))
 		require.Equal(t, http.StatusOK, recorder.Code, recorder.Body.String())
@@ -164,8 +182,8 @@ func TestBind(t *testing.T) {
 
 func TestVerifyProofRejectsOversizedRSAKey(t *testing.T) {
 	// The key is checked before the signature, so the modulus doesn't have to belong to a real key
-	jwk := map[string]string{"kty": "RSA", "n": base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0xff}, maxBindingRSAKeyBits/8+1)), "e": "AQAB"}
-	header, err := json.Marshal(map[string]any{"typ": "dbsc+jwt", "alg": "RS256", "jwk": jwk})
+	key := map[string]string{"kty": "RSA", "n": base64.RawURLEncoding.EncodeToString(bytes.Repeat([]byte{0xff}, maxBindingRSAKeyBits/8+1)), "e": "AQAB"}
+	header, err := json.Marshal(map[string]any{"typ": "dbsc+jwt", "alg": "RS256", "jwk": key})
 	require.NoError(t, err)
 
 	_, _, err = verifyProof(base64.RawURLEncoding.EncodeToString(header)+".e30.c2ln", nil)
