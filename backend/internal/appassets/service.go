@@ -143,6 +143,9 @@ func (s *Service) saveAsset(ctx context.Context, assetName, fileType string, fil
 	if errors.Is(err, imageutil.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}
+	if errors.Is(err, imageutil.ErrUnsupportedType) {
+		return apperror.UnsupportedFileType("")
+	}
 	if err != nil {
 		return err
 	}

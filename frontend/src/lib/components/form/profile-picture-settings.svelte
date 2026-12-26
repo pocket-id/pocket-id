@@ -178,7 +178,7 @@
 		type="file"
 		hidden
 		aria-labelledby={labelId}
-		accept="image/png, image/jpeg, image/webp, image/avif, image/heic"
+		accept="image/png, image/jpeg, image/webp, image/avif"
 		onchange={(e) => {
 			pickedFile = e.currentTarget.files?.[0] ?? null;
 			// Clearing the input lets the same file be picked again after cancelling the crop

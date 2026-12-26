@@ -725,6 +725,9 @@ func (s *clientService) UpdateClientLogo(ctx context.Context, clientID string, f
 	if errors.Is(err, imageutil.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}
+	if errors.Is(err, imageutil.ErrUnsupportedType) {
+		return apperror.UnsupportedFileType("")
+	}
 	if err != nil {
 		return err
 	}

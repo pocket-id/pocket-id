@@ -9,6 +9,7 @@ import (
 	"image/png"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -62,6 +63,13 @@ func TestStripMetadata(t *testing.T) {
 		output := stripReader(t, slices.Concat(start, segment(0xE0, "JFXX\x00\x10preview"), segment(0xED, "Photoshop author"), segment(0xEB, "provenance"), segment(0xE2, "MPF\x00index"), segment(0xFE, "comment"), scans, preview))
 
 		assert.Equal(t, slices.Concat(start, scans), output)
+	})
+
+	t.Run("refuses HEIC", func(t *testing.T) {
+		for _, brand := range []string{"heic", "heix", "mif1"} {
+			_, err := StripMetadata(strings.NewReader("\x00\x00\x00\x1cftyp" + brand))
+			require.ErrorIs(t, err, ErrUnsupportedType, brand)
+		}
 	})
 
 	t.Run("reads a JPEG segment with an impossible length", func(t *testing.T) {

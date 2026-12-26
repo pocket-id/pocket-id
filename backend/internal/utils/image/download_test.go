@@ -48,7 +48,6 @@ func TestDownloadDetectsTheTypeFromTheContent(t *testing.T) {
 		"animated PNG": {"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + strings.Repeat("\x00", 21) + "acTL", "png"},
 		"ICO":          {"\x00\x00\x01\x00", "ico"},
 		"AVIF":         {"\x00\x00\x00\x1cftypavif", "avif"},
-		"HEIF":         {"\x00\x00\x00\x1cftypmif1", "heic"},
 		"plain SVG":    {`<svg xmlns="http://www.w3.org/2000/svg"/>`, "svg"},
 		"exported SVG": {"\ufeff<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><!-- Generator --><!DOCTYPE svg [<!ENTITY ns_svg \"http://www.w3.org/2000/svg\">]><svg xmlns=\"&ns_svg;\">", "svg"},
 	} {
@@ -57,7 +56,7 @@ func TestDownloadDetectsTheTypeFromTheContent(t *testing.T) {
 		require.Equal(t, tc.ext, ext, name)
 	}
 
-	for _, body := range []string{`{"password":"secret"}`, `<html><svg xmlns="http://www.w3.org/2000/svg"/></html>`, "\x00\x00\x00\x1cftypisom"} {
+	for _, body := range []string{`{"password":"secret"}`, `<html><svg xmlns="http://www.w3.org/2000/svg"/></html>`, "\x00\x00\x00\x1cftypisom", "\x00\x00\x00\x1cftypheic"} {
 		_, err := download("image/png", body)
 		require.ErrorIs(t, err, ErrUnsupportedType, body)
 	}

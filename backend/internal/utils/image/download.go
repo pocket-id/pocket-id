@@ -16,7 +16,7 @@ import (
 // ErrInvalidURL marks a URL that isn't an HTTP or HTTPS URL or that the outbound policy blocks
 var ErrInvalidURL = errors.New("URL must be a public HTTP or HTTPS URL")
 
-// ErrUnsupportedType marks a downloaded file that is no supported image
+// ErrUnsupportedType marks a file that is no supported image
 var ErrUnsupportedType = errors.New("unsupported image type")
 
 // Download fetches an image and returns its content and file extension

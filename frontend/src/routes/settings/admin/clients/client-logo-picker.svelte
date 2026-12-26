@@ -201,7 +201,7 @@
 	id="client-logo-light"
 	bind:this={lightFileInput}
 	type="file"
-	accept="image/*"
+	accept="image/svg+xml, image/png, image/jpeg, image/webp, image/avif, image/gif, image/x-icon"
 	class="hidden"
 	onchange={(e) => onFileChange(e, true)}
 />
@@ -209,7 +209,7 @@
 	id="client-logo-dark"
 	bind:this={darkFileInput}
 	type="file"
-	accept="image/*"
+	accept="image/svg+xml, image/png, image/jpeg, image/webp, image/avif, image/gif, image/x-icon"
 	class="hidden"
 	onchange={(e) => onFileChange(e, false)}
 />

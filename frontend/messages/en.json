@@ -436,7 +436,7 @@
 	"email_status_unverified": "Unverified",
 	"email_status_verification_required": "Verification required",
 	"email_change_waiting": "Waiting for you to confirm {email}. We sent a link there.",
-	"profile_picture_formats": "PNG, JPEG, WebP, AVIF or HEIC.",
+	"profile_picture_formats": "PNG, JPEG, WebP or AVIF.",
 	"profile_picture_from_directory": "Your directory provides this picture.",
 	"upload": "Upload",
 	"upload_profile_picture": "Upload profile picture",

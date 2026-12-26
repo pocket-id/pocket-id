@@ -38,7 +38,7 @@ func GetImageMimeType(ext string) string {
 		return "image/webp"
 	case "avif":
 		return "image/avif"
-	case "heic":
+	case "heic": // Can't be uploaded anymore, but older uploads are still served
 		return "image/heic"
 	default:
 		return ""
@@ -76,8 +76,6 @@ func GetImageExtensionFromMimeType(mimeType string) string {
 		return "webp"
 	case "image/avif":
 		return "avif"
-	case "image/heic", "image/heif":
-		return "heic"
 	default:
 		return ""
 	}

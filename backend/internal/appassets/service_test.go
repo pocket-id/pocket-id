@@ -127,6 +127,11 @@ func TestAppAssetsService_UpdateImageStripsMetadata(t *testing.T) {
 func TestAppAssetsService_ErrorsAndFlags(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
+	t.Run("refuses HEIC whatever its extension is", func(t *testing.T) {
+		err := service.UpdateAsset(t.Context(), newFileHeader(t, "photo.jpg", []byte("\x00\x00\x00\x1cftypheic")), "background")
+		require.True(t, apperror.IsCode(err, apperror.CodeFileTypeNotSupported))
+	})
+
 	t.Run("get missing image returns not found", func(t *testing.T) {
 		_, _, _, err := service.GetAsset(t.Context(), "missing")
 		require.Error(t, err)

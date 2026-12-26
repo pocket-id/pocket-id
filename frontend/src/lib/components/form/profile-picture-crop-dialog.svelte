@@ -89,7 +89,7 @@
 		}
 	}
 
-	// Chromium and Firefox cannot decode HEIC, so those photos skip the crop step and upload as they are
+	// The server explains why it refuses a file that the browser cannot decode
 	async function onDecodeError() {
 		const original = file;
 		file = null;

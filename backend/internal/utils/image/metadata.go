@@ -6,10 +6,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
+
+	"github.com/gabriel-vasile/mimetype"
 )
 
-// StripMetadata removes metadata such as EXIF and XMP from JPG, PNG and WEBP images
+// StripMetadata removes metadata such as EXIF and XMP from JPG, PNG and WEBP images, and refuses HEIC images with ErrUnsupportedType
 // Returns a *bytes.Reader so that storage backends receive a seekable reader with a known content length,
 // which is required for correct checksum calculation on S3-compatible services
 func StripMetadata(file io.Reader) (*bytes.Reader, error) {
@@ -19,19 +20,22 @@ func StripMetadata(file io.Reader) (*bytes.Reader, error) {
 	}
 
 	// The content decides, because browsers display a photo whatever extension it was uploaded with
-	switch http.DetectContentType(data) {
+	switch mimetype.Detect(data).String() {
 	case "image/jpeg":
 		if err := rejectOversizedImage(data); err != nil {
 			return nil, err
 		}
 		return bytes.NewReader(stripJPEGMetadata(data)), nil
-	case "image/png":
+	case "image/png", "image/apng":
 		if err := rejectOversizedImage(data); err != nil {
 			return nil, err
 		}
 		return bytes.NewReader(stripPNGMetadata(data)), nil
 	case "image/webp":
 		return bytes.NewReader(stripWEBPMetadata(data)), nil
+	case "image/heic", "image/heic-sequence", "image/heif", "image/heif-sequence":
+		// Only Safari displays these photos, and they would keep the location they were taken at
+		return nil, ErrUnsupportedType
 	default:
 		return bytes.NewReader(data), nil
 	}
