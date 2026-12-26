@@ -6,6 +6,20 @@ import passkeyUtil from '../utils/passkey.util';
 
 test.beforeEach(async () => await cleanupBackend());
 
+test('Show other sign-in methods when credentials.get is unavailable', async ({ browser }) => {
+	const page = await browser.newPage({ storageState: signedOutState });
+	try {
+		await page.addInitScript(() => {
+			Object.defineProperty(navigator, 'credentials', { value: undefined });
+		});
+		await page.goto('/login');
+		await expect(page.getByRole('link', { name: 'Other ways to sign in' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Sign in with passkey' })).toHaveCount(0);
+	} finally {
+		await page.close();
+	}
+});
+
 for (const { choice, persistent, remember } of [
 	{ choice: 'Stay signed in', persistent: true, remember: true },
 	{ choice: 'Don’t stay signed in', persistent: false, remember: true },

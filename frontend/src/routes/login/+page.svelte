@@ -32,7 +32,8 @@
 	let failure: { message: string; closed: boolean } | undefined = $state();
 
 	// A browser without WebAuthn can never finish a passkey sign-in, so the page points to the other ways right away
-	const passkeysSupported = browserSupportsWebAuthn();
+	const passkeysSupported =
+		browserSupportsWebAuthn() && typeof navigator.credentials?.get === 'function';
 
 	async function authenticate() {
 		failure = undefined;
