@@ -377,9 +377,12 @@ func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppC
 		dbConfig.LdapAttributeUserEmail.String(),
 		dbConfig.LdapAttributeUserFirstName.String(),
 		dbConfig.LdapAttributeUserLastName.String(),
-		dbConfig.LdapAttributeUserProfilePicture.String(),
 		dbConfig.LdapAttributeUserDisplayName.String(),
 		dbConfig.LdapAttributeUserLanguage.String(),
+	}
+	// Pictures can make up most of the response, so they are only requested when the sync saves them
+	if !dbConfig.LdapAllowProfilePictureOverride.IsTrue() {
+		searchAttrs = append(searchAttrs, dbConfig.LdapAttributeUserProfilePicture.String())
 	}
 
 	// Filters must start and finish with ()!
