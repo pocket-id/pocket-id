@@ -182,6 +182,9 @@ func ConnectDatabase(ctx context.Context) (db *gorm.DB, pg *pgxpool.Pool, err er
 			return nil, nil, fmt.Errorf("failed to open SQLite database: %w", err)
 		}
 
+		// The default of 2 idle connections closes and reopens the file on every burst of parallel requests, each time running the pragmas and parsing the schema again
+		sqliteDB.SetMaxIdleConns(8)
+
 		dialector = sqlite.New(sqlite.Config{Conn: sqliteDB})
 	case common.DbProviderPostgres:
 		if common.EnvConfig.DbConnectionString == "" {
