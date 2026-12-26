@@ -73,3 +73,31 @@ func TestListAuditLogsByNetwork(t *testing.T) {
 		}
 	})
 }
+
+func TestListFilterChoices(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
+
+		// Without any entries the names are an empty list instead of nil, which the API would return as null
+		clientNames, err := s.ListClientNames(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, []string{}, clientNames)
+
+		alice := model.User{Base: model.Base{ID: "00000000-0000-0000-0000-000000000001"}, Username: "alice"}
+		bob := model.User{Base: model.Base{ID: "00000000-0000-0000-0000-000000000002"}, Username: "bob"}
+		require.NoError(t, db.Create([]*model.User{&alice, &bob}).Error)
+		for _, data := range []Data{{"clientName": "Nextcloud"}, {"clientName": "Immich"}, {"clientName": "Nextcloud"}, {"clientName": "Émile’s app"}, {}} {
+			_, ok := s.Create(t.Context(), EventClientAuthorization, "", "", alice.ID, data, db)
+			require.True(t, ok)
+		}
+
+		clientNames, err = s.ListClientNames(t.Context())
+		require.NoError(t, err)
+		assert.ElementsMatch(t, []string{"Émile’s app", "Immich", "Nextcloud"}, clientNames)
+
+		// Only users with an entry are a useful filter
+		users, err := s.ListUsernamesWithIds(t.Context())
+		require.NoError(t, err)
+		assert.Equal(t, map[string]string{alice.ID: "alice"}, users)
+	})
+}

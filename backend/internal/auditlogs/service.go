@@ -15,6 +15,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/iplocation"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
@@ -189,20 +190,14 @@ func (s *service) ListAllAuditLogs(ctx context.Context, dateRange DateRange, lis
 }
 
 func (s *service) ListUsernamesWithIds(ctx context.Context) (users map[string]string, err error) {
-	query := s.db.
+	// Look up one entry per user instead of joining every entry, as there are far fewer users
+	var results []model.User
+	err = s.db.
 		WithContext(ctx).
-		Joins("User").
-		Model(&AuditLog{}).
-		Select(`DISTINCT "User".id, "User".username`).
-		Where(`"User".username IS NOT NULL`)
-
-	type Result struct {
-		ID       string `gorm:"column:id"`
-		Username string `gorm:"column:username"`
-	}
-
-	var results []Result
-	err = query.Find(&results).Error
+		Select("id, username").
+		Where("EXISTS (SELECT 1 FROM audit_logs WHERE audit_logs.user_id = users.id)").
+		Find(&results).
+		Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to query user IDs: %w", err)
 	}
@@ -216,37 +211,30 @@ func (s *service) ListUsernamesWithIds(ctx context.Context) (users map[string]st
 }
 
 func (s *service) ListClientNames(ctx context.Context) (clientNames []string, err error) {
-	dialect := s.db.Name()
-	query := s.db.
-		WithContext(ctx).
-		Model(&AuditLog{})
-
-	switch dialect {
+	var clientName string
+	switch dialect := s.db.Name(); dialect {
 	case "sqlite":
-		query = query.
-			Select("DISTINCT json_extract(data, '$.clientName') AS client_name").
-			Where("json_extract(data, '$.clientName') IS NOT NULL")
+		clientName = "json_extract(data, '$.clientName')"
 	case "postgres":
-		query = query.
-			Select("DISTINCT data->>'clientName' AS client_name").
-			Where("data->>'clientName' IS NOT NULL")
+		clientName = "data->>'clientName'"
 	default:
 		return nil, fmt.Errorf("unsupported database dialect: %s", dialect)
 	}
 
-	type Result struct {
-		ClientName string `gorm:"column:client_name"`
-	}
-
-	var results []Result
-	err = query.Find(&results).Error
+	// Jump from each name to the next one in the index, because DISTINCT reads every entry
+	// The list starts empty instead of nil, so the response is [] when there are no names
+	clientNames = []string{}
+	err = s.db.
+		WithContext(ctx).
+		Raw(`WITH RECURSIVE names(name) AS (
+			SELECT MIN(` + clientName + `) FROM audit_logs
+			UNION ALL
+			SELECT (SELECT MIN(` + clientName + `) FROM audit_logs WHERE ` + clientName + ` > names.name) FROM names WHERE names.name IS NOT NULL
+		) SELECT name FROM names WHERE name IS NOT NULL`).
+		Scan(&clientNames).
+		Error
 	if err != nil {
-		return nil, fmt.Errorf("failed to query client IDs: %w", err)
-	}
-
-	clientNames = make([]string, len(results))
-	for i, result := range results {
-		clientNames[i] = result.ClientName
+		return nil, fmt.Errorf("failed to query client names: %w", err)
 	}
 
 	return clientNames, nil
