@@ -37,6 +37,7 @@ export type Appearance = {
 	textSize: number;
 	// Multiplies every radius token
 	radius: number;
+	squircle: boolean;
 	// Off stops transitions and animations for everyone, as if each visitor's system asked for reduced motion
 	animations: boolean;
 };
@@ -66,6 +67,7 @@ export const defaultAppearance: Appearance = {
 	font: { kind: 'serif' },
 	textSize: 16,
 	radius: 1.25,
+	squircle: false,
 	animations: true
 };
 
@@ -610,6 +612,7 @@ function typeVars(a: Appearance, base: ThemeBase, full: boolean) {
 	if (full || a.radius !== 1)
 		for (const { token, value } of base.radii) vars[token] = `calc(${value} * ${a.radius})`;
 	if (full) vars['appearance-radius'] = String(a.radius);
+	vars['corner-shape'] = a.squircle ? 'squircle' : 'round';
 
 	// Small tiles are drawn at the default radius, so they scale relative to it
 	vars['tile-radius-scale'] = String(a.radius / defaultAppearance.radius);
