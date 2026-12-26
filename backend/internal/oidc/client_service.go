@@ -664,7 +664,12 @@ func clientSecretPrefix(clientSecret string) string {
 }
 
 func (s *clientService) GetClientLogo(ctx context.Context, clientID string, light bool) (io.ReadCloser, int64, string, error) {
-	client, err := s.getClientInternal(ctx, clientID, s.db, false)
+	// Load only the image types, because every app a page shows requests its logo
+	var client model.Client
+	err := s.db.WithContext(ctx).Select("id", "image_type", "dark_image_type").First(&client, "id = ?", clientID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, 0, "", apperror.NotFound("Client")
+	}
 	if err != nil {
 		return nil, 0, "", err
 	}
