@@ -147,6 +147,9 @@ func (s *Service) saveAsset(ctx context.Context, assetName, fileType string, fil
 		return err
 	}
 
+	// Nothing else ever deletes a file that isn't recorded, so a client that hangs up must not stop the upload halfway
+	ctx = context.WithoutCancel(ctx)
+
 	// Every upload gets its own file, so a concurrent upload never overwrites a file that another one is about to delete
 	suffix, err := utils.GenerateRandomAlphanumericString(16)
 	if err != nil {
@@ -173,6 +176,9 @@ func (s *Service) DeleteAsset(ctx context.Context, assetName string) error {
 	if err := s.checkChangeable(assetName); err != nil {
 		return err
 	}
+
+	// Nothing else ever deletes a file that isn't recorded, so a client that hangs up must not stop the deletion halfway
+	ctx = context.WithoutCancel(ctx)
 
 	// The empty value keeps Init from copying the bundled image back on the next start
 	previousFile, err := s.swapFile(ctx, assetName, "")

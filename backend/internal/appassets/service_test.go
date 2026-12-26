@@ -187,6 +187,25 @@ func TestAppAssetsService_SharedAcrossReplicas(t *testing.T) {
 	})
 }
 
+func TestAppAssetsService_InterruptedChangesLeaveNoFiles(t *testing.T) {
+	service, store := newServiceForTest(t)
+	requireFiles := func(count int) {
+		t.Helper()
+		files, err := store.List(t.Context(), path.Join(applicationAssetsPath, "background"))
+		require.NoError(t, err)
+		require.Len(t, files, count)
+	}
+	hungUp, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	for range 2 {
+		require.NoError(t, service.UpdateAsset(hungUp, newFileHeader(t, "background.svg", []byte("<svg/>")), "background"))
+		requireFiles(1)
+	}
+	require.NoError(t, service.DeleteAsset(hungUp, "background"))
+	requireFiles(0)
+}
+
 func TestAppAssetsService_ConcurrentUploads(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		store := newFilesystemStorageForTest(t)
