@@ -211,7 +211,7 @@ func TestDeviceBoundSession(t *testing.T) {
 	user := createUserForAuthorizationTest(t, db, "bound-user", false, false, true)
 
 	var sessions *session.Module
-	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+	host := testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
 		var err error
 		sessions, err = session.New(session.Dependencies{Actors: h, IPLocator: noIPLocation{}, AuditLog: nopAuditLogger{}, EndNotifier: noEndNotifier{}})
 		require.NoError(t, err)
@@ -282,6 +282,31 @@ func TestDeviceBoundSession(t *testing.T) {
 	t.Run("rejects a bound session without its binding cookie", func(t *testing.T) {
 		recorder := serve(http.MethodGet, "/api/account", token, nil)
 		require.Equal(t, http.StatusUnauthorized, recorder.Code)
+	})
+
+	t.Run("does not count a request without the binding cookie as activity", func(t *testing.T) {
+		lastActiveAt := time.Now().Add(-time.Hour).Round(time.Second)
+		for id, bindingSecret := range map[string]string{"bound": "binding-secret", "unbound": ""} {
+			_, err := host.Service().Invoke(t.Context(), session.ActorType, user.ID, session.MethodCreate, session.Session{
+				ID: id, TokenHash: utils.CreateSha256Hash("secret"), BindingSecret: bindingSecret, LastActiveAt: lastActiveAt, ExpiresAt: time.Now().Add(time.Hour),
+			})
+			require.NoError(t, err)
+			serve(http.MethodGet, "/api/account", user.ID+"."+id+".secret", nil)
+		}
+
+		var listed []struct {
+			ID           string    `json:"id"`
+			LastActiveAt time.Time `json:"lastActiveAt"`
+		}
+		recorder := serve(http.MethodGet, "/api/sessions", token, nil, bindingCookie)
+		require.NoError(t, json.Unmarshal(recorder.Body.Bytes(), &listed), recorder.Body.String())
+		active := map[string]bool{}
+		for _, s := range listed {
+			active[s.ID] = s.LastActiveAt.After(lastActiveAt)
+		}
+		require.False(t, active["bound"])
+		require.True(t, active["unbound"])
+		require.Contains(t, active, "bound")
 	})
 
 	t.Run("rejects a bound session with the binding cookie of another session", func(t *testing.T) {

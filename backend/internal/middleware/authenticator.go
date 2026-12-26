@@ -52,6 +52,7 @@ func restrictUnverified(ctx context.Context, appConfig appconfig.AppConfigResolv
 type SessionValidator interface {
 	authz.SudoKeeper
 	Validate(ctx context.Context, token string) (string, session.Session, error)
+	Touch(ctx context.Context, userID string, session session.Session)
 }
 
 // UserProvider loads the user a credential belongs to, which the users module implements
@@ -100,6 +101,7 @@ func (a *SessionAuthenticator) Authenticate(c *gin.Context) (*authz.Principal, e
 	if user.Disabled {
 		return nil, apperror.UserDisabled()
 	}
+	a.sessions.Touch(c.Request.Context(), userID, userSession)
 
 	principal := &authz.Principal{
 		Kind:                 authz.KindSession,

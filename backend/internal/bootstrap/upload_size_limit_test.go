@@ -106,4 +106,6 @@ func (v staticSessionValidator) Validate(context.Context, string) (string, sessi
 	return v.userID, session.Session{ID: "session-id"}, nil
 }
 
+func (staticSessionValidator) Touch(context.Context, string, session.Session) {}
+
 func (staticSessionValidator) KeepSudo(context.Context, string, string) {}

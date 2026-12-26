@@ -121,15 +121,21 @@ func (s *Service) Validate(ctx context.Context, token string) (string, Session, 
 		return "", Session{}, apperror.NotSignedIn()
 	}
 
-	// A failed write of the last activity must not fail the request it was recorded for
-	if time.Since(res.Session.LastActiveAt) > touchInterval {
-		_, err = s.actorService.Invoke(ctx, ActorType, userID, methodTouch, sessionRequest{SessionID: sessionID})
-		if err != nil {
-			slog.WarnContext(ctx, "Failed to record session activity", slog.Any("error", err))
-		}
+	return userID, res.Session, nil
+}
+
+// Touch records activity in the session, so it doesn't end for being unused
+// It must only be called once the whole request is authenticated, because a stolen token of a device-bound session validates without its binding cookie
+func (s *Service) Touch(ctx context.Context, userID string, session Session) {
+	if time.Since(session.LastActiveAt) <= touchInterval {
+		return
 	}
 
-	return userID, res.Session, nil
+	// A failed write of the last activity must not fail the request it was recorded for
+	_, err := s.actorService.Invoke(ctx, ActorType, userID, methodTouch, sessionRequest{SessionID: session.ID})
+	if err != nil {
+		slog.WarnContext(ctx, "Failed to record session activity", slog.Any("error", err))
+	}
 }
 
 // List returns the active sessions of the user, most recently active first

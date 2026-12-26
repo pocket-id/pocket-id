@@ -121,6 +121,11 @@ func (m *Module) Validate(ctx context.Context, token string) (string, Session, e
 	return m.service.Validate(ctx, token)
 }
 
+// Touch records activity in the session, so it doesn't end for being unused
+func (m *Module) Touch(ctx context.Context, userID string, session Session) {
+	m.service.Touch(ctx, userID, session)
+}
+
 // StartSudo puts a session into sudo mode after its user proved their passkey again
 // It invokes an actor, so it must not be called while a database transaction is open
 func (m *Module) StartSudo(ctx context.Context, userID, sessionID string) error {
