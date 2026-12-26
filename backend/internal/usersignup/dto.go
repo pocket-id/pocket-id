@@ -8,7 +8,7 @@ import (
 
 type signUpDto struct {
 	Username  string  `json:"username" binding:"required,username,min=1,max=50" unorm:"nfc"`
-	Email     *string `json:"email" binding:"omitempty,email" unorm:"nfc"`
+	Email     *string `json:"email" binding:"omitempty,email,max=254" unorm:"nfc"`
 	FirstName string  `json:"firstName" binding:"max=50" unorm:"nfc"`
 	LastName  string  `json:"lastName" binding:"max=50" unorm:"nfc"`
 	Locale    *string `json:"locale" binding:"omitempty,locale"`
