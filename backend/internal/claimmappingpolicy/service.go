@@ -9,6 +9,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
+	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
@@ -37,13 +38,31 @@ func isValidUserFieldSource(field string) bool {
 }
 
 type Service struct {
-	db *gorm.DB
+	db              *gorm.DB
+	pocketIDClients PocketIDClients
 }
 
-func newService(db *gorm.DB) *Service {
+func newService(db *gorm.DB, pocketIDClients PocketIDClients) *Service {
 	return &Service{
-		db: db,
+		db:              db,
+		pocketIDClients: pocketIDClients,
 	}
+}
+
+// requireAdminAccessForPolicy rejects a caller without admin access that changes the claims of a client that may use Pocket ID's own API
+// The default policy also applies to the clients without a policy of their own
+func (s *Service) requireAdminAccessForPolicy(ctx context.Context, tx *gorm.DB, policyID string, isDefault bool) error {
+	query := tx.WithContext(ctx).Model(&model.Client{}).Where("claim_mapping_policy_id = ?", policyID)
+	if isDefault {
+		query = query.Or("claim_mapping_policy_id IS NULL")
+	}
+
+	var clientIDs []string
+	err := query.Pluck("id", &clientIDs).Error
+	if err != nil {
+		return err
+	}
+	return s.pocketIDClients.RequireAdminAccessForClients(ctx, tx, authz.PrincipalFromContext(ctx), clientIDs...)
 }
 
 // ListClaimMappingPolicy returns a paginated list of claim mapping policies with their metadata
@@ -188,6 +207,11 @@ func (s *Service) AssignClientToClaimMappingPolicy(ctx context.Context, policyID
 		return err
 	}
 
+	err = s.pocketIDClients.RequireAdminAccessForClients(ctx, tx, authz.PrincipalFromContext(ctx), clientID)
+	if err != nil {
+		return err
+	}
+
 	// Point the client at the policy
 	result := tx.WithContext(ctx).
 		Model(&model.Client{}).
@@ -214,6 +238,11 @@ func (s *Service) RemoveClientFromClaimMappingPolicy(ctx context.Context, policy
 
 	// Lock the policy so the detach is serialized with assignments and deletion of the same policy
 	_, err := s.getClaimMappingPolicyInternal(ctx, tx, policyID, true)
+	if err != nil {
+		return err
+	}
+
+	err = s.pocketIDClients.RequireAdminAccessForClients(ctx, tx, authz.PrincipalFromContext(ctx), clientID)
 	if err != nil {
 		return err
 	}
@@ -267,6 +296,11 @@ func (s *Service) CreateClaimMappingPolicy(ctx context.Context, dto ClaimMapping
 	updateClaimMappingPolicyFromDto(&claimMappingPolicy, dto)
 
 	err = tx.WithContext(ctx).Create(&claimMappingPolicy).Error
+	if err != nil {
+		return ClaimMappingPolicy{}, err
+	}
+
+	err = s.requireAdminAccessForPolicy(ctx, tx, claimMappingPolicy.ID, claimMappingPolicy.IsDefault)
 	if err != nil {
 		return ClaimMappingPolicy{}, err
 	}
@@ -325,6 +359,11 @@ func (s *Service) UpdateClaimMappingPolicy(ctx context.Context, policyID string,
 	unsetDefault := original.IsDefault && !claimMappingPolicy.IsDefault
 	if unsetDefault && original.ID == BuiltInClaimMappingPolicyID {
 		return ClaimMappingPolicy{}, apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can't be unset as default, set another policy as default instead")
+	}
+
+	err = s.requireAdminAccessForPolicy(ctx, tx, claimMappingPolicy.ID, original.IsDefault || claimMappingPolicy.IsDefault)
+	if err != nil {
+		return ClaimMappingPolicy{}, err
 	}
 
 	// Unset the current default first, because the unique index allows only one default at a time
@@ -411,6 +450,11 @@ func (s *Service) DeleteClaimMappingPolicy(ctx context.Context, policyID string)
 	// The built-in policy is the fallback default and must always exist
 	if claimMappingPolicy.ID == BuiltInClaimMappingPolicyID {
 		return apperror.BuiltInClaimMappingPolicyReadOnly("The built-in claim mapping policy can't be deleted")
+	}
+
+	err = s.requireAdminAccessForPolicy(ctx, tx, claimMappingPolicy.ID, claimMappingPolicy.IsDefault)
+	if err != nil {
+		return err
 	}
 
 	// The foreign key clears the policy of its clients, so they fall back to the default one
