@@ -878,10 +878,10 @@ func (s *Store) CreateDeviceAuthSession(ctx context.Context, deviceCodeSignature
 
 	expDeviceCode := expiresAt(request.GetSession(), fosite.DeviceCode)
 	expUserCode := expiresAt(request.GetSession(), fosite.UserCode)
-	if err := s.storeSession(ctx, sessionKindDeviceCode, sessionKey(deviceCodeSignature), request.GetID(), "", true, requestData, expDeviceCode); err != nil {
+	if err := s.storeSession(ctx, sessionKindDeviceCode, sessionKey(deviceCodeSignature), request.GetID(), request.GetClient().GetID(), "", true, requestData, expDeviceCode); err != nil {
 		return err
 	}
-	return s.storeSession(ctx, sessionKindUserCode, sessionKey(userCodeSignature), request.GetID(), "", true, requestData, expUserCode)
+	return s.storeSession(ctx, sessionKindUserCode, sessionKey(userCodeSignature), request.GetID(), request.GetClient().GetID(), "", true, requestData, expUserCode)
 }
 
 func (s *Store) GetDeviceCodeSession(ctx context.Context, signature string, _ fosite.Session) (fosite.DeviceRequester, error) {
@@ -1010,7 +1010,7 @@ func (s *Store) upsertSession(ctx context.Context, kind string, key string, requ
 		return err
 	}
 
-	return s.storeSession(ctx, kind, key, requester.GetID(), accessTokenKey, true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
+	return s.storeSession(ctx, kind, key, requester.GetID(), requester.GetClient().GetID(), accessTokenKey, true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
 func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key string, requester fosite.AuthorizeRequester, expiresAtKey fosite.TokenType) error {
@@ -1019,15 +1019,10 @@ func (s *Store) upsertAuthorizeSession(ctx context.Context, kind string, key str
 		return err
 	}
 
-	return s.storeSession(ctx, kind, key, requester.GetID(), "", true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
+	return s.storeSession(ctx, kind, key, requester.GetID(), requester.GetClient().GetID(), "", true, requestData, expiresAt(requester.GetSession(), expiresAtKey))
 }
 
-func (s *Store) storeSession(ctx context.Context, kind string, key string, requestID string, accessTokenKey string, active bool, requestData string, exp *datatype.DateTime) error {
-	clientID, err := sessionClientID(requestData)
-	if err != nil {
-		return err
-	}
-
+func (s *Store) storeSession(ctx context.Context, kind string, key string, requestID string, clientID string, accessTokenKey string, active bool, requestData string, exp *datatype.DateTime) error {
 	session := OAuth2Session{
 		Kind:           kind,
 		Key:            key,
@@ -1053,15 +1048,6 @@ func (s *Store) storeSession(ctx context.Context, kind string, key string, reque
 		}).
 		Create(&session).
 		Error
-}
-
-func sessionClientID(requestData string) (string, error) {
-	var stored storedRequester
-	if err := json.Unmarshal([]byte(requestData), &stored); err != nil {
-		return "", err
-	}
-
-	return stored.ClientID, nil
 }
 
 func (s *Store) getRequesterSession(ctx context.Context, kind string, key string) (fosite.Requester, bool, error) {
@@ -1370,8 +1356,9 @@ func expiresAt(session fosite.Session, tokenType fosite.TokenType) *datatype.Dat
 	return new(datatype.DateTime(exp))
 }
 
+// dbFor leaves out the transaction GORM starts for every write, because each is a single statement and those that belong together run in withTx
 func (s *Store) dbFor(ctx context.Context) *gorm.DB {
-	return dbFromContext(ctx, s.db)
+	return dbFromContext(ctx, s.db).Session(&gorm.Session{SkipDefaultTransaction: true})
 }
 
 // Fosite reaches every storage through a provider accessor, and Store implements all of them itself
