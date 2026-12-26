@@ -247,6 +247,7 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 	svc.oidcModule.RegisterRoutes(baseRouter, apiRouter, fileSizeLimitMiddleware.Add(2<<20),
 		rateLimitMiddleware.Add(middleware.RateLimitAuthorizationRequest),
 		rateLimitMiddleware.AddPerUser(middleware.RateLimitOIDCDeviceCode),
+		rateLimitMiddleware.AllowByIP(middleware.RateLimitNewMetadataClient),
 	)
 	svc.mcpModule.RegisterRoutes(baseRouter)
 

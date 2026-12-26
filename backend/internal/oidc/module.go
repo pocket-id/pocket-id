@@ -219,7 +219,11 @@ func (m *Module) VerifyAccessToken(ctx context.Context, token string) (fosite.Ac
 
 // RegisterRoutes mounts the OIDC endpoints and the admin endpoints for clients
 // userCodeRateLimit throttles the routes that look up a device flow's user code, which is short enough to guess otherwise
-func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authorizationRequestRateLimit, userCodeRateLimit gin.HandlerFunc) {
+// allowNewMetadataClient reports whether the caller may add another metadata document client, which any route that names a client can do
+func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authorizationRequestRateLimit, userCodeRateLimit gin.HandlerFunc, allowNewMetadataClient func(c *gin.Context) bool) {
+	limitNewClients := limitNewMetadataClients(allowNewMetadataClient)
+	root, api = root.With(limitNewClients), api.With(limitNewClients)
+
 	// Fosite splits and decodes the values of a protocol request before anything is known about the caller, at a multiple of their size in memory
 	// Their bodies therefore get the limit that the URL and the headers of a request already have
 	protocol := api.With(limitProtocolBody)

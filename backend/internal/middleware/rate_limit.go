@@ -37,6 +37,7 @@ const (
 	RateLimitWebauthnLoginStart      = "webauthn-login-start"
 	RateLimitWebauthnRegister        = "webauthn-register"
 	RateLimitProfilePictureUpload    = "profile-picture-upload"
+	RateLimitNewMetadataClient       = "new-metadata-client"
 )
 
 // RateLimitPolicy is the configuration for a single rate-limit actor
@@ -76,6 +77,7 @@ func RateLimitPolicies() []RateLimitPolicy {
 		{Name: RateLimitWebauthnLoginStart, Rate: 1, Per: time.Second, Burst: 20},
 		{Name: RateLimitWebauthnRegister, Rate: 1, Per: 5 * time.Second, Burst: 10},
 		{Name: RateLimitProfilePictureUpload, Rate: 1, Per: time.Second, Burst: 10},
+		{Name: RateLimitNewMetadataClient, Rate: 1, Per: time.Minute, Burst: 10},
 	}
 }
 
@@ -128,20 +130,7 @@ func (m *RateLimitMiddleware) limit(policy string, key func(c *gin.Context) stri
 	}
 
 	return func(c *gin.Context) {
-		// Allow is a non-blocking token-bucket check keyed by client or user: it consumes a slot and reports whether the call is admitted right now
-		allowed, retryAfter, err := svc.Allow(c.Request.Context(), key(c))
-		// A client can cancel its request context by half-closing the connection, so a cancelled request is turned away instead of skipping the limit
-		if errors.Is(err, context.Canceled) {
-			c.Abort()
-			return
-		}
-		if err != nil {
-			// Fail open so a limiter error does not turn away otherwise-valid traffic
-			slog.WarnContext(c.Request.Context(), "Rate limiter unavailable, allowing request", slog.String("policy", policy), slog.Any("error", err))
-			c.Next()
-			return
-		}
-
+		allowed, retryAfter := admit(c.Request.Context(), svc, policy, key(c))
 		if !allowed {
 			// Advertise when the caller may retry, mapping the limiter's delay onto a structured application error
 			_ = c.Error(apperror.TooManyRequests().WithRetryAfter(retryAfter))
@@ -151,6 +140,32 @@ func (m *RateLimitMiddleware) limit(policy string, key func(c *gin.Context) stri
 
 		c.Next()
 	}
+}
+
+// AllowByIP returns a check for handlers that only limit some of their requests, which uses up the budget of the client IP each time it is called
+func (m *RateLimitMiddleware) AllowByIP(policy string) func(c *gin.Context) bool {
+	return func(c *gin.Context) bool {
+		if !RateLimitingEnabled() {
+			return true
+		}
+		allowed, _ := admit(c.Request.Context(), m.services[policy], policy, rateLimitKey(c.ClientIP()))
+		return allowed
+	}
+}
+
+// admit is a non-blocking token-bucket check, which consumes a slot and reports whether the call is admitted right now
+func admit(ctx context.Context, svc *ratelimit.RateLimitService, policy, key string) (allowed bool, retryAfter time.Duration) {
+	allowed, retryAfter, err := svc.Allow(ctx, key)
+	// A client can cancel its request context by half-closing the connection, so a cancelled request is turned away instead of skipping the limit
+	if errors.Is(err, context.Canceled) {
+		return false, 0
+	}
+	if err != nil {
+		// Fail open so a limiter error does not turn away otherwise-valid traffic
+		slog.WarnContext(ctx, "Rate limiter unavailable, allowing request", slog.String("policy", policy), slog.Any("error", err))
+		return true, 0
+	}
+	return allowed, retryAfter
 }
 
 // rateLimitKey keys IPv6 clients by their /64, since a single host usually controls a whole /64 and could otherwise get a fresh budget per address

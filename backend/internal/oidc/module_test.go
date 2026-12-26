@@ -22,7 +22,7 @@ func TestPreviewsRequireBothReadScopes(t *testing.T) {
 	middleware := authz.NewMiddleware(nil)
 	root := middleware.Router(gin.New().Group("/"))
 	next := func(*gin.Context) {}
-	(&Module{}).RegisterRoutes(root, root.Group("/api"), next, next, next)
+	(&Module{}).RegisterRoutes(root, root.Group("/api"), next, next, next, nil)
 
 	scopes := map[string][]string{}
 	for _, route := range middleware.Routes() {

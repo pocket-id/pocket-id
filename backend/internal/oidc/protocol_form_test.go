@@ -47,7 +47,7 @@ func newProtocolTestRouter(t *testing.T, client model.Client) *gin.Engine {
 	engine := gin.New()
 	root := authz.NewMiddleware(nil, fakeSessionAuthenticator{}).Router(engine.Group("/"))
 	next := func(*gin.Context) {}
-	module.RegisterRoutes(root, root.Group("/api"), next, next, next)
+	module.RegisterRoutes(root, root.Group("/api"), next, next, next, nil)
 	return engine
 }
 

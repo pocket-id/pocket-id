@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite/v2"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -386,6 +387,42 @@ func TestGetClient_CIMDURLAllowlist(t *testing.T) {
 		_, err := s.RefreshMetadataClient(t.Context(), id)
 		require.Error(t, err)
 	})
+}
+
+func TestNewMetadataClientsAreLimited(t *testing.T) {
+	const known, added, refused = "https://8.8.8.8/known", "https://8.8.8.8/added", "https://8.8.8.8/refused"
+	responses := map[string]*http.Response{}
+	for _, id := range []string{known, added, refused} {
+		responses[id] = testutils.NewMockResponse(http.StatusOK, `{"client_id":"`+id+`","client_name":"App","redirect_uris":["https://app/cb"],"token_endpoint_auth_method":"none"}`) //nolint:bodyclose // mock response, no real body
+	}
+	s := newMetadataStore(t, responses)
+	_, err := s.GetClient(t.Context(), known)
+	require.NoError(t, err)
+
+	// The caller may add a single client
+	budget := 1
+	gin.SetMode(gin.TestMode)
+	engine := gin.New()
+	engine.GET("/", limitNewMetadataClients(func(*gin.Context) bool {
+		budget--
+		return budget >= 0
+	}), func(c *gin.Context) {
+		_, err = s.GetClient(c.Request.Context(), c.Query("id"))
+	})
+	resolve := func(id string) error {
+		engine.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/?id="+id, nil))
+		return err
+	}
+
+	require.ErrorIs(t, resolve("unknown-id"), fosite.ErrNotFound)
+	require.NoError(t, resolve(added))
+	require.ErrorIs(t, resolve(refused), fosite.ErrCIMDTemporarilyUnavailable)
+	_, err = s.firstClientByID(t.Context(), refused)
+	require.ErrorIs(t, err, gorm.ErrRecordNotFound)
+
+	// Clients that exist already stay usable
+	require.NoError(t, resolve(known))
+	require.NoError(t, resolve(added))
 }
 
 func TestGetClient_MetadataDocument(t *testing.T) {

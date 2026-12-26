@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gin-gonic/gin"
 	whatwgurl "github.com/nationallibraryofnorway/whatwg-url/url"
 	"github.com/pocket-id/fosite/v2"
 
@@ -29,6 +30,17 @@ type cimdClientResolver struct {
 	resolver *fosite.CIMDResolver
 	store    *Store
 	policy   cimdPolicy
+}
+
+// newMetadataClientCtxKey carries the check whether the caller of a request may add another client
+type newMetadataClientCtxKey struct{}
+
+// limitNewMetadataClients hands the check to the resolver through the request context, because Fosite only passes that on
+func limitNewMetadataClients(allow func(c *gin.Context) bool) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		ctx := context.WithValue(c.Request.Context(), newMetadataClientCtxKey{}, func() bool { return allow(c) })
+		c.Request = c.Request.WithContext(ctx)
+	}
 }
 
 var _ fosite.ClientResolver = (*cimdClientResolver)(nil)
@@ -72,8 +84,19 @@ func (r *cimdClientResolver) ResolveClient(ctx context.Context, clientID string,
 	}
 
 	// Exclude persisted metadata clients so Fosite can apply its cache policy while still giving real registrations precedence
+	counted := false
 	registeredOnly := func(ctx context.Context, clientID string) (fosite.Client, error) {
 		client, err := next(ctx, clientID)
+
+		// Anyone can add a client without signing in and nothing ever removes it, so each caller may only add a few
+		// Fosite repeats this lookup before it fetches the document, which must not count twice
+		if errors.Is(err, fosite.ErrNotFound) && !counted && fosite.LooksLikeCIMDURL(clientID) && r.policy.cimdURLAllowed(clientID) {
+			counted = true
+			allowed, limited := ctx.Value(newMetadataClientCtxKey{}).(func() bool)
+			if limited && !allowed() {
+				return nil, fmt.Errorf("%w: too many new clients from the same address", fosite.ErrCIMDTemporarilyUnavailable)
+			}
+		}
 		if err != nil {
 			return nil, err
 		}
