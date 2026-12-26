@@ -696,6 +696,9 @@ func TestManagingAdminsRequiresAdminAccess(t *testing.T) {
 
 	// Regular users stay manageable without admin access
 	require.NoError(t, userService.requireAdminAccessFor(t.Context(), usersWrite.Principal, member.ID))
+
+	// Revoking the sessions of a client's subject would revoke the tokens of the client
+	require.ErrorIs(t, userService.requireAdminAccessFor(t.Context(), usersWrite.Principal, "client-photos"), apperror.UserNotFound())
 	_, err = userService.UpdateUser(t.Context(), config, member.ID, dto.Replace(dto.UserCreateDto{Username: "renamed-member"}), false, false, usersWrite)
 	require.NoError(t, err)
 

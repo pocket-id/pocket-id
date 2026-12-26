@@ -192,13 +192,16 @@ func (s *Service) GetUserGroups(ctx context.Context, userID string) ([]model.Use
 
 // requireAdminAccessFor rejects a principal without admin access that acts on an admin, since changing an admin's account would hand over their access
 func (s *Service) requireAdminAccessFor(ctx context.Context, principal authz.Principal, userID string) error {
-	// An unknown user isn't an admin, so the route's handler reports it as not found
-	var isAdmin bool
-	err := s.db.WithContext(ctx).Model(&model.User{}).Select("is_admin").Where("id = ?", userID).Scan(&isAdmin).Error
+	// An ID that names no user must not get through either, because sessions and tokens are also kept for clients under IDs of their own
+	var user model.User
+	err := s.db.WithContext(ctx).Select("is_admin").First(&user, "id = ?", userID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return apperror.UserNotFound()
+	}
 	if err != nil {
 		return fmt.Errorf("failed to check whether the user is an admin: %w", err)
 	}
-	if !isAdmin {
+	if !user.IsAdmin {
 		return nil
 	}
 	return principal.RequireAdminAccess()
