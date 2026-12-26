@@ -179,8 +179,9 @@ func (s *Service) scanAuthorizations(ctx context.Context, tx *gorm.DB, query *go
 }
 
 // notifyAuthorizations tells each client that the user's access ended, with one token without a sid that ends every session of the user at the client
-// Clients that require a sid also get one token per session the client's grants were issued in, even an expired one, as the user can still be signed in to the app
-// Sessions the client was already told about are left out, because SessionsEnded removes them from the grants
+// Clients that require a sid also get one token per session the client's grants still name, even an expired one, as the user can still be signed in to the app
+// Sessions announced by SessionsEnded are left out, because it removes them from the grants
+// Sessions announced here stay on the grants, so a later call announces them again, which is harmless because clients treat an ended session as logged out
 // It must be called after the transaction has committed
 func (s *Service) notifyAuthorizations(ctx context.Context, authorizations []authorization) {
 	targets := make([]target, 0, len(authorizations))

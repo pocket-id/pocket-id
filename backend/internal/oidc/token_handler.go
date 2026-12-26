@@ -130,7 +130,7 @@ func (h *tokenHandler) token(c *gin.Context) {
 // validateGrantSession rejects a grant whose Pocket ID session has ended, unless it is refreshed with offline_access
 // Ending a session revokes these grants as well, but this check also covers a failed revocation and a grant stored while its session was being ended
 func (h *tokenHandler) validateGrantSession(ctx context.Context, session *Session, accessRequest fosite.AccessRequester) error {
-	// Ending a session takes its ID out of the offline_access grants that outlive it, so a code that still names an ended session was issued by a request that was held open until after the sign-out
+	// Signing out takes the session ID out of the offline_access grants that outlive it, so a code that still names an ended session was issued by a request held open until after the sign-out or wasn't exchanged before the session expired
 	offlineRefresh := accessRequest.GetGrantTypes().Has(string(fosite.GrantTypeRefreshToken)) && accessRequest.GetGrantedScopes().Has("offline_access")
 	if session.SessionID == "" || offlineRefresh {
 		return nil

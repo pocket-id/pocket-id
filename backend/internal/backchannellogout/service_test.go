@@ -318,6 +318,7 @@ func TestService_PrepareUserNotificationsNamesSessions(t *testing.T) {
 
 	createGrant(t, db, "open-live", user1, "client-open", "live-session")
 	createGrant(t, db, "open-expired", user1, "client-open", "expired-session")
+	createGrant(t, db, "restricted-expired", user1, "client-restricted", "expired-session", "offline_access")
 	createGrant(t, db, "open-ended", user1, "client-open", "ended-session")
 	createGrant(t, db, "restricted-device", user1, "client-restricted", "")
 
@@ -334,7 +335,8 @@ func TestService_PrepareUserNotificationsNamesSessions(t *testing.T) {
 		"logout-token-" + user1 + "-client-open-live-session",
 		"logout-token-" + user1 + "-client-open-expired-session",
 		"logout-token-" + user1 + "-client-restricted-",
-	}, receiveLogoutTokens(t, received, 4), "every client gets a token for all sessions, plus one per session it wasn't told about yet")
+		"logout-token-" + user1 + "-client-restricted-expired-session",
+	}, receiveLogoutTokens(t, received, 5), "every client gets a token for all sessions, plus one per session it wasn't told about yet")
 	assert.Never(t, func() bool { return len(received) > 0 }, 500*time.Millisecond, 50*time.Millisecond, "the ended session isn't announced again")
 }
 
