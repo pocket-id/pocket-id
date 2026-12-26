@@ -336,6 +336,11 @@ func TestExchangeTokenRejectsRequestedCodeOnceCodesAreTurnedOff(t *testing.T) {
 	require.NoError(t, db.Create(&user).Error)
 	admin := model.User{Username: "admin", IsAdmin: true}
 	require.NoError(t, db.Create(&admin).Error)
+	optedOut := model.User{Username: "opted-out"}
+	require.NoError(t, db.Create(&optedOut).Error)
+	for userID, preference := range map[string]*bool{user.ID: nil, admin.ID: nil, optedOut.ID: new(false)} {
+		require.NoError(t, db.Create(&model.UserPreference{UserID: userID, SignInNotifications: model.SignInNotificationsUnrecognizedBrowser, EmailLoginCodes: preference}).Error)
+	}
 
 	for _, tc := range []struct {
 		name      string
@@ -346,6 +351,8 @@ func TestExchangeTokenRejectsRequestedCodeOnceCodesAreTurnedOff(t *testing.T) {
 	}{
 		{"requested while codes are on", user.ID, true, appconfig.EmailLoginCodesEnabled, true},
 		{"requested before codes were turned off", user.ID, true, appconfig.EmailLoginCodesDisabled, false},
+		{"requested before the user turned codes off for themselves", optedOut.ID, true, appconfig.EmailLoginCodesEnabled, false},
+		{"requested before codes became opt-in", user.ID, true, appconfig.EmailLoginCodesOptIn, false},
 		{"requested by an admin while admins are left out", admin.ID, true, appconfig.EmailLoginCodesEnabled, false},
 		{"created by an admin while codes are off", admin.ID, false, appconfig.EmailLoginCodesDisabled, true},
 	} {

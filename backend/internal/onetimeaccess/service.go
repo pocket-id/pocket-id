@@ -108,12 +108,7 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 	// An admin gets no code while admins are left out, whatever their own setting says
 	excludedAdmin := recipient.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue()
 
-	// A user who never chose gets what the admin made the default
-	allowed := dbConfig.EmailLoginCodes.String() != appconfig.EmailLoginCodesOptIn
-	if recipient.EmailLoginCodes != nil {
-		allowed = *recipient.EmailLoginCodes
-	}
-	if allowed && !excludedAdmin && !recipient.EmailUnconfirmed {
+	if wantsLoginCodes(dbConfig, recipient.EmailLoginCodes) && !excludedAdmin && !recipient.EmailUnconfirmed {
 		return s.requestOneTimeAccessEmailInternal(ctx, recipient.ID, redirectPath, 15*time.Minute, &deviceToken, dbConfig, origin, false)
 	}
 
@@ -132,6 +127,14 @@ func (s *Service) sendRequestedLoginCode(ctx context.Context, dbConfig *appconfi
 		return s.emailVerification.SendUnconfirmed(ctx, dbConfig, user)
 	}
 	return s.emailSender.SendLoginCodesOff(ctx, dbConfig, user.FullName(), *user.Email, user.Locale, excludedAdmin)
+}
+
+// wantsLoginCodes reports whether a user with the preference takes login codes by email, where a user who never chose gets what the admin made the default
+func wantsLoginCodes(dbConfig *appconfig.AppConfigModel, preference *bool) bool {
+	if preference != nil {
+		return *preference
+	}
+	return dbConfig.EmailLoginCodes.String() != appconfig.EmailLoginCodesOptIn
 }
 
 // byAdmin marks a code an admin requests for the user, as opposed to one the user requests for themselves
@@ -287,9 +290,16 @@ func (s *Service) completeTokenExchange(ctx context.Context, dbConfig *appconfig
 	}
 
 	// Only a code the user requested themselves is bound to the browser that asked for it, and it stops working once such codes are turned off for them
-	codesOff := dbConfig.EmailLoginCodes.String() == appconfig.EmailLoginCodesDisabled || (user.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue())
-	if state.DeviceToken != nil && codesOff {
-		return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
+	if state.DeviceToken != nil {
+		var preference model.UserPreference
+		err = s.db.WithContext(ctx).Where("user_id = ?", user.ID).First(&preference).Error
+		if err != nil {
+			return model.User{}, model.LoginTokens{}, err
+		}
+		codesOff := dbConfig.EmailLoginCodes.String() == appconfig.EmailLoginCodesDisabled || (user.IsAdmin && !dbConfig.EmailLoginCodesForAdmins.IsTrue())
+		if codesOff || !wantsLoginCodes(dbConfig, preference.EmailLoginCodes) {
+			return model.User{}, model.LoginTokens{}, apperror.TokenInvalidOrExpired()
+		}
 	}
 
 	// A mailed code only shows that its holder reads that mailbox, which says nothing about the user once their email is another one
