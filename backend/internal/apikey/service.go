@@ -323,6 +323,7 @@ func (s *Service) ListExpiringApiKeys(ctx context.Context, daysAhead int) ([]Api
 		Preload("User").
 		Joins("JOIN user_preferences ON user_preferences.user_id = api_keys.user_id").
 		Where("expires_at > ? AND expires_at <= ? AND expiration_email_sent = ? AND user_preferences.api_key_expiry_emails = ?", datatype.DateTime(now), datatype.DateTime(cutoff), false, true).
+		Order("expires_at").
 		Find(&keys).
 		Error
 	if err != nil {

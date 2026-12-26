@@ -2,6 +2,7 @@ package apikey
 
 import (
 	"context"
+	"strconv"
 	"testing"
 	"time"
 
@@ -164,4 +165,29 @@ func TestAPIKeyExpiryCronJobSkipsUserWhoTurnedWarningsOff(t *testing.T) {
 	// The key isn't marked as notified, so turning the warnings back on still warns about it
 	require.NoError(t, db.First(&key, "id = ?", key.ID).Error)
 	require.False(t, key.ExpirationEmailSent)
+}
+
+func TestAPIKeyExpiryCronJobLimitsMailsToAnUnconfirmedAddress(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{Username: "unconfirmed-user", Email: new("stranger@example.com"), EmailUnconfirmed: true}
+	testutils.CreateUser(t, db, &user)
+	expiresAt := time.Now().Add(3 * 24 * time.Hour)
+	for i := range maxNightlyUnconfirmedMails + 1 {
+		key := ApiKey{Name: strconv.Itoa(i), Key: strconv.Itoa(i), ExpiresAt: datatype.DateTime(expiresAt.Add(-time.Duration(i) * time.Hour)), UserID: user.ID}
+		require.NoError(t, db.Create(&key).Error)
+	}
+
+	sender := &expiryJobTestSender{}
+	job := &expiryJob{
+		service:   newService(db, "", nopAuditLogger{}),
+		appConfig: expiryJobTestConfig{config: &appconfig.AppConfigModel{SmtpEnabled: "true"}},
+		email:     sender,
+	}
+	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
+	require.Len(t, sender.keyNames, maxNightlyUnconfirmedMails)
+	require.NotContains(t, sender.keyNames, "0")
+
+	// The key that expires last is not lost, it only waits for the next night
+	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
+	require.Equal(t, "0", sender.keyNames[maxNightlyUnconfirmedMails])
 }

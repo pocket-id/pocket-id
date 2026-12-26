@@ -11,6 +11,8 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 )
 
+const maxNightlyUnconfirmedMails = 5
+
 type APIKeyExpiryEmailSender interface {
 	SendAPIKeyExpiringSoon(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, firstName, apiKeyName string, expiresAt time.Time) error
 }
@@ -62,9 +64,18 @@ func (j *expiryJob) checkAndNotifyExpiringAPIKeys(ctx context.Context) error {
 		return fmt.Errorf("failed to list expiring API keys: %w", err)
 	}
 
+	unconfirmedMails := map[string]int{}
 	for _, key := range apiKeys {
 		if key.User.Email == nil {
 			continue
+		}
+
+		// An address the user entered without confirming it may be a stranger's, so it gets a few emails a night at most and the keys that expire later wait for the next nights
+		if key.User.EmailUnconfirmed {
+			if unconfirmedMails[key.UserID] == maxNightlyUnconfirmedMails {
+				continue
+			}
+			unconfirmedMails[key.UserID]++
 		}
 
 		// Continue processing other recipients when one delivery fails
