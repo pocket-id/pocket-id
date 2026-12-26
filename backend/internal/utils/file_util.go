@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"mime"
 	"path/filepath"
 	"strings"
 )
@@ -62,19 +61,14 @@ func GetFontMimeType(ext string) string {
 }
 
 func GetImageExtensionFromMimeType(mimeType string) string {
-	// Normalize and strip parameters like `; charset=utf-8`
-	mt := strings.TrimSpace(strings.ToLower(mimeType))
-	if v, _, err := mime.ParseMediaType(mt); err == nil {
-		mt = v
-	}
-	switch mt {
-	case "image/jpeg", "image/jpg":
+	switch mimeType {
+	case "image/jpeg":
 		return "jpg"
-	case "image/png":
+	case "image/png", "image/apng":
 		return "png"
 	case "image/svg+xml":
 		return "svg"
-	case "image/x-icon", "image/vnd.microsoft.icon":
+	case "image/x-icon":
 		return "ico"
 	case "image/gif":
 		return "gif"

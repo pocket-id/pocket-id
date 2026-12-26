@@ -94,7 +94,7 @@ func TestHandlerUpdateAssetFromURL(t *testing.T) {
 	router.PUT("/email", uploadLimit, httpserver.NoContent(assetsHandler.updateEmailLogoHandler).Handler)
 
 	t.Run("downloads the image from the url field", func(t *testing.T) {
-		// The path has no extension, so the content type decides it
+		// The path has no extension, so the content decides it
 		status, _ := putURL(t, router, "/background", server.URL+"/random")
 		require.Equal(t, http.StatusNoContent, status)
 		payload, mimeType := readAsset(t, service, "background")

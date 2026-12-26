@@ -34,25 +34,31 @@ func TestDownloadRejectsOneByteOverTheLimit(t *testing.T) {
 	require.ErrorIs(t, err, utils.ErrSizeExceeded)
 }
 
-func TestDownloadRejectsContentThatIsNoImage(t *testing.T) {
-	download := func(contentType, body string) error {
+func TestDownloadDetectsTheTypeFromTheContent(t *testing.T) {
+	download := func(contentType, body string) (string, error) {
 		client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": {contentType}}, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
 		})}
-		_, _, err := Download(t.Context(), client, "https://example.com/image;.png", 1<<20)
-		return err
+		_, ext, err := Download(t.Context(), client, "https://example.com/image;.png", 1<<20)
+		return ext, err
 	}
 
-	for name, body := range map[string]string{
-		"PNG":          "\x89PNG\r\n\x1a\n",
-		"ICO":          "\x00\x00\x01\x00",
-		"AVIF":         "\x00\x00\x00\x1cftypavif",
-		"plain SVG":    `<svg xmlns="http://www.w3.org/2000/svg"/>`,
-		"exported SVG": "\ufeff<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><!-- Generator --><!DOCTYPE svg [<!ENTITY ns_svg \"http://www.w3.org/2000/svg\">]><svg xmlns=\"&ns_svg;\">",
+	for name, tc := range map[string]struct{ body, ext string }{
+		"PNG":          {"\x89PNG\r\n\x1a\n", "png"},
+		"animated PNG": {"\x89PNG\r\n\x1a\n\x00\x00\x00\x0dIHDR" + strings.Repeat("\x00", 21) + "acTL", "png"},
+		"ICO":          {"\x00\x00\x01\x00", "ico"},
+		"AVIF":         {"\x00\x00\x00\x1cftypavif", "avif"},
+		"HEIF":         {"\x00\x00\x00\x1cftypmif1", "heic"},
+		"plain SVG":    {`<svg xmlns="http://www.w3.org/2000/svg"/>`, "svg"},
+		"exported SVG": {"\ufeff<?xml version=\"1.0\" encoding=\"iso-8859-1\"?><!-- Generator --><!DOCTYPE svg [<!ENTITY ns_svg \"http://www.w3.org/2000/svg\">]><svg xmlns=\"&ns_svg;\">", "svg"},
 	} {
-		require.NoError(t, download("text/plain", body), name)
+		ext, err := download("text/plain", tc.body)
+		require.NoError(t, err, name)
+		require.Equal(t, tc.ext, ext, name)
 	}
 
-	require.ErrorIs(t, download("application/json", `{"password":"secret"}`), ErrUnsupportedType)
-	require.ErrorIs(t, download("image/png", `<html><svg xmlns="http://www.w3.org/2000/svg"/></html>`), ErrUnsupportedType)
+	for _, body := range []string{`{"password":"secret"}`, `<html><svg xmlns="http://www.w3.org/2000/svg"/></html>`, "\x00\x00\x00\x1cftypisom"} {
+		_, err := download("image/png", body)
+		require.ErrorIs(t, err, ErrUnsupportedType, body)
+	}
 }

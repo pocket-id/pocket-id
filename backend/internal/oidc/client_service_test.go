@@ -388,8 +388,8 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 		assert.Equal(t, "webp", *updatedClient.DarkImageType)
 	})
 
-	t.Run("Detects extension from URL path", func(t *testing.T) {
-		svgContent := []byte("<svg></svg>")
+	t.Run("Detects an SVG sent without a content type", func(t *testing.T) {
+		svgContent := []byte(`<svg xmlns="http://www.w3.org/2000/svg"/>`)
 
 		mockResponses := map[string]*http.Response{
 			//nolint:bodyclose
@@ -415,7 +415,7 @@ func TestClientService_downloadAndSaveLogoFromURL(t *testing.T) {
 		require.True(t, fileExists(t, logoPath), "SVG logo should exist")
 	})
 
-	t.Run("Detects extension from Content-Type when path has no extension", func(t *testing.T) {
+	t.Run("Detects extension when path has no extension", func(t *testing.T) {
 		jpgContent := []byte("\xff\xd8\xff\xd9")
 
 		//nolint:bodyclose
