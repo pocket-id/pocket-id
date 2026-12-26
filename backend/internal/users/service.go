@@ -216,7 +216,9 @@ func (s *Service) requireAdminAccessFor(ctx context.Context, principal authz.Pri
 	return principal.RequireAdminAccess()
 }
 
-func (s *Service) UpdateProfilePicture(ctx context.Context, userID string, file io.ReadSeeker) error {
+// UpdateProfilePicture converts the image into the user's square profile picture
+// The source mark is stored in the picture for syncProfilePicture, and is empty for a picture that was uploaded
+func (s *Service) UpdateProfilePicture(ctx context.Context, userID string, file io.ReadSeeker, sourceMark []byte) error {
 	// Validate the user ID to prevent directory traversal
 	_, err := uuid.Parse(userID)
 	if err != nil {
@@ -237,12 +239,33 @@ func (s *Service) UpdateProfilePicture(ctx context.Context, userID string, file 
 	}
 
 	profilePicturePath := path.Join("profile-pictures", userID+".png")
-	err = s.fileStorage.Save(ctx, profilePicturePath, profilePicture)
+	err = s.fileStorage.Save(ctx, profilePicturePath, io.MultiReader(
+		io.LimitReader(profilePicture, profilepicture.SourceMarkOffset),
+		bytes.NewReader(sourceMark),
+		profilePicture,
+	))
 	if err != nil {
 		return err
 	}
 
 	return nil
+}
+
+// syncProfilePicture saves the picture of an external directory as the user's profile picture, unless the stored one was already made from it
+func (s *Service) syncProfilePicture(ctx context.Context, userID string, picture []byte) error {
+	sourceMark := profilepicture.SourceMark(picture)
+
+	// A picture that is missing, can't be read or was uploaded in the meantime is replaced
+	stored, err := s.fileStorage.OpenRange(ctx, path.Join("profile-pictures", userID+".png"), profilepicture.SourceMarkOffset, int64(len(sourceMark)))
+	if err == nil {
+		defer stored.Close()
+		storedMark, err := io.ReadAll(stored)
+		if err == nil && bytes.Equal(storedMark, sourceMark) {
+			return nil
+		}
+	}
+
+	return s.UpdateProfilePicture(ctx, userID, bytes.NewReader(picture), sourceMark)
 }
 
 func (s *Service) DeleteUser(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string, allowLdapDelete bool, origin auditlogs.Origin) error {

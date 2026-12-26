@@ -1,7 +1,6 @@
 package ldapsync
 
 import (
-	"bytes"
 	"context"
 	"crypto/tls"
 	"encoding/base64"
@@ -891,7 +890,7 @@ func (s *Service) loadLDAPGroupsInDB(ctx context.Context, tx *gorm.DB) ([]model.
 }
 
 func (s *Service) saveProfilePicture(parentCtx context.Context, userId string, pictureString string) error {
-	var reader io.ReadSeeker
+	var picture []byte
 
 	// Accept either a URL, a base64-encoded payload, or raw binary data
 	_, err := url.ParseRequestURI(pictureString)
@@ -917,24 +916,22 @@ func (s *Service) saveProfilePicture(parentCtx context.Context, userId string, p
 			return errors.New("profile picture must not exceed 2 MB")
 		}
 
-		data, err := io.ReadAll(utils.NewLimitReader(res.Body, maxProfilePictureSize+1))
+		picture, err = io.ReadAll(utils.NewLimitReader(res.Body, maxProfilePictureSize+1))
 		if errors.Is(err, utils.ErrSizeExceeded) {
 			return errors.New("profile picture must not exceed 2 MB")
 		} else if err != nil {
 			return fmt.Errorf("failed to read profile picture: %w", err)
 		}
-
-		reader = bytes.NewReader(data)
 	} else if decodedPhoto, err := base64.StdEncoding.DecodeString(pictureString); err == nil {
 		// If the photo is a base64 encoded string, decode it
-		reader = bytes.NewReader(decodedPhoto)
+		picture = decodedPhoto
 	} else {
 		// If the photo is a string, we assume that it's a binary string
-		reader = bytes.NewReader([]byte(pictureString))
+		picture = []byte(pictureString)
 	}
 
 	// Update the profile picture
-	err = s.users.UpdateProfilePicture(parentCtx, userId, reader)
+	err = s.users.SyncProfilePicture(parentCtx, userId, picture)
 	if err != nil {
 		return fmt.Errorf("failed to update profile picture: %w", err)
 	}

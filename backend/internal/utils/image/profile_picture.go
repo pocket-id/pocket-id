@@ -3,8 +3,12 @@ package profilepicture
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/binary"
+	"encoding/hex"
 	"errors"
 	"fmt"
+	"hash/crc32"
 	"image"
 	"image/color"
 	"io"
@@ -23,6 +27,9 @@ import (
 )
 
 const profilePictureSize = 300
+
+// SourceMarkOffset is where a source mark belongs in a PNG, right after its signature and header
+const SourceMarkOffset = 33
 
 var ErrInvalidImage = errors.New("invalid image")
 
@@ -88,6 +95,17 @@ func CreateProfilePicture(ctx context.Context, file io.ReadSeeker) (io.ReadSeeke
 	}
 
 	return bytes.NewReader(buf.Bytes()), nil
+}
+
+// SourceMark returns a PNG text chunk with the hash of the image a profile picture was made from, so it doesn't have to be converted again to find out that it is unchanged
+func SourceMark(source []byte) []byte {
+	hash := sha256.Sum256(source)
+	content := "tEXtSource\x00" + hex.EncodeToString(hash[:])
+
+	// The length leaves out the four letters of the chunk type, while the checksum includes them
+	mark := binary.BigEndian.AppendUint32(nil, uint32(len(content)-4)) //nolint:gosec
+	mark = append(mark, content...)
+	return binary.BigEndian.AppendUint32(mark, crc32.ChecksumIEEE([]byte(content)))
 }
 
 func centerSquare(img image.Image) image.Image {

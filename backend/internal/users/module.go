@@ -265,9 +265,9 @@ func (m *Module) DeleteUser(ctx context.Context, dbConfig *appconfig.AppConfigMo
 	return m.service.DeleteUser(ctx, dbConfig, userID, allowLdapDelete, origin)
 }
 
-// UpdateProfilePicture converts the image into the user's square profile picture
-func (m *Module) UpdateProfilePicture(ctx context.Context, userID string, file io.ReadSeeker) error {
-	return m.service.UpdateProfilePicture(ctx, userID, file)
+// SyncProfilePicture saves the picture of an external directory as the user's profile picture, unless the stored one was already made from it
+func (m *Module) SyncProfilePicture(ctx context.Context, userID string, picture []byte) error {
+	return m.service.syncProfilePicture(ctx, userID, picture)
 }
 
 // CreateUserInternal creates a user within an existing transaction

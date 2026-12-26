@@ -3,7 +3,6 @@ package ldapsync
 import (
 	"context"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/go-fuego/fuego/option"
@@ -27,8 +26,8 @@ type UserSyncer interface {
 	DisableUserInternal(ctx context.Context, tx *gorm.DB, userID string) error
 	DeleteUserInternal(ctx context.Context, dbConfig *appconfig.AppConfigModel, tx *gorm.DB, userID string, allowLdapDelete bool) error
 
-	// UpdateProfilePicture stores a user's profile picture, which happens after the transaction has been committed since it touches the storage layer
-	UpdateProfilePicture(ctx context.Context, userID string, file io.ReadSeeker) error
+	// SyncProfilePicture stores a user's profile picture unless it is unchanged, which happens after the transaction has been committed since it touches the storage layer
+	SyncProfilePicture(ctx context.Context, userID string, picture []byte) error
 }
 
 // GroupSyncer applies the desired LDAP state to the user groups in the database

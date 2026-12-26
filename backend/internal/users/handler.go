@@ -221,7 +221,7 @@ func (h *handler) updateUserProfilePictureHandler(c *gin.Context) error {
 	}
 	defer file.Close()
 
-	return h.service.UpdateProfilePicture(c.Request.Context(), userID, file)
+	return h.service.UpdateProfilePicture(c.Request.Context(), userID, file, nil)
 }
 
 func (h *handler) updateCurrentUserProfilePictureHandler(c *gin.Context) error {
@@ -240,7 +240,7 @@ func (h *handler) updateCurrentUserProfilePictureHandler(c *gin.Context) error {
 	}
 	defer file.Close()
 
-	return h.service.UpdateProfilePicture(c.Request.Context(), userID, file)
+	return h.service.UpdateProfilePicture(c.Request.Context(), userID, file, nil)
 }
 
 func (h *handler) updateUserGroups(c *gin.Context, input dto.UserUpdateUserGroupDto) (dto.UserDto, error) {

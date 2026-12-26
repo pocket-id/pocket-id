@@ -1,9 +1,13 @@
 package users
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
+	"image"
+	"image/color"
+	"image/png"
 	"strings"
 	"testing"
 	"time"
@@ -145,16 +149,58 @@ func TestUpdateProfilePictureRejectsInvalidImageData(t *testing.T) {
 		t.Context(),
 		user.ID,
 		strings.NewReader("not an image"),
+		nil,
 	)
 
 	require.True(t, apperror.IsCode(err, apperror.CodeInvalidImage))
+}
+
+func TestSyncProfilePictureSkipsUnchangedPicture(t *testing.T) {
+	userService := newTestUserService(t)
+	user := model.User{Base: model.Base{ID: uuid.NewV4().String()}, Username: "synced"}
+	require.NoError(t, userService.db.Create(&user).Error)
+
+	picture := func(c color.Gray) []byte {
+		img := image.NewGray(image.Rect(0, 0, 1, 1))
+		img.SetGray(0, 0, c)
+		var buf bytes.Buffer
+		require.NoError(t, png.Encode(&buf, img))
+		return buf.Bytes()
+	}
+	black, white := picture(color.Gray{}), picture(color.Gray{Y: 255})
+
+	writes := testutils.RecordWrites(t, userService.db)
+	requireSync := func(source []byte, wantWrites int, wantColor uint32) {
+		t.Helper()
+		*writes = nil
+		require.NoError(t, userService.syncProfilePicture(t.Context(), user.ID, source))
+		require.Len(t, *writes, wantWrites)
+
+		stored, _, err := userService.GetProfilePicture(t.Context(), user.ID)
+		require.NoError(t, err)
+		defer stored.Close()
+		img, err := png.Decode(stored)
+		require.NoError(t, err)
+		red, _, _, _ := img.At(0, 0).RGBA()
+		require.Equal(t, wantColor, red)
+	}
+
+	requireSync(black, 1, 0)
+	requireSync(black, 0, 0)
+	requireSync(white, 1, 0xffff)
+
+	// The picture of the directory replaces one that was changed or reset in Pocket ID
+	require.NoError(t, userService.UpdateProfilePicture(t.Context(), user.ID, bytes.NewReader(black), nil))
+	requireSync(white, 1, 0xffff)
+	require.NoError(t, userService.ResetProfilePicture(t.Context(), user.ID))
+	requireSync(white, 1, 0xffff)
 }
 
 func TestProfilePictureUpdatesRejectMissingUser(t *testing.T) {
 	userService := newTestUserService(t)
 	missingUserID := uuid.NewV4().String()
 
-	err := userService.UpdateProfilePicture(t.Context(), missingUserID, strings.NewReader("not an image"))
+	err := userService.UpdateProfilePicture(t.Context(), missingUserID, strings.NewReader("not an image"), nil)
 	require.True(t, apperror.IsCode(err, apperror.CodeUserNotFound))
 
 	err = userService.ResetProfilePicture(t.Context(), missingUserID)
