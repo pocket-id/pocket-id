@@ -1,6 +1,6 @@
 {
 	"provider": "sqlite",
-	"version": 20261223120000,
+	"version": 20261226120000,
 	"tableOrder": [
 		"users",
 		"user_groups",
