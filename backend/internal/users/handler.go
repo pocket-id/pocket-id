@@ -49,7 +49,7 @@ func (h *handler) getUserGroupsHandler(c *gin.Context) ([]dto.UserGroupRefDto, e
 func (h *handler) listUserWebauthnCredentialsHandler(c *gin.Context) ([]webauthn.WebauthnCredentialDto, error) {
 	userID := c.Param("id")
 
-	if _, err := h.service.GetUser(c.Request.Context(), userID); err != nil {
+	if _, err := h.service.GetAccount(c.Request.Context(), userID); err != nil {
 		return nil, err
 	}
 
@@ -297,7 +297,7 @@ func (h *handler) requireOwnProfilePictureEdit(c *gin.Context, userID string) er
 		return fmt.Errorf("error loading app configuration: %w", err)
 	}
 
-	user, err := h.service.GetUser(c.Request.Context(), userID)
+	user, err := h.service.GetAccount(c.Request.Context(), userID)
 	if err != nil {
 		return err
 	}

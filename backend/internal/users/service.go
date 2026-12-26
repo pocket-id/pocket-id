@@ -111,6 +111,15 @@ func (s *Service) getUserInternal(ctx context.Context, userID string, tx *gorm.D
 	return user, err
 }
 
+// GetAccount returns a user without their groups and custom claims
+func (s *Service) GetAccount(ctx context.Context, userID string) (user model.User, err error) {
+	err = s.db.WithContext(ctx).First(&user, "id = ?", userID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return model.User{}, apperror.UserNotFound()
+	}
+	return user, err
+}
+
 func (s *Service) GetProfilePicture(ctx context.Context, userID string) (io.ReadCloser, int64, error) {
 	// Validate the user ID to prevent directory traversal
 	_, err := uuid.Parse(userID)
@@ -118,7 +127,7 @@ func (s *Service) GetProfilePicture(ctx context.Context, userID string) (io.Read
 		return nil, 0, apperror.InvalidUserID()
 	}
 
-	user, err := s.GetUser(ctx, userID)
+	user, err := s.GetAccount(ctx, userID)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -214,7 +223,7 @@ func (s *Service) UpdateProfilePicture(ctx context.Context, userID string, file 
 		return apperror.InvalidUserID()
 	}
 
-	if _, err := s.GetUser(ctx, userID); err != nil {
+	if _, err := s.GetAccount(ctx, userID); err != nil {
 		return err
 	}
 
@@ -991,7 +1000,7 @@ func (s *Service) ResetProfilePicture(ctx context.Context, userID string) error 
 		return apperror.InvalidUserID()
 	}
 
-	_, err = s.GetUser(ctx, userID)
+	_, err = s.GetAccount(ctx, userID)
 	if err != nil {
 		return err
 	}

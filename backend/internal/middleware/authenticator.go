@@ -58,6 +58,7 @@ type SessionValidator interface {
 // UserProvider loads the user a credential belongs to, which the users module implements
 type UserProvider interface {
 	GetUser(ctx context.Context, userID string) (model.User, error)
+	GetAccount(ctx context.Context, userID string) (model.User, error)
 }
 
 // SessionAuthenticator authenticates the session cookie Pocket ID sets after sign-in
@@ -94,7 +95,7 @@ func (a *SessionAuthenticator) Authenticate(c *gin.Context) (*authz.Principal, e
 	}
 
 	// Load the user so disabling an account, changing its admin flag or its email verification takes effect right away
-	user, err := a.users.GetUser(c, userID)
+	user, err := a.users.GetAccount(c, userID)
 	if err != nil {
 		return nil, apperror.NotSignedIn()
 	}

@@ -255,6 +255,11 @@ func (m *Module) GetUser(ctx context.Context, userID string) (model.User, error)
 	return m.service.GetUser(ctx, userID)
 }
 
+// GetAccount returns a user without their groups and custom claims
+func (m *Module) GetAccount(ctx context.Context, userID string) (model.User, error) {
+	return m.service.GetAccount(ctx, userID)
+}
+
 // DeleteUser deletes a user and their profile picture
 func (m *Module) DeleteUser(ctx context.Context, dbConfig *appconfig.AppConfigModel, userID string, allowLdapDelete bool, origin auditlogs.Origin) error {
 	return m.service.DeleteUser(ctx, dbConfig, userID, allowLdapDelete, origin)
