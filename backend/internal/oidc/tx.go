@@ -2,6 +2,7 @@ package oidc
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -30,13 +31,13 @@ func dbFromContext(ctx context.Context, fallback *gorm.DB) *gorm.DB {
 
 // withTx runs fn inside a transaction, committing on nil error. Nested calls join the
 // outer transaction.
-func withTx(ctx context.Context, db *gorm.DB, fn func(ctx context.Context) error) error {
+func withTx(ctx context.Context, db *gorm.DB, fn func(ctx context.Context) error, opts ...*sql.TxOptions) error {
 	_, ok := ctx.Value(txContextKey{}).(*gorm.DB)
 	if ok {
 		return fn(ctx)
 	}
 
-	tx := db.WithContext(ctx).Begin()
+	tx := db.WithContext(ctx).Begin(opts...)
 	if tx.Error != nil {
 		return fmt.Errorf("error starting transaction: %w", tx.Error)
 	}

@@ -2,6 +2,7 @@ package oidc
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -90,6 +91,7 @@ func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string,
 
 // loadClaimsSource is loadUserClaimsSource with the policy coming from loadPolicy, which runs inside the same transaction
 func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error)) (*userClaimsSource, error) {
+	// The transaction only reads, so that on SQLite it doesn't wait for the write lock
 	var src userClaimsSource
 	err := withTx(ctx, s.db, func(ctx context.Context) error {
 		db := dbFromContext(ctx, s.db)
@@ -123,7 +125,7 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 		}
 		src.customClaims = mergeCustomClaims(customClaims)
 		return nil
-	})
+	}, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
