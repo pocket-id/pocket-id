@@ -490,8 +490,9 @@ func (s *Service) syncUsers(ctx context.Context, cfg *appconfig.AppConfigModel, 
 	var errs []error
 
 	// Update or create users
+	existingUsers := indexByExternalID(resourceList.Resources)
 	for _, u := range users {
-		existing := getResourceByExternalID(u.ID, resourceList.Resources)
+		existing := existingUsers[u.ID]
 
 		action, created, err := s.syncUser(ctx, cfg, provider, u, existing)
 		if created != nil && existing == nil {
@@ -535,10 +536,10 @@ func (s *Service) syncGroups(ctx context.Context, provider ServiceProvider, grou
 	var errs []error
 
 	// Update or create groups
+	existingGroups := indexByExternalID(remoteGroups)
+	existingUsers := indexByExternalID(userResources)
 	for _, g := range groups {
-		existing := getResourceByExternalID(g.ID, remoteGroups)
-
-		action, err := s.syncGroup(ctx, provider, g, groupMembers[g.ID], existing, userResources)
+		action, err := s.syncGroup(ctx, provider, g, groupMembers[g.ID], existingGroups[g.ID], existingUsers)
 		if err != nil {
 			errs = appendSyncError(errs, err)
 			continue
@@ -645,12 +646,12 @@ func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, p
 	return scimActionCreated, userResource, nil
 }
 
-func (s *Service) syncGroup(ctx context.Context, provider ServiceProvider, group model.UserGroup, memberIDs []string, groupResource *ScimGroup, userResources []ScimUser) (scimSyncAction, error) {
+func (s *Service) syncGroup(ctx context.Context, provider ServiceProvider, group model.UserGroup, memberIDs []string, groupResource *ScimGroup, existingUsers map[string]*ScimUser) (scimSyncAction, error) {
 	// Leave out members the provider has no account for, so one user it refuses can't hold back the removal of the others
 	// The failed creation of that user already fails the sync
 	members := make([]ScimGroupMember, 0, len(memberIDs))
 	for _, userID := range memberIDs {
-		userResource := getResourceByExternalID(userID, userResources)
+		userResource := existingUsers[userID]
 		if userResource != nil {
 			members = append(members, ScimGroupMember{Value: userResource.GetID()})
 		}
@@ -800,13 +801,16 @@ func groupMembersForClient(ctx context.Context, db *gorm.DB, client model.Client
 	return members, nil
 }
 
-func getResourceByExternalID[T ScimResource](externalID string, resource []T) *T {
-	for i := range resource {
-		if resource[i].GetExternalID() == externalID {
-			return &resource[i]
+// indexByExternalID maps each external ID to the first resource that has it
+func indexByExternalID[T ScimResource](resources []T) map[string]*T {
+	index := make(map[string]*T, len(resources))
+	for i := range resources {
+		externalID := resources[i].GetExternalID()
+		if _, exists := index[externalID]; !exists {
+			index[externalID] = &resources[i]
 		}
 	}
-	return nil
+	return index
 }
 
 func listScimResources[T any](s *Service, ctx context.Context, provider ServiceProvider, path string) (result ScimListResponse[T], err error) {
