@@ -205,43 +205,30 @@ func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType,
 // GetCustomClaimsForUserWithUserGroups returns the custom claims of a user followed by those of the user's groups in group name order
 // A key the user sets shadows that key in every group, while a key set by several groups is returned once per group so the caller can merge the values
 func (s *Service) GetCustomClaimsForUserWithUserGroups(ctx context.Context, userID string, tx *gorm.DB) ([]model.CustomClaim, error) {
-	// Get the custom claims of the user
-	var customClaims []model.CustomClaim
+	// Load the claims of the user and of all its groups at once, with the groups ordered by name so merged values come out in a stable order
+	var allClaims []model.CustomClaim
 	err := tx.
 		WithContext(ctx).
-		Where("user_id = ?", userID).
-		Find(&customClaims).
+		Joins("LEFT JOIN user_groups ON user_groups.id = custom_claims.user_group_id").
+		Where("custom_claims.user_id = ? OR custom_claims.user_group_id IN (SELECT user_group_id FROM user_groups_users WHERE user_id = ?)", userID, userID).
+		Order("CASE WHEN custom_claims.user_id IS NULL THEN 1 ELSE 0 END, user_groups.name").
+		Find(&allClaims).
 		Error
 	if err != nil {
 		return nil, err
 	}
 
-	// Get all user groups of the user, ordered by name so merged values come out in a stable order
-	var userGroupsOfUser []model.UserGroup
-	err = tx.
-		WithContext(ctx).
-		Preload("CustomClaims").
-		Joins("JOIN user_groups_users ON user_groups_users.user_group_id = user_groups.id").
-		Where("user_groups_users.user_id = ?", userID).
-		Order("user_groups.name").
-		Find(&userGroupsOfUser).Error
-	if err != nil {
-		return nil, err
-	}
-
-	// Add the group claims whose key the user does not set
-	userKeys := make(map[string]struct{}, len(customClaims))
-	for _, claim := range customClaims {
-		userKeys[claim.Key] = struct{}{}
-	}
-	for _, userGroup := range userGroupsOfUser {
-		for _, groupClaim := range userGroup.CustomClaims {
-			if _, shadowed := userKeys[groupClaim.Key]; !shadowed {
-				customClaims = append(customClaims, groupClaim)
-			}
+	// Leave out the group claims whose key the user sets, which come after all claims of the user
+	userKeys := make(map[string]struct{})
+	customClaims := make([]model.CustomClaim, 0, len(allClaims))
+	for _, claim := range allClaims {
+		if claim.UserID != nil {
+			userKeys[claim.Key] = struct{}{}
+		} else if _, shadowed := userKeys[claim.Key]; shadowed {
+			continue
 		}
+		customClaims = append(customClaims, claim)
 	}
-
 	return customClaims, nil
 }
 
