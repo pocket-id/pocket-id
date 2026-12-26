@@ -588,12 +588,17 @@ func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, p
 		Active:  !user.Disabled && !pending,
 	}
 
-	if user.Email != nil {
+	switch {
+	case user.Email == nil:
+	case !user.EmailUnconfirmed:
 		payload.Emails = []ScimEmail{{
 			Value:   *user.Email,
 			Type:    "work",
 			Primary: true,
 		}}
+	case userResource != nil:
+		// The user may have entered someone else's address, so the provider keeps the one it has until this one is confirmed
+		payload.Emails = userResource.Emails
 	}
 
 	// An account that may not sign in is only deactivated and keeps the profile the provider has
