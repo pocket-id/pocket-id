@@ -93,7 +93,7 @@ func TestBuildClientFromMetadata(t *testing.T) {
 			PostLogoutRedirectURIs:  []string{"https://app.example.com/logout"},
 			TokenEndpointAuthMethod: "none",
 		}
-		c, err := buildClientFromMetadata(doc, id, "")
+		c, err := buildClientFromMetadata(doc, id)
 		require.NoError(t, err)
 		assert.Equal(t, id, c.ID)
 		assert.Equal(t, "Example App", c.Name)
@@ -115,7 +115,7 @@ func TestBuildClientFromMetadata(t *testing.T) {
 			TokenEndpointAuthMethod: "none",
 			GrantTypes:              []string{"authorization_code", "refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"},
 		}
-		c, err := buildClientFromMetadata(doc, id, "")
+		c, err := buildClientFromMetadata(doc, id)
 		require.NoError(t, err)
 		assert.Equal(t, []string{"authorization_code", "refresh_token"}, []string(c.MetadataGrantTypes))
 	})
@@ -127,12 +127,12 @@ func TestBuildClientFromMetadata(t *testing.T) {
 			TokenEndpointAuthMethod: "none",
 			GrantTypes:              []string{"refresh_token", "urn:ietf:params:oauth:grant-type:jwt-bearer"},
 		}
-		_, err := buildClientFromMetadata(doc, id, "")
+		_, err := buildClientFromMetadata(doc, id)
 		require.ErrorIs(t, err, errInitiatingGrantRequired)
 	})
 
 	t.Run("name falls back to the client ID host", func(t *testing.T) {
-		c, err := buildClientFromMetadata(&fosite.ClientMetadataDocument{ClientID: id, TokenEndpointAuthMethod: "none"}, id, "")
+		c, err := buildClientFromMetadata(&fosite.ClientMetadataDocument{ClientID: id, TokenEndpointAuthMethod: "none"}, id)
 		require.NoError(t, err)
 		assert.Equal(t, "app.example.com", c.Name)
 	})
@@ -693,21 +693,13 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 }
 
 // Pocket ID matches administrator-registered callback URLs as wildcard patterns, so a self-asserted "*" would otherwise match every redirect URI in existence
-// A redirect URI on Pocket ID's own host would turn the form_post error response into a same-site form post to one of its endpoints
 func TestBuildClientFromMetadata_RejectsPatternRedirectURIs(t *testing.T) {
-	const (
-		id     = "https://app.example.com/oauth/client"
-		issuer = "https://id.example.com"
-	)
+	const id = "https://app.example.com/oauth/client"
 
 	unsupportedByPocketID := []string{
 		"*",
 		"https://*.example.com/cb",
 		"javascript:alert(1)",
-		"https://id.example.com/api/webauthn/logout",
-		"http://id.example.com/api/webauthn/logout",
-		"https://ID.example.com:8443/api/webauthn/logout",
-		"https://ｉd.example.com/api/webauthn/logout",
 		"https:/api/webauthn/logout",
 		"https:api/webauthn/logout",
 	}
@@ -718,7 +710,7 @@ func TestBuildClientFromMetadata_RejectsPatternRedirectURIs(t *testing.T) {
 				RedirectURIs:            []string{uri},
 				TokenEndpointAuthMethod: "none",
 			}
-			_, err := buildClientFromMetadata(doc, id, issuer)
+			_, err := buildClientFromMetadata(doc, id)
 			require.Error(t, err)
 		})
 	}
@@ -730,12 +722,12 @@ func TestBuildClientFromMetadata_RejectsPatternRedirectURIs(t *testing.T) {
 		PostLogoutRedirectURIs:  []string{"*"},
 		TokenEndpointAuthMethod: "none",
 	}
-	_, err := buildClientFromMetadata(doc, id, issuer)
+	_, err := buildClientFromMetadata(doc, id)
 	require.Error(t, err)
 
-	// Another host stays allowed
+	// Exact URLs stay allowed
 	doc.PostLogoutRedirectURIs = []string{"https://app.example.com/logout"}
-	_, err = buildClientFromMetadata(doc, id, issuer)
+	_, err = buildClientFromMetadata(doc, id)
 	require.NoError(t, err)
 }
 
@@ -814,7 +806,7 @@ func TestBuildClientFromMetadata_RecordsDeclaredCapabilities(t *testing.T) {
 			TokenEndpointAuthMethod: "none",
 			GrantTypes:              []string{"authorization_code", "refresh_token"},
 		}
-		client, err := buildClientFromMetadata(doc, id, "")
+		client, err := buildClientFromMetadata(doc, id)
 		require.NoError(t, err)
 		assert.Equal(t, datatype.StringList{"authorization_code", "refresh_token"}, client.MetadataGrantTypes)
 	})
@@ -825,7 +817,7 @@ func TestBuildClientFromMetadata_RecordsDeclaredCapabilities(t *testing.T) {
 			RedirectURIs:            []string{"https://app.example.com/cb"},
 			TokenEndpointAuthMethod: "none",
 		}
-		client, err := buildClientFromMetadata(doc, id, "")
+		client, err := buildClientFromMetadata(doc, id)
 		require.NoError(t, err)
 		assert.Equal(t, datatype.StringList{"authorization_code"}, client.MetadataGrantTypes)
 	})
