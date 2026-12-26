@@ -9,6 +9,7 @@
 		goToRedirect,
 		isPasskeyPromptClosed,
 		successHold,
+		supportsPasskeySignIn,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
@@ -20,7 +21,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+	import { startAuthentication } from '@simplewebauthn/browser';
 	import { fade } from 'svelte/transition';
 
 	let { data } = $props();
@@ -32,7 +33,7 @@
 	let failure: { message: string; closed: boolean } | undefined = $state();
 
 	// A browser without WebAuthn can never finish a passkey sign-in, so the page points to the other ways right away
-	const passkeysSupported = browserSupportsWebAuthn();
+	const passkeysSupported = supportsPasskeySignIn();
 
 	async function authenticate() {
 		failure = undefined;

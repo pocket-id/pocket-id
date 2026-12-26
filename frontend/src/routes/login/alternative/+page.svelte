@@ -5,7 +5,8 @@
 	import {
 		authQuietClass,
 		emailedLoginCode,
-		leaveAlternativeSignInHref
+		leaveAlternativeSignInHref,
+		supportsPasskeySignIn
 	} from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
@@ -82,6 +83,6 @@
 		{/each}
 	</ul>
 	<Button variant="link" class={authQuietClass} href={leaveAlternativeSignInHref()}>
-		{m.auth_use_your_passkey_instead()}
+		{supportsPasskeySignIn() ? m.auth_use_your_passkey_instead() : m.back()}
 	</Button>
 </SignInWrapper>

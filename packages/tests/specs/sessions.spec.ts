@@ -6,6 +6,31 @@ import passkeyUtil from '../utils/passkey.util';
 
 test.beforeEach(async () => await cleanupBackend());
 
+for (const supported of [true, false]) {
+	const label = supported ? 'Use your passkey instead' : 'Back';
+	test(`Return from other sign-in methods via "${label}"`, async ({ browser }) => {
+		const page = await browser.newPage({ storageState: signedOutState });
+		try {
+			if (!supported) {
+				await page.addInitScript(() => {
+					Object.defineProperty(navigator, 'credentials', { value: undefined });
+				});
+			}
+			const login = '/login?redirect=%2Fsettings';
+			await page.goto(login);
+			const alternative = page.getByRole('link', { name: 'Other ways to sign in' });
+			await expect(alternative).toBeVisible();
+			const passkey = page.getByRole('button', { name: 'Sign in with passkey' });
+			await expect(passkey).toHaveCount(supported ? 1 : 0);
+			await alternative.click();
+			await page.getByRole('link', { name: label, exact: true }).click();
+			await expect(page).toHaveURL(login);
+		} finally {
+			await page.close();
+		}
+	});
+}
+
 for (const { choice, persistent, remember } of [
 	{ choice: 'Stay signed in', persistent: true, remember: true },
 	{ choice: 'Don’t stay signed in', persistent: false, remember: true },
