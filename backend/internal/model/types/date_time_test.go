@@ -8,7 +8,8 @@ import (
 )
 
 func TestDateTimeRejectsTimesThatCannotBeMarshalledBack(t *testing.T) {
-	var date DateTime
-	err := json.Unmarshal([]byte(`"9999-12-31T23:59:59-01:00"`), &date)
-	require.Error(t, err)
+	for _, value := range []string{`"0000-01-01T00:00:00+23:59"`, `"9999-12-31T23:59:59-01:00"`} {
+		var date DateTime
+		require.Error(t, json.Unmarshal([]byte(value), &date), value)
+	}
 }

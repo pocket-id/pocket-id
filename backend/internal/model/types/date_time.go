@@ -73,9 +73,9 @@ func (date *DateTime) UnmarshalJSON(b []byte) error {
 		return err
 	}
 
-	// MarshalJSON fails for years past 9999 in the time's zone, so a stored time must stay below that in any zone it's read back in
-	if t.UTC().Year() >= 9999 {
-		return errors.New("year must be before 9999")
+	// MarshalJSON fails for years below 0 and past 9999 in the time's zone, so a stored time must stay between them in any zone it's read back in
+	if year := t.UTC().Year(); year < 1 || year >= 9999 {
+		return errors.New("year must be between 1 and 9998")
 	}
 
 	*date = DateTime(t)
