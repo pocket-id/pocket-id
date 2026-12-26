@@ -9,8 +9,6 @@ import (
 	"net/http"
 )
 
-const maxRIFFSize = ^uint32(0)
-
 // StripMetadata removes EXIF/XMP metadata from JPG, PNG and WEBP images
 // Returns a *bytes.Reader so that storage backends receive a seekable reader with a known content length,
 // which is required for correct checksum calculation on S3-compatible services
@@ -47,22 +45,20 @@ func rejectOversizedImage(data []byte) error {
 	return nil
 }
 
+// The strippers read irregular files like decoders do, because returning such a file as it is would publish its metadata
+
 func stripJPEGMetadata(data []byte) []byte {
 	var out bytes.Buffer
 	out.Write(data[:2])
 
-	for pos := 2; pos < len(data); {
+	for pos := 2; pos+1 < len(data); {
 		// Each segment starts with 0xFF followed by the marker type
-		if pos+2 > len(data) || data[pos] != 0xFF {
-			return data
-		}
-
-		// Any number of 0xFF fill bytes may precede a marker
-		if data[pos+1] == 0xFF {
+		// Decoders skip any other bytes in between, and any number of 0xFF fill bytes may precede a marker
+		marker := data[pos+1]
+		if data[pos] != 0xFF || marker == 0xFF {
 			pos++
 			continue
 		}
-		marker := data[pos+1]
 
 		// Markers without a length field carry no payload
 		if marker == 0x01 || (marker >= 0xD0 && marker <= 0xD7) {
@@ -71,20 +67,17 @@ func stripJPEGMetadata(data []byte) []byte {
 			continue
 		}
 
-		// The length field counts itself but not the marker
-		if pos+4 > len(data) {
-			return data
-		}
-		segmentEnd := pos + 2 + int(binary.BigEndian.Uint16(data[pos+2:pos+4]))
-		if segmentEnd > len(data) {
-			return data
-		}
-
 		// The entropy-coded image data follows the SOS segment, so everything from here on is copied as is
 		if marker == 0xDA {
 			out.Write(data[pos:])
-			return out.Bytes()
+			break
 		}
+
+		// The length field counts itself but not the marker
+		if pos+4 > len(data) {
+			break
+		}
+		segmentEnd := min(pos+2+int(binary.BigEndian.Uint16(data[pos+2:pos+4])), len(data))
 
 		// APP1 segments hold the EXIF and XMP data
 		if marker != 0xE1 {
@@ -93,7 +86,7 @@ func stripJPEGMetadata(data []byte) []byte {
 		pos = segmentEnd
 	}
 
-	return data
+	return out.Bytes()
 }
 
 func stripPNGMetadata(data []byte) []byte {
@@ -103,24 +96,24 @@ func stripPNGMetadata(data []byte) []byte {
 
 	// Positions are int64, so adding a uint32 chunk length can't overflow them on 32-bit builds
 	size := int64(len(data))
-	for pos := int64(len(signature)); pos < size; {
+	for pos := int64(len(signature)); pos+8 <= size; {
 		// Each chunk has a 4 byte length, a 4 byte type, the payload and a 4 byte CRC
-		if pos+8 > size {
-			return data
-		}
-		chunkEnd := pos + 12 + int64(binary.BigEndian.Uint32(data[pos:pos+4]))
-		if chunkEnd > size {
-			return data
-		}
+		chunkType := string(data[pos+4 : pos+8])
+		chunkEnd := min(pos+12+int64(binary.BigEndian.Uint32(data[pos:pos+4])), size)
 
 		// Drop the EXIF chunk and the text chunks, which also carry XMP
 		// The chunks are copied whole, so their CRCs stay valid
-		switch string(data[pos+4 : pos+8]) {
+		switch chunkType {
 		case "eXIf", "tEXt", "iTXt", "zTXt":
 		default:
 			out.Write(data[pos:chunkEnd])
 		}
 		pos = chunkEnd
+
+		// Decoders ignore anything after the last chunk
+		if chunkType == "IEND" {
+			break
+		}
 	}
 
 	return out.Bytes()
@@ -135,55 +128,29 @@ func stripWEBPMetadata(data []byte) []byte {
 
 	// Positions are int64, so adding a uint32 chunk size can't overflow them on 32-bit builds
 	size := int64(len(data))
-	for pos := int64(12); pos < size; {
-		// Each RIFF chunk needs an 8 byte header
-		if pos+8 > size {
-			return data
-		}
-
-		// Read the chunk type and payload size from the header
+	for pos := int64(12); pos+8 <= size; {
+		// Each RIFF chunk has a 4 byte type, a 4 byte payload size and the payload, which is padded to an even size
+		// Decoders accept a last chunk without the padding
 		chunkType := string(data[pos : pos+4])
 		chunkSize := int64(binary.LittleEndian.Uint32(data[pos+4 : pos+8]))
-		chunkEnd := pos + 8 + chunkSize
-		// Chunks with odd payload sizes include one additional byte at the end
-		if chunkSize%2 == 1 {
-			chunkEnd++
-		}
+		chunk := data[pos:min(pos+8+chunkSize+chunkSize%2, size)]
+		pos += int64(len(chunk))
 
-		// End of chunk can't be more than the actual image data length
-		if chunkEnd > size {
-			return data
-		}
-
-		// Remove chunks with the EXIF or XMP data type
-		if chunkType == "EXIF" || chunkType == "XMP " {
-			pos = chunkEnd
-			continue
-		}
-
-		// In the VP8X chunk there is a feature flag if the file contains any EXIF or XMP data
-		if chunkType == "VP8X" && chunkSize >= 10 {
-			// Copy the chunk because we don't want to modify the original one
-			chunk := make([]byte, chunkEnd-pos)
-			copy(chunk, data[pos:chunkEnd])
-
-			// Clear the Exif and XMP feature flags
-			chunk[8] &^= 0x0c
+		// Keep only the chunks that decoders use, because any other one can hold metadata
+		switch chunkType {
+		case "VP8X":
+			// Clear the flags that announce EXIF and XMP data, in a copy because we don't want to modify the original
+			chunk = bytes.Clone(chunk)
+			if len(chunk) > 8 {
+				chunk[8] &^= 0x0c
+			}
 			out.Write(chunk)
-		} else {
-			out.Write(data[pos:chunkEnd])
+		case "VP8 ", "VP8L", "ALPH", "ANIM", "ANMF", "ICCP":
+			out.Write(chunk)
 		}
-
-		pos = chunkEnd
-	}
-
-	// WEBP image can max be 4GB in size
-	riffSize := out.Len() - 8
-	if riffSize < 0 || uint64(riffSize) > uint64(maxRIFFSize) {
-		return data
 	}
 
 	// Set the size in the header (byte 4-7)
-	binary.LittleEndian.PutUint32(out.Bytes()[4:8], uint32(riffSize))
+	binary.LittleEndian.PutUint32(out.Bytes()[4:8], uint32(out.Len()-8)) //nolint:gosec // Images are limited to a few megabytes
 	return out.Bytes()
 }

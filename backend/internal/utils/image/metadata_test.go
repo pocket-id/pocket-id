@@ -8,6 +8,7 @@ import (
 	"image/jpeg"
 	"image/png"
 	"io"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -69,6 +70,29 @@ func TestStripMetadata(t *testing.T) {
 		output := stripReader(t, input)
 
 		assert.Equal(t, input, output)
+	})
+
+	t.Run("removes metadata from irregular files", func(t *testing.T) {
+		exif := []byte{0xFF, 0xE1, 0, 5, 'g', 'p', 's'}
+		jpegStart := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 2}
+		scan := []byte{0xFF, 0xDA, 0, 2, 1, 2, 3, 0xFF, 0xD9}
+		for name, tc := range map[string]struct{ input, expected []byte }{
+			"JPEG with bytes between the segments": {slices.Concat(jpegStart, exif, []byte{0, 0}, scan), slices.Concat(jpegStart, scan)},
+			"PNG with bytes after the last chunk": {
+				slices.Concat([]byte("\x89PNG\r\n\x1a\n"), pngChunk("eXIf", []byte("gps")), pngChunk("IEND", nil), []byte("trailing gps")),
+				slices.Concat([]byte("\x89PNG\r\n\x1a\n"), pngChunk("IEND", nil)),
+			},
+			"WEBP without the last padding byte": {
+				bytes.TrimSuffix(webpFile(webpChunk("VP8 ", []byte{1, 2}), webpChunk("EXIF", []byte("gps"))), []byte{0}),
+				webpFile(webpChunk("VP8 ", []byte{1, 2})),
+			},
+			"WEBP with bytes after the last chunk": {
+				slices.Concat(webpFile(webpChunk("VP8 ", []byte{1, 2}), webpChunk("EXIF", []byte("gps"))), []byte("trailing gps")),
+				webpFile(webpChunk("VP8 ", []byte{1, 2})),
+			},
+		} {
+			assert.Equal(t, tc.expected, stripReader(t, tc.input), name)
+		}
 	})
 
 	t.Run("leaves chunks longer than the file unchanged", func(t *testing.T) {
