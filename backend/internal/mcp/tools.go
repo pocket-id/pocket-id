@@ -52,6 +52,7 @@ type Tools struct {
 }
 
 type registeredTool struct {
+	name string
 	// scope is empty for tools that every caller may use
 	scope authz.Scope
 	add   func(server *sdk.Server, call Call)
@@ -79,6 +80,7 @@ func addTool[In any](t *Tools, tool Tool, scope authz.Scope, handler Handler[In]
 	}
 
 	t.tools = append(t.tools, registeredTool{
+		name:  tool.Name,
 		scope: scope,
 		add: func(server *sdk.Server, call Call) {
 			sdk.AddTool(server, definition, func(ctx context.Context, _ *sdk.CallToolRequest, input In) (*sdk.CallToolResult, any, error) {
@@ -93,8 +95,12 @@ func addTool[In any](t *Tools, tool Tool, scope authz.Scope, handler Handler[In]
 }
 
 // addAllowed adds the tools the caller's scopes allow to the server, so clients never see tools they can't call
-func (t *Tools) addAllowed(server *sdk.Server, call Call) {
+// With a tool name it only adds that one
+func (t *Tools) addAllowed(server *sdk.Server, call Call, toolName string) {
 	for _, tool := range t.tools {
+		if toolName != "" && tool.name != toolName {
+			continue
+		}
 		if tool.scope == "" || call.Principal.Scopes.Has(tool.scope) {
 			tool.add(server, call)
 		}

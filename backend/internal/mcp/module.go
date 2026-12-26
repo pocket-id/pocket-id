@@ -3,6 +3,7 @@ package mcp
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -40,6 +41,9 @@ type Module struct {
 
 type callContextKey struct{}
 
+// toolNameContextKey holds the name of the tool the request calls, if it calls one
+type toolNameContextKey struct{}
+
 func New(deps Dependencies) *Module {
 	registerDocsTool(deps.Tools, newDocsIndex(deps.HTTPClient, docsIndexURL))
 
@@ -51,7 +55,8 @@ func New(deps Dependencies) *Module {
 			&sdk.ServerOptions{Instructions: instructions, SchemaCache: schemaCache},
 		)
 		server.AddReceivingMiddleware(recoverPanics)
-		deps.Tools.addAllowed(server, call)
+		toolName, _ := r.Context().Value(toolNameContextKey{}).(string)
+		deps.Tools.addAllowed(server, call, toolName)
 		return server
 	}
 
@@ -115,6 +120,18 @@ func (m *Module) serve(c *gin.Context) {
 	c.Request.Body = io.NopCloser(bytes.NewReader(body))
 
 	ctx := context.WithValue(c.Request.Context(), callContextKey{}, call)
+
+	// Registering a tool is expensive, so a request that calls one gets a server with only that tool
+	var request struct {
+		Method string `json:"method"`
+		Params struct {
+			Name string `json:"name"`
+		} `json:"params"`
+	}
+	err = json.Unmarshal(body, &request)
+	if err == nil && request.Method == "tools/call" {
+		ctx = context.WithValue(ctx, toolNameContextKey{}, request.Params.Name)
+	}
 	m.handler.ServeHTTP(c.Writer, c.Request.WithContext(ctx))
 }
 
