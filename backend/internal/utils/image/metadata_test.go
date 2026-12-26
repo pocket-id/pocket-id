@@ -24,7 +24,7 @@ func TestStripMetadata(t *testing.T) {
 			webpChunk("ICCP", []byte("profile")),
 		)
 
-		output := stripReader(t, input, "webp")
+		output := stripReader(t, input)
 
 		assert.Contains(t, string(output), "VP8 ")
 		assert.NotContains(t, string(output), "gps")
@@ -44,7 +44,7 @@ func TestStripMetadata(t *testing.T) {
 		input = append(input, app1("http://ns.adobe.com/xap/1.0/\x00xmp")...)
 		input = append(input, encoded.Bytes()[2:]...)
 
-		output := stripReader(t, input, "jpg")
+		output := stripReader(t, input)
 
 		assert.Equal(t, encoded.Bytes(), output)
 	})
@@ -58,7 +58,7 @@ func TestStripMetadata(t *testing.T) {
 		input = append(input, pngChunk("iTXt", []byte("XML:com.adobe.xmp\x00xmp"))...)
 		input = append(input, encoded.Bytes()[33:]...)
 
-		output := stripReader(t, input, "png")
+		output := stripReader(t, input)
 
 		assert.Equal(t, encoded.Bytes(), output)
 	})
@@ -66,15 +66,7 @@ func TestStripMetadata(t *testing.T) {
 	t.Run("leaves non photo metadata formats unchanged", func(t *testing.T) {
 		input := []byte(`<svg><metadata>secret</metadata><path d="M0 0"/></svg>`)
 
-		output := stripReader(t, input, "svg")
-
-		assert.Equal(t, input, output)
-	})
-
-	t.Run("leaves malformed photo data unchanged", func(t *testing.T) {
-		input := []byte("fake-png-content")
-
-		output := stripReader(t, input, "png")
+		output := stripReader(t, input)
 
 		assert.Equal(t, input, output)
 	})
@@ -82,17 +74,17 @@ func TestStripMetadata(t *testing.T) {
 	t.Run("leaves chunks longer than the file unchanged", func(t *testing.T) {
 		// A length near the uint32 limit wraps to a negative int on 32-bit builds
 		pngInput := []byte("\x89PNG\r\n\x1a\n\xff\xff\xff\xf4IDAT")
-		assert.Equal(t, pngInput, stripReader(t, pngInput, "png"))
+		assert.Equal(t, pngInput, stripReader(t, pngInput))
 
 		webpInput := webpFile([]byte("VP8 \xf8\xff\xff\xff"))
-		assert.Equal(t, webpInput, stripReader(t, webpInput, "webp"))
+		assert.Equal(t, webpInput, stripReader(t, webpInput))
 	})
 }
 
-func stripReader(t *testing.T, input []byte, ext string) []byte {
+func stripReader(t *testing.T, input []byte) []byte {
 	t.Helper()
 
-	reader, err := StripMetadata(bytes.NewReader(input), ext)
+	reader, err := StripMetadata(bytes.NewReader(input))
 	require.NoError(t, err)
 
 	output, err := io.ReadAll(reader)

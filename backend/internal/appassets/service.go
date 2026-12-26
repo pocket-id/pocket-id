@@ -139,7 +139,7 @@ func (s *Service) saveAsset(ctx context.Context, assetName, fileType string, fil
 		return err
 	}
 
-	strippedReader, err := imageutil.StripMetadata(file, fileType)
+	strippedReader, err := imageutil.StripMetadata(file)
 	if errors.Is(err, imageutil.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}

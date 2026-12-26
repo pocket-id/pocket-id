@@ -721,7 +721,7 @@ func (s *clientService) UpdateClientLogo(ctx context.Context, clientID string, f
 		return err
 	}
 	defer reader.Close()
-	strippedReader, err := imageutil.StripMetadata(reader, fileType)
+	strippedReader, err := imageutil.StripMetadata(reader)
 	if errors.Is(err, imageutil.ErrInvalidImage) {
 		return apperror.InvalidImage(err)
 	}
@@ -1214,7 +1214,7 @@ func (s *clientService) downloadAndSaveLogoFromURL(parentCtx context.Context, cl
 		return apperror.LogoDownloadFailed(err)
 	}
 
-	strippedReader, err := imageutil.StripMetadata(bytes.NewReader(data), ext)
+	strippedReader, err := imageutil.StripMetadata(bytes.NewReader(data))
 	if err != nil {
 		return apperror.LogoDownloadFailed(err)
 	}

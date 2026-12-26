@@ -108,17 +108,20 @@ func TestAppAssetsService_UpdateImage(t *testing.T) {
 func TestAppAssetsService_UpdateImageStripsMetadata(t *testing.T) {
 	service, _ := newServiceForTest(t)
 
-	fileHeader := newFileHeader(t, "logo.webp", webpFile(
-		webpChunk("VP8 ", []byte{1, 2, 3, 4}),
-		webpChunk("EXIF", []byte("secret")),
-	))
+	// Browsers display the image under a wrong extension too
+	for _, filename := range []string{"logo.webp", "logo.png"} {
+		fileHeader := newFileHeader(t, filename, webpFile(
+			webpChunk("VP8 ", []byte{1, 2, 3, 4}),
+			webpChunk("EXIF", []byte("secret")),
+		))
 
-	err := service.UpdateAsset(t.Context(), fileHeader, "logoLight")
-	require.NoError(t, err)
+		err := service.UpdateAsset(t.Context(), fileHeader, "logoLight")
+		require.NoError(t, err)
 
-	payload, _ := readAsset(t, service, "logoLight")
-	assert.NotContains(t, payload, "secret")
-	assert.Contains(t, payload, "VP8 ")
+		payload, _ := readAsset(t, service, "logoLight")
+		assert.NotContains(t, payload, "secret")
+		assert.Contains(t, payload, "VP8 ")
+	}
 }
 
 func TestAppAssetsService_ErrorsAndFlags(t *testing.T) {

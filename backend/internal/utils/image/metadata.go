@@ -6,7 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"strings"
+	"net/http"
 )
 
 const maxRIFFSize = ^uint32(0)
@@ -14,24 +14,25 @@ const maxRIFFSize = ^uint32(0)
 // StripMetadata removes EXIF/XMP metadata from JPG, PNG and WEBP images
 // Returns a *bytes.Reader so that storage backends receive a seekable reader with a known content length,
 // which is required for correct checksum calculation on S3-compatible services
-func StripMetadata(file io.Reader, ext string) (*bytes.Reader, error) {
+func StripMetadata(file io.Reader) (*bytes.Reader, error) {
 	data, err := io.ReadAll(file)
 	if err != nil {
 		return nil, err
 	}
 
-	switch strings.ToLower(ext) {
-	case "jpg", "jpeg":
+	// The content decides, because browsers display a photo whatever extension it was uploaded with
+	switch http.DetectContentType(data) {
+	case "image/jpeg":
 		if err := rejectOversizedImage(data); err != nil {
 			return nil, err
 		}
 		return bytes.NewReader(stripJPEGMetadata(data)), nil
-	case "png":
+	case "image/png":
 		if err := rejectOversizedImage(data); err != nil {
 			return nil, err
 		}
 		return bytes.NewReader(stripPNGMetadata(data)), nil
-	case "webp":
+	case "image/webp":
 		return bytes.NewReader(stripWEBPMetadata(data)), nil
 	default:
 		return bytes.NewReader(data), nil
@@ -47,11 +48,6 @@ func rejectOversizedImage(data []byte) error {
 }
 
 func stripJPEGMetadata(data []byte) []byte {
-	// Check if the file starts with the SOI marker
-	if len(data) < 2 || data[0] != 0xFF || data[1] != 0xD8 {
-		return data
-	}
-
 	var out bytes.Buffer
 	out.Write(data[:2])
 
@@ -101,12 +97,7 @@ func stripJPEGMetadata(data []byte) []byte {
 }
 
 func stripPNGMetadata(data []byte) []byte {
-	// Check if the file starts with the PNG signature
 	const signature = "\x89PNG\r\n\x1a\n"
-	if len(data) < len(signature) || string(data[:len(signature)]) != signature {
-		return data
-	}
-
 	var out bytes.Buffer
 	out.WriteString(signature)
 
@@ -136,11 +127,6 @@ func stripPNGMetadata(data []byte) []byte {
 }
 
 func stripWEBPMetadata(data []byte) []byte {
-	// Check if the file contains the RIFF...WEBP header
-	if len(data) < 12 || string(data[:4]) != "RIFF" || string(data[8:12]) != "WEBP" {
-		return data
-	}
-
 	var out bytes.Buffer
 	// Build the WEBP header
 	out.WriteString("RIFF")

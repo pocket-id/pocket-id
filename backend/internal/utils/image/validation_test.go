@@ -79,7 +79,7 @@ func TestCreateProfilePictureLimitsJPEGScans(t *testing.T) {
 }
 
 func TestStripMetadataRejectsOversizedPixelCount(t *testing.T) {
-	_, err := StripMetadata(bytes.NewReader(pngHeaderWithDimensions(12_000, 12_000)), "png")
+	_, err := StripMetadata(bytes.NewReader(pngHeaderWithDimensions(12_000, 12_000)))
 
 	require.ErrorIs(t, err, ErrInvalidImage)
 	require.ErrorIs(t, err, errImageDimensionsTooLarge)
