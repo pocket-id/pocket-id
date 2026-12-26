@@ -37,29 +37,48 @@ func NewExportService(db *gorm.DB, storage storage.FileStorage, actors ActorsBac
 
 // ExportToZip performs the full export process and writes the ZIP data to the given writer.
 func (s *ExportService) ExportToZip(ctx context.Context, w io.Writer) error {
-	dbData, err := s.extractDatabase(ctx)
+	zipWriter := zip.NewWriter(w)
+
+	// Add database.json
+	jsonWriter, err := zipWriter.Create("database.json")
 	if err != nil {
-		return err
+		return fmt.Errorf("failed to create database.json in zip: %w", err)
+	}
+	err = s.exportDatabase(ctx, jsonWriter)
+	if err != nil {
+		return fmt.Errorf("failed to export the database: %w", err)
 	}
 
-	return s.writeExportZipStream(ctx, w, dbData)
+	// Add the actor host's data
+	err = s.addActorsBackupToZip(ctx, zipWriter)
+	if err != nil {
+		return fmt.Errorf("error adding the actor host's data to the export zip: %w", err)
+	}
+
+	// Add uploaded files
+	err = s.addUploadsToZip(ctx, zipWriter)
+	if err != nil {
+		return fmt.Errorf("error adding uploads to the export zip: %w", err)
+	}
+
+	err = zipWriter.Close()
+	if err != nil {
+		return fmt.Errorf("error closing the zip writer: %w", err)
+	}
+
+	return nil
 }
 
-// extractDatabase reads all tables into a DatabaseExport struct
+// exportDatabase writes all tables as the JSON of a DatabaseExport
+// It writes row by row, because the audit log alone can be larger than the memory
 //
 // Every table is read inside a single read transaction, so the dump is a consistent snapshot of one point in time
-func (s *ExportService) extractDatabase(ctx context.Context) (out DatabaseExport, err error) {
-	err = s.db.
+func (s *ExportService) exportDatabase(ctx context.Context, w io.Writer) error {
+	return s.db.
 		WithContext(ctx).
 		Transaction(func(tx *gorm.DB) error {
-			out, err = extractDatabaseTx(tx)
-			return err
+			return exportDatabaseTx(tx, w)
 		}, snapshotTxOptions(s.db.Name()))
-	if err != nil {
-		return DatabaseExport{}, err
-	}
-
-	return out, nil
 }
 
 // snapshotTxOptions returns the transaction options that give a read a consistent snapshot on the given database provider, without blocking concurrent writers
@@ -78,39 +97,45 @@ func snapshotTxOptions(provider string) *sql.TxOptions {
 	return opts
 }
 
-// extractDatabaseTx dumps every exported table using the given transaction
-func extractDatabaseTx(tx *gorm.DB) (DatabaseExport, error) {
+// exportDatabaseTx dumps every exported table using the given transaction
+func exportDatabaseTx(tx *gorm.DB, w io.Writer) error {
 	schema, err := utils.LoadDBSchemaTypes(tx)
 	if err != nil {
-		return DatabaseExport{}, fmt.Errorf("failed to load schema types: %w", err)
+		return fmt.Errorf("failed to load schema types: %w", err)
 	}
 
 	version, err := schemaVersion(tx)
 	if err != nil {
-		return DatabaseExport{}, err
+		return err
 	}
 
-	out := DatabaseExport{
-		Provider: tx.Name(),
-		Version:  version,
-		Tables:   map[string][]map[string]any{},
-		// These tables need to be inserted in a specific order because of foreign key constraints
-		// Not all tables are listed here, because not all tables are order-dependent
-		TableOrder: []string{"users", "user_groups", "claim_mapping_policies", "clients", "oauth2_sessions", "signup_tokens", "apis", "api_permissions", "clients_allowed_apis", "clients_allowed_api_permissions"},
+	// These tables need to be inserted in a specific order because of foreign key constraints
+	// Not all tables are listed here, because not all tables are order-dependent
+	tableOrder, err := json.Marshal([]string{"users", "user_groups", "claim_mapping_policies", "clients", "oauth2_sessions", "signup_tokens", "apis", "api_permissions", "clients_allowed_apis", "clients_allowed_api_permissions"})
+	if err != nil {
+		return err
 	}
 
+	_, err = fmt.Fprintf(w, `{"provider":%q,"version":%d,"tableOrder":%s,"tables":{`, tx.Name(), version, tableOrder)
+	if err != nil {
+		return err
+	}
+	separator := ""
 	for table := range schema {
 		// Skip internal tables and the actor host's own "francis_" tables
 		if table == "storage" || utils.IsMigrationTable(table) || strings.HasPrefix(table, "francis_") {
 			continue
 		}
-		err = dumpTable(tx, table, schema[table], &out)
+		dumped, err := dumpTable(tx, table, schema[table], separator, w)
 		if err != nil {
-			return DatabaseExport{}, err
+			return err
+		}
+		if dumped {
+			separator = ","
 		}
 	}
-
-	return out, nil
+	_, err = io.WriteString(w, "}}")
+	return err
 }
 
 func schemaVersion(tx *gorm.DB) (int64, error) {
@@ -122,36 +147,54 @@ func schemaVersion(tx *gorm.DB) (int64, error) {
 	return version, nil
 }
 
-// dumpTable selects all rows from a table and appends them to out.Tables
-func dumpTable(tx *gorm.DB, table string, types utils.DBSchemaTableTypes, out *DatabaseExport) error {
+// dumpTable writes the separator and a table with all its rows as a member of a JSON object, or nothing if the table is empty
+func dumpTable(tx *gorm.DB, table string, types utils.DBSchemaTableTypes, separator string, w io.Writer) (dumped bool, err error) {
 	rows, err := tx.Raw("SELECT * FROM " + table).Rows()
 	if err != nil {
-		return fmt.Errorf("failed to read table %s: %w", table, err)
+		return false, fmt.Errorf("failed to read table %s: %w", table, err)
 	}
 	defer rows.Close()
 
 	cols, _ := rows.Columns()
 	if len(cols) != len(types) {
 		// Should never happen...
-		return fmt.Errorf("mismatched columns in table (%d) and schema (%d)", len(cols), len(types))
+		return false, fmt.Errorf("mismatched columns in table (%d) and schema (%d)", len(cols), len(types))
 	}
 
+	// Every row is scanned into the same values
+	vals := getScanValuesForTable(cols, types)
+	row := make(map[string]any, len(cols))
+	for i, col := range cols {
+		row[col] = vals[i]
+	}
+
+	encoder := json.NewEncoder(w)
+	encoder.SetEscapeHTML(false)
+	prefix := fmt.Sprintf("%s%q:[", separator, table)
 	for rows.Next() {
-		vals := getScanValuesForTable(cols, types)
 		err = rows.Scan(vals...)
 		if err != nil {
-			return fmt.Errorf("failed to scan row in table %s: %w", table, err)
+			return false, fmt.Errorf("failed to scan row in table %s: %w", table, err)
 		}
 
-		rowMap := make(map[string]any, len(cols))
-		for i, col := range cols {
-			rowMap[col] = vals[i]
+		_, err = io.WriteString(w, prefix)
+		if err != nil {
+			return false, err
 		}
-
-		out.Tables[table] = append(out.Tables[table], rowMap)
+		err = encoder.Encode(row)
+		if err != nil {
+			return false, fmt.Errorf("failed to encode row in table %s: %w", table, err)
+		}
+		prefix = ","
+		dumped = true
 	}
 
-	return rows.Err()
+	err = rows.Err()
+	if err != nil || !dumped {
+		return false, err
+	}
+	_, err = io.WriteString(w, "]")
+	return true, err
 }
 
 func getScanValuesForTable(cols []string, types utils.DBSchemaTableTypes) []any {
@@ -200,43 +243,6 @@ func getScanValuesForTable(cols []string, types utils.DBSchemaTableTypes) []any 
 	}
 
 	return res
-}
-
-func (s *ExportService) writeExportZipStream(ctx context.Context, w io.Writer, dbData DatabaseExport) error {
-	zipWriter := zip.NewWriter(w)
-
-	// Add database.json
-	jsonWriter, err := zipWriter.Create("database.json")
-	if err != nil {
-		return fmt.Errorf("failed to create database.json in zip: %w", err)
-	}
-
-	jsonEncoder := json.NewEncoder(jsonWriter)
-	jsonEncoder.SetEscapeHTML(false)
-
-	err = jsonEncoder.Encode(dbData)
-	if err != nil {
-		return fmt.Errorf("failed to encode database.json: %w", err)
-	}
-
-	// Add the actor host's data
-	err = s.addActorsBackupToZip(ctx, zipWriter)
-	if err != nil {
-		return fmt.Errorf("error adding the actor host's data to the export zip: %w", err)
-	}
-
-	// Add uploaded files
-	err = s.addUploadsToZip(ctx, zipWriter)
-	if err != nil {
-		return fmt.Errorf("error adding uploads to the export zip: %w", err)
-	}
-
-	err = zipWriter.Close()
-	if err != nil {
-		return fmt.Errorf("error closing the zip writer: %w", err)
-	}
-
-	return nil
 }
 
 // addActorsBackupToZip adds the actor host's data (actor state, alarms, and dead-lettered jobs) to the ZIP archive as a Francis backup stream

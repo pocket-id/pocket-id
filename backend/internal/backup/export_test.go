@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"bytes"
 	"database/sql"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -27,12 +28,24 @@ func TestExportExcludesActorHostTables(t *testing.T) {
 	require.NoError(t, utils.MigrateDatabase(t.Context(), sqlDB, common.DbProviderSqlite))
 	seedActorHostSchema(t, db) // creates francis_active_actors (with a row) and a view over it
 
-	export, err := NewExportService(db, nil, nil).extractDatabase(t.Context())
+	export, err := exportForTest(t, db)
 	require.NoError(t, err)
 
 	for table := range export.Tables {
 		require.Falsef(t, strings.HasPrefix(table, "francis_"), "export must not include actor host table %q", table)
 	}
+}
+
+func exportForTest(t *testing.T, db *gorm.DB) (export DatabaseExport, err error) {
+	t.Helper()
+
+	var buf bytes.Buffer
+	err = NewExportService(db, nil, nil).exportDatabase(t.Context(), &buf)
+	if err != nil {
+		return DatabaseExport{}, err
+	}
+	err = json.Unmarshal(buf.Bytes(), &export)
+	return export, err
 }
 
 func TestExportSnapshotTxOptions(t *testing.T) {
@@ -59,12 +72,12 @@ func TestExportRunsWhileAnotherConnectionWrites(t *testing.T) {
 	defer writer.Rollback()
 	require.NoError(t, writer.Exec(`INSERT INTO kv ("key", "value") VALUES ('uncommitted', 'v')`).Error)
 
-	export, err := NewExportService(db, nil, nil).extractDatabase(t.Context())
+	export, err := exportForTest(t, db)
 	require.NoError(t, err)
 
 	// Only the committed row belongs in the export
 	require.Len(t, export.Tables["kv"], 1)
-	require.Equal(t, "committed", *(export.Tables["kv"][0]["key"].(*string)))
+	require.Equal(t, "committed", export.Tables["kv"][0]["key"])
 }
 
 // TestExportSnapshotIgnoresWritesDuringTheExport covers a write that is committed after the export has started.
