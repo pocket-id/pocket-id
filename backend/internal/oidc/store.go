@@ -626,9 +626,9 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 
 	// A grant leaves a row behind for every refresh, so the rows are grouped and rewritten in the database instead of being loaded
 	offline := grantedOfflineAccess(tx)
-	withoutSessionID := "request_data #- '{session,sid}' #- '{session,id_token_claims,ext,sid}'"
+	withoutSessionID := "request_data #- '{session,sid}'"
 	if tx.Name() == "sqlite" {
-		withoutSessionID = "json_remove(CAST(request_data AS TEXT), '$.session.sid', '$.session.id_token_claims.ext.sid')"
+		withoutSessionID = "json_remove(CAST(request_data AS TEXT), '$.session.sid')"
 	}
 	sessions := tx.
 		Model(&OAuth2Session{}).
@@ -814,8 +814,7 @@ func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode strin
 		return nil, err
 	}
 
-	// The token endpoint rebuilt the claims from the current user data and the header from the client's current algorithm, so the ID token must not carry the ones stored at approval
-	// Fosite computes at_hash from the token endpoint's header, so signing with the stored one would make the hash mismatch the algorithm
+	// The stored session has neither the mapped claims nor the header, which the token endpoint built from the current user data and the client's current algorithm
 	if current, ok := requester.GetSession().(*Session); ok {
 		stored := request.GetSession().(*Session)
 		stored.IDTokenClaims().Extra = current.IDTokenClaims().Extra
@@ -1188,6 +1187,12 @@ func (s *Store) storedRequesterFromRequester(requester fosite.Requester) (stored
 		return storedRequester{}, fosite.ErrServerError.WithHint("requester must not be nil")
 	}
 
+	// The mapped claims can make up most of the data and are built anew for each token, so they aren't stored
+	session := *requester.GetSession().(*Session)
+	claims := *session.IDTokenClaims()
+	claims.Extra = nil
+	session.Claims = &claims
+
 	return storedRequester{
 		ID:                requester.GetID(),
 		RequestedAt:       requester.GetRequestedAt(),
@@ -1195,7 +1200,7 @@ func (s *Store) storedRequesterFromRequester(requester fosite.Requester) (stored
 		RequestedScope:    cloneArguments(requester.GetRequestedScopes()),
 		GrantedScope:      cloneArguments(requester.GetGrantedScopes()),
 		Form:              sanitizeStoredForm(requester.GetRequestForm()),
-		Session:           cloneSession(requester.GetSession()),
+		Session:           &session,
 		RequestedAudience: cloneArguments(requester.GetRequestedAudience()),
 		GrantedAudience:   cloneArguments(requester.GetGrantedAudience()),
 	}, nil
@@ -1286,36 +1291,6 @@ func (s *Store) requesterFromStoredAuthorize(ctx context.Context, stored storedR
 	}
 
 	return request, nil
-}
-
-func cloneSession(session fosite.Session) *Session {
-	if session == nil {
-		return nil
-	}
-
-	if s, ok := session.(*Session); ok {
-		cloned := s.Clone()
-		if typed, ok := cloned.(*Session); ok {
-			return typed
-		}
-	}
-
-	cloned := NewEmptySession()
-	cloned.Subject = session.GetSubject()
-	for _, tokenType := range []fosite.TokenType{
-		fosite.AccessToken,
-		fosite.RefreshToken,
-		fosite.AuthorizeCode,
-		fosite.IDToken,
-		fosite.PushedAuthorizeRequestContext,
-		fosite.DeviceCode,
-		fosite.UserCode,
-	} {
-		if exp := session.GetExpiresAt(tokenType); !exp.IsZero() {
-			cloned.SetExpiresAt(tokenType, exp)
-		}
-	}
-	return cloned
 }
 
 func cloneArguments(arguments fosite.Arguments) fosite.Arguments {

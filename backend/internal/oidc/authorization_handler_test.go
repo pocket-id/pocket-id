@@ -16,7 +16,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite/v2"
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
@@ -167,7 +166,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 	handler := newAuthorizationHandler(provider, service, nil)
 	params := url.Values{
 		"client_id":             {clientID},
@@ -327,7 +326,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 				BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 			}, nil)
 			require.NoError(t, err)
-			service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
+			service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 			handler := newAuthorizationHandler(provider, service, nil)
 
 			// A signed-out visitor can cancel too, since the sign-in step offers Cancel
@@ -401,7 +400,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 	handler := newAuthorizationHandler(provider, service, nil)
 
 	form := url.Values{"redirect_uri": {otherCallbackURL}, "state": {"state-from-the-request-body"}}

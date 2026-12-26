@@ -14,7 +14,6 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/pocket-id/fosite/v2"
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
@@ -337,9 +336,8 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 	}, nil)
 	require.NoError(t, err)
 
-	claimsService := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
-	authorizationService := newAuthorizationService(db, newInteractionSessionService(db), claimsService, reauth, &fakeAuditLogger{}, apiAccess)
-	service := newDeviceService(provider, store, provider.deviceStrategy, authorizationService, claimsService, &fakeAuditLogger{}, fakeSessions{"test-session": true}, db)
+	authorizationService := newAuthorizationService(db, newInteractionSessionService(db), reauth, &fakeAuditLogger{}, apiAccess)
+	service := newDeviceService(provider, store, provider.deviceStrategy, authorizationService, &fakeAuditLogger{}, fakeSessions{"test-session": true}, db)
 
 	return service, store, provider
 }

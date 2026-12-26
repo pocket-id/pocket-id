@@ -1056,13 +1056,13 @@ func (s *Service) newFositeTokenRequest(session fositeTokenSession) *fosite.Requ
 	requestedAt := time.Now().UTC()
 
 	oidcSession := &oidc.Session{
-		Subject:              session.UserID,
-		AuthenticationMethod: session.AuthenticationMethod,
+		Subject: session.UserID,
 		Claims: &fositejwt.IDTokenClaims{
-			RequestedAt: requestedAt,
-			AuthTime:    requestedAt,
-			Subject:     session.UserID,
-			Issuer:      common.EnvConfig.AppURL,
+			RequestedAt:                     requestedAt,
+			AuthTime:                        requestedAt,
+			Subject:                         session.UserID,
+			Issuer:                          common.EnvConfig.AppURL,
+			AuthenticationMethodsReferences: []string{session.AuthenticationMethod},
 		},
 	}
 	oidcSession.SetExpiresAt(session.TokenType, session.ExpiresAt)

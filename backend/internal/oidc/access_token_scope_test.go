@@ -110,10 +110,6 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAudience(t *testing.T) {
 		DefaultJWTStrategy: &fositeoauth2.DefaultJWTStrategy{Signer: signer, Config: &fosite.Config{AccessTokenIssuer: issuer, AccessTokenLifespan: time.Hour}},
 	}, issuer, db)
 
-	// One session goes through every case, because a refresh reuses the session and its header
-	session := NewEmptySession()
-	session.Subject = "user-1"
-	session.SetExpiresAt(fosite.AccessToken, time.Now().Add(time.Hour))
 	cases := []struct {
 		name      string
 		clientAlg string
@@ -135,6 +131,9 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAudience(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			request := newScopeTestRequester("client-1", tc.scopes, tc.audience)
 			request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}, TokenSigningAlg: tc.clientAlg}}
+			session := NewEmptySession()
+			session.Subject = "user-1"
+			session.SetExpiresAt(fosite.AccessToken, time.Now().Add(time.Hour))
 			request.Session = session
 
 			token, _, err := strategy.GenerateAccessToken(t.Context(), request)

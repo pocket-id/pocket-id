@@ -12,6 +12,7 @@ import (
 	"github.com/pocket-id/fosite/v2"
 	"github.com/stretchr/testify/require"
 
+	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
@@ -70,7 +71,7 @@ func TestTokenHandlerDeviceCodeExchangeBuildsClaimsFromCurrentUserData(t *testin
 	require.NoError(t, err)
 	require.NoError(t, store.db.Model(&model.User{}).Where("id = ?", userID).Update("email", "current@example.com").Error)
 
-	handler := newTokenHandler(provider, service.claimsService, nil, nil)
+	handler := newTokenHandler(provider, newClaimsService(store.db, nil, "", nil, appconfig.StaticResolver{}), nil, nil)
 	form := url.Values{
 		"grant_type":  {string(fosite.GrantTypeDeviceCode)},
 		"device_code": {deviceCode},

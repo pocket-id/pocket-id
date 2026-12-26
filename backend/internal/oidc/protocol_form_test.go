@@ -17,7 +17,6 @@ import (
 	"github.com/pocket-id/fosite/v2"
 	"github.com/stretchr/testify/require"
 
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
@@ -38,9 +37,8 @@ func newProtocolTestRouter(t *testing.T, client model.Client) *gin.Engine {
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
-	claims := newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{})
 	module := &Module{
-		authorizationHandler: newAuthorizationHandler(provider, newAuthorizationService(db, newInteractionSessionService(db), claims, nil, nil, nil), nil),
+		authorizationHandler: newAuthorizationHandler(provider, newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil), nil),
 		parHandler:           newPARHandler(provider),
 	}
 

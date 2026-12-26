@@ -16,6 +16,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -24,7 +25,6 @@ type deviceService struct {
 	store                *Store
 	userCodeStrategy     rfc8628.UserCodeStrategy
 	authorizationService *authorizationService
-	claimsService        *ClaimsService
 	auditLog             AuditLogger
 	sessions             Sessions
 	db                   *gorm.DB
@@ -35,7 +35,6 @@ func newDeviceService(
 	store *Store,
 	userCodeStrategy rfc8628.UserCodeStrategy,
 	authorizationService *authorizationService,
-	claimsService *ClaimsService,
 	auditLog AuditLogger,
 	sessions Sessions,
 	db *gorm.DB,
@@ -45,7 +44,6 @@ func newDeviceService(
 		store:                store,
 		userCodeStrategy:     userCodeStrategy,
 		authorizationService: authorizationService,
-		claimsService:        claimsService,
 		auditLog:             auditLog,
 		sessions:             sessions,
 		db:                   db,
@@ -119,14 +117,19 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, p
 
 	userID, authenticationTime := principal.UserID, principal.AuthenticationTime
 	client := request.GetClient().(Client)
-	// Load the user and the claim mapping policy once, they back both the group restriction and the token claims
-	claimsSource, err := s.claimsService.loadUserClaimsSource(ctx, userID, client.Client)
-	if errors.Is(err, errClaimsUserNotFound) {
+
+	// Only a user in the client's allowed groups may approve the code
+	var user model.User
+	err = dbFromContext(ctx, s.db).
+		Preload("UserGroups").
+		First(&user, "id = ?", userID).
+		Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return false, apperror.UserNotFound()
 	} else if err != nil {
 		return false, err
 	}
-	if !IsUserGroupAllowedToAuthorize(claimsSource.user, client.Client) {
+	if !IsUserGroupAllowedToAuthorize(user, client.Client) {
 		return false, apperror.OidcAccessDenied()
 	}
 
@@ -178,10 +181,6 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, p
 		// Keep the lifetimes of the pending device authorization, so its codes and the OpenID Connect session created below still expire
 		copyDeviceCodeExpiry(request.GetSession(), session)
 
-		err = s.claimsService.applyTokenClaims(session, client, request.GetGrantedScopes(), claimsSource)
-		if err != nil {
-			return err
-		}
 		request.SetSession(session)
 
 		hasAlreadyAuthorizedClient, err := s.authorizationService.consent(ctx, userID, client.GetID(), consentKeys)

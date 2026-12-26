@@ -70,17 +70,13 @@ type identityAudienceAccessTokenStrategy struct {
 func (s identityAudienceAccessTokenStrategy) GenerateAccessToken(ctx context.Context, requester fosite.Requester) (string, string, error) {
 	requester = withIdentityAudience(requester, s.issuer)
 
-	// The session keeps the header across refreshes, so the algorithm is decided anew for every token
 	if session, ok := requester.GetSession().(fositeoauth2.JWTSessionContainer); ok {
 		alg, err := s.signingAlg(ctx, requester)
 		if err != nil {
 			return "", "", err
 		}
-		header := session.GetJWTHeader()
 		if alg != "" {
-			header.Add("alg", alg)
-		} else {
-			delete(header.Extra, "alg")
+			session.GetJWTHeader().Add("alg", alg)
 		}
 	}
 	return s.AccessTokenStrategy.GenerateAccessToken(ctx, requester)

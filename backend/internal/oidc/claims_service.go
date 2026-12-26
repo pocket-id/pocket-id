@@ -285,9 +285,6 @@ func applyUserClaimsToIDToken(session *Session, userID string, claims map[string
 	idTokenClaims.Subject = userID
 	idTokenClaims.Extra = claims
 	idTokenClaims.Extra[common.TokenTypeClaim] = string(IDTokenType)
-	if session.AuthenticationMethod != "" {
-		idTokenClaims.AuthenticationMethodsReferences = []string{session.AuthenticationMethod}
-	}
 	if session.SessionID != "" {
 		idTokenClaims.Extra[common.SessionIDClaim] = session.SessionID
 	}

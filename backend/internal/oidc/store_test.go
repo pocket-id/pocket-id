@@ -278,9 +278,8 @@ func TestStoreSignsIDTokensWithTheAlgorithmOfTheTokenRequest(t *testing.T) {
 	store := NewStore(db, nil)
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
 
-	// The code was approved while the client used ES384 and is redeemed after it switched to RS256
+	// The stored session has no header, so the ID token takes the algorithm from the token request
 	approved := newTestRequester("grant", "client", "user", "jti")
-	approved.GetSession().(*Session).IDTokenHeaders().Add("alg", "ES384")
 	require.NoError(t, store.CreateOpenIDConnectSession(t.Context(), "code", approved))
 	redeeming := newTestRequester("grant", "client", "user", "jti")
 	redeeming.GetSession().(*Session).IDTokenHeaders().Add("alg", "RS256")
@@ -393,7 +392,6 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "b-refresh", "b-access", newBrowserSessionRequester("b", "client-b", userID, sessionID, "offline_access")))
 	require.NoError(t, store.CreateAuthorizeCodeSession(t.Context(), "c-code", newBrowserSessionRequester("c", "client-c", userID, sessionID)))
 	offlineCode := newBrowserSessionRequester("f", "client-b", userID, sessionID, "offline_access")
-	offlineCode.GetSession().(*Session).Claims.Extra[common.SessionIDClaim] = sessionID
 	require.NoError(t, store.CreateAuthorizeCodeSession(t.Context(), "f-code", offlineCode))
 	require.NoError(t, store.CreateOpenIDConnectSession(t.Context(), "f-code", offlineCode))
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "other-session-refresh", "", newBrowserSessionRequester("d", "client-d", userID, "other-session")))
@@ -426,8 +424,7 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 	require.NoError(t, err)
 	keptOpenID, err := store.GetOpenIDConnectSession(t.Context(), "f-code", keptCode)
 	require.NoError(t, err)
-	assert.Empty(t, keptOpenID.GetSession().(*Session).SessionID)
-	assert.NotContains(t, keptOpenID.GetSession().(*Session).Claims.Extra, common.SessionIDClaim, "the ID token the code still mints doesn't name the ended session")
+	assert.Empty(t, keptOpenID.GetSession().(*Session).SessionID, "the ID token the code still mints doesn't name the ended session")
 }
 
 // A grant keeps a row for each of its refresh tokens, so loading them all would let a client that refreshes a lot exhaust the memory

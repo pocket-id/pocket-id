@@ -14,7 +14,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
@@ -46,7 +45,7 @@ func TestAuthorizationServiceAuthorizeLogsClientAuthorization(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	auditLogger := &fakeAuditLogger{}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, nil)
 
 	const (
 		userID   = "test-user"
@@ -81,7 +80,7 @@ func TestAuthorizationServiceAuthorizeLogsClientAuthorization(t *testing.T) {
 
 func TestAuthorizationServiceRejectsCustomScopeWithoutResource(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -121,7 +120,7 @@ func TestAuthorizationServiceCollapsesResourceErrorsBeforeAuthentication(t *test
 		t.Helper()
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
-		service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, apiAccess)
+		service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, apiAccess)
 
 		requester := newTestAuthorizeRequesterWithForm("resource-probe", clientID, url.Values{"resource": {resource}})
 		_, err := service.authorize(t.Context(), authorizeInput{
@@ -155,7 +154,7 @@ func TestAuthorizationServiceCollapsesResourceErrorsBeforeAuthentication(t *test
 func TestAuthorizationServiceConsentStepLogsNewClientAuthorization(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLogger := &fakeAuditLogger{}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, nil)
 
 	const (
 		userID        = "test-user"
@@ -199,7 +198,7 @@ func TestAuthorizationServiceConsentStepGrantsOnlyApprovedScopes(t *testing.T) {
 		api           = "https://api.example.com"
 	)
 
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, userAccess(map[string][]string{
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, userAccess(map[string][]string{
 		api: {"users.read", "users.write"},
 	}))
 
@@ -268,7 +267,7 @@ func TestAuthorizationServiceHidesScopesTheUserCantHold(t *testing.T) {
 
 	apiAccess := userAccess(map[string][]string{api: {"users:read", "users:write"}})
 	apiAccess.unheld = []string{"users:write"}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, apiAccess)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, apiAccess)
 
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
@@ -308,7 +307,7 @@ func TestAuthorizationServiceHidesScopesTheUserCantHold(t *testing.T) {
 
 func TestAuthorizationServiceConsentStepRejectsUnrequestedScopes(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -387,7 +386,7 @@ func TestAuthorizationServiceConcurrentConsents(t *testing.T) {
 		require.NoError(t, db.Create(&user).Error)
 		client := model.Client{Name: "Test Client"}
 		require.NoError(t, db.Create(&client).Error)
-		service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, &fakeAuditLogger{}, userAccess(nil))
+		service := newAuthorizationService(db, newInteractionSessionService(db), nil, &fakeAuditLogger{}, userAccess(nil))
 
 		// Consents of the same user in several tabs all succeed and keep every scope
 		scopes := make([]string, 10)
@@ -420,7 +419,7 @@ func TestAuthorizationServiceConsentMergesAudienceQualifiedScopeKeys(t *testing.
 		apiB     = "https://api-b.example.com"
 	)
 
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, userAccess(map[string][]string{
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, userAccess(map[string][]string{
 		apiA: {"read"},
 		apiB: {"read"},
 	}))
@@ -490,7 +489,7 @@ func TestAuthorizationServiceRequiresReauthenticationForAdminAccess(t *testing.T
 
 	// Another API may name a permission like Pocket ID's admin access scope without it meaning anything there
 	scopes := []string{string(authz.UsersRead), string(authz.AdminAccessWrite)}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, userAccess(map[string][]string{
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, userAccess(map[string][]string{
 		pocketIDAPI: scopes,
 		otherAPI:    scopes,
 	}))
@@ -544,7 +543,7 @@ func TestAuthorizationServiceRequiresReauthenticationForAdminAccessGainedDuringT
 	apiAccess := userAccess(map[string][]string{pocketIDAPI: {scope}})
 	apiAccess.unheld = []string{scope}
 	reauth := &fakeReauthenticationConsumer{token: testReauthenticationToken, userID: userID, reauthenticatedAt: time.Now().UTC()}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), reauth, nil, apiAccess)
+	service := newAuthorizationService(db, newInteractionSessionService(db), reauth, nil, apiAccess)
 	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
 
@@ -595,7 +594,7 @@ func TestAuthorizationServiceNamesTheRequestedAPI(t *testing.T) {
 		clientID = "test-client"
 		api      = "https://api-a.example.com"
 	)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, userAccess(map[string][]string{api: {}}))
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, userAccess(map[string][]string{api: {}}))
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
 
 	// A request for an API without any of its permissions would otherwise look like a plain sign-in
@@ -633,7 +632,7 @@ func TestAuthorizationServiceRequiresConsentForScopelessAPIAccess(t *testing.T) 
 	)
 
 	// The client may reach the API but was granted none of its permissions, which is the MCP-style scopeless grant
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, userAccess(map[string][]string{
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, userAccess(map[string][]string{
 		api: {},
 	}))
 
@@ -676,7 +675,7 @@ func TestAuthorizationServiceRequiresConsentForScopelessAPIAccess(t *testing.T) 
 func TestAuthorizationServiceAuthorizeConsumesInteractionSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -760,7 +759,7 @@ func TestInteractionSessionServiceGetRejectsExpiredSession(t *testing.T) {
 
 func TestAuthorizationServiceCompleteInteractionRejectsDisabledClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -795,7 +794,7 @@ func TestAuthorizationServiceCompleteInteractionRejectsDisabledClient(t *testing
 
 func TestInteractionAPIClassifiesMissingSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	_, err := service.getInteractionSession(t.Context(), "missing-interaction", "")
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
@@ -807,7 +806,7 @@ func TestInteractionAPIClassifiesMissingSession(t *testing.T) {
 func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -862,7 +861,7 @@ func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing
 
 func TestAuthorizationServiceAuthorizeRejectsInteractionSessionOfOtherClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -901,7 +900,7 @@ func TestAuthorizationServiceAuthorizeRejectsInteractionSessionOfOtherClient(t *
 
 func TestAuthorizationServiceAuthorizeSwitchesUserAndResetsRequirements(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -963,7 +962,7 @@ func TestAuthorizationServiceAuthorizeSwitchesUserAndResetsRequirements(t *testi
 // The completed steps are stored on the interaction, so without the session check a second session of the same user could collect the grant that the first one proved the passkey for
 func TestAuthorizationServiceAuthorizeCountsCompletedStepsOnlyForTheirSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1001,7 +1000,7 @@ func TestAuthorizationServiceAuthorizeCountsCompletedStepsOnlyForTheirSession(t 
 
 func TestAuthorizationServiceAuthorizeReusesInteractionWhileNotSignedIn(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const clientID = "test-client"
 
@@ -1033,7 +1032,7 @@ func TestAuthorizationServiceAuthorizeReusesInteractionWhileNotSignedIn(t *testi
 
 func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const clientID = "test-client"
 	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
@@ -1051,7 +1050,7 @@ func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) 
 
 func TestAuthorizationServiceAuthorizeRequiresLoginForUserBoundInteraction(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1084,7 +1083,7 @@ func TestAuthorizationServiceAuthorizeRequiresLoginForUserBoundInteraction(t *te
 
 func TestAuthorizationServiceCompleteInteractionBindsUserToSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1120,7 +1119,7 @@ func TestAuthorizationServiceCompleteInteractionBindsUserToSession(t *testing.T)
 
 func TestAuthorizationServiceCompleteInteractionSwitchesUserAndResetsRequirements(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1172,7 +1171,7 @@ func TestAuthorizationServiceCompleteInteractionSwitchesUserAndResetsRequirement
 func TestAuthorizationServiceConsentStepDoesNotCountForAnotherUser(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLogger := &fakeAuditLogger{}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, nil)
 
 	const (
 		shownUserID    = "shown-user"
@@ -1218,7 +1217,7 @@ func TestAuthorizationServiceConsentStepDoesNotCountForAnotherUser(t *testing.T)
 // still be required for that user rather than being inherited from the initiator.
 func TestAuthorizationServiceSelectAccountRecomputesConsentForSelectedUser(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		initiatorID = "initiator-user"
@@ -1265,7 +1264,7 @@ func TestAuthorizationServiceSelectAccountRecomputesConsentForSelectedUser(t *te
 func TestAuthorizationServiceInteractionRejectsUserOutsideAllowedGroups(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	auditLogger := &fakeAuditLogger{}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, nil)
 
 	const (
 		userID   = "outsider-user"
@@ -1316,7 +1315,7 @@ func TestValidateClientPKCERequirement(t *testing.T) {
 func TestAuthorizationServiceAuthorizeEnforcesPerClientPKCE(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -1353,7 +1352,7 @@ func TestAuthorizationServiceAuthorizeEnforcesPerClientPKCE(t *testing.T) {
 func TestAuthorizationServiceAuthorizePARRequiredClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1418,7 +1417,7 @@ func TestAuthorizationServiceAuthorizePARRequiredClient(t *testing.T) {
 
 func TestAuthorizationServiceInteractionRequestQuery(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		clientID      = "test-client"
@@ -1459,7 +1458,7 @@ func TestAuthorizationServiceInteractionRequestQuery(t *testing.T) {
 func TestAuthorizationServiceAuthorizeUsesLoginAuthenticationTime(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -1501,7 +1500,7 @@ func TestAuthorizationServiceAuthorizeUsesLoginAuthenticationTime(t *testing.T) 
 
 func TestAuthorizationServiceAuthorizeRequiresReauthenticationWhenMaxAgeExceeded(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -1539,7 +1538,7 @@ func TestAuthorizationServiceAuthorizeRequiresReauthenticationWhenMaxAgeExceeded
 func TestAuthorizationServiceAuthorizeUsesCompletedReauthenticationTime(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1587,7 +1586,7 @@ func TestAuthorizationServiceAuthorizeUsesCompletedReauthenticationTime(t *testi
 func TestAuthorizationServiceAuthorizeUsesOriginalInteractionRequestTime(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID        = "test-user"
@@ -1750,7 +1749,7 @@ func TestAuthorizationServiceSkipConsentGrantsWithoutInteraction(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	auditLogger := &fakeAuditLogger{}
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, auditLogger, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, auditLogger, nil)
 
 	const (
 		userID   = "test-user"
@@ -1783,7 +1782,7 @@ func TestAuthorizationServiceSkipConsentGrantsWithoutInteraction(t *testing.T) {
 // A client with SkipConsent must still show the consent screen when the request explicitly asks for it with prompt=consent
 func TestAuthorizationServiceSkipConsentHonorsPromptConsent(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 	const (
 		userID   = "test-user"
@@ -1829,7 +1828,7 @@ func TestAuthorizationServiceAuthorizeEndsSessionSignedInOnlyForTheRequest(t *te
 		t.Run(tt.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-			service := newAuthorizationService(db, newInteractionSessionService(db), newClaimsService(db, nil, "", nil, appconfig.StaticResolver{}), nil, nil, nil)
+			service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
 			const (
 				userID        = "test-user"

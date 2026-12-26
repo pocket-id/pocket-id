@@ -1,7 +1,6 @@
 package oidc
 
 import (
-	"bytes"
 	"encoding/json"
 	"time"
 	"uuid"
@@ -16,14 +15,15 @@ var _ openid.Session = (*Session)(nil)
 var _ fositeoauth2.JWTSessionContainer = (*Session)(nil)
 
 type Session struct {
-	Claims               *fositejwt.IDTokenClaims       `json:"id_token_claims"`
-	Headers              *fositejwt.Headers             `json:"headers"`
-	JWTClaims            *fositejwt.JWTClaims           `json:"jwt_claims,omitempty"`
-	JWTHeader            *fositejwt.Headers             `json:"jwt_header,omitempty"`
-	ExpiresAt            map[fosite.TokenType]time.Time `json:"expires_at,omitempty"`
-	Subject              string                         `json:"subject"`
-	AuthenticationMethod string                         `json:"authentication_method,omitempty"`
-	SessionID            string                         `json:"sid,omitempty"`
+	Claims    *fositejwt.IDTokenClaims       `json:"id_token_claims"`
+	ExpiresAt map[fosite.TokenType]time.Time `json:"expires_at,omitempty"`
+	Subject   string                         `json:"subject"`
+	SessionID string                         `json:"sid,omitempty"`
+
+	// These are built for each token from the current data of the user and the client, so they aren't stored
+	Headers   *fositejwt.Headers   `json:"-"`
+	JWTClaims *fositejwt.JWTClaims `json:"-"`
+	JWTHeader *fositejwt.Headers   `json:"-"`
 }
 
 func NewEmptySession() *Session {
@@ -46,11 +46,13 @@ func NewAuthenticatedSession(subject, authenticationMethod string, authenticatio
 
 	session := NewEmptySession()
 	session.Subject = subject
-	session.AuthenticationMethod = authenticationMethod
 	session.Claims.Subject = subject
 	session.Claims.AuthTime = authenticationTime.UTC()
 	session.Claims.RequestedAt = requestedAt.UTC()
 	session.Claims.JTI = uuid.NewV4().String()
+	if authenticationMethod != "" {
+		session.Claims.AuthenticationMethodsReferences = []string{authenticationMethod}
+	}
 
 	return session
 }
@@ -90,6 +92,7 @@ func (s *Session) GetSubject() string {
 	return s.Subject
 }
 
+// Clone copies only the stored fields, so it must run before the access token claims and the token headers are built
 func (s *Session) Clone() fosite.Session {
 	if s == nil {
 		return nil
@@ -104,36 +107,6 @@ func (s *Session) Clone() fosite.Session {
 		return NewEmptySession()
 	}
 	return &clone
-}
-
-// UnmarshalJSON decodes a stored session and keeps integer ID token claims as int64
-// A plain decode turns them into float64, which drops digits past 2^53 and is written in exponent form in the ID token
-func (s *Session) UnmarshalJSON(data []byte) error {
-	type plainSession Session
-	err := json.Unmarshal(data, (*plainSession)(s))
-	if err != nil || s.Claims == nil {
-		return err
-	}
-
-	// Decode the extra ID token claims a second time with exact numbers
-	var exact struct {
-		Claims struct {
-			Extra map[string]any `json:"ext"`
-		} `json:"id_token_claims"`
-	}
-	decoder := json.NewDecoder(bytes.NewReader(data))
-	decoder.UseNumber()
-	err = decoder.Decode(&exact)
-	if err != nil {
-		return err
-	}
-
-	extra, err := normalizeJSONNumbers(exact.Claims.Extra)
-	if err != nil {
-		return err
-	}
-	s.Claims.Extra, _ = extra.(map[string]any)
-	return nil
 }
 
 func (s *Session) IDTokenClaims() *fositejwt.IDTokenClaims {

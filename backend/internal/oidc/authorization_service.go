@@ -24,11 +24,10 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
-func newAuthorizationService(db *gorm.DB, interactionSessionService *interactionSessionService, claimsService *ClaimsService, reauth ReauthenticationTokenConsumer, auditLog AuditLogger, apiAccess APIAccessProvider) *authorizationService {
+func newAuthorizationService(db *gorm.DB, interactionSessionService *interactionSessionService, reauth ReauthenticationTokenConsumer, auditLog AuditLogger, apiAccess APIAccessProvider) *authorizationService {
 	return &authorizationService{
 		db:                        db,
 		interactionSessionService: interactionSessionService,
-		claimsService:             claimsService,
 		reauth:                    reauth,
 		auditLog:                  auditLog,
 		apiAccess:                 apiAccess,
@@ -38,7 +37,6 @@ func newAuthorizationService(db *gorm.DB, interactionSessionService *interaction
 type authorizationService struct {
 	db                        *gorm.DB
 	interactionSessionService *interactionSessionService
-	claimsService             *ClaimsService
 	reauth                    ReauthenticationTokenConsumer
 	auditLog                  AuditLogger
 	apiAccess                 APIAccessProvider
@@ -233,22 +231,6 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 		if codeChallenge != "" && !client.PkceEnabled && !client.PkceSupported {
 			tx := dbFromContext(ctx, s.db)
 			_ = flagPkceSupportedClient(ctx, client.GetID(), tx)
-		}
-
-		// A request that still needs an interaction has no session to fill yet
-		if result.Session == nil {
-			return nil
-		}
-
-		// Build the token claims inside the transaction so they see the same data as the grant
-		claimsSource, txErr := s.claimsService.loadUserClaimsSource(ctx, result.Session.Subject, client.Client)
-		if txErr != nil {
-			return txErr
-		}
-
-		txErr = s.claimsService.applyTokenClaims(result.Session, client, input.requester.GetGrantedScopes(), claimsSource)
-		if txErr != nil {
-			return txErr
 		}
 
 		return nil
