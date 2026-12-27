@@ -1,6 +1,7 @@
 package authz
 
 import (
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -73,6 +74,49 @@ func TestRouterUseWrapsAuthorization(t *testing.T) {
 	engine.ServeHTTP(recorder, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/account", nil))
 
 	require.True(t, apperror.IsCode(seen, apperror.CodeNotSignedIn))
+}
+
+// readerFunc runs a function when the request body is read
+type readerFunc func()
+
+func (f readerFunc) Read([]byte) (int, error) {
+	f()
+	return 0, io.EOF
+}
+
+func TestRouterAuthorizesAfterTheBodyArrived(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	drainBody := func(c *gin.Context) {
+		_, _ = io.Copy(io.Discard, c.Request.Body)
+	}
+
+	routes := map[string]func(r *Router){
+		"JSON":     func(r *Router) { r.POST("/admin/route", UsersWrite, noopEndpoint) },
+		"upload":   func(r *Router) { r.Upload(drainBody).POST("/admin/route", UsersWrite, noopEndpoint) },
+		"dispatch": func(r *Router) { r.Dispatch(http.MethodPost, "/admin/route", noop) },
+	}
+	for name, register := range routes {
+		t.Run(name, func(t *testing.T) {
+			caller := &fakeAuthenticator{kind: KindAPIKey, header: "X-Key", user: "admin", admin: true}
+			var requestErr error
+			engine := gin.New()
+			engine.Use(func(c *gin.Context) {
+				c.Next()
+				if len(c.Errors) > 0 {
+					requestErr = c.Errors.Last().Err
+				}
+			})
+			register(NewMiddleware(nil, caller).Router(engine.Group("/api")))
+
+			// The caller loses their admin access while the request waits for its body
+			body := readerFunc(func() { caller.admin = false })
+			request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/api/admin/route", body)
+			request.Header.Set("X-Key", "1")
+			engine.ServeHTTP(httptest.NewRecorder(), request)
+
+			require.True(t, apperror.IsCode(requestErr, apperror.CodeForbidden))
+		})
+	}
 }
 
 func TestRouterRejectsUnknownScopes(t *testing.T) {

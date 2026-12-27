@@ -207,14 +207,14 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureRateLimit, profil
 	)
 
 	// The size limit reads the whole upload into memory, so the rate limit has to come first
-	admin.With(profilePictureRateLimit, profilePictureSizeLimit).PUT("/users/:id/profile-picture", authz.UsersWrite, httpserver.NoContent(m.handler.updateUserProfilePictureHandler),
+	admin.With(profilePictureRateLimit).Upload(profilePictureSizeLimit).PUT("/users/:id/profile-picture", authz.UsersWrite, httpserver.NoContent(m.handler.updateUserProfilePictureHandler),
 		option.Summary("Update user profile picture"),
 		option.Description("Update a specific user's profile picture"),
 		option.Tags("Users"),
 		option.Path("id", "User ID"),
 		openapi.Upload("Profile picture image file (PNG, JPG, or JPEG)"),
 	)
-	r.With(profilePictureRateLimit, profilePictureSizeLimit).PUT("/users/me/profile-picture", authz.AccountWrite, httpserver.NoContent(m.handler.updateCurrentUserProfilePictureHandler),
+	r.With(profilePictureRateLimit).Upload(profilePictureSizeLimit).PUT("/users/me/profile-picture", authz.AccountWrite, httpserver.NoContent(m.handler.updateCurrentUserProfilePictureHandler),
 		option.Summary("Update current user's profile picture"),
 		option.Description("Update the currently authenticated user's profile picture"),
 		option.Tags("Users"),

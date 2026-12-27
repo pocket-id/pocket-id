@@ -98,7 +98,7 @@ func (m *Module) RegisterRoutes(r *authz.Router, uploadLimit gin.HandlerFunc) {
 		openapi.File("Default profile picture image", imageTypes...),
 	)
 
-	uploads := admin.With(uploadLimit)
+	uploads := admin.Upload(uploadLimit)
 	uploads.PUT("/application-assets/logo", authz.ConfigWrite, httpserver.NoContent(m.handler.updateLogoHandler),
 		option.Summary("Update logo"),
 		option.Description("Update the application logo"),

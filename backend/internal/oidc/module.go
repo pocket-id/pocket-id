@@ -387,7 +387,7 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authoriz
 		option.Path("id", "Client ID"),
 		option.QueryBool("light", "Light mode logo (true) or dark mode logo (false)", param.Default(true)),
 	)
-	admin.With(logoSizeLimit).POST("/clients/:id/logo", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.updateClientLogoHandler),
+	admin.Upload(logoSizeLimit).POST("/clients/:id/logo", authz.ClientsWrite, httpserver.NoContent(m.clientHandler.updateClientLogoHandler),
 		option.Summary("Update client logo"),
 		option.Description("Upload or update the logo for a client"),
 		option.Tags("Clients"),

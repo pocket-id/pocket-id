@@ -1,7 +1,9 @@
 package authz
 
 import (
+	"bytes"
 	"fmt"
+	"io"
 	"net/http"
 	"path"
 	"slices"
@@ -10,6 +12,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-fuego/fuego"
 
+	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 )
 
@@ -63,27 +66,34 @@ type Router struct {
 	auth     *Middleware
 	optional bool
 	handlers []gin.HandlerFunc
+	// readUpload is set for routes that take a file
+	readUpload gin.HandlerFunc
 }
 
 // Group returns a router for routes below the relative path
 func (r *Router) Group(relativePath string) *Router {
-	return &Router{group: r.group.Group(relativePath), auth: r.auth, optional: r.optional, handlers: r.handlers}
+	return &Router{group: r.group.Group(relativePath), auth: r.auth, optional: r.optional, handlers: r.handlers, readUpload: r.readUpload}
 }
 
 // Use returns a router whose routes run the handlers before authorization, for example to render its errors in a way the route's clients understand
 func (r *Router) Use(handlers ...gin.HandlerFunc) *Router {
-	return &Router{group: r.group.Group("", handlers...), auth: r.auth, optional: r.optional, handlers: r.handlers}
+	return &Router{group: r.group.Group("", handlers...), auth: r.auth, optional: r.optional, handlers: r.handlers, readUpload: r.readUpload}
 }
 
-// With returns a router whose routes run the handlers after authorization and before the route's own handler, such as a rate limit or a body size limit
+// With returns a router whose routes run the handlers after authorization and before the route's own handler, such as a rate limit
 func (r *Router) With(handlers ...gin.HandlerFunc) *Router {
-	return &Router{group: r.group, auth: r.auth, optional: r.optional, handlers: slices.Concat(r.handlers, handlers)}
+	return &Router{group: r.group, auth: r.auth, optional: r.optional, handlers: slices.Concat(r.handlers, handlers), readUpload: r.readUpload}
+}
+
+// Upload returns a router whose routes take a file, which the handler reads with a size limit of its own
+func (r *Router) Upload(readUpload gin.HandlerFunc) *Router {
+	return &Router{group: r.group, auth: r.auth, optional: r.optional, handlers: r.handlers, readUpload: readUpload}
 }
 
 // Optional returns a router whose routes let requests without a usable credential through as anonymous
 // Handlers on these routes must check PrincipalFrom before relying on a signed-in user
 func (r *Router) Optional() *Router {
-	return &Router{group: r.group, auth: r.auth, optional: true, handlers: r.handlers}
+	return &Router{group: r.group, auth: r.auth, optional: true, handlers: r.handlers, readUpload: r.readUpload}
 }
 
 func (r *Router) GET(relativePath string, access Access, handler httpserver.Endpoint, docs ...fuego.RouteOption) {
@@ -106,7 +116,7 @@ func (r *Router) DELETE(relativePath string, access Access, handler httpserver.E
 	r.Handle(http.MethodDelete, relativePath, access, handler, docs...)
 }
 
-// Handle registers a route that requires the access, running authorization before every other handler of the route
+// Handle registers a route that requires the access, running authorization before the router's handlers and the route's own one
 // The docs follow the documentation that the handler's types imply, so they can override it
 func (r *Router) Handle(method, relativePath string, access Access, handler httpserver.Endpoint, docs ...fuego.RouteOption) {
 	fullPath := joinPaths(r.group.BasePath(), relativePath)
@@ -147,11 +157,24 @@ func (r *Router) Dispatch(method, relativePath string, handler gin.HandlerFunc) 
 }
 
 // chain runs authorization first, then the router's handlers and finally the route's own handler
+// The caller decides when the body arrives, so authorization always follows it, otherwise a request held open while its caller is demoted or disabled would still run with their old access
 func (r *Router) chain(authorize, handler gin.HandlerFunc) []gin.HandlerFunc {
-	chain := make([]gin.HandlerFunc, 0, len(r.handlers)+2)
-	chain = append(chain, authorize)
-	chain = append(chain, r.handlers...)
-	return append(chain, handler)
+	// A file is too large to hold for anonymous callers, so uploads are authorized both before and after it is read
+	if r.readUpload != nil {
+		return slices.Concat([]gin.HandlerFunc{authorize}, r.handlers, []gin.HandlerFunc{r.readUpload, authorize, handler})
+	}
+	return slices.Concat([]gin.HandlerFunc{readBody, authorize}, r.handlers, []gin.HandlerFunc{handler})
+}
+
+// readBody waits for the whole request body, which the global size limit keeps small
+func readBody(c *gin.Context) {
+	body, err := io.ReadAll(c.Request.Body)
+	if err != nil {
+		c.Abort()
+		_ = c.Error(apperror.InvalidRequestBody(err))
+		return
+	}
+	c.Request.Body = io.NopCloser(bytes.NewReader(body))
 }
 
 // joinPaths mirrors how gin builds a route's absolute path so declared routes match gin's route table
