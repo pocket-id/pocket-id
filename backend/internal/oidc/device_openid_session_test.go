@@ -17,7 +17,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
-func TestDeviceCodeExchangeConsumesOpenIDConnectSession(t *testing.T) {
+func TestDeviceCodeExchangeIssuesIDTokenOnce(t *testing.T) {
 	const (
 		userID   = "test-user"
 		clientID = "test-client"
@@ -37,18 +37,16 @@ func TestDeviceCodeExchangeConsumesOpenIDConnectSession(t *testing.T) {
 	require.NotNil(t, openIDSession.ExpiresAt)
 	require.True(t, deviceSession.ExpiresAt.ToTime().Equal(openIDSession.ExpiresAt.ToTime()))
 
-	// The token exchange issues an ID token and consumes the OpenID Connect session
+	// The token exchange issues an ID token
 	response, err := exchangeDeviceCode(t, provider, clientID, deviceCode)
 	require.NoError(t, err)
 	require.NotNil(t, response.GetExtra("id_token"))
 
 	var count int64
-	require.NoError(t, store.db.Model(&OAuth2Session{}).Where("kind = ?", sessionKindOpenID).Count(&count).Error)
-	require.Zero(t, count)
 	require.NoError(t, store.db.Model(&OAuth2Session{}).Where("kind = ? AND request_id = ?", sessionKindAccessToken, deviceSession.RequestID).Count(&count).Error)
 	require.EqualValues(t, 1, count)
 
-	// A replayed device code is rejected before an OpenID Connect session could be reused
+	// A replayed device code is rejected although its OpenID Connect session stays until it expires
 	_, err = exchangeDeviceCode(t, provider, clientID, deviceCode)
 	require.ErrorIs(t, err, fosite.ErrInvalidGrant)
 

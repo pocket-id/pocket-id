@@ -785,8 +785,10 @@ func (s *Store) GetPKCERequestSession(ctx context.Context, _ string, signature s
 	return request, err
 }
 
-func (s *Store) DeletePKCERequestSession(ctx context.Context, _ string, signature string) error {
-	return s.deleteSession(ctx, sessionKindPKCE, sessionKey(signature))
+// DeletePKCERequestSession leaves the session to the cleanup job, which saves the token request a commit
+// Fosite only calls it once the code is invalid, and nothing reads the session after that
+func (s *Store) DeletePKCERequestSession(context.Context, string, string) error {
+	return nil
 }
 
 // Satisfies openid.OpenIDConnectRequestStorage
@@ -823,8 +825,9 @@ func (s *Store) GetOpenIDConnectSession(ctx context.Context, authorizeCode strin
 	return request, nil
 }
 
-func (s *Store) DeleteOpenIDConnectSession(ctx context.Context, authorizeCode string) error {
-	return s.deleteSession(ctx, sessionKindOpenID, sessionKey(authorizeCode))
+// DeleteOpenIDConnectSession leaves the session to the cleanup job for the same reason as DeletePKCERequestSession
+func (s *Store) DeleteOpenIDConnectSession(context.Context, string) error {
+	return nil
 }
 
 // Satisfies fosite.PARStorage
