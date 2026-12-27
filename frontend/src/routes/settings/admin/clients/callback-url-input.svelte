@@ -115,7 +115,7 @@
 		{/if}
 	{/if}
 	<ul bind:this={list} aria-label={label} class="flex flex-col rounded-md border">
-		{#each visibleUrls as url, i (url)}
+		{#each visibleUrls as url, i (i)}
 			<li
 				class="text-mono-s flex min-h-9 items-center gap-2 border-b py-1 ps-3 pe-1 font-mono last:border-b-0"
 				data-testid="{testIdPrefix}-{i + 1}"

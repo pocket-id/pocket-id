@@ -119,6 +119,21 @@ test('Clear the launch URL of a client', async ({ page }) => {
 	expect(client.launchURL).toBeNull();
 });
 
+// The API accepts the same callback URL twice, and the client page used to crash on such a client
+test('Remove a duplicate callback URL', async ({ page }) => {
+	const { id, callbackUrl } = oidcClients.nextcloud;
+	await page.request.patch(`/api/admin/clients/${id}`, {
+		data: { callbackURLs: [callbackUrl, callbackUrl] }
+	});
+	await page.goto(`/settings/admin/clients/${id}`);
+
+	await page.getByTestId('callback-url-2').getByRole('button').click();
+	await saveUnsavedChanges(page);
+
+	const client = await (await page.request.get(`/api/admin/clients/${id}`)).json();
+	expect(client.callbackURLs).toEqual([callbackUrl]);
+});
+
 const logoField = (page: Page) => page.getByRole('group', { name: 'Logo', exact: true });
 
 test('Upload client logo from the logo picker', async ({ page }) => {
