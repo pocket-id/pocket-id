@@ -56,6 +56,7 @@
 	>
 		<img
 			{src}
+			loading="lazy"
 			alt={m.name_logo({ name })}
 			class="size-[70%] object-contain"
 			onerror={() => (failed = true)}
