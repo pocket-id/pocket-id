@@ -172,6 +172,25 @@ test('Authorize new client', async ({ page }) => {
 	);
 });
 
+test('A slow redirect to the client does not offer the used authorization request again', async ({
+	page
+}) => {
+	// The hint only follows after several seconds, which leaves too little of the default timeout
+	test.slow();
+
+	const oidcClient = oidcClients.immich;
+	await page.goto(`/authorize?${createUrlParams(oidcClient).toString()}`);
+
+	// A response without content keeps the browser on the page, like a client that is slow to answer
+	await page.route(/\/authorize\?interaction=/, (route) => route.fulfill({ status: 204 }));
+	await page.getByRole('button', { name: /^Continue to / }).click();
+
+	await expect(page.getByText('This is taking longer than usual.')).toBeVisible({
+		timeout: 10_000
+	});
+	await expect(page.locator('a[href*="/authorize"]')).toHaveCount(0);
+});
+
 test('Don’t allow on the consent screen returns access_denied to the client', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	const urlParams = createUrlParams(oidcClient);

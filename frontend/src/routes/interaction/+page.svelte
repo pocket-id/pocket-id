@@ -154,7 +154,8 @@
 		if (result.redirectUrl && !skipRedirect) {
 			granted = step === 'consent';
 			redirectUrl = result.redirectUrl;
-			// The way forward becomes a link when the browser has not left after a few seconds
+			// A slow client keeps this page on screen, so a hint follows after a few seconds
+			// It is no link to the redirect URL, because that works only once and following it again would cancel the sign-in that is still loading
 			setTimeout(() => (showFallback = true), cssMs('--t-redirect-fallback'));
 		}
 	}
@@ -182,16 +183,13 @@
 		<AuthHeading title={m.auth_signed_in()}>
 			{m.auth_taking_you_to({ name: clientName })}
 		</AuthHeading>
-		<div
-			class="transition-opacity duration-(--dur-base)"
+		<p
+			class="text-body text-fg-muted wrap-anywhere transition-opacity duration-(--dur-base)"
 			class:invisible={!showFallback}
 			class:opacity-0={!showFallback}
 		>
-			<Button variant="link" class="text-body h-(--h-xl) max-w-full gap-1" href={redirectUrl}>
-				<span class="truncate">{m.auth_continue_to({ name: clientName })}</span>
-				<ChevronRightIcon class="rtl:-scale-x-100" />
-			</Button>
-		</div>
+			{m.auth_redirect_taking_long({ name: clientName })}
+		</p>
 	{:else}
 		<AuthHeading
 			title={view === 'select_account'

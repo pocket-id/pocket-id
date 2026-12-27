@@ -1103,6 +1103,7 @@
 	"welcome_description": "If you're just getting started, advanced features can be overwhelming, so only choose what you need right now.",
 	"welcome_change_later": "You can change this any time later under Configuration.",
 	"auth_taking_you_to": "Taking you to {name}…",
+	"auth_redirect_taking_long": "This is taking longer than usual. If nothing happens, go back to {name} and sign in again.",
 	"auth_continue_to": "Continue to {name}",
 	"auth_choose_an_account": "Choose an account",
 	"auth_confirm_its_you": "Confirm it’s you",
