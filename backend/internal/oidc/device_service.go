@@ -67,7 +67,7 @@ func (s *deviceService) createDeviceAuthorization(ctx context.Context, req *http
 	if err != nil {
 		return nil, request, err
 	}
-	audience, grantedScopes, _, err := s.authorizationService.resolveGrant(ctx, client.GetID(), "", resource, request.GetRequestedScopes())
+	audience, grantedScopes, _, err := s.authorizationService.resolveClientGrant(ctx, client, "", resource, request.GetRequestedScopes())
 	if err != nil {
 		if resource != "" && errors.Is(err, fosite.ErrAccessDenied) {
 			return nil, request, fosite.ErrInvalidTarget
@@ -142,7 +142,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, p
 	if err != nil {
 		return false, err
 	}
-	audience, grantedScopes, consentKeys, err := s.authorizationService.resolveGrant(ctx, client.GetID(), userID, resource, request.GetRequestedScopes())
+	audience, grantedScopes, consentKeys, err := s.authorizationService.resolveClientGrant(ctx, client, userID, resource, request.GetRequestedScopes())
 	if err != nil {
 		return false, err
 	}

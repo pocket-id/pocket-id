@@ -57,7 +57,12 @@ func (s *authorizationService) resolveGrant(ctx context.Context, clientID, userI
 		return "", nil, nil, err
 	}
 
-	audience, grantedScopes, err = resolveResource(ctx, db, s.apiAccess, clientID, resource, requestedScopes, SubjectTypeUser, customScopes)
+	return s.resolveClientGrant(ctx, Client{Client: client, customScopes: customScopes}, userID, resource, requestedScopes)
+}
+
+// resolveClientGrant is resolveGrant for a client whose custom scopes are already loaded
+func (s *authorizationService) resolveClientGrant(ctx context.Context, client Client, userID, resource string, requestedScopes []string) (audience string, grantedScopes []string, consentKeys []string, err error) {
+	audience, grantedScopes, err = resolveResource(ctx, dbFromContext(ctx, s.db), s.apiAccess, client.ID, resource, requestedScopes, SubjectTypeUser, client.customScopes)
 	if err != nil {
 		return "", nil, nil, err
 	}
@@ -173,7 +178,7 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 
 	// Validate the requested scopes against the targeted API up front, before the user authenticates or reaches the consent screen
 	// This rejects a custom permission requested without, or with the wrong, resource at the authorize endpoint itself
-	_, _, _, err = s.resolveGrant(ctx, client.GetID(), "", resource, input.requester.GetRequestedScopes())
+	_, _, _, err = s.resolveClientGrant(ctx, client, "", resource, input.requester.GetRequestedScopes())
 	if err != nil {
 		// resolveGrant distinguishes an unknown API, an API this client is not granted, and a scope not allowed for the API
 		// This validation runs before authentication, so returning those distinct errors would let anyone holding a public client_id diff the responses to enumerate which API audiences exist and which ones the client may request
@@ -314,7 +319,7 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 	if err != nil {
 		return authorizationResult{}, err
 	}
-	audience, grantedScopes, consentKeys, err := s.resolveGrant(ctx, req.client.GetID(), req.userID, resource, req.requester.GetRequestedScopes())
+	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
 	if err != nil {
 		return authorizationResult{}, err
 	}
@@ -369,7 +374,7 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 	if err != nil {
 		return interactionRequirements{}, authenticationTime, err
 	}
-	audience, grantedScopes, consentKeys, err := s.resolveGrant(ctx, req.client.GetID(), req.userID, resource, req.requester.GetRequestedScopes())
+	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
 	if err != nil {
 		return interactionRequirements{}, authenticationTime, err
 	}

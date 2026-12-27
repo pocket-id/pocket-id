@@ -26,7 +26,7 @@ func newTokenHandler(provider fosite.OAuth2Provider, claimsService *ClaimsServic
 }
 
 func (h *tokenHandler) token(c *gin.Context) {
-	ctx := c.Request.Context()
+	ctx := withLoadedClients(c.Request.Context())
 
 	// For grants that continue an existing session (authorization code, refresh token),
 	// fosite restores the stored session over this empty one.

@@ -40,7 +40,7 @@ func newAuthorizationHandler(
 }
 
 func (h *authorizationHandler) authorize(c *gin.Context) {
-	ctx := c.Request.Context()
+	ctx := withLoadedClients(c.Request.Context())
 	principal := authz.PrincipalFrom(c)
 
 	// A request that resumes an interaction only carries the interaction ID; the original

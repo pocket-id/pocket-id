@@ -598,3 +598,24 @@ func TestStoreKeepsAccessTokensWithLongSignatures(t *testing.T) {
 		require.ErrorIs(t, err, fosite.ErrNotFound)
 	})
 }
+
+func TestGetClientLoadsRegisteredClientOncePerRequest(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	store := NewStore(db, nil)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "registered"}, Name: "old"}).Error)
+	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "https://example.com/client"}, Name: "old", ClientType: model.ClientTypeCIMD}).Error)
+
+	ctx := withLoadedClients(t.Context())
+	name := func(ctx context.Context, id string) string {
+		client, err := store.GetClient(ctx, id)
+		require.NoError(t, err)
+		return client.(Client).Name
+	}
+	require.Equal(t, "old", name(ctx, "registered"))
+	require.Equal(t, "old", name(ctx, "https://example.com/client"))
+	require.NoError(t, db.Model(&model.Client{}).Where("1 = 1").Update("name", "new").Error)
+
+	require.Equal(t, "old", name(ctx, "registered"))
+	require.Equal(t, "new", name(ctx, "https://example.com/client"), "the document may have been refreshed during the request")
+	require.Equal(t, "new", name(withLoadedClients(t.Context()), "registered"), "the next request")
+}

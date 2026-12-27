@@ -99,6 +99,11 @@ type storedRequester struct {
 // GetClient is the lookup behind every client Fosite authenticates or restores from a stored session, so it is where a disabled client is refused
 // The error is not fosite.ErrNotFound, which keeps the CIMD resolver from fetching the metadata document of a disabled client again
 func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error) {
+	loaded, _ := ctx.Value(loadedClientsCtxKey{}).(map[string]Client)
+	if client, ok := loaded[id]; ok {
+		return client, nil
+	}
+
 	clientModel, err := s.firstClientByID(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, fosite.ErrNotFound
@@ -113,7 +118,19 @@ func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error)
 	if err != nil {
 		return nil, err
 	}
+
+	// A request may refresh a metadata document client halfway through, so it always loads that one again
+	if loaded != nil && !client.IsMetadataDocument() {
+		loaded[id] = client
+	}
 	return client, nil
+}
+
+type loadedClientsCtxKey struct{}
+
+// withLoadedClients makes GetClient load each client only once for a request, because Fosite looks the same one up several times
+func withLoadedClients(ctx context.Context) context.Context {
+	return context.WithValue(ctx, loadedClientsCtxKey{}, map[string]Client{})
 }
 
 // resolvePersistedClient restores a client from storage and falls back to the configured generic resolver for uncached clients
