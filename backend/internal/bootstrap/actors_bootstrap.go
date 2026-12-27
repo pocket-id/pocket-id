@@ -269,7 +269,7 @@ func ActorsHostHealthCheckDeadline(haEnabled bool) time.Duration {
 }
 
 // ActorsProviderOptions builds the Francis provider options of the embedded runtime
-// The actor host, the cluster admin, and the backup provider must all use these so they address the same cluster
+// The actor host, the cluster admin, and NewActorsProvider must all use these so they address the same cluster
 // On Postgres the provider shares Pocket ID's pool, while on SQLite it opens francis.db, a file of its own, and closes it with the provider
 func ActorsProviderOptions(pg *pgxpool.Pool) components.ProviderOptions {
 	// Log each provider operation, such as a lease renewal or an actor lookup, while debugging
@@ -298,16 +298,16 @@ func ActorsProviderOptions(pg *pgxpool.Pool) components.ProviderOptions {
 	}
 }
 
-// NewActorsBackupProvider creates a Francis provider that talks to the same cluster as the actor host, without registering a host or joining the cluster
-// It's meant for backing up and restoring the actor host's own data
+// NewActorsProvider creates a Francis provider that talks to the same cluster as the actor host, without registering a host or joining the cluster
+// It's meant for backing up and restoring the actor host's own data, and for looking at the hosts of the cluster
 // The caller owns the returned provider and must Close it, which closes the SQLite file the provider opened, while a Postgres pool stays owned by the caller
-func NewActorsBackupProvider(ctx context.Context, providerOpts components.ProviderOptions) (components.ActorProvider, error) {
+func NewActorsProvider(ctx context.Context, providerOpts components.ProviderOptions) (components.ActorProvider, error) {
 	// The health check deadline must match the actor host's, since it decides when a host that stopped health-checking is considered gone, and a restore refuses to run while any host is still connected
 	// The remaining values are irrelevant here, because this provider never registers a host nor processes alarms
 	cfg := components.NewProviderConfig()
 	cfg.HostHealthCheckDeadline = ActorsHostHealthCheckDeadline(common.EnvConfig.HAEnabled)
 
-	log := slog.Default().With("scope", "actors-backup")
+	log := slog.Default().With("scope", "actors-provider")
 
 	var (
 		provider components.ActorProvider
@@ -333,6 +333,49 @@ func NewActorsBackupProvider(ctx context.Context, providerOpts components.Provid
 	}
 
 	return provider, nil
+}
+
+// waitForPreviousInstance waits until the instance that ran before this one no longer counts as running
+// An instance that crashed couldn't sign off, so it counts as running until its health check is overdue
+// Exiting instead would make the container restart, and each restart makes the next one wait longer, so Pocket ID would stay down longer than needed
+func waitForPreviousInstance(ctx context.Context, pg *pgxpool.Pool) error {
+	provider, err := NewActorsProvider(ctx, ActorsProviderOptions(pg))
+	if err != nil {
+		return err
+	}
+	defer provider.Close()
+
+	// Stop waiting after the time a crashed instance can count as running, since the actor host reports one that really is
+	deadline := time.Now().Add(ActorsHostHealthCheckDeadline(false))
+	logged := false
+	for time.Now().Before(deadline) {
+		hosts, err := provider.ListHosts(ctx)
+		if err != nil {
+			return fmt.Errorf("failed to list the running instances: %w", err)
+		}
+		if len(hosts) == 0 {
+			// A command such as import may have waited for the same moment, and it needs the database for itself
+			lease, err := provider.GetExclusiveLease(ctx)
+			if err != nil {
+				return fmt.Errorf("failed to check for exclusive access: %w", err)
+			}
+			if lease.Owner != "" {
+				return components.ErrClusterLocked
+			}
+			return nil
+		}
+
+		if !logged {
+			slog.WarnContext(ctx, "Waiting for another instance of Pocket ID to stop, which takes up to 90 seconds if it crashed", slog.Time("lastSeen", hosts[0].LastHealthCheck))
+			logged = true
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+	}
+	return nil
 }
 
 // getProviderOption wraps the shared provider options in the host option the local host expects

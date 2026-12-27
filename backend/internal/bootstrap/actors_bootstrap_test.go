@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/italypaleale/francis/components"
 	francishost "github.com/italypaleale/francis/host"
 	"github.com/italypaleale/francis/host/local"
 	"github.com/italypaleale/francis/host/remote"
@@ -216,9 +217,9 @@ func TestNewActorsSelectsTopology(t *testing.T) {
 	})
 }
 
-// TestNewActorsBackupProvider covers the provider the export and import use to back up and restore the actor host's data.
+// TestNewActorsProvider covers the provider the export and import use to back up and restore the actor host's data.
 // It builds the provider from the same options the actor host uses, so a mismatch between those options and the concrete provider would otherwise only surface at runtime, when an export or import is attempted.
-func TestNewActorsBackupProvider(t *testing.T) {
+func TestNewActorsProvider(t *testing.T) {
 	originalConfig := common.EnvConfig
 	t.Cleanup(func() {
 		common.EnvConfig = originalConfig
@@ -226,7 +227,7 @@ func TestNewActorsBackupProvider(t *testing.T) {
 	dir := t.TempDir()
 	common.EnvConfig.DbConnectionString = dir
 
-	provider, err := NewActorsBackupProvider(t.Context(), ActorsProviderOptions(nil))
+	provider, err := NewActorsProvider(t.Context(), ActorsProviderOptions(nil))
 	require.NoError(t, err)
 	t.Cleanup(func() {
 		_ = provider.Close()
@@ -254,6 +255,35 @@ func TestNewActorsBackupProvider(t *testing.T) {
 
 	err = provider.Restore(t.Context(), bytes.NewReader(buf.Bytes()))
 	require.NoError(t, err)
+}
+
+func TestWaitForPreviousInstance(t *testing.T) {
+	originalConfig := common.EnvConfig
+	t.Cleanup(func() {
+		common.EnvConfig = originalConfig
+	})
+	common.EnvConfig.DbConnectionString = t.TempDir()
+
+	provider, err := NewActorsProvider(t.Context(), ActorsProviderOptions(nil))
+	require.NoError(t, err)
+	t.Cleanup(func() {
+		_ = provider.Close()
+	})
+	host, err := provider.RegisterHost(t.Context(), components.RegisterHostReq{Address: "127.0.0.1:1"})
+	require.NoError(t, err)
+
+	// While the other instance counts as running, the wait only ends with its context
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	require.ErrorIs(t, waitForPreviousInstance(ctx, nil), context.DeadlineExceeded)
+
+	require.NoError(t, provider.UnregisterHost(t.Context(), host.HostID, components.UnregisterHostOpts{}))
+	require.NoError(t, waitForPreviousInstance(t.Context(), nil))
+
+	// Starting while a command has exclusive access would change the database under it
+	_, err = provider.AcquireExclusiveLease(t.Context(), "import", time.Minute)
+	require.NoError(t, err)
+	require.ErrorIs(t, waitForPreviousInstance(t.Context(), nil), components.ErrClusterLocked)
 }
 
 func TestRateLimitersRememberClientsUntilTheirBurstRefills(t *testing.T) {

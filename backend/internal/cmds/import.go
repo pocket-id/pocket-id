@@ -119,7 +119,7 @@ func importData(importCtx context.Context, db *gorm.DB, pg *pgxpool.Pool, zipRea
 	// Restoring requires exclusive access to the cluster, which was acquired above, and the import service skips the actor data entirely when no provider is passed
 	var actorsProvider backup.ActorsBackupProvider
 	if embeddedRuntime {
-		provider, err := bootstrap.NewActorsBackupProvider(importCtx, bootstrap.ActorsProviderOptions(pg))
+		provider, err := bootstrap.NewActorsProvider(importCtx, bootstrap.ActorsProviderOptions(pg))
 		if err != nil {
 			return fmt.Errorf("failed to initialize the actor host's data provider: %w", err)
 		}

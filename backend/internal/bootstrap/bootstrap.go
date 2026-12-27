@@ -116,6 +116,14 @@ func Bootstrap(ctx context.Context) error {
 		return err
 	}
 
+	// Only one instance can run without high availability, so give the previous one time to go away
+	if common.EnvConfig.HasEmbeddedFrancisRuntime() && !common.EnvConfig.HAEnabled {
+		err = waitForPreviousInstance(ctx, pg)
+		if err != nil {
+			return fmt.Errorf("failed to wait for the previous instance: %w", err)
+		}
+	}
+
 	// Init the actors
 	// The actor host is created and started before the services, so services can depend on it once it's ready
 	actorsOpts := NewActorsOpts{
