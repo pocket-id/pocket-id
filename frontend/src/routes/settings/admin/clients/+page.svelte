@@ -164,11 +164,8 @@
 				>
 					{item.name}
 				</a>
-				{#if item.clientType === 'cimd'}
-					<!-- Phones show only the client column, so the badge stays there even when Registration is shown -->
-					<Badge variant="outline" class={registrationVisible ? 'sm:hidden' : undefined}>
-						{m.metadata_document()}
-					</Badge>
+				{#if item.clientType === 'cimd' && !registrationVisible}
+					<Badge variant="outline" class="max-sm:hidden">{m.metadata_document()}</Badge>
 				{/if}
 			</span>
 			<span class="text-caption text-fg-muted truncate sm:hidden">
@@ -180,7 +177,8 @@
 				{:else}
 					{accessLabel(item)}
 				{/if}
-				· {typeLabel(item)}
+				<!-- Clients with a metadata document are always public, so phones name the document instead of the type -->
+				· {item.clientType === 'cimd' ? m.metadata_document() : typeLabel(item)}
 			</span>
 		</div>
 	</div>

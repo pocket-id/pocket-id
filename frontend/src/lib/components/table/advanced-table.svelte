@@ -469,8 +469,12 @@
 						{/each}
 						{#if hasStickyColumn}
 							<!-- The sticky cell is opaque so scrolled cells pass under it -->
+							<!-- WebKit paints its fill over the row dividers, so the outermost pixel is clipped, except at the sides where the fade sits -->
 							<Table.Cell
-								class={cn(stickyCellClass, 'bg-[var(--table-surface,var(--surface))] py-0')}
+								class={cn(
+									stickyCellClass,
+									'bg-[var(--table-surface,var(--surface))] py-0 [clip-path:inset(1px_-2rem)]'
+								)}
 							>
 								{#if actions}
 									<ActionsMenu

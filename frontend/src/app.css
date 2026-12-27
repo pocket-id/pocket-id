@@ -10,6 +10,11 @@
 	--rail-w: 60px;
 	/* The height of a shell bar that sticks to the top of the window, which a page's own sticky panels stay below */
 	--clear-top: 0px;
+
+	/* Phones show only the identity column, which already truncates at the free width of its cell */
+	@variant max-sm {
+		--table-id-max: none;
+	}
 }
 
 /* Set for two frames by setModeInstantly, so light and dark swap at once instead of fading control by control */
