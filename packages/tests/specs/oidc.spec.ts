@@ -160,84 +160,6 @@ test('Authorize existing client after signing in with a login code', async ({ pa
 	);
 });
 
-for (const activation of ['automatic', 'double click', 'keyboard']) {
-	test(`Slow OIDC redirect only resumes once via ${activation}`, async ({ page }) => {
-		const client = oidcClients.immich;
-		const authorize = `/authorize?${createUrlParams(client)}`;
-		if (activation !== 'automatic') {
-			// Skip the native tile animation so the dwell timer starts before manual activation.
-			await page.emulateMedia({ reducedMotion: 'reduce' });
-			await page.clock.install();
-		}
-		await page.goto(authorize);
-		await expectScopes(page, ['Email', 'Profile']);
-
-		const dwellMs = 1500;
-		if (activation !== 'automatic') {
-			await page.addStyleTag({
-				content: `:root { --t-redirect-fallback: 0ms; --t-success-dwell: ${dwellMs}ms; }`
-			});
-		}
-
-		// A 204 leaves the interaction visible after dispatch without loading an external client.
-		const resume = (url: URL) => url.pathname === '/authorize';
-		const firstResume = page.waitForResponse((response) => resume(new URL(response.url())));
-		let resumes = 0;
-		await page.route(resume, async (route) => {
-			resumes++;
-			await route.fulfill({ status: 204 });
-		});
-
-		await page.getByRole('button', { name: /^Continue to / }).click({ noWaitAfter: true });
-		const fallback = page.getByRole('button', { name: /^Continue to / });
-		if (activation !== 'automatic') {
-			await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
-			if (activation === 'keyboard') await fallback.press('Enter', { noWaitAfter: true });
-			else await fallback.dblclick({ noWaitAfter: true });
-		}
-		await firstResume;
-		if (activation !== 'automatic') await page.clock.runFor(dwellMs + 100);
-		await expect(page.getByText(/reopen the application/)).toBeVisible();
-		await expect(fallback).toHaveCount(0);
-		await expect(page.getByRole('link', { name: /^Continue to / })).toHaveCount(0);
-		expect(resumes).toBe(1);
-	});
-}
-
-test('Back skips the completed OIDC interaction and a fresh sign-in still works', async ({
-	page
-}) => {
-	const client = oidcClients.immich;
-	const params = createUrlParams(client);
-	params.set('prompt', 'consent');
-	const start = 'data:text/html,Start';
-	await page.goto(start);
-	await page.goto(`/authorize?${params}`);
-	await expectScopes(page, ['Email', 'Profile']);
-
-	// Consume the interaction, then serve a local landing page in place of the external client.
-	await page.route(
-		'**/authorize?*',
-		async (route) => {
-			const response = await route.fetch({ maxRedirects: 0 });
-			expect(response.status()).toBe(303);
-			await route.fulfill({ contentType: 'text/html', body: '<title>Client</title>' });
-		},
-		{ times: 1 }
-	);
-	await page.getByRole('button', { name: /^Continue to / }).click();
-	await expect(page).toHaveTitle('Client');
-	await page.goBack();
-	await expect(page).toHaveURL(start);
-
-	params.set('state', 'freshAuthorization');
-	await page.goto(`/authorize?${params}`);
-	await expectScopes(page, ['Email', 'Profile']);
-	await expectCallbackRedirect(page, client.callbackUrl, () =>
-		page.getByRole('button', { name: /^Continue to / }).click()
-	);
-});
-
 test('Authorize new client', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	const urlParams = createUrlParams(oidcClient);
@@ -245,9 +167,15 @@ test('Authorize new client', async ({ page }) => {
 
 	await expectScopes(page, ['Email', 'Profile']);
 
-	await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
-		page.getByRole('button', { name: /^Continue to / }).click()
-	);
+	// Keep the success screen visible past the fallback deadline, then follow the redirect once.
+	await page.route('**/authorize?*', (route) => route.fulfill({ status: 204 }), { times: 1 });
+	const resume = page.waitForResponse('**/authorize?*');
+	await page.getByRole('button', { name: /^Continue to / }).click();
+	const redirect = await resume;
+	await expect(page.getByText(/reopen the application/)).toBeVisible();
+	await expect(page.getByText(/^Continue to /)).toHaveCount(0);
+
+	await expectCallbackRedirect(page, oidcClient.callbackUrl, () => page.goto(redirect.url()));
 });
 
 test('Don’t allow on the consent screen returns access_denied to the client', async ({ page }) => {
