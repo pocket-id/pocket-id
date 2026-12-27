@@ -27,7 +27,7 @@
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
 	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
-	import { onMount } from 'svelte';
+	import { onDestroy, onMount } from 'svelte';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 	import type { PageProps } from './$types';
 
@@ -41,6 +41,14 @@
 	let signingIn = $state(false);
 	let redirectUrl: string | undefined = $state();
 	let showFallback = $state(false);
+	let redirectStarted = $state(false);
+	let redirectTimer: ReturnType<typeof setTimeout> | undefined;
+	let fallbackTimer: ReturnType<typeof setTimeout> | undefined;
+
+	onDestroy(() => {
+		clearTimeout(redirectTimer);
+		clearTimeout(fallbackTimer);
+	});
 	// Scopes granted on this page stay in view while the browser leaves, so the wide card does not collapse into a small one
 	let granted = $state(false);
 	let failure: { message: string; code?: string; closed: boolean } | undefined = $state();
@@ -154,14 +162,22 @@
 		if (result.redirectUrl && !skipRedirect) {
 			granted = step === 'consent';
 			redirectUrl = result.redirectUrl;
-			// The way forward becomes a link when the browser has not left after a few seconds
-			setTimeout(() => (showFallback = true), cssMs('--t-redirect-fallback'));
+			fallbackTimer = setTimeout(() => (showFallback = true), cssMs('--t-redirect-fallback'));
 		}
 	}
 
 	// The redirect waits for the tiles to settle, because a fast client would otherwise replace the check before it is seen
+	function scheduleRedirect() {
+		if (redirectStarted || redirectTimer !== undefined) return;
+		redirectTimer = setTimeout(redirect, cssMs('--t-success-dwell'));
+	}
+
+	// The interaction can only be redeemed once, even if the client takes a while to load.
 	function redirect() {
-		setTimeout(() => (window.location.href = redirectUrl!), cssMs('--t-success-dwell'));
+		if (redirectStarted || !redirectUrl) return;
+		redirectStarted = true;
+		clearTimeout(redirectTimer);
+		window.location.replace(redirectUrl);
 	}
 </script>
 
@@ -175,7 +191,7 @@
 		success={!!redirectUrl}
 		warning={passkeysUnsupported}
 		error={!!failure}
-		onsuccessshown={redirect}
+		onsuccessshown={scheduleRedirect}
 	/>
 
 	{#if view === 'success'}
@@ -187,10 +203,16 @@
 			class:invisible={!showFallback}
 			class:opacity-0={!showFallback}
 		>
-			<Button variant="link" class="text-body h-(--h-xl) max-w-full gap-1" href={redirectUrl}>
-				<span class="truncate">{m.auth_continue_to({ name: clientName })}</span>
-				<ChevronRightIcon class="rtl:-scale-x-100" />
-			</Button>
+			{#if redirectStarted}
+				<p class="text-muted-foreground text-body" role="status">
+					{m.auth_reopen_app({ name: clientName })}
+				</p>
+			{:else}
+				<Button variant="link" class="text-body h-(--h-xl) max-w-full gap-1" onclick={redirect}>
+					<span class="truncate">{m.auth_continue_to({ name: clientName })}</span>
+					<ChevronRightIcon class="rtl:-scale-x-100" />
+				</Button>
+			{/if}
 		</div>
 	{:else}
 		<AuthHeading

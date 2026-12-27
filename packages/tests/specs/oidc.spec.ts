@@ -160,6 +160,76 @@ test('Authorize existing client after signing in with a login code', async ({ pa
 	);
 });
 
+for (const activation of ['automatic', 'double click', 'keyboard']) {
+	test(`Slow OIDC redirect only resumes once via ${activation}`, async ({ page }) => {
+		const client = oidcClients.immich;
+		const authorize = `/authorize?${createUrlParams(client)}`;
+		await page.goto(authorize);
+		await expectScopes(page, ['Email', 'Profile']);
+
+		// Let the fallback win the race for manual activation.
+		if (activation !== 'automatic') {
+			await page.addStyleTag({
+				content: ':root { --t-redirect-fallback: 0ms; --t-success-dwell: 1500ms; }'
+			});
+		}
+
+		// A 204 leaves the interaction visible after dispatch without loading an external client.
+		const resume = (url: URL) => url.pathname === '/authorize';
+		let resumes = 0;
+		await page.route(resume, async (route) => {
+			resumes++;
+			await route.fulfill({ status: 204 });
+		});
+
+		await page.getByRole('button', { name: /^Continue to / }).click({ noWaitAfter: true });
+		const fallback = page.getByRole('button', { name: /^Continue to / });
+		if (activation !== 'automatic') {
+			await expect(page.getByText('Signed in', { exact: true })).toBeVisible();
+			if (activation === 'keyboard') await fallback.press('Enter', { noWaitAfter: true });
+			else await fallback.dblclick({ noWaitAfter: true });
+		}
+		await expect(page.getByText(/reopen the application/)).toBeVisible();
+		await expect(fallback).toHaveCount(0);
+		await expect(page.getByRole('link', { name: /^Continue to / })).toHaveCount(0);
+		expect(resumes).toBe(1);
+	});
+}
+
+test('Back skips the completed OIDC interaction and a fresh sign-in still works', async ({
+	page
+}) => {
+	const client = oidcClients.immich;
+	const params = createUrlParams(client);
+	params.set('prompt', 'consent');
+	const start = 'data:text/html,Start';
+	await page.goto(start);
+	await page.goto(`/authorize?${params}`);
+	await expectScopes(page, ['Email', 'Profile']);
+
+	// Consume the interaction, then serve a local landing page in place of the external client.
+	await page.route(
+		'**/authorize?*',
+		async (route) => {
+			const response = await route.fetch({ maxRedirects: 0 });
+			expect(response.status()).toBe(303);
+			await route.fulfill({ contentType: 'text/html', body: '<title>Client</title>' });
+		},
+		{ times: 1 }
+	);
+	await page.getByRole('button', { name: /^Continue to / }).click();
+	await expect(page).toHaveTitle('Client');
+	await page.goBack();
+	await expect(page).toHaveURL(start);
+
+	params.set('state', 'freshAuthorization');
+	await page.goto(`/authorize?${params}`);
+	await expectScopes(page, ['Email', 'Profile']);
+	await expectCallbackRedirect(page, client.callbackUrl, () =>
+		page.getByRole('button', { name: /^Continue to / }).click()
+	);
+});
+
 test('Authorize new client', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	const urlParams = createUrlParams(oidcClient);

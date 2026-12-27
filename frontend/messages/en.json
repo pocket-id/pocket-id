@@ -1103,6 +1103,7 @@
 	"welcome_description": "If you're just getting started, advanced features can be overwhelming, so only choose what you need right now.",
 	"welcome_change_later": "You can change this any time later under Configuration.",
 	"auth_taking_you_to": "Taking you to {name}…",
+	"auth_reopen_app": "If {name} doesn’t open, reopen the application in a new tab.",
 	"auth_continue_to": "Continue to {name}",
 	"auth_choose_an_account": "Choose an account",
 	"auth_confirm_its_you": "Confirm it’s you",
