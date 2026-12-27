@@ -1,5 +1,6 @@
 import ApiKeyService from '#lib/services/api-key-service.ts';
 import UserService from '#lib/services/user-service.ts';
+import WebAuthnService from '#lib/services/webauthn-service.ts';
 import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 import type { PageLoad } from './$types';
 
@@ -7,14 +8,16 @@ export const load: PageLoad = async ({ parent }) => {
 	const userService = new UserService();
 	const { features, appConfig } = await parent();
 	// The preferences decide whether the backup passkey task shows, so they load with the page instead of popping the banner in later
-	const [account, pendingEmailChange, preferences] = await Promise.all([
+	const [account, passkeys, pendingEmailChange, preferences] = await Promise.all([
 		userService.getCurrent(),
+		new WebAuthnService().listCredentials(),
 		userService.getPendingEmailChange().catch(() => null),
 		userService.getCurrentPreferences()
 	]);
 
 	return {
 		account,
+		passkeys,
 		pendingEmailChange,
 		preferences,
 		// Only the Preferences and Developers tabs show it, so it loads without holding up the page

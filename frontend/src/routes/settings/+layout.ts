@@ -6,13 +6,14 @@ import type { AppVersionInformation } from '#lib/types/application-configuration
 import { redirect } from '@sveltejs/kit';
 import type { LayoutLoad } from './$types';
 
-export const load: LayoutLoad = async ({ url, depends, parent }) => {
+export const load: LayoutLoad = async ({ depends, parent, untrack }) => {
 	depends('app:features');
 
 	const versionService = new VersionService();
 	const webauthnService = new WebAuthnService();
 
-	const { user } = await parent();
+	// The root layout loads the session again on every navigation, and tracking it would repeat all of this on each click in the settings
+	const { user } = await untrack(parent);
 
 	const [currentVersion, newestVersion, warnings, passkeys, features] = await Promise.all([
 		versionService.getCurrentVersion(),
@@ -41,14 +42,13 @@ export const load: LayoutLoad = async ({ url, depends, parent }) => {
 	const skipPasskeySetup =
 		parseInt(localStorage.getItem('skip-passkey-setup-until') ?? '0') > Date.now();
 
-	if (!skipPasskeySetup && passkeys.length === 0 && url.pathname !== '/signup/add-passkey') {
+	if (!skipPasskeySetup && passkeys.length === 0) {
 		redirect(303, '/signup/add-passkey');
 	}
 
 	return {
 		versionInformation,
 		warnings,
-		passkeys,
 		features
 	};
 };
