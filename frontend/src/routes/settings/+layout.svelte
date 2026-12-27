@@ -76,6 +76,29 @@
 	const revealing = appReveal.pending;
 	appReveal.pending = false;
 
+	// SvelteKit moves the focus to the body on every navigation, which would send keyboard users back to the start of the sidebar
+	onNavigate(({ type, complete }) => {
+		const focused = document.activeElement;
+		if (
+			// Back and Forward scroll the sidebar to the row of the page, away from the focused one
+			type === 'popstate' ||
+			!(focused instanceof HTMLElement) ||
+			!focused.matches(':focus-visible')
+		) {
+			return;
+		}
+
+		complete.then(
+			() => {
+				if (document.activeElement === document.body) {
+					focused.focus({ preventScroll: true, focusVisible: true });
+				}
+			},
+			// Another navigation took over and handles the focus itself
+			() => {}
+		);
+	});
+
 	// Only the content region crossfades between pages, so the shell never moves
 	onNavigate((navigation) => {
 		if (

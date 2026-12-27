@@ -20,7 +20,8 @@ test('keyboard focus stays on sidebar link after navigating', async ({ page }) =
 	await activity.focus();
 	await page.keyboard.press('Enter');
 
-	await page.waitForURL('**/settings/audit-log');
+	// The focus only moves once the new page renders
+	await expect(page.getByRole('heading', { name: 'Activity', level: 1 })).toBeVisible();
 	await expect(activity).toBeFocused();
 });
 
