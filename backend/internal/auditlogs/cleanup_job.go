@@ -19,8 +19,10 @@ const (
 	cleanupJobInterval = 24 * time.Hour
 	// cleanupJobJitter spreads each occurrence around its scheduled time, so the cleanup jobs don't all hit the database at once
 	cleanupJobJitter = 5 * time.Minute
-	// cleanupBatchSize bounds how many entries one statement deletes, since other writes wait for it in SQLite
-	cleanupBatchSize = 5000
+	// cleanupBatchSize bounds how many entries one statement deletes in SQLite, since other writes wait for it
+	cleanupBatchSize = 1000
+	// cleanupBatchPause is the gap between two batches, in which the other writes get their turn and SQLite can reuse its write-ahead log instead of growing it
+	cleanupBatchPause = 50 * time.Millisecond
 	// streamRetentionGrace is how much longer than the retention the cleanup keeps entries the audit log stream hasn't shipped yet
 	streamRetentionGrace = 30 * 24 * time.Hour
 	// streamOrderMargin is how much older than the newest shipped entry an unshipped one can be, since the stream orders entries by transaction rather than by time
@@ -73,14 +75,17 @@ func (j *cleanupJobs) clearAuditLogs(ctx context.Context) error {
 		cutoff = j.streamCutoff(ctx, cutoff)
 	}
 
-	// Delete in batches, so removing a large backlog doesn't block the other writes until it is done
+	// Delete in batches on SQLite, so removing a large backlog doesn't block the other writes until it is done
 	var deleted int64
 	for {
 		batch := j.db.
 			Model(&AuditLog{}).
 			Select("id").
-			Where("created_at < ?", datatype.DateTime(cutoff)).
-			Limit(cleanupBatchSize)
+			Where("created_at < ?", datatype.DateTime(cutoff))
+		// Postgres only locks the deleted entries, so it removes all of them at once
+		if j.db.Name() == "sqlite" {
+			batch = batch.Limit(cleanupBatchSize)
+		}
 		st := j.db.
 			WithContext(ctx).
 			Delete(&AuditLog{}, "id IN (?)", batch)
@@ -91,6 +96,13 @@ func (j *cleanupJobs) clearAuditLogs(ctx context.Context) error {
 		deleted += st.RowsAffected
 		if st.RowsAffected < cleanupBatchSize {
 			break
+		}
+
+		// Leave a gap for the other writes
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(cleanupBatchPause):
 		}
 	}
 
