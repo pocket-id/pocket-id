@@ -206,6 +206,8 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 		return "too_short", fmt.Sprintf("must be at least %s characters long", validationError.Param())
 	case "max":
 		return "too_long", fmt.Sprintf("must be at most %s characters long", validationError.Param())
+	case "unique":
+		return "unique", "must not contain duplicates"
 	case "json_string_array":
 		return "invalid_format", "must be a JSON array of strings"
 	case "json_custom_claims":

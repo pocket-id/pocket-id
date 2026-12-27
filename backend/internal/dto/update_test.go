@@ -151,6 +151,24 @@ func TestMergePatchRefusesOnlyNewViolations(t *testing.T) {
 	}
 }
 
+// Clients from before duplicate callback URLs were refused must stay editable, and removing the duplicates must work
+func TestMergePatchRefusesNewDuplicateCallbackURLs(t *testing.T) {
+	const url = "https://app.example.com/callback"
+	unique := ClientUpdateDto{Name: "client", CallbackURLs: []string{url}}
+	duplicated := ClientUpdateDto{Name: "client", CallbackURLs: []string{url, url}}
+
+	_, err := MergePatch[ClientUpdateDto](map[string]any{"callbackURLs": []any{url, url}})(unique)
+	var validationErrors validator.ValidationErrors
+	require.ErrorAs(t, err, &validationErrors)
+	require.Equal(t, "callbackURLs", validationErrors[0].Field())
+
+	_, err = MergePatch[ClientUpdateDto](map[string]any{"name": "renamed"})(duplicated)
+	require.NoError(t, err)
+
+	_, err = MergePatch[ClientUpdateDto](map[string]any{"callbackURLs": []any{url}})(duplicated)
+	require.NoError(t, err)
+}
+
 // Some rules read more than one field, so a patch is refused for a field it leaves alone when it makes that field's value invalid
 func TestMergePatchValidatesFieldsThePatchLeavesAlone(t *testing.T) {
 	var patch any

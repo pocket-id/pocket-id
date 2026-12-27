@@ -119,19 +119,20 @@ test('Clear the launch URL of a client', async ({ page }) => {
 	expect(client.launchURL).toBeNull();
 });
 
-// The API accepts the same callback URL twice, and the client page used to crash on such a client
+// Clients from before the API refused duplicate callback URLs can still have them, which used to crash the page
 test('Remove a duplicate callback URL', async ({ page }) => {
 	const { id, callbackUrl } = oidcClients.nextcloud;
-	await page.request.patch(`/api/admin/clients/${id}`, {
-		data: { callbackURLs: [callbackUrl, callbackUrl] }
+	await page.route(`**/api/admin/clients/${id}`, async (route) => {
+		const response = await route.fetch();
+		const client = await response.json();
+		await route.fulfill({ json: { ...client, callbackURLs: [callbackUrl, callbackUrl] } });
 	});
 	await page.goto(`/settings/admin/clients/${id}`);
 
 	await page.getByTestId('callback-url-2').getByRole('button').click();
-	await saveUnsavedChanges(page);
 
-	const client = await (await page.request.get(`/api/admin/clients/${id}`)).json();
-	expect(client.callbackURLs).toEqual([callbackUrl]);
+	await expect(page.getByTestId('callback-url-1')).toHaveText(callbackUrl);
+	await expect(page.getByTestId('callback-url-2')).not.toBeVisible();
 });
 
 const logoField = (page: Page) => page.getByRole('group', { name: 'Logo', exact: true });
