@@ -185,13 +185,13 @@
 		bind:this={frame}
 		class={cn(
 			'fixed bottom-[calc(--spacing(5)+env(safe-area-inset-bottom))] z-(--z-bar) flex',
-			compact ? 'justify-end' : 'justify-center'
+			compact ? 'justify-end' : 'justify-center',
+			shake && 'animate-shake'
 		)}
 		style:left="{column?.left ?? 0}px"
 		style:width={column ? `${column.width}px` : '100%'}
 		style:padding-inline="{VIEWPORT_MARGIN}px"
 		transition:rise
-		class:animate-shake={shake}
 		onanimationend={() => (shake = false)}
 	>
 		<div

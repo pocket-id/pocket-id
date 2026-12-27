@@ -127,8 +127,8 @@
 	/>
 
 	<div class="shrink-0" style:transform="translateX({-TRAVEL * travelled}px)">
-		<div bind:this={resultTile} class="relative isolate size-14 rounded-md" class:animated>
-			<div class="client" class:faded={result}>
+		<div bind:this={resultTile} class={['relative isolate size-14 rounded-md', { animated }]}>
+			<div class={['client', { faded: result }]}>
 				{#if client}
 					<ClientAvatar
 						id={client.id}
@@ -144,8 +144,11 @@
 			<!-- The outcome color floods in from the edge where the tiles collided -->
 			<!-- The tile itself does not clip, because clipping at its own radius eats into the client tile's 1px ring on fractional positions -->
 			<div
-				class="fill absolute inset-0 rounded-[inherit] {fills[result ?? 'success']}"
-				class:flooded={result}
+				class={[
+					'fill absolute inset-0 rounded-[inherit]',
+					fills[result ?? 'success'],
+					{ flooded: result }
+				]}
 			></div>
 
 			{#if result}

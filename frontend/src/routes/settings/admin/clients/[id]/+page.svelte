@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import ActionsMenu from '#lib/components/actions-menu.svelte';
 	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
@@ -92,7 +92,7 @@
 	async function reloadClient() {
 		// The refreshed metadata replaces the fields it manages, so pending edits to them would be stale
 		unsavedChanges.discardAll();
-		await invalidateAll();
+		await refreshAll();
 
 		client = data.client;
 		clientSecrets = data.client.credentials?.secrets ?? [];

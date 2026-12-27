@@ -139,8 +139,10 @@
 					{src}
 					alt=""
 					draggable="false"
-					class="absolute top-1/2 left-1/2 max-w-none transition-opacity duration-(--dur-base)"
-					class:opacity-0={!scale}
+					class={[
+						'absolute top-1/2 left-1/2 max-w-none transition-opacity duration-(--dur-base)',
+						{ 'opacity-0': !scale }
+					]}
 					style:width="{natural.w * scale}px"
 					style:transform="translate(calc(-50% + {x}px), calc(-50% + {y}px))"
 					onload={() => (natural = { w: img!.naturalWidth, h: img!.naturalHeight })}

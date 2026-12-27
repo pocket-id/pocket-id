@@ -187,9 +187,10 @@
 			{m.auth_taking_you_to({ name: clientName })}
 		</AuthHeading>
 		<p
-			class="text-body text-fg-muted wrap-anywhere transition-opacity duration-(--dur-base)"
-			class:invisible={!showFallback}
-			class:opacity-0={!showFallback}
+			class={[
+				'text-body text-fg-muted wrap-anywhere transition-opacity duration-(--dur-base)',
+				{ invisible: !showFallback, 'opacity-0': !showFallback }
+			]}
 		>
 			{m.auth_redirect_taking_long({ name: clientName })}
 		</p>
