@@ -265,7 +265,7 @@ importers:
         specifier: ^4.0.0
         version: 4.0.2(@sveltejs/kit@3.6.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0)(typescript@7.1.2))
       '@sveltejs/kit':
-        specifier: ^3.0.0
+        specifier: ^3.5.0
         version: 3.6.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0)(typescript@7.1.2)
       '@sveltejs/ts-content-mapper':
         specifier: ^0.2.2
@@ -289,10 +289,10 @@ importers:
         specifier: 5.0.4
         version: 5.0.4(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(ajv-formats@3.0.1(ajv@8.20.0))(ajv@8.20.0)
       svelte:
-        specifier: ^5.57.1
+        specifier: ^5.60.0
         version: 5.63.0
       svelte-check:
-        specifier: ^4.7.6
+        specifier: ^4.8.0
         version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0)(typescript@7.1.2)
       svelte-sonner:
         specifier: ^1.1.1
@@ -391,10 +391,10 @@ importers:
         specifier: ^2.18.1
         version: 2.24.3(@internationalized/date@3.12.4)(@sveltejs/kit@3.6.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0))(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(typescript@7.1.2))(svelte@5.63.0)(typescript@7.1.2))(svelte@5.63.0)
       svelte:
-        specifier: ^5.57.1
+        specifier: ^5.60.0
         version: 5.63.0
       svelte-check:
-        specifier: ^4.7.6
+        specifier: ^4.8.0
         version: 4.8.2(picomatch@4.0.7)(svelte@5.63.0)(typescript@7.1.2)
       svelte-sonner:
         specifier: ^1.1.1
