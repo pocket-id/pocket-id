@@ -372,6 +372,8 @@ test('Authorize new client while not signed in', async ({ page }) => {
 
 	const continueButton = page.getByRole('button', { name: /^Continue to / });
 	await expect(continueButton).toBeFocused();
+	// The button ignores clicks at first, which the trial waits out
+	await continueButton.click({ trial: true });
 	await expectCallbackRedirect(page, oidcClient.callbackUrl, () => page.keyboard.press('Enter'));
 });
 

@@ -9,6 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { builtInApiId, type Api, type ApiClientGrant } from '#lib/types/api.type.ts';
 	import { isAdminEquivalentScope, isAdminScope, scopeLabel } from '#lib/utils/api-key-scopes.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';
@@ -252,7 +253,7 @@
 
 		{#snippet footer()}
 			<Button variant="ghost" onclick={() => (open = false)}>{m.cancel()}</Button>
-			<Button isLoading={saving} onclick={save}>{m.save_access()}</Button>
+			<Button {@attach clickGuard} isLoading={saving} onclick={save}>{m.save_access()}</Button>
 		{/snippet}
 	</Sheet.Content>
 </Sheet.Root>

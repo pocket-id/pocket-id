@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { modKey } from '#lib/utils/keyboard-util.ts';
 	import { beforeNavigate } from '$app/navigation';
 	import { Button } from '@pocket-id/ui/button';
@@ -281,6 +282,7 @@
 							{#snippet child({ props })}
 								<Button
 									{...props}
+									{@attach clickGuard}
 									variant="inverse"
 									size="sm"
 									isLoading={unsavedChanges.saving}

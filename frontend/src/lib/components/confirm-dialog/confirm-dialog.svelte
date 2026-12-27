@@ -1,6 +1,7 @@
 <script lang="ts">
 	import * as AlertDialog from '@pocket-id/ui/alert-dialog';
 	import { m } from '#lib/paraglide/messages.js';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import Trash2Icon from '~icons/solar/trash-bin-minimalistic-bold';
 	import { confirmDialogStore } from '.';
 	import FormattedMessage from '../formatted-message.svelte';
@@ -49,6 +50,7 @@
 		<AlertDialog.Footer>
 			<AlertDialog.Cancel bind:ref={cancelButton} disabled={busy}>{m.cancel()}</AlertDialog.Cancel>
 			<Button
+				{@attach clickGuard}
 				variant={confirm.destructive ? 'destructive' : 'default'}
 				isLoading={busy}
 				onclick={onConfirm}

@@ -23,6 +23,7 @@
 	} from '#lib/types/oidc.type.ts';
 	import type { ScimServiceProviderCreate } from '#lib/types/scim.type.ts';
 	import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import EnableIcon from '~icons/solar/check-circle-bold';
 	import EyeIcon from '~icons/solar/eye-bold';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
@@ -190,6 +191,7 @@
 	{#snippet actions()}
 		{#if client.disabled}
 			<Button
+				{@attach clickGuard}
 				variant="secondary"
 				usePromiseLoading
 				onclick={() => setClientDisabled(client, false, setDisabled)}

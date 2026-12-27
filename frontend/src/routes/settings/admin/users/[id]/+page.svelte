@@ -16,6 +16,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
@@ -127,6 +128,7 @@
 		{#snippet actions()}
 			{#if user.disabled}
 				<Button
+					{@attach clickGuard}
 					variant="secondary"
 					usePromiseLoading
 					onclick={() => enableUsers([user], reloadUser)}

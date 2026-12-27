@@ -26,6 +26,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { DeviceLoginVerificationInfo } from '#lib/types/device-login.type.ts';
 	import type { OidcDeviceCodeInfo } from '#lib/types/oidc.type.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
@@ -260,6 +261,7 @@
 		<ActionPanel>
 			<div class="flex flex-col gap-3">
 				<Button
+					{@attach clickGuard}
 					class={authPrimaryClass}
 					disabled={isLoading}
 					isLoading={deviceLoginDecision === 'approve'}
@@ -369,7 +371,7 @@
 							{m.use_a_different_account()}
 						</Button>
 					{:else}
-						<Button class={authPrimaryClass} {isLoading} onclick={authorize}>
+						<Button {@attach clickGuard} class={authPrimaryClass} {isLoading} onclick={authorize}>
 							{statusFailure ? m.try_again() : m.approve()}
 						</Button>
 					{/if}

@@ -12,6 +12,7 @@
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
 	import { Skeleton } from '@pocket-id/ui/skeleton';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
@@ -173,7 +174,12 @@
 		</ScrollArea>
 		<Dialog.Footer>
 			<Button variant="ghost" disabled={busy} onclick={() => (open = false)}>{m.cancel()}</Button>
-			<Button disabled={selected.length === 0} isLoading={busy} onclick={confirm}>
+			<Button
+				{@attach clickGuard}
+				disabled={selected.length === 0}
+				isLoading={busy}
+				onclick={confirm}
+			>
 				{confirmLabel(selected.length)}
 			</Button>
 		</Dialog.Footer>

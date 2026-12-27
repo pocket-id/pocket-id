@@ -23,6 +23,7 @@
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { InteractionStep } from '#lib/types/oidc.type.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
@@ -233,6 +234,7 @@
 					disabled={isLoading}
 					onclick={handlePipeline}
 					{@attach focusPrimary}
+					{@attach clickGuard}
 				>
 					<IdentityRow user={$userStore!}>
 						<span class="text-fg-muted shrink-0">
@@ -318,6 +320,7 @@
 							<!-- A metadata-document client goes by its host, which can be longer than the button -->
 							<Button
 								{@attach focusPrimary}
+								{@attach clickGuard}
 								class={authPrimaryClass}
 								{isLoading}
 								onclick={handlePipeline}

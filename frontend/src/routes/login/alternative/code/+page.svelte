@@ -21,6 +21,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.js';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
@@ -164,7 +165,7 @@
 				{/if}
 			</CodeLine>
 			<div class="mt-6 flex flex-col items-center gap-3">
-				<Button type="submit" class={authPrimaryClass} disabled={!complete}>
+				<Button {@attach clickGuard} type="submit" class={authPrimaryClass} disabled={!complete}>
 					{m.sign_in()}
 				</Button>
 				{#if sentTo}

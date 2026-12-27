@@ -7,6 +7,7 @@
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { User, UserPreferences } from '#lib/types/user.type.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { loginCodesOffered } from '#lib/utils/login-code-util.ts';
 	import AlarmClockIcon from '~icons/solar/alarm-bold-duotone';
@@ -112,11 +113,14 @@
 						{m.send_email()}
 					</Button>
 				{:else}
-					<Switch
-						{...props}
-						checked={loginCodesOn}
-						onCheckedChange={(checked) => save('emailLoginCodes', checked)}
-					/>
+					<!-- Whoever reads the mailbox could sign in once this is on -->
+					<span class="inline-flex" {@attach clickGuard}>
+						<Switch
+							{...props}
+							checked={loginCodesOn}
+							onCheckedChange={(checked) => save('emailLoginCodes', checked)}
+						/>
+					</span>
 				{/if}
 			{/snippet}
 		</SettingRow>

@@ -12,6 +12,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { ClientWithAllowedUserGroups } from '#lib/types/oidc.type.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import LockOpenIcon from '~icons/solar/lock-unlocked-bold';
 	import PlusIcon from '~icons/solar/add-circle-bold';
@@ -133,7 +134,7 @@
 {/snippet}
 
 <SettingsCard title={m.who_can_sign_in()}>
-	<div class="flex flex-col gap-6 py-4">
+	<div class="flex flex-col gap-6 py-4" {@attach clickGuard}>
 		<RadioGroup.Root
 			class="grid gap-3 sm:grid-cols-2"
 			aria-label={m.who_can_sign_in()}

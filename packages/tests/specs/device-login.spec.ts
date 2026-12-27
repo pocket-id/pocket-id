@@ -71,6 +71,33 @@ test('authenticates a signed-out primary device before manual-code approval', as
 	}
 });
 
+test('ignores a click on Approve that arrives as the window comes to the front', async ({
+	browser,
+	page
+}) => {
+	const waiting = await openWaitingDevice(browser);
+
+	try {
+		await (await passkeyUtil.init(page)).addPasskey();
+		await page.goto(`/device?user_code=${waiting.request.userCode}`);
+
+		// The trial waits until the button accepts clicks, so only the focus event can make it ignore the next one
+		const approve = page.getByRole('button', { name: 'Approve' });
+		await approve.click({ trial: true });
+		await approve.evaluate((button: HTMLButtonElement) => {
+			window.dispatchEvent(new Event('focus'));
+			button.click();
+		});
+		await expect(approve).toBeEnabled();
+
+		// A click after a pause still approves
+		await approve.click();
+		await expect(page.getByRole('heading', { name: 'Signed in' })).toBeVisible();
+	} finally {
+		await waiting.context.close();
+	}
+});
+
 test('denies a pending request without passkey reauthentication', async ({ browser, page }) => {
 	const waiting = await openWaitingDevice(browser);
 
