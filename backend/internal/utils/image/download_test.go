@@ -8,8 +8,6 @@ import (
 	"testing/iotest"
 
 	"github.com/stretchr/testify/require"
-
-	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
 type roundTripFunc func(*http.Request) (*http.Response, error)
@@ -31,7 +29,7 @@ func TestDownloadRejectsOneByteOverTheLimit(t *testing.T) {
 	})}
 
 	_, _, err := Download(t.Context(), client, "https://example.com/image.png", 4)
-	require.ErrorIs(t, err, utils.ErrSizeExceeded)
+	require.ErrorIs(t, err, ErrSizeExceeded)
 }
 
 func TestDownloadDetectsTheTypeFromTheContent(t *testing.T) {

@@ -19,8 +19,11 @@ var ErrInvalidURL = errors.New("URL must be a public HTTP or HTTPS URL")
 // ErrUnsupportedType marks a file that is no supported image
 var ErrUnsupportedType = errors.New("unsupported image type")
 
+// ErrSizeExceeded marks an image that is larger than allowed
+var ErrSizeExceeded = errors.New("image size exceeded")
+
 // Download fetches an image and returns its content and file extension
-// A response larger than maxSize fails with utils.ErrSizeExceeded
+// A response larger than maxSize fails with ErrSizeExceeded
 func Download(ctx context.Context, client *http.Client, rawURL string, maxSize int64) ([]byte, string, error) {
 	u, err := url.Parse(rawURL)
 	if err != nil {
@@ -59,7 +62,7 @@ func Download(ctx context.Context, client *http.Client, rawURL string, maxSize i
 		return nil, "", fmt.Errorf("server returned %s", resp.Status)
 	}
 	if resp.ContentLength > maxSize {
-		return nil, "", utils.ErrSizeExceeded
+		return nil, "", ErrSizeExceeded
 	}
 
 	data, err := io.ReadAll(io.LimitReader(resp.Body, maxSize+1))
@@ -67,7 +70,7 @@ func Download(ctx context.Context, client *http.Client, rawURL string, maxSize i
 		return nil, "", err
 	}
 	if int64(len(data)) > maxSize {
-		return nil, "", utils.ErrSizeExceeded
+		return nil, "", ErrSizeExceeded
 	}
 
 	// The images are served to anyone, so a URL must not get them to show another file of a host that only the server can reach

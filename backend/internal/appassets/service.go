@@ -125,7 +125,7 @@ func (s *Service) UpdateAssetFromURL(ctx context.Context, rawURL string, assetNa
 	case errors.Is(err, imageutil.ErrUnsupportedType):
 		// Name the types the asset accepts, like an upload of the wrong type does
 		return checkFileType(assetName, "")
-	case errors.Is(err, utils.ErrSizeExceeded):
+	case errors.Is(err, imageutil.ErrSizeExceeded):
 		return apperror.FileTooLarge("10 MB")
 	case err != nil:
 		return apperror.ImageDownloadFailed(err)

@@ -1216,7 +1216,7 @@ func (s *clientService) downloadAndSaveLogoFromURL(parentCtx context.Context, cl
 		return apperror.InvalidImageURL(field, err)
 	case errors.Is(err, imageutil.ErrUnsupportedType):
 		return apperror.LogoTypeNotSupported()
-	case errors.Is(err, utils.ErrSizeExceeded):
+	case errors.Is(err, imageutil.ErrSizeExceeded):
 		return apperror.LogoTooLarge("2 MB")
 	case err != nil:
 		return apperror.LogoDownloadFailed(err)
