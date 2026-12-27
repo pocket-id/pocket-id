@@ -118,7 +118,7 @@ func (s *Service) fetchIndex(ctx context.Context) ([]preset, error) {
 	}
 
 	var entries []indexEntry
-	err = json.NewDecoder(utils.NewLimitReader(resp.Body, maxIndexSize)).Decode(&entries)
+	err = json.NewDecoder(http.MaxBytesReader(nil, resp.Body, maxIndexSize)).Decode(&entries)
 	if err != nil {
 		return nil, fmt.Errorf("decode icon index: %w", err)
 	}

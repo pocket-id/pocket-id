@@ -168,7 +168,7 @@ func (d *docsIndex) fetch(ctx context.Context) (*docsCorpus, error) {
 	var index struct {
 		Pages []docsPage `json:"pages"`
 	}
-	err = json.NewDecoder(utils.NewLimitReader(resp.Body, maxDocsIndexSize)).Decode(&index)
+	err = json.NewDecoder(http.MaxBytesReader(nil, resp.Body, maxDocsIndexSize)).Decode(&index)
 	if err != nil {
 		return nil, fmt.Errorf("decode docs index: %w", err)
 	}

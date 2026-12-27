@@ -916,8 +916,8 @@ func (s *Service) saveProfilePicture(parentCtx context.Context, userId string, p
 			return errors.New("profile picture must not exceed 2 MB")
 		}
 
-		picture, err = io.ReadAll(utils.NewLimitReader(res.Body, maxProfilePictureSize+1))
-		if errors.Is(err, utils.ErrSizeExceeded) {
+		picture, err = io.ReadAll(http.MaxBytesReader(nil, res.Body, maxProfilePictureSize))
+		if _, tooLarge := errors.AsType[*http.MaxBytesError](err); tooLarge {
 			return errors.New("profile picture must not exceed 2 MB")
 		} else if err != nil {
 			return fmt.Errorf("failed to read profile picture: %w", err)
