@@ -26,6 +26,9 @@
 	// Longer lists get a search field, which Select can't hold
 	const SEARCH_THRESHOLD = 10;
 
+	// Rendering thousands of options at once freezes the page, so more of them follow as the list is scrolled
+	const OPTIONS_PER_STEP = 100;
+
 	const testId = $derived(`facet-${title.toLowerCase()}`);
 	const selected = $derived(options.find((o) => o.value === value));
 	const valueLabel = $derived(selected?.label ?? m.any());
@@ -35,6 +38,26 @@
 	const filteredOptions = $derived(
 		options.filter((o) => o.label.toLowerCase().includes(search.trim().toLowerCase()))
 	);
+
+	const anyCount = $derived(search.trim() ? 0 : 1);
+
+	let list = $state<HTMLElement | null>(null);
+	let shownCount = $state(OPTIONS_PER_STEP);
+
+	// Every search starts at the top of its results again, because a list that stays scrolled to its end could not be scrolled any further to show more
+	function showFirstOptions() {
+		shownCount = OPTIONS_PER_STEP;
+		list?.scrollTo({ top: 0 });
+	}
+
+	// Starts well before the end, because fast arrow keys would otherwise reach it before more options are rendered
+	function showMoreNearEnd({ currentTarget }: { currentTarget: HTMLElement }) {
+		const hiddenBelow =
+			currentTarget.scrollHeight - currentTarget.scrollTop - currentTarget.clientHeight;
+		if (hiddenBelow < 1000 && shownCount < filteredOptions.length) {
+			shownCount += OPTIONS_PER_STEP;
+		}
+	}
 
 	function choose(value?: string | boolean) {
 		onChange(value);
@@ -55,7 +78,14 @@
 
 <span class="inline-flex shrink-0 items-center gap-0.5">
 	{#if options.length > SEARCH_THRESHOLD}
-		<Popover.Root bind:open onOpenChange={(o) => o && (search = '')}>
+		<Popover.Root
+			bind:open
+			onOpenChange={(o) => {
+				if (!o) return;
+				search = '';
+				showFirstOptions();
+			}}
+		>
 			<Popover.Trigger
 				aria-label={m.facet_filter_label({ name: title, value: valueLabel })}
 				data-testid={`${testId}-trigger`}
@@ -66,12 +96,14 @@
 			</Popover.Trigger>
 			<Popover.Content align="start" class="w-64 p-0">
 				<Command.Root shouldFilter={false}>
-					<Command.Input bind:value={search} placeholder={m.search()} />
-					<Command.List class="mt-1">
+					<Command.Input bind:value={search} oninput={showFirstOptions} placeholder={m.search()} />
+					<Command.List bind:ref={list} class="mt-1" onscroll={showMoreNearEnd}>
 						<Command.Empty>{m.no_items_found()}</Command.Empty>
-						{#if !search.trim()}
+						{#if anyCount}
 							<Command.Item
 								value={ANY}
+								aria-posinset={1}
+								aria-setsize={filteredOptions.length + 1}
 								onSelect={() => choose(undefined)}
 								data-testid={`${testId}-option-any`}
 							>
@@ -79,9 +111,11 @@
 								{m.any()}
 							</Command.Item>
 						{/if}
-						{#each filteredOptions as option (option.value)}
+						{#each filteredOptions.slice(0, shownCount) as option, index (option.value)}
 							<Command.Item
 								value={String(option.value)}
+								aria-posinset={index + 1 + anyCount}
+								aria-setsize={filteredOptions.length + anyCount}
 								onSelect={() => choose(option.value)}
 								data-testid={`${testId}-option-${String(option.value)}`}
 							>
