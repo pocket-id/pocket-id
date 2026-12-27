@@ -3,6 +3,7 @@
 	import FormInput from '#lib/components/form/form-input.svelte';
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
+	import ListPagination from '#lib/components/list-pagination.svelte';
 	import PageHeader from '#lib/components/page-header.svelte';
 	import SettingsCard from '#lib/components/settings-card.svelte';
 	import SettingsSection from '#lib/components/settings-section.svelte';
@@ -22,8 +23,10 @@
 	import type { ClientWithAllowedGroups } from '#lib/types/oidc.type.ts';
 	import type { User } from '#lib/types/user.type.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
+	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { createForm } from '#lib/utils/form-util.ts';
+	import { latestRequest } from '#lib/utils/latest-request-util.ts';
 	import { trackFormChanges, trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import EllipsisIcon from '~icons/solar/menu-dots-bold';
@@ -41,12 +44,16 @@
 	import { groupSchema } from '../group-schema';
 	import PickerDialog from '../picker-dialog.svelte';
 	import { confirmDeleteGroup } from '../user-group-actions';
+	import { listMembers, memberPageSizes } from './members.ts';
 
 	let { data } = $props();
 	let group = $state(data.userGroup);
 	let tab = $state('general');
 	let memberSearch = $state('');
 	let memberSearchInput = $state<HTMLInputElement | null>(null);
+	let members = $state.raw(data.members);
+	// Counts every member, also while a search shows only some of them
+	let memberCount = $state(data.members.pagination.totalItems);
 	let memberPickerOpen = $state(false);
 	let clientPickerOpen = $state(false);
 
@@ -57,13 +64,7 @@
 
 	const readOnly = $derived(!!group.ldapId && $appConfigStore.ldapEnabled);
 	const openClients = $derived(data.clients.filter((c) => !c.isGroupRestricted));
-	const memberCountLabel = $derived(m.members_count({ count: group.users.length }));
-	const filteredMembers = $derived.by(() => {
-		const query = memberSearch.trim().toLowerCase();
-		return group.users
-			.filter((u) => [u.displayName, u.username, u.email].join(' ').toLowerCase().includes(query))
-			.toSorted((a, b) => a.displayName.localeCompare(b.displayName));
-	});
+	const memberCountLabel = $derived(m.members_count({ count: memberCount }));
 
 	const formStore = createForm(groupSchema, {
 		friendlyName: group.friendlyName,
@@ -87,11 +88,29 @@
 		(customClaims) => customClaimService.updateUserGroupCustomClaims(group.id, customClaims)
 	);
 
-	// Members and allowed clients save at once, and Undo restores the previous list
-	async function setMembers(userIds: string[]) {
-		group.users = (await userGroupService.updateUsers(group.id, userIds)).users;
-	}
+	const latestMembers = latestRequest();
 
+	async function loadMembers({
+		page = members.pagination.currentPage,
+		limit = members.pagination.itemsPerPage
+	} = {}) {
+		const search = memberSearch.trim();
+		try {
+			await latestMembers(async (signal) => {
+				const [listed, all] = await Promise.all([
+					listMembers(group.id, { search, page, limit }, signal),
+					search ? listMembers(group.id, { limit: 1 }, signal) : undefined
+				]);
+				members = listed;
+				memberCount = (all ?? listed).pagination.totalItems;
+			});
+		} catch (e) {
+			axiosErrorToast(e);
+		}
+	}
+	const onMemberSearch = debounced(() => loadMembers({ page: 1 }), 300);
+
+	// Members and allowed clients save at once, and Undo reverts the change
 	async function setClients(clientIds: string[]) {
 		group.allowedClients = (
 			await userGroupService.updateAllowedClients(group.id, clientIds)
@@ -105,18 +124,22 @@
 	}
 
 	async function addMembers(userIds: string[]) {
-		await setMembers([...group.users.map((u) => u.id), ...userIds]);
+		await userGroupService.addUsers(group.id, userIds);
 		toast.success(m.members_added());
+		await loadMembers();
 	}
 
 	async function removeMember(user: User) {
-		const before = group.users.map((u) => u.id);
 		try {
-			await setMembers(before.filter((id) => id !== user.id));
+			await userGroupService.removeUser(group.id, user.id);
 			undoable(
 				m.name_removed_from_group({ name: user.displayName, group: group.friendlyName }),
-				() => setMembers(before)
+				async () => {
+					await userGroupService.addUsers(group.id, [user.id]);
+					await loadMembers();
+				}
 			);
+			await loadMembers();
 		} catch (e) {
 			axiosErrorToast(e);
 		}
@@ -230,11 +253,7 @@
 						<DropdownMenu.Separator />
 						<DropdownMenu.Item
 							variant="destructive"
-							onclick={() =>
-								confirmDeleteGroup(
-									{ ...group, memberCount: group.users.length },
-									backNavigation.leave
-								)}
+							onclick={() => confirmDeleteGroup({ ...group, memberCount }, backNavigation.leave)}
 						>
 							<Trash2Icon />
 							{m.delete_group_ellipsis()}
@@ -252,7 +271,7 @@
 					<Tabs.Trigger value="general">{m.general()}</Tabs.Trigger>
 					<Tabs.Trigger value="members">
 						{m.members()}
-						{@render count(group.users.length)}
+						{@render count(memberCount)}
 					</Tabs.Trigger>
 					<Tabs.Trigger value="clients">
 						{m.allowed_clients()}
@@ -323,11 +342,12 @@
 						{m.group_members_come_from_ldap()}
 					</p>
 				{/if}
-				{#if group.users.length > 5}
+				{#if memberCount > 5 || memberSearch}
 					<InputGroup.Root class="mb-3 w-full sm:w-60">
 						<InputGroup.Input
 							bind:ref={memberSearchInput}
 							bind:value={memberSearch}
+							oninput={() => onMemberSearch()}
 							placeholder={m.search_members()}
 							aria-label={m.search_members()}
 							type="search"
@@ -336,7 +356,7 @@
 					</InputGroup.Root>
 				{/if}
 				<ul class="border-t">
-					{#each filteredMembers as user (user.id)}
+					{#each members.data as user (user.id)}
 						<li class="flex min-h-(--row-2line) items-center gap-3 border-b py-2 ps-4 pe-2">
 							<UserAvatar {user} class="size-6" />
 							<span class="flex min-w-0 flex-1 flex-col">
@@ -376,6 +396,7 @@
 									onclick={() => {
 										memberSearch = '';
 										memberSearchInput?.focus();
+										loadMembers({ page: 1 });
 									}}
 								>
 									{m.clear_search()}
@@ -386,6 +407,12 @@
 						</li>
 					{/each}
 				</ul>
+				<ListPagination
+					pagination={members.pagination}
+					pageSizes={memberPageSizes}
+					onPageChange={(page) => loadMembers({ page })}
+					onPageSizeChange={(limit) => loadMembers({ page: 1, limit })}
+				/>
 			</SettingsSection>
 		</Tabs.Content>
 
@@ -467,6 +494,7 @@
 		userService
 			.list(
 				{
+					notInGroup: group.id,
 					search,
 					pagination: { page: 1, limit: 50 },
 					sort: { column: 'displayName', direction: 'asc' }
@@ -474,7 +502,6 @@
 				signal
 			)
 			.then((res) => res.data)}
-	exclude={group.users.map((u) => u.id)}
 	row={MemberRow}
 	confirmLabel={(n) =>
 		n === 0 ? m.add_members() : n === 1 ? m.add_one_member() : m.add_count_members({ count: n })}

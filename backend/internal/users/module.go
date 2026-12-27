@@ -118,6 +118,8 @@ func (m *Module) RegisterRoutes(r *authz.Router, profilePictureRateLimit, profil
 		option.Description("Get a paginated list of users with optional search and sorting"),
 		option.Tags("Users"),
 		option.Query("search", "Search term to filter users"),
+		option.Query("inGroup", "ID of a user group to list only its members"),
+		option.Query("notInGroup", "ID of a user group to list only users who aren't members"),
 		openapi.List[model.User](),
 	)
 	r.GET("/users/me", authz.AccountRead, httpserver.JSON(http.StatusOK, m.handler.getCurrentUserHandler),

@@ -170,13 +170,7 @@
 
 	async function addSelectedToGroups(groupIds: string[]) {
 		const userIds = selectedUsers.map((u) => u.id);
-		await Promise.all(
-			groupIds.map(async (id) => {
-				const group = await userGroupService.get(id);
-				const memberIds = group.users.map((u) => u.id);
-				await userGroupService.updateUsers(id, [...new Set([...memberIds, ...userIds])]);
-			})
-		);
+		await Promise.all(groupIds.map((id) => userGroupService.addUsers(id, userIds)));
 		toast.success(m.group_memberships_updated());
 		await afterBulk();
 	}

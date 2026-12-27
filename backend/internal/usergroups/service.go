@@ -61,12 +61,21 @@ func (s *Service) Get(ctx context.Context, id string) (group model.UserGroup, er
 	return s.getInternal(ctx, id, s.db)
 }
 
+// loadUsers fills the members of a group, which nothing else loads because a group can have thousands of them
+func (s *Service) loadUsers(ctx context.Context, group *model.UserGroup) error {
+	// A subquery instead of a preload, because a preload lists every ID and SQLite allows only 32,766 variables in a statement
+	return s.db.
+		WithContext(ctx).
+		Where("id IN (SELECT user_id FROM user_groups_users WHERE user_group_id = ?)", group.ID).
+		Find(&group.Users).
+		Error
+}
+
 func (s *Service) getInternal(ctx context.Context, id string, tx *gorm.DB) (group model.UserGroup, err error) {
 	err = tx.
 		WithContext(ctx).
 		Where("id = ?", id).
 		Preload("CustomClaims").
-		Preload("Users").
 		Preload("AllowedClients").
 		First(&group).
 		Error
@@ -157,19 +166,24 @@ func (s *Service) memberIDs(ctx context.Context, tx *gorm.DB, groupID string) ([
 	return userIDs, nil
 }
 
-// unknownUserIDs returns the given IDs that belong to no user
-func (s *Service) unknownUserIDs(ctx context.Context, userIDs []string) ([]string, error) {
+// knownUserIDs returns the given IDs that belong to a user, each once and as the database spells it
+func (s *Service) knownUserIDs(ctx context.Context, tx *gorm.DB, userIDs []string) ([]string, error) {
 	var knownIDs []string
-	err := s.db.
-		WithContext(ctx).
-		Model(&model.User{}).
-		Where("id IN ?", userIDs).
-		Pluck("id", &knownIDs).
-		Error
-	if err != nil {
-		return nil, err
+	for chunk := range slices.Chunk(userIDs, 1000) {
+		var ids []string
+		err := tx.
+			WithContext(ctx).
+			Model(&model.User{}).
+			Where("id IN ?", chunk).
+			Pluck("id", &ids).
+			Error
+		if err != nil {
+			return nil, err
+		}
+		knownIDs = append(knownIDs, ids...)
 	}
-	return slices.DeleteFunc(slices.Clone(userIDs), func(userID string) bool { return slices.Contains(knownIDs, userID) }), nil
+	slices.Sort(knownIDs)
+	return slices.Compact(knownIDs), nil
 }
 
 func (s *Service) Create(ctx context.Context, input dto.UserGroupCreateDto, origin auditlogs.Origin) (group model.UserGroup, err error) {
@@ -293,12 +307,42 @@ func (s *Service) updateInternal(ctx context.Context, id string, input dto.UserG
 	return group, nil
 }
 
-func (s *Service) UpdateUsers(ctx context.Context, id string, userIds []string, origin auditlogs.Origin) (model.UserGroup, error) {
-	return s.ChangeUsers(ctx, id, func([]string) ([]string, error) { return userIds, nil }, origin)
+// AddUsers adds users to a group and keeps its other members
+// An ID without a user is rejected, because the caller would otherwise believe that everyone was added
+func (s *Service) AddUsers(ctx context.Context, id string, userIDs []string, origin auditlogs.Origin) error {
+	knownIDs, err := s.knownUserIDs(ctx, s.db, userIDs)
+	if err != nil {
+		return err
+	}
+	// Postgres also finds an ID in uppercase
+	unknownIDs, _ := utils.Changes(knownIDs, userIDs, strings.ToLower)
+	if len(unknownIDs) > 0 {
+		return apperror.InvalidField("userIds", "not_found", "contains IDs without a user: "+strings.Join(unknownIDs, ", "))
+	}
+
+	return s.ChangeUsers(ctx, id, func(memberIDs []string) ([]string, error) { return append(memberIDs, userIDs...), nil }, origin)
+}
+
+// RemoveUser removes a user from a group and keeps its other members, where someone who isn't a member needs no change
+func (s *Service) RemoveUser(ctx context.Context, id string, userID string, origin auditlogs.Origin) error {
+	// The members are compared to the ID as the database spells it
+	knownIDs, err := s.knownUserIDs(ctx, s.db, []string{userID})
+	if err != nil {
+		return err
+	}
+
+	return s.ChangeUsers(ctx, id, func(memberIDs []string) ([]string, error) {
+		return slices.DeleteFunc(memberIDs, func(memberID string) bool { return slices.Contains(knownIDs, memberID) }), nil
+	}, origin)
+}
+
+// replaceMembers is a change for ChangeUsers that makes the given users the only members
+func replaceMembers(userIDs []string) func([]string) ([]string, error) {
+	return func([]string) ([]string, error) { return userIDs, nil }
 }
 
 // ChangeUsers applies a change to the current members of a group in the transaction that saves them, so concurrent changes can't undo each other
-func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) ([]string, error), origin auditlogs.Origin) (group model.UserGroup, err error) {
+func (s *Service) ChangeUsers(ctx context.Context, id string, change func(memberIDs []string) ([]string, error), origin auditlogs.Origin) error {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -306,47 +350,34 @@ func (s *Service) ChangeUsers(ctx context.Context, id string, change func(member
 
 	// Lock the group so concurrent member changes on Postgres wait for each other instead of starting from the same members
 	// SQLite needs no lock, because its transactions start as immediate and already run one after the other
-	err = tx.
+	var group model.UserGroup
+	err := tx.
 		WithContext(ctx).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
-		Select("id").
-		First(&model.UserGroup{}, "id = ?", id).
+		First(&group, "id = ?", id).
 		Error
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return model.UserGroup{}, apperror.NotFound("User group")
+		return apperror.NotFound("User group")
 	} else if err != nil {
-		return model.UserGroup{}, err
+		return err
 	}
 
-	previousMemberIDs, err := s.memberIDs(ctx, tx, id)
+	added, removed, err := s.changeUsersInternal(ctx, group, change, origin, tx)
 	if err != nil {
-		return model.UserGroup{}, err
-	}
-	userIds, err := change(slices.Clone(previousMemberIDs))
-	if err != nil {
-		return model.UserGroup{}, err
-	}
-
-	group, err = s.updateUsersInternal(ctx, id, userIds, origin, tx)
-	if err != nil {
-		return model.UserGroup{}, err
+		return err
 	}
 
 	// Adding an admin lets the group's clients act for them, which needs admin access when one of the clients may use Pocket ID's own API
-	// The saved members are compared, because Postgres also accepts other spellings of their IDs in the request
-	memberIDs := make([]string, len(group.Users))
-	for i, user := range group.Users {
-		memberIDs[i] = user.ID
-	}
-	addedUserIDs, _ := utils.Changes(previousMemberIDs, memberIDs, func(userID string) string { return userID })
-	err = s.pocketIDClients.RequireAdminAccessForNewMembers(ctx, tx, origin.Principal, []string{id}, addedUserIDs)
-	if err != nil {
-		return model.UserGroup{}, err
+	for chunk := range slices.Chunk(added, 1000) {
+		err = s.pocketIDClients.RequireAdminAccessForNewMembers(ctx, tx, origin.Principal, []string{id}, chunk)
+		if err != nil {
+			return err
+		}
 	}
 
 	err = tx.Commit().Error
 	if err != nil {
-		return model.UserGroup{}, err
+		return err
 	}
 	if s.scimSyncScheduler != nil {
 		s.scimSyncScheduler.ScheduleSync(ctx)
@@ -354,78 +385,81 @@ func (s *Service) ChangeUsers(ctx context.Context, id string, change func(member
 
 	// Removed members may lose access to clients restricted to this group, so tell those clients to end their sessions
 	if s.backchannelLogout != nil {
-		remainingMembers := make(map[string]struct{}, len(userIds))
-		for _, userID := range userIds {
-			remainingMembers[userID] = struct{}{}
+		for chunk := range slices.Chunk(removed, 1000) {
+			s.backchannelLogout.NotifyLostGroupAccess(ctx, chunk, "")
 		}
-
-		removedUserIDs := make([]string, 0, len(previousMemberIDs))
-		for _, memberID := range previousMemberIDs {
-			if _, remains := remainingMembers[memberID]; !remains {
-				removedUserIDs = append(removedUserIDs, memberID)
-			}
-		}
-		s.backchannelLogout.NotifyLostGroupAccess(ctx, removedUserIDs, "")
 	}
 
-	return group, nil
+	return nil
 }
 
-// updateUsersInternal replaces the members of a user group within an existing transaction
-func (s *Service) updateUsersInternal(ctx context.Context, id string, userIds []string, origin auditlogs.Origin, tx *gorm.DB) (model.UserGroup, error) {
-	group, err := s.getInternal(ctx, id, tx)
+// groupMember is a row of the join table between groups and users
+type groupMember struct {
+	UserGroupID string
+	UserID      string
+}
+
+func (groupMember) TableName() string { return "user_groups_users" }
+
+// changeUsersInternal applies a change to the members of a user group within an existing transaction and returns who was added and removed
+func (s *Service) changeUsersInternal(ctx context.Context, group model.UserGroup, change func(memberIDs []string) ([]string, error), origin auditlogs.Origin, tx *gorm.DB) (added, removed []string, err error) {
+	memberIDs, err := s.memberIDs(ctx, tx, group.ID)
 	if err != nil {
-		return model.UserGroup{}, err
+		return nil, nil, err
+	}
+	requestedIDs, err := change(slices.Clone(memberIDs))
+	if err != nil {
+		return nil, nil, err
 	}
 
-	// Fetch the users based on the userIds
-	var users []model.User
-	if len(userIds) > 0 {
+	// Only new IDs are looked up, which leaves out those without a user
+	// Postgres also accepts other spellings of an ID, so a new one can turn out to be a current member
+	sameID := func(userID string) string { return userID }
+	newIDs, removed := utils.Changes(memberIDs, requestedIDs, sameID)
+	knownIDs, err := s.knownUserIDs(ctx, tx, newIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	added, _ = utils.Changes(memberIDs, knownIDs, sameID)
+	_, removed = utils.Changes(removed, knownIDs, sameID)
+
+	// Write only what changed, in batches that stay below the variable limits of SQLite and Postgres
+	members := make([]groupMember, len(added))
+	for i, userID := range added {
+		members[i] = groupMember{UserGroupID: group.ID, UserID: userID}
+	}
+	err = tx.WithContext(ctx).CreateInBatches(members, 1000).Error
+	if err != nil {
+		return nil, nil, err
+	}
+	for chunk := range slices.Chunk(removed, 1000) {
 		err = tx.
 			WithContext(ctx).
-			Where("id IN (?)", userIds).
-			Find(&users).
+			Where("user_group_id = ? AND user_id IN ?", group.ID, chunk).
+			Delete(&groupMember{}).
 			Error
 		if err != nil {
-			return model.UserGroup{}, err
+			return nil, nil, err
 		}
 	}
 
-	// Replace the current users with the new set of users
-	// The inserts are batched because large groups would exceed the bind variable limit of SQLite and Postgres
-	previousUsers := group.Users
+	for _, userID := range added {
+		s.auditLog.Record(ctx, auditlogs.EventGroupMemberAdded, origin, userID, auditlogs.Data{"groupID": group.ID, "groupName": group.FriendlyName}, tx)
+	}
+	for _, userID := range removed {
+		s.auditLog.Record(ctx, auditlogs.EventGroupMemberRemoved, origin, userID, auditlogs.Data{"groupID": group.ID, "groupName": group.FriendlyName}, tx)
+	}
+
 	err = tx.
 		WithContext(ctx).
-		Session(&gorm.Session{CreateBatchSize: 500}).
 		Model(&group).
-		Omit("Users.*").
-		Association("Users").
-		Replace(users)
-	if err != nil {
-		return model.UserGroup{}, err
-	}
-
-	added, removed := utils.Changes(previousUsers, users, func(user model.User) string { return user.ID })
-	for _, user := range added {
-		s.auditLog.Record(ctx, auditlogs.EventGroupMemberAdded, origin, user.ID, auditlogs.Data{"groupID": group.ID, "groupName": group.FriendlyName}, tx)
-	}
-	for _, user := range removed {
-		s.auditLog.Record(ctx, auditlogs.EventGroupMemberRemoved, origin, user.ID, auditlogs.Data{"groupID": group.ID, "groupName": group.FriendlyName}, tx)
-	}
-
-	// Save the updated group
-	group.UpdatedAt = new(datatype.DateTime(time.Now()))
-
-	err = tx.
-		WithContext(ctx).
-		Omit(clause.Associations).
-		Save(&group).
+		Update("updated_at", datatype.DateTime(time.Now())).
 		Error
 	if err != nil {
-		return model.UserGroup{}, err
+		return nil, nil, err
 	}
 
-	return group, nil
+	return added, removed, nil
 }
 
 // FillMemberCounts sets the member count of each group with one query

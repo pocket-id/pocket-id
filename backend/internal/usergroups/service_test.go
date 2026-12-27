@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -80,7 +81,7 @@ func TestChangeUsersKeepsConcurrentChanges(t *testing.T) {
 		var wg sync.WaitGroup
 		for _, userID := range userIDs {
 			wg.Go(func() {
-				_, err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) ([]string, error) {
+				err := groupService.ChangeUsers(t.Context(), group.ID, func(memberIDs []string) ([]string, error) {
 					return append(memberIDs, userID), nil
 				}, auditlogs.Origin{})
 				assert.NoError(t, err)
@@ -124,7 +125,7 @@ func TestMembershipAndClientChangesAreRecorded(t *testing.T) {
 	group := model.UserGroup{Name: "family", FriendlyName: "Family", Users: []model.User{leaver}}
 	require.NoError(t, db.Create(&group).Error)
 
-	_, err := groupService.UpdateUsers(t.Context(), group.ID, []string{joiner.ID}, auditlogs.Origin{})
+	err := groupService.ChangeUsers(t.Context(), group.ID, replaceMembers([]string{joiner.ID}), auditlogs.Origin{})
 	require.NoError(t, err)
 	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{ClientIDs: []string{client.ID}}, auditlogs.Origin{})
 	require.NoError(t, err)
@@ -146,13 +147,14 @@ func TestMembershipAndClientChangesAreRecorded(t *testing.T) {
 	}, auditLog.entries)
 }
 
+// SQLite allows 32,766 variables in a statement
 func TestUpdatesGroupWithThousandsOfMembers(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	groupService := newService(db, nil, nil, &fakeAuditLogger{}, noPocketIDClients{})
 	group, err := groupService.Create(t.Context(), dto.UserGroupCreateDto{Name: "staff", FriendlyName: "Staff"}, auditlogs.Origin{})
 	require.NoError(t, err)
 
-	users := make([]model.User, 2500)
+	users := make([]model.User, 33_000)
 	for i := range users {
 		users[i] = model.User{Username: "user" + strconv.Itoa(i)}
 	}
@@ -162,16 +164,65 @@ func TestUpdatesGroupWithThousandsOfMembers(t *testing.T) {
 		userIDs[i] = user.ID
 	}
 
-	_, err = groupService.UpdateUsers(t.Context(), group.ID, userIDs, auditlogs.Origin{})
+	err = groupService.ChangeUsers(t.Context(), group.ID, replaceMembers(userIDs), auditlogs.Origin{})
 	require.NoError(t, err)
 	_, err = groupService.Update(t.Context(), &appconfig.AppConfigModel{}, group.ID, dto.Replace(dto.UserGroupCreateDto{Name: "staff", FriendlyName: "All staff"}), auditlogs.Origin{})
 	require.NoError(t, err)
 	_, err = groupService.UpdateAllowedClient(t.Context(), group.ID, dto.UserGroupUpdateAllowedClientsDto{}, auditlogs.Origin{})
 	require.NoError(t, err)
 
+	err = groupService.AddUsers(t.Context(), group.ID, userIDs, auditlogs.Origin{})
+	require.NoError(t, err)
+	err = groupService.loadUsers(t.Context(), &group)
+	require.NoError(t, err)
+	require.Len(t, group.Users, len(users))
+
+	err = groupService.ChangeUsers(t.Context(), group.ID, replaceMembers(userIDs[:1]), auditlogs.Origin{})
+	require.NoError(t, err)
 	memberIDs, err := groupService.memberIDs(t.Context(), db, group.ID)
 	require.NoError(t, err)
-	require.ElementsMatch(t, userIDs, memberIDs)
+	require.Equal(t, userIDs[:1], memberIDs)
+}
+
+// Postgres also finds an ID in uppercase, which must neither remove a member by accident nor add them a second time
+func TestMemberChangesWithOtherSpellingOfAnID(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		auditLog := &fakeAuditLogger{}
+		groupService := newService(db, nil, nil, auditLog, noPocketIDClients{})
+		member := model.User{Username: "member"}
+		require.NoError(t, db.Create(&member).Error)
+		group := model.UserGroup{Name: "family", FriendlyName: "Family", Users: []model.User{member}}
+		require.NoError(t, db.Omit("Users.*").Create(&group).Error)
+		uppercaseID := strings.ToUpper(member.ID)
+
+		requireMembers := func(expected ...string) {
+			memberIDs, err := groupService.memberIDs(t.Context(), db, group.ID)
+			require.NoError(t, err)
+			require.ElementsMatch(t, expected, memberIDs)
+		}
+
+		err := groupService.ChangeUsers(t.Context(), group.ID, replaceMembers([]string{member.ID, uppercaseID}), auditlogs.Origin{})
+		require.NoError(t, err)
+		requireMembers(member.ID)
+
+		// SQLite compares IDs as text, so an uppercase one belongs to no user
+		if common.EnvConfig.DbProvider != common.DbProviderPostgres {
+			err = groupService.AddUsers(t.Context(), group.ID, []string{uppercaseID}, auditlogs.Origin{})
+			require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+			return
+		}
+
+		err = groupService.ChangeUsers(t.Context(), group.ID, replaceMembers([]string{uppercaseID}), auditlogs.Origin{})
+		require.NoError(t, err)
+		err = groupService.AddUsers(t.Context(), group.ID, []string{uppercaseID}, auditlogs.Origin{})
+		require.NoError(t, err)
+		requireMembers(member.ID)
+		require.Empty(t, auditLog.entries)
+
+		err = groupService.RemoveUser(t.Context(), group.ID, uppercaseID, auditlogs.Origin{})
+		require.NoError(t, err)
+		requireMembers()
+	})
 }
 
 func TestLdapSyncKeepsGroupNotes(t *testing.T) {
@@ -209,7 +260,7 @@ func TestMembershipAndClientSavesWriteOnlyReferences(t *testing.T) {
 	require.NoError(t, db.Create(&group).Error)
 
 	writes := testutils.RecordWrites(t, db)
-	_, err := groupService.UpdateUsers(t.Context(), group.ID, []string{user.ID}, auditlogs.Origin{})
+	err := groupService.ChangeUsers(t.Context(), group.ID, replaceMembers([]string{user.ID}), auditlogs.Origin{})
 	require.NoError(t, err)
 	assert.Equal(t, []string{"create user_groups_users", "update user_groups"}, *writes)
 
@@ -248,7 +299,7 @@ func TestUpdateUsersChecksOnlyNewMembers(t *testing.T) {
 	memberID := group.Users[0].ID
 	groupService := newService(db, nil, nil, &fakeAuditLogger{}, changedPocketIDClients{})
 
-	_, err := groupService.UpdateUsers(t.Context(), group.ID, []string{memberID, joiner.ID}, auditlogs.Origin{})
+	err := groupService.ChangeUsers(t.Context(), group.ID, replaceMembers([]string{memberID, joiner.ID}), auditlogs.Origin{})
 	require.ErrorIs(t, err, errAdminAccessRequired)
 	memberIDs, err := groupService.memberIDs(t.Context(), db, group.ID)
 	require.NoError(t, err)
@@ -256,7 +307,7 @@ func TestUpdateUsersChecksOnlyNewMembers(t *testing.T) {
 
 	// Keeping or removing members gives no client access to anyone
 	for _, userIDs := range [][]string{{memberID}, nil} {
-		_, err = groupService.UpdateUsers(t.Context(), group.ID, userIDs, auditlogs.Origin{})
+		err = groupService.ChangeUsers(t.Context(), group.ID, replaceMembers(userIDs), auditlogs.Origin{})
 		require.NoError(t, err)
 	}
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -53,12 +54,7 @@ func (h *handler) get(c *gin.Context) (dto.UserGroupDto, error) {
 		return dto.UserGroupDto{}, err
 	}
 
-	var groupDto dto.UserGroupDto
-	if err := dto.MapStruct(group, &groupDto); err != nil {
-		return dto.UserGroupDto{}, err
-	}
-
-	return groupDto, nil
+	return h.toDto(c, group)
 }
 
 func (h *handler) create(c *gin.Context, input dto.UserGroupCreateDto) (dto.UserGroupDto, error) {
@@ -86,12 +82,7 @@ func (h *handler) update(c *gin.Context, update dto.Update[dto.UserGroupCreateDt
 		return dto.UserGroupDto{}, err
 	}
 
-	var groupDto dto.UserGroupDto
-	if err := dto.MapStruct(group, &groupDto); err != nil {
-		return dto.UserGroupDto{}, err
-	}
-
-	return groupDto, nil
+	return h.toDto(c, group)
 }
 
 func (h *handler) delete(c *gin.Context) error {
@@ -104,17 +95,20 @@ func (h *handler) delete(c *gin.Context) error {
 }
 
 func (h *handler) updateUsers(c *gin.Context, input dto.UserGroupUpdateUsersDto) (dto.UserGroupDto, error) {
-	group, err := h.service.UpdateUsers(c.Request.Context(), c.Param("id"), input.UserIDs, auditlogs.OriginFrom(c))
+	err := h.service.ChangeUsers(c.Request.Context(), c.Param("id"), replaceMembers(input.UserIDs), auditlogs.OriginFrom(c))
 	if err != nil {
 		return dto.UserGroupDto{}, err
 	}
 
-	var groupDto dto.UserGroupDto
-	if err := dto.MapStruct(group, &groupDto); err != nil {
-		return dto.UserGroupDto{}, err
-	}
+	return h.get(c)
+}
 
-	return groupDto, nil
+func (h *handler) addUsers(c *gin.Context, input dto.UserGroupUpdateUsersDto) error {
+	return h.service.AddUsers(c.Request.Context(), c.Param("id"), input.UserIDs, auditlogs.OriginFrom(c))
+}
+
+func (h *handler) removeUser(c *gin.Context) error {
+	return h.service.RemoveUser(c.Request.Context(), c.Param("id"), c.Param("userId"), auditlogs.OriginFrom(c))
 }
 
 func (h *handler) updateAllowedClients(c *gin.Context, input dto.UserGroupUpdateAllowedClientsDto) (dto.UserGroupDto, error) {
@@ -123,10 +117,19 @@ func (h *handler) updateAllowedClients(c *gin.Context, input dto.UserGroupUpdate
 		return dto.UserGroupDto{}, err
 	}
 
-	var userGroupDto dto.UserGroupDto
-	if err := dto.MapStruct(userGroup, &userGroupDto); err != nil {
-		return dto.UserGroupDto{}, err
+	return h.toDto(c, userGroup)
+}
+
+// toDto maps a group and loads its users for the response, unless the caller asked to leave them out
+func (h *handler) toDto(c *gin.Context, group model.UserGroup) (dto.UserGroupDto, error) {
+	if c.Query("includeUsers") != "false" {
+		err := h.service.loadUsers(c.Request.Context(), &group)
+		if err != nil {
+			return dto.UserGroupDto{}, err
+		}
 	}
 
-	return userGroupDto, nil
+	var groupDto dto.UserGroupDto
+	err := dto.MapStruct(group, &groupDto)
+	return groupDto, err
 }

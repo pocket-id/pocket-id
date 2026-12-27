@@ -24,7 +24,7 @@ func (m *Module) RegisterTools(t *mcp.Tools) {
 	}, authz.AccountRead, m.handler.getMyAccountTool)
 	mcp.AddTool(t, mcp.Tool{
 		Name:        "search_users",
-		Description: "Search users by username, email, first or last name, sorted by username. Without a query, lists all users. Returns a summary of each user, get_user returns their groups and custom claims.",
+		Description: "Search users by username, email, first, last or display name, sorted by username. Without a query, lists all users. Returns a summary of each user, get_user returns their groups and custom claims.",
 		Effect:      mcp.ReadOnly,
 	}, authz.UsersRead, m.handler.searchUsersTool)
 	mcp.AddTool(t, mcp.Tool{
@@ -139,7 +139,7 @@ func (h *handler) searchUsersTool(ctx context.Context, _ mcp.Call, input searchU
 		}
 	}
 
-	users, pagination, err := h.service.ListUsers(ctx, input.Query, options)
+	users, pagination, err := h.service.ListUsers(ctx, userFilter{search: input.Query}, options)
 	if err != nil {
 		return nil, err
 	}

@@ -74,6 +74,62 @@ test('Update user group members', async ({ page }) => {
 	await expect(members.getByText(`${users.tim.firstname} ${users.tim.lastname}`)).toHaveCount(0);
 });
 
+test('Members are listed in pages and searched on the server', async ({ page }) => {
+	const group = userGroups.designers;
+	const api = `/api/admin/user-groups/${group.id}`;
+	const created = await Promise.all(
+		Array.from({ length: 60 }, async (_, i) => {
+			const response = await page.request.post('/api/admin/users', {
+				data: {
+					username: `member${i}`,
+					email: `member${i}@test.com`,
+					firstName: 'Member',
+					lastName: String(i).padStart(2, '0'),
+					displayName: `Member ${String(i).padStart(2, '0')}`,
+					isAdmin: false
+				}
+			});
+			return (await response.json()).id as string;
+		})
+	);
+	const added = await page.request.post(`${api}/users`, { data: { userIds: created } });
+	expect(added.status()).toBe(204);
+
+	await page.goto(`/settings/admin/user-groups/${group.id}#members`);
+	const members = page.getByRole('tabpanel');
+	const count = page.getByRole('tab', { name: 'Members' });
+	const total = Number((await count.textContent())?.match(/\d+/)?.[0]);
+	expect(total).toBeGreaterThanOrEqual(60);
+	await expect(members.getByRole('link', { name: /^Member/ })).toHaveCount(50);
+	await members.getByRole('button', { name: 'Next' }).click();
+	await expect(members.getByRole('link', { name: 'Member 59' })).toBeVisible();
+
+	// People who are already members would fill the first page of the picker
+	await page.getByRole('button', { name: 'Add members', exact: true }).click();
+	const picker = page.getByRole('dialog');
+	await expect(picker.getByRole('checkbox', { name: 'Craig Federighi' })).toBeVisible();
+	await expect(picker.getByRole('checkbox', { name: /^Member/ })).toHaveCount(0);
+	await picker.getByRole('button', { name: 'Cancel' }).click();
+
+	// A member someone else added in the meantime stays when another one is removed
+	await members.getByLabel('Search members').fill('member 07');
+	await expect(members.getByRole('listitem')).toHaveCount(1);
+	await page.request.post(`${api}/users`, { data: { userIds: [users.craig.id] } });
+	await members
+		.getByRole('button', { name: `Remove Member 07 from ${group.friendlyName}` })
+		.click();
+	await expect(members.getByText('No matches for')).toBeVisible();
+	await expect(count).toContainText(String(total));
+	await members.getByRole('button', { name: 'Clear search' }).click();
+	await expect(members.getByRole('listitem')).toHaveCount(50);
+	await expect(count).toContainText(String(total));
+
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(count).toContainText(String(total + 1));
+	await members.getByLabel('Search members').fill('craig');
+	await expect(members.getByRole('listitem')).toHaveCount(1);
+});
+
 test('Delete user group', async ({ page }) => {
 	const group = userGroups.developers;
 	await page.goto('/settings/admin/user-groups');

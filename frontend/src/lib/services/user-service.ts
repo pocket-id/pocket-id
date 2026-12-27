@@ -17,7 +17,10 @@ import APIService from './api-service';
 import { pathSegment } from '#lib/utils/path-segment-util.ts';
 
 export default class UserService extends APIService {
-	list = async (options?: ListRequestOptions, signal?: AbortSignal) => {
+	list = async (
+		options?: ListRequestOptions & { inGroup?: string; notInGroup?: string },
+		signal?: AbortSignal
+	) => {
 		const res = await this.api.get('/admin/users', { params: options, signal });
 		return res.data as Paginated<User>;
 	};

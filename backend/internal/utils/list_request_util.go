@@ -157,10 +157,12 @@ func applySorting(sortColumn string, sortDirection string, query *gorm.DB, meta 
 		if sortDirection == "desc" {
 			expression += " DESC"
 		}
+		// Rows with the same name need a fixed order, otherwise a page can repeat or skip one of them
+		expression += ", ?"
 		return query.Clauses(clause.OrderBy{
 			Expression: clause.Expr{
 				SQL:  expression,
-				Vars: []any{clause.Column{Name: CamelCaseToSnakeCase(fieldName)}},
+				Vars: []any{clause.Column{Name: CamelCaseToSnakeCase(fieldName)}, clause.Column{Table: clause.CurrentTable, Name: "id"}},
 			},
 		})
 	}

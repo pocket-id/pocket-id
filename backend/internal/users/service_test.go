@@ -28,6 +28,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
@@ -274,6 +275,39 @@ func TestUpdateUserGroupsWaitsForAChangeOfTheGroupsMembers(t *testing.T) {
 		}
 		require.NoError(t, change.Commit().Error)
 		require.NoError(t, <-done)
+	})
+}
+
+func TestListUsersByGroup(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		userService := newTestUserServiceOn(t, db)
+		group := createTestGroup(t, db, "group", "Group")
+		for _, user := range []model.User{
+			{Username: "u1", DisplayName: "Anna Miller", UserGroups: []model.UserGroup{group}},
+			{Username: "u2", DisplayName: "Ben Smith", UserGroups: []model.UserGroup{group}},
+			{Username: "u3", DisplayName: "Anna Smith"},
+		} {
+			require.NoError(t, db.Omit("UserGroups.*").Create(&user).Error)
+		}
+
+		for _, test := range []struct {
+			filter   userFilter
+			expected []string
+		}{
+			{userFilter{inGroup: group.ID}, []string{"u1", "u2"}},
+			{userFilter{notInGroup: group.ID}, []string{"u3"}},
+			// The search doesn't widen the list to people outside of the group
+			{userFilter{inGroup: group.ID, search: "anna m"}, []string{"u1"}},
+			{userFilter{notInGroup: group.ID, search: "anna"}, []string{"u3"}},
+		} {
+			users, _, err := userService.ListUsers(t.Context(), test.filter, utils.ListRequestOptions{})
+			require.NoError(t, err)
+			usernames := make([]string, len(users))
+			for i, user := range users {
+				usernames[i] = user.Username
+			}
+			require.ElementsMatch(t, test.expected, usernames, test.filter)
+		}
 	})
 }
 

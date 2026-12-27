@@ -3,6 +3,7 @@ package users
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -73,18 +74,32 @@ func newService(deps Dependencies) *Service {
 	}
 }
 
-func (s *Service) ListUsers(ctx context.Context, searchTerm string, listRequestOptions utils.ListRequestOptions) ([]model.User, utils.PaginationResponse, error) {
+// userFilter narrows down a list of users, where an empty field doesn't filter
+type userFilter struct {
+	search string
+	// inGroup and notInGroup are IDs of groups
+	inGroup    string
+	notInGroup string
+}
+
+func (s *Service) ListUsers(ctx context.Context, filter userFilter, listRequestOptions utils.ListRequestOptions) ([]model.User, utils.PaginationResponse, error) {
 	var users []model.User
 	query := s.db.WithContext(ctx).
 		Model(&model.User{}).
 		Preload("UserGroups").
 		Preload("CustomClaims")
 
-	if searchTerm != "" {
-		searchPattern := "%" + searchTerm + "%"
+	if filter.search != "" {
+		// Emails and usernames ignore case on their own, names only do on SQLite
 		query = query.Where(
-			"email LIKE ? OR first_name LIKE ? OR last_name LIKE ? OR username LIKE ?",
-			searchPattern, searchPattern, searchPattern, searchPattern)
+			"email LIKE @pattern OR username LIKE @pattern OR LOWER(first_name) LIKE LOWER(@pattern) OR LOWER(last_name) LIKE LOWER(@pattern) OR LOWER(display_name) LIKE LOWER(@pattern)",
+			sql.Named("pattern", "%"+filter.search+"%"))
+	}
+	if filter.inGroup != "" {
+		query = query.Where("id IN (SELECT user_id FROM user_groups_users WHERE user_group_id = ?)", filter.inGroup)
+	}
+	if filter.notInGroup != "" {
+		query = query.Where("id NOT IN (SELECT user_id FROM user_groups_users WHERE user_group_id = ?)", filter.notInGroup)
 	}
 
 	pagination, err := utils.PaginateFilterAndSort(listRequestOptions, query, &users)

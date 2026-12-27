@@ -7,6 +7,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/go-fuego/fuego/option"
+	"github.com/go-fuego/fuego/param"
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/auditlogs"
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
@@ -56,6 +57,7 @@ func New(deps Dependencies) *Module {
 
 func (m *Module) RegisterRoutes(r *authz.Router) {
 	group := r.Group("/admin/user-groups")
+	includeUsers := option.QueryBool("includeUsers", "Set to false to leave out the users of the group, which makes the response much smaller for a large group", param.Default(true))
 	group.GET("", authz.GroupsRead, httpserver.JSON(http.StatusOK, m.handler.list),
 		option.Summary("List user groups"),
 		option.Description("Get a paginated list of user groups with optional search and sorting"),
@@ -68,6 +70,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Description("Retrieve detailed information about a specific user group including its users"),
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
+		includeUsers,
 	)
 	group.POST("", authz.GroupsWrite, httpserver.BodyJSON(http.StatusCreated, m.handler.create),
 		option.Summary("Create user group"),
@@ -79,6 +82,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Description("Update an existing user group by ID, where PATCH changes only the fields in the body"),
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
+		includeUsers,
 	)
 	group.PUT("/:id", authz.GroupsWrite, httpserver.UpdateJSON(m.handler.update), updateDocs)
 	group.PATCH("/:id", authz.GroupsWrite, httpserver.UpdateJSON(m.handler.update), updateDocs)
@@ -93,6 +97,20 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Description("Update the list of users belonging to a specific user group"),
 		option.Tags("User Groups"),
 		option.Path("id", "User Group ID"),
+		includeUsers,
+	)
+	group.POST("/:id/users", authz.GroupsWrite, httpserver.BodyNoContent(m.handler.addUsers),
+		option.Summary("Add users to a group"),
+		option.Description("Add users to a specific user group and keep its other users"),
+		option.Tags("User Groups"),
+		option.Path("id", "User Group ID"),
+	)
+	group.DELETE("/:id/users/:userId", authz.GroupsWrite, httpserver.NoContent(m.handler.removeUser),
+		option.Summary("Remove a user from a group"),
+		option.Description("Remove a user from a specific user group and keep its other users"),
+		option.Tags("User Groups"),
+		option.Path("id", "User Group ID"),
+		option.Path("userId", "User ID"),
 	)
 	// This changes who can use a client, just like the client's own allowed groups do
 	group.PUT("/:id/allowed-clients", authz.AllOf(authz.GroupsWrite, authz.ClientsWrite), httpserver.BodyJSON(http.StatusOK, m.handler.updateAllowedClients),
@@ -100,6 +118,7 @@ func (m *Module) RegisterRoutes(r *authz.Router) {
 		option.Description("Update the clients allowed for a specific user group"),
 		option.Tags("Clients"),
 		option.Path("id", "User Group ID"),
+		includeUsers,
 	)
 }
 
@@ -122,8 +141,9 @@ func (m *Module) UpdateInternal(ctx context.Context, cfg *appconfig.AppConfigMod
 
 // UpdateUsersInternal replaces the members of a user group within an existing transaction
 // It's exported for the LDAP sync, which reconciles users and groups in a single transaction of its own
-func (m *Module) UpdateUsersInternal(ctx context.Context, id string, userIDs []string, tx *gorm.DB) (model.UserGroup, error) {
-	return m.service.updateUsersInternal(ctx, id, userIDs, auditlogs.LDAPSync, tx)
+func (m *Module) UpdateUsersInternal(ctx context.Context, group model.UserGroup, userIDs []string, tx *gorm.DB) error {
+	_, _, err := m.service.changeUsersInternal(ctx, group, replaceMembers(userIDs), auditlogs.LDAPSync, tx)
+	return err
 }
 
 // DeleteInternal deletes a user group within an existing transaction

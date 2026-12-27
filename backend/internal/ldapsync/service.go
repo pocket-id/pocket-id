@@ -563,7 +563,7 @@ func (s *Service) reconcileGroups(ctx context.Context, tx *gorm.DB, desiredGroup
 		if len(added) == 0 && len(removed) == 0 {
 			continue
 		}
-		_, err = s.groups.UpdateUsersInternal(ctx, databaseGroup.ID, memberUserIDs, tx)
+		err = s.groups.UpdateUsersInternal(ctx, ldapGroupsByID[desiredGroup.ldapID], memberUserIDs, tx)
 		if err != nil {
 			return nil, false, fmt.Errorf("failed to sync users for group '%s': %w", desiredGroup.input.Name, err)
 		}

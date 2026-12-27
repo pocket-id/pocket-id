@@ -83,7 +83,7 @@ type groupMembersInput struct {
 }
 
 func (h *handler) searchGroupsTool(ctx context.Context, _ mcp.Call, input searchGroupsInput) (any, error) {
-	// Sorting by the unique name keeps pages from skipping or repeating groups, except among names that differ only in case, since the sort ignores case
+	// Sorting by name keeps pages from skipping or repeating groups
 	options := input.Options()
 	options.Sort.Column = "name"
 	options.Sort.Direction = "asc"
@@ -95,7 +95,7 @@ func (h *handler) getGroupTool(ctx context.Context, _ mcp.Call, input groupIDInp
 	if err != nil {
 		return nil, err
 	}
-	return toGroupResult(group)
+	return h.toGroupResult(ctx, group)
 }
 
 func (h *handler) createGroupTool(ctx context.Context, call mcp.Call, input createGroupInput) (any, error) {
@@ -108,7 +108,7 @@ func (h *handler) createGroupTool(ctx context.Context, call mcp.Call, input crea
 	if err != nil {
 		return nil, err
 	}
-	return toGroupResult(group)
+	return h.toGroupResult(ctx, group)
 }
 
 func (h *handler) updateGroupTool(ctx context.Context, call mcp.Call, input updateGroupInput) (any, error) {
@@ -132,7 +132,7 @@ func (h *handler) updateGroupTool(ctx context.Context, call mcp.Call, input upda
 	if err != nil {
 		return nil, err
 	}
-	return toGroupResult(group)
+	return h.toGroupResult(ctx, group)
 }
 
 func (h *handler) deleteGroupTool(ctx context.Context, call mcp.Call, input groupIDInput) (any, error) {
@@ -148,31 +148,15 @@ func (h *handler) deleteGroupTool(ctx context.Context, call mcp.Call, input grou
 }
 
 func (h *handler) addGroupMembersTool(ctx context.Context, call mcp.Call, input groupMembersInput) (any, error) {
-	// The service silently drops IDs without a user, so reject them to give the model an error it can act on
-	unknownIDs, err := h.service.unknownUserIDs(ctx, input.UserIDs)
+	err := h.service.AddUsers(ctx, input.ID, input.UserIDs, auditlogs.OriginFromMCP(call))
 	if err != nil {
 		return nil, err
 	}
-	if len(unknownIDs) > 0 {
-		return nil, apperror.InvalidField("userIds", "not_found", "contains IDs without a user: "+strings.Join(unknownIDs, ", "))
-	}
-
-	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
-		for _, userID := range input.UserIDs {
-			if !slices.Contains(memberIDs, userID) {
-				memberIDs = append(memberIDs, userID)
-			}
-		}
-		return memberIDs, nil
-	}, auditlogs.OriginFromMCP(call))
-	if err != nil {
-		return nil, err
-	}
-	return toGroupResult(group)
+	return h.getGroupTool(ctx, call, groupIDInput{ID: input.ID})
 }
 
 func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, input groupMembersInput) (any, error) {
-	group, err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
+	err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
 		// Check membership against the locked member list, so a concurrent removal can't make the call report a change it didn't make
 		var nonMemberIDs []string
 		for _, userID := range input.UserIDs {
@@ -191,7 +175,7 @@ func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, inp
 	if err != nil {
 		return nil, err
 	}
-	return toGroupResult(group)
+	return h.getGroupTool(ctx, call, groupIDInput{ID: input.ID})
 }
 
 // groupResult lists the members without their claims and groups, which aren't loaded with the group
@@ -207,8 +191,13 @@ type groupResult struct {
 	AllowedClients []dto.ClientMetaDataDto `json:"allowedClients"`
 }
 
-func toGroupResult(group model.UserGroup) (groupResult, error) {
+func (h *handler) toGroupResult(ctx context.Context, group model.UserGroup) (groupResult, error) {
+	err := h.service.loadUsers(ctx, &group)
+	if err != nil {
+		return groupResult{}, err
+	}
+
 	var result groupResult
-	err := dto.MapStruct(group, &result)
+	err = dto.MapStruct(group, &result)
 	return result, err
 }

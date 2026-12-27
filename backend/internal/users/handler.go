@@ -67,10 +67,14 @@ func (h *handler) listUserWebauthnCredentialsHandler(c *gin.Context) ([]webauthn
 }
 
 func (h *handler) listUsersHandler(c *gin.Context) (dto.Paginated[dto.UserDto], error) {
-	searchTerm := c.Query("search")
+	filter := userFilter{
+		search:     c.Query("search"),
+		inGroup:    c.Query("inGroup"),
+		notInGroup: c.Query("notInGroup"),
+	}
 	listRequestOptions := utils.ParseListRequestOptions(c)
 
-	users, pagination, err := h.service.ListUsers(c.Request.Context(), searchTerm, listRequestOptions)
+	users, pagination, err := h.service.ListUsers(c.Request.Context(), filter, listRequestOptions)
 	if err != nil {
 		return dto.Paginated[dto.UserDto]{}, err
 	}
