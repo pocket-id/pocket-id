@@ -242,6 +242,8 @@ async function main() {
 	const runner = compose([
 		'run',
 		'--build',
+		// A rebuilt image would replace the Pocket ID container whose network the suite shares
+		'--no-deps',
 		'--rm',
 		'runner',
 		'--verbose',
