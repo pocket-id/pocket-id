@@ -62,6 +62,7 @@ services:
         COPY scripts /scripts
         RUN pip install --no-cache-dir -r /scripts/requirements.txt
         ENTRYPOINT ["python3", "/scripts/run-test-plan.py"]
+    network_mode: service:pocket-id
     environment:
       CONFORMANCE_SERVER: https://localhost.emobix.co.uk:8443/
       CONFORMANCE_DEV_MODE: 1
