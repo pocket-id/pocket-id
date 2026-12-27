@@ -42,8 +42,7 @@ func downloadDatabase(ctx context.Context, httpClient *http.Client, downloadURL 
 	res, err := httpClient.Do(req)
 	if err != nil {
 		// The *url.Error quotes the request URL, which may carry the license key, so only its cause is kept
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) {
+		if urlErr, ok := errors.AsType[*url.Error](err); ok {
 			err = urlErr.Err
 		}
 		return fmt.Errorf("failed to download database: %w", err)

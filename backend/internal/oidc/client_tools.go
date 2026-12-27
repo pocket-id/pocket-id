@@ -180,24 +180,22 @@ func (h *clientHandler) getClientTool(ctx context.Context, _ mcp.Call, input cli
 
 func (h *clientHandler) createClientTool(ctx context.Context, call mcp.Call, input createClientInput) (any, error) {
 	createDto := dto.ClientCreateDto{
-		ID: input.ID,
-		ClientUpdateDto: dto.ClientUpdateDto{
-			Name:                                input.Name,
-			Notes:                               input.Notes,
-			CallbackURLs:                        input.CallbackURLs,
-			LogoutCallbackURLs:                  input.LogoutCallbackURLs,
-			BackchannelLogoutURL:                input.BackchannelLogoutURL,
-			IsPublic:                            input.IsPublic,
-			PkceEnabled:                         input.PkceEnabled,
-			RequiresReauthentication:            input.RequiresReauthentication,
-			RequiresPushedAuthorizationRequests: input.RequiresPushedAuthorizationRequests,
-			SkipConsent:                         input.SkipConsent,
-			DeviceCodeEnabled:                   input.DeviceCodeEnabled,
-			TokenSigningAlg:                     input.TokenSigningAlg,
-			LaunchURL:                           input.LaunchURL,
-			ClaimMappingPolicyId:                input.ClaimMappingPolicyID,
-			IsGroupRestricted:                   len(input.AllowedUserGroupIDs) > 0,
-		},
+		ID:                                  input.ID,
+		Name:                                input.Name,
+		Notes:                               input.Notes,
+		CallbackURLs:                        input.CallbackURLs,
+		LogoutCallbackURLs:                  input.LogoutCallbackURLs,
+		BackchannelLogoutURL:                input.BackchannelLogoutURL,
+		IsPublic:                            input.IsPublic,
+		PkceEnabled:                         input.PkceEnabled,
+		RequiresReauthentication:            input.RequiresReauthentication,
+		RequiresPushedAuthorizationRequests: input.RequiresPushedAuthorizationRequests,
+		SkipConsent:                         input.SkipConsent,
+		DeviceCodeEnabled:                   input.DeviceCodeEnabled,
+		TokenSigningAlg:                     input.TokenSigningAlg,
+		LaunchURL:                           input.LaunchURL,
+		ClaimMappingPolicyId:                input.ClaimMappingPolicyID,
+		IsGroupRestricted:                   len(input.AllowedUserGroupIDs) > 0,
 	}
 	if err := httpserver.Validate(&createDto); err != nil {
 		return nil, err

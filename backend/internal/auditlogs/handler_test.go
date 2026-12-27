@@ -33,9 +33,9 @@ func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 
 	// Alice's own activity leaves out what she did to Bob's account, which the admin list shows, while Carol's entry makes accidental loss of the current-user filter visible
 	for id, actor := range map[string]string{"alice": "alice", "bob": "alice", "carol": "carol"} {
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: id}, Username: id}).Error)
+		require.NoError(t, db.Create(&model.User{ID: id, Username: id}).Error)
 		require.NoError(t, db.Create(&AuditLog{
-			Base: model.Base{ID: id + "-log"}, UserID: id, Event: EventSignIn,
+			ID: id + "-log", UserID: id, Event: EventSignIn,
 			IpAddress: new("192.0.2.1"), UserAgent: "Firefox", Country: "Switzerland", City: "Zurich",
 			Data:      Data{"clientName": id + "-client"},
 			ActorType: ActorUser, ActorID: actor, ActorName: actor,
@@ -84,7 +84,7 @@ func TestAuditLogRoutesPreservePermissionsAndResponses(t *testing.T) {
 func TestOwnAuditLogHidesWhereOtherActorsWere(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := &handler{service: newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})}
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "alice", Username: "alice"}).Error)
 
 	for id, actor := range map[string]AuditLog{
 		"own":       {ActorType: ActorUser, ActorID: "alice", ActorName: "alice"},
@@ -120,10 +120,10 @@ func TestOwnAuditLogHidesWhereOtherActorsWere(t *testing.T) {
 func TestOwnAuditLogIsNotSortedByHiddenDetails(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
-	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "old"}, UserID: "alice", UserAgent: "Z"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "alice", Username: "alice"}).Error)
+	require.NoError(t, db.Create(&AuditLog{ID: "old", UserID: "alice", UserAgent: "Z"}).Error)
 	require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", "old").Update("created_at", datatype.DateTime(time.Now().Add(-time.Hour))).Error)
-	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "new"}, UserID: "alice", UserAgent: "A"}).Error)
+	require.NoError(t, db.Create(&AuditLog{ID: "new", UserID: "alice", UserAgent: "A"}).Error)
 
 	var options utils.ListRequestOptions
 	options.Sort.Column, options.Sort.Direction = "userAgent", "desc"

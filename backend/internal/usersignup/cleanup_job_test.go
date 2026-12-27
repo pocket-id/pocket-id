@@ -33,11 +33,11 @@ func TestCleanupJobDeletesUnverifiedSignups(t *testing.T) {
 		past := new(datatype.DateTime(time.Now().Add(-time.Minute)))
 		future := new(datatype.DateTime(time.Now().Add(time.Hour)))
 		users := []model.User{
-			{Base: model.Base{ID: "overdue"}, Username: "overdue", EmailVerificationDeadline: past},
-			{Base: model.Base{ID: "not-yet-due"}, Username: "not-yet-due", EmailVerificationDeadline: future},
-			{Base: model.Base{ID: "promoted-admin"}, Username: "promoted-admin", IsAdmin: true, EmailVerificationDeadline: past},
-			{Base: model.Base{ID: "verified"}, Username: "verified", EmailVerified: true, EmailVerificationDeadline: past},
-			{Base: model.Base{ID: "existing"}, Username: "existing"},
+			{ID: "overdue", Username: "overdue", EmailVerificationDeadline: past},
+			{ID: "not-yet-due", Username: "not-yet-due", EmailVerificationDeadline: future},
+			{ID: "promoted-admin", Username: "promoted-admin", IsAdmin: true, EmailVerificationDeadline: past},
+			{ID: "verified", Username: "verified", EmailVerified: true, EmailVerificationDeadline: past},
+			{ID: "existing", Username: "existing"},
 		}
 		require.NoError(t, db.Create(&users).Error)
 	}

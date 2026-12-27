@@ -757,9 +757,9 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 // A stored email keeps its verified flag, because the directory doesn't vouch for an address the user entered themselves while LDAP was off
 func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDto, stored model.User, requireEmail bool) (dto.UserCreateDto, error) {
 	// Fall back for every attribute that fails validation
-	var validationErrs validator.ValidationErrors
 	err := input.Validate()
-	if err != nil && !errors.As(err, &validationErrs) {
+	validationErrs, ok := errors.AsType[validator.ValidationErrors](err)
+	if err != nil && !ok {
 		return input, err
 	}
 

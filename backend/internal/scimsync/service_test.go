@@ -41,8 +41,8 @@ func TestServiceProviderCreateAndUpdate(t *testing.T) {
 
 	// Create two clients so provider creation and reassignment both satisfy the foreign key
 	require.NoError(t, db.Create(&[]model.Client{
-		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
-		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
+		{ID: "client-1", Name: "Client 1"},
+		{ID: "client-2", Name: "Client 2"},
 	}).Error)
 
 	// Create the provider with its initial client in one transaction
@@ -79,8 +79,8 @@ func TestClientHasASingleServiceProvider(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
 	require.NoError(t, db.Create(&[]model.Client{
-		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
-		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
+		{ID: "client-1", Name: "Client 1"},
+		{ID: "client-2", Name: "Client 2"},
 	}).Error)
 	_, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", ClientID: "client-1"})
 	require.NoError(t, err)
@@ -97,8 +97,8 @@ func TestDisabledServiceProviderIsNotSynced(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
 	require.NoError(t, db.Create(&[]model.Client{
-		{Base: model.Base{ID: "client-1"}, Name: "Client 1"},
-		{Base: model.Base{ID: "client-2"}, Name: "Client 2"},
+		{ID: "client-1", Name: "Client 1"},
+		{ID: "client-2", Name: "Client 2"},
 	}).Error)
 
 	enabled, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://one.example.com", ClientID: "client-1"})
@@ -125,7 +125,7 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client", Name: "Client"}).Error)
 	provider := ServiceProvider{Endpoint: "https://scim.example.com/v2", ClientID: "client"}
 	require.NoError(t, db.Create(&provider).Error)
 	group := model.UserGroup{Name: "everyone", FriendlyName: "Everyone"}
@@ -134,7 +134,7 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 	users := make([]model.User, userCount)
 	memberships := make([]map[string]any, userCount)
 	for i := range users {
-		users[i] = model.User{Base: model.Base{ID: fmt.Sprintf("user-%d", i)}, Username: fmt.Sprintf("user-%d", i)}
+		users[i] = model.User{ID: fmt.Sprintf("user-%d", i), Username: fmt.Sprintf("user-%d", i)}
 		memberships[i] = map[string]any{"user_group_id": group.ID, "user_id": users[i].ID}
 	}
 	require.NoError(t, db.CreateInBatches(&users, 1000).Error)
@@ -149,7 +149,7 @@ func TestLoadSyncSnapshotWithMoreUsersThanSQLVariables(t *testing.T) {
 func TestUpdateServiceProviderToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client", Name: "Client"}).Error)
 
 	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{
 		Endpoint: "https://scim.example.com",

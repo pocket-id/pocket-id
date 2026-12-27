@@ -265,7 +265,7 @@ func TestRefreshMetadataClient(t *testing.T) {
 
 	t.Run("non-metadata client is rejected", func(t *testing.T) {
 		s := newMetadataStore(t, nil)
-		seed := model.Client{Base: model.Base{ID: id}, Name: "Standard"}
+		seed := model.Client{ID: id, Name: "Standard"}
 		require.NoError(t, s.db.Create(&seed).Error)
 		_, err := s.RefreshMetadataClient(t.Context(), id)
 		require.Error(t, err)
@@ -278,7 +278,7 @@ func TestRefreshMetadataClient(t *testing.T) {
 
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
 		seed := model.Client{
-			Base:                        model.Base{ID: id},
+			ID:                          id,
 			Name:                        "Old",
 			IsPublic:                    true,
 			PkceEnabled:                 true,
@@ -460,7 +460,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp},
 			func() []string { return nil },
 		)
-		seed := model.Client{Base: model.Base{ID: id}, Name: "Standard"}
+		seed := model.Client{ID: id, Name: "Standard"}
 		require.NoError(t, s.db.Create(&seed).Error)
 
 		resolved, err := s.GetClient(t.Context(), id)
@@ -523,7 +523,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 		expired := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base:              model.Base{ID: id},
+			ID:                id,
 			Name:              "Old",
 			IsPublic:          true,
 			PkceEnabled:       true,
@@ -549,7 +549,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, nil)
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
 		seed := model.Client{
-			Base:              model.Base{ID: id},
+			ID:                id,
 			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &fresh,
 			Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -568,7 +568,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 		s := newMetadataStore(t, map[string]*http.Response{id: resp})
 		fresh := datatype.DateTime(time.Now().Add(time.Hour))
 		seed := model.Client{
-			Base:              model.Base{ID: id},
+			ID:                id,
 			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &fresh,
 			Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -615,7 +615,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "Old", IsPublic: true, PkceEnabled: true, SkipConsent: true,
+			ID: id, Name: "Old", IsPublic: true, PkceEnabled: true, SkipConsent: true,
 			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/cb"},
 			MetadataExpiresAt: &stale,
@@ -643,7 +643,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true, SkipConsent: true,
+			ID: id, Name: "App", IsPublic: true, PkceEnabled: true, SkipConsent: true,
 			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/previous-cb"},
 			MetadataExpiresAt: &stale,
@@ -673,7 +673,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
+			ID: id, Name: "App", IsPublic: true, PkceEnabled: true,
 			ClientType:        model.ClientTypeCIMD,
 			MetadataExpiresAt: &stale,
 		}
@@ -700,7 +700,7 @@ func TestGetClient_MetadataDocument(t *testing.T) {
 
 		stale := datatype.DateTime(time.Now().Add(-time.Hour))
 		seed := model.Client{
-			Base: model.Base{ID: id}, Name: "App", IsPublic: true, PkceEnabled: true,
+			ID: id, Name: "App", IsPublic: true, PkceEnabled: true,
 			ClientType:        model.ClientTypeCIMD,
 			CallbackURLs:      datatype.StringList{"https://app/previous-cb"},
 			MetadataExpiresAt: &stale,
@@ -769,11 +769,11 @@ func TestBuildClientFromMetadata_RejectsPatternRedirectURIs(t *testing.T) {
 }
 
 func TestMatchRedirectURI_MetadataClientExactMatchSucceeds(t *testing.T) {
-	metadataClient := Client{Client: model.Client{
-		Base:         model.Base{ID: "https://app.example.com/oauth/client"},
+	metadataClient := Client{
+		ID:           "https://app.example.com/oauth/client",
 		ClientType:   model.ClientTypeCIMD,
 		CallbackURLs: datatype.StringList{"https://app.example.com/callback"},
-	}}
+	}
 
 	matched, err := matchRedirectURI("https://app.example.com/callback", metadataClient)
 	require.NoError(t, err)
@@ -782,11 +782,11 @@ func TestMatchRedirectURI_MetadataClientExactMatchSucceeds(t *testing.T) {
 }
 
 func TestMatchRedirectURI_MetadataClientIsNotAPattern(t *testing.T) {
-	metadataClient := Client{Client: model.Client{
-		Base:         model.Base{ID: "https://app.example.com/oauth/client"},
+	metadataClient := Client{
+		ID:           "https://app.example.com/oauth/client",
 		ClientType:   model.ClientTypeCIMD,
 		CallbackURLs: datatype.StringList{"https://@id.example.com:8443@evil.example/callback", "http://localhost:3000/callback"},
-	}}
+	}
 
 	// As a callback URL pattern, the URI's userinfo would end at the first @ and leave Pocket ID's own host
 	_, err := matchRedirectURI("https://id.example.com:8443/callback", metadataClient)
@@ -949,7 +949,7 @@ func TestGetClient_NonCanonicalCachedClientIsRefused(t *testing.T) {
 
 	fresh := datatype.DateTime(time.Now().Add(time.Hour))
 	require.NoError(t, s.db.Create(&model.Client{
-		Base:              model.Base{ID: id},
+		ID:                id,
 		Name:              "App",
 		IsPublic:          true,
 		PkceEnabled:       true,

@@ -17,8 +17,7 @@ func TestAppConfigModel_FieldTags(t *testing.T) {
 	modelType := reflect.TypeFor[AppConfigModel]()
 	jsonNames := make(map[string]string, modelType.NumField())
 	envNames := make(map[string]string, modelType.NumField())
-	for i := range modelType.NumField() {
-		field := modelType.Field(i)
+	for field := range modelType.Fields() {
 		t.Run(field.Name, func(t *testing.T) {
 			jsonTag, ok := field.Tag.Lookup("json")
 			require.True(t, ok)
@@ -45,15 +44,13 @@ func TestAppConfigModel_TypeTagsHaveDTOValidation(t *testing.T) {
 
 	dtoType := reflect.TypeFor[AppConfigUpdateDto]()
 	dtoBindings := make(map[string][]string, dtoType.NumField())
-	for i := range dtoType.NumField() {
-		field := dtoType.Field(i)
+	for field := range dtoType.Fields() {
 		jsonName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		dtoBindings[jsonName] = strings.Split(field.Tag.Get("binding"), ",")
 	}
 
 	modelType := reflect.TypeFor[AppConfigModel]()
-	for i := range modelType.NumField() {
-		field := modelType.Field(i)
+	for field := range modelType.Fields() {
 		configType := field.Tag.Get("type")
 		if configType == "" {
 			continue

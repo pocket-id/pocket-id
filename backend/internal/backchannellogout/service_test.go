@@ -48,7 +48,7 @@ func createGrant(t *testing.T, db *gorm.DB, requestID, userID, clientID, session
 	request := &fosite.Request{
 		ID:           requestID,
 		RequestedAt:  time.Now().UTC(),
-		Client:       oidc.Client{Client: model.Client{Base: model.Base{ID: clientID}}},
+		Client:       oidc.Client{Client: model.Client{ID: clientID}},
 		GrantedScope: append(fosite.Arguments{"openid"}, scopes...),
 		Form:         url.Values{},
 		Session:      session,
@@ -59,35 +59,35 @@ func createGrant(t *testing.T, db *gorm.DB, requestID, userID, clientID, session
 func seedFixtures(t *testing.T, db *gorm.DB) {
 	t.Helper()
 
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: user1}, Username: "user1"}).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: user2}, Username: "user2"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: user1, Username: "user1"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: user2, Username: "user2"}).Error)
 
-	group := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "group1", FriendlyName: "Group 1"}
+	group := model.UserGroup{ID: "group-1", Name: "group1", FriendlyName: "Group 1"}
 	require.NoError(t, db.Create(&group).Error)
-	require.NoError(t, db.Model(&group).Association("Users").Append(&model.User{Base: model.Base{ID: user1}}))
+	require.NoError(t, db.Model(&group).Association("Users").Append(&model.User{ID: user1}))
 
 	// An unrestricted client with a back-channel logout URL
 	require.NoError(t, db.Create(&model.Client{
-		Base:                 model.Base{ID: "client-open"},
+		ID:                   "client-open",
 		Name:                 "Open Client",
 		BackchannelLogoutURL: "https://open.example.com/logout",
 	}).Error)
 
 	// An unrestricted client without a back-channel logout URL
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-silent"},
+		ID:   "client-silent",
 		Name: "Silent Client",
 	}).Error)
 
 	// A group-restricted client that allows group-1
 	restricted := model.Client{
-		Base:                 model.Base{ID: "client-restricted"},
+		ID:                   "client-restricted",
 		Name:                 "Restricted Client",
 		IsGroupRestricted:    true,
 		BackchannelLogoutURL: "https://restricted.example.com/logout",
 	}
 	require.NoError(t, db.Create(&restricted).Error)
-	require.NoError(t, db.Model(&restricted).Association("AllowedUserGroups").Append(&model.UserGroup{Base: model.Base{ID: "group-1"}}))
+	require.NoError(t, db.Model(&restricted).Association("AllowedUserGroups").Append(&model.UserGroup{ID: "group-1"}))
 
 	for _, clientID := range []string{"client-open", "client-silent", "client-restricted"} {
 		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: user1, ClientID: clientID}).Error)
@@ -214,7 +214,7 @@ func TestService_AuthorizationsForLostGroupAccess(t *testing.T) {
 	})
 
 	t.Run("removing the user from the group makes their restricted client a target", func(t *testing.T) {
-		require.NoError(t, db.Model(&model.UserGroup{Base: model.Base{ID: "group-1"}}).Association("Users").Clear())
+		require.NoError(t, db.Model(&model.UserGroup{ID: "group-1"}).Association("Users").Clear())
 		targets, err := s.authorizationsForLostGroupAccess(t.Context(), db, []string{user1}, "")
 		require.NoError(t, err)
 		require.Len(t, targets, 1)
@@ -234,7 +234,7 @@ func TestService_PrepareUserNotifications(t *testing.T) {
 	})
 
 	t.Run("returns a notify function that delivers nothing for a user without targets", func(t *testing.T) {
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-3"}, Username: "user3"}).Error)
+		require.NoError(t, db.Create(&model.User{ID: "user-3", Username: "user3"}).Error)
 		notify, err := s.PrepareUserNotifications(t.Context(), db, []string{"user-3"})
 		require.NoError(t, err)
 		require.NotNil(t, notify)

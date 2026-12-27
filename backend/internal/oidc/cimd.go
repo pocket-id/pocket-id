@@ -289,7 +289,7 @@ func buildClientFromMetadata(doc *fosite.ClientMetadataDocument, rawURL string) 
 	}
 
 	client := model.Client{
-		Base:                        model.Base{ID: rawURL},
+		ID:                          rawURL,
 		Name:                        doc.ClientName,
 		CallbackURLs:                datatype.StringList(doc.RedirectURIs),
 		LogoutCallbackURLs:          datatype.StringList(doc.PostLogoutRedirectURIs),

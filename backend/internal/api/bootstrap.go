@@ -8,7 +8,6 @@ import (
 	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
 const builtInAPIName = "Pocket ID"
@@ -36,7 +35,7 @@ func Bootstrap(ctx context.Context, db *gorm.DB, appURL string) error {
 		// Insert the row unless an instance booting at the same time already did
 		// The insert skips a conflict on any unique column, since an upsert on the ID alone still fails on the resource when Postgres runs both inserts at once
 		api := API{
-			Base:                  model.Base{ID: BuiltInAPIID},
+			ID:                    BuiltInAPIID,
 			Name:                  builtInAPIName,
 			Audience:              audience,
 			AccessTokenSigningAlg: builtInAPIAccessTokenSigningAlg,

@@ -39,26 +39,26 @@ func TestUserInfoHandler(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Test Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
 	require.NoError(t, db.Create(&model.User{
-		Base:          model.Base{ID: userID},
+		ID:            userID,
 		Username:      "tim",
 		FirstName:     "Tim",
 		LastName:      "Cook",
 		DisplayName:   "Tim Cook",
-		Email:         stringPointer("tim@example.com"),
+		Email:         new("tim@example.com"),
 		EmailVerified: true,
 	}).Error)
 	require.NoError(t, db.Create(&model.User{
-		Base:     model.Base{ID: disabledUserID},
+		ID:       disabledUserID,
 		Username: "disabled",
 		Disabled: true,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base:              model.Base{ID: restrictedClientID},
+		ID:                restrictedClientID,
 		Name:              "Restricted Client",
 		IsGroupRestricted: true,
-		AllowedUserGroups: []model.UserGroup{{Base: model.Base{ID: "group-1"}, Name: "admins", FriendlyName: "Admins"}},
+		AllowedUserGroups: []model.UserGroup{{ID: "group-1", Name: "admins", FriendlyName: "Admins"}},
 	}).Error)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
@@ -82,7 +82,7 @@ func TestUserInfoHandler(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = requestID
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: tokenClientID}}}
+		request.Client = Client{ID: tokenClientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments(scopes)
 		request.GrantedScope = fosite.Arguments(scopes)
@@ -132,7 +132,7 @@ func TestUserInfoHandler(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = "req-no-openid"
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+		request.Client = Client{ID: clientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"read:orders"}
 		request.GrantedScope = fosite.Arguments{"read:orders"}
@@ -155,7 +155,7 @@ func TestUserInfoHandler(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = "req-api-audience"
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+		request.Client = Client{ID: clientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"openid", "email", "read:orders"}
 		request.GrantedScope = fosite.Arguments{"openid", "email", "read:orders"}
@@ -183,7 +183,7 @@ func TestUserInfoHandler(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = "req-api-only"
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+		request.Client = Client{ID: clientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"read:orders"}
 		request.GrantedScope = fosite.Arguments{"read:orders"}
@@ -245,7 +245,7 @@ func TestUserInfoHandler(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = "req-no-subject"
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+		request.Client = Client{ID: clientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}

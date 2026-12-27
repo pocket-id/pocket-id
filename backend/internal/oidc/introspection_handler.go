@@ -111,8 +111,7 @@ func (h *introspectionHandler) writeCheckedResponse(ctx context.Context, c *gin.
 	if err == nil {
 		_, err = validateGrantAPIAccess(ctx, h.apiAccess, h.baseURL, requester)
 	}
-	var rfcErr *fosite.RFC6749Error
-	if errors.As(err, &rfcErr) {
+	if _, ok := errors.AsType[*fosite.RFC6749Error](err); ok {
 		h.provider.WriteIntrospectionResponse(ctx, c.Writer, &fosite.IntrospectionResponse{Active: false})
 		return
 	} else if err != nil {

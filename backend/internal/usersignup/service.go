@@ -502,10 +502,8 @@ func resolveUserGroups(ids []string, byID map[string]model.UserGroup) []model.Us
 // signupTokenModelFromState builds the API/model representation of a signup token from its stored state.
 func signupTokenModelFromState(state SignupTokenState, groups []model.UserGroup) SignupToken {
 	return SignupToken{
-		Base: model.Base{
-			ID:        state.ID,
-			CreatedAt: datatype.DateTime(state.CreatedAt),
-		},
+		ID:         state.ID,
+		CreatedAt:  datatype.DateTime(state.CreatedAt),
 		Prefix:     state.Prefix,
 		ExpiresAt:  datatype.DateTime(state.ExpiresAt),
 		UsageLimit: state.UsageLimit,

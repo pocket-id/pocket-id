@@ -45,14 +45,14 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
 
-	client := model.Client{Base: model.Base{ID: "deleted-client"}, Name: "Deleted Client"}
-	otherClient := model.Client{Base: model.Base{ID: "other-client"}, Name: "Other Client"}
+	client := model.Client{ID: "deleted-client", Name: "Deleted Client"}
+	otherClient := model.Client{ID: "other-client", Name: "Other Client"}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, db.Create(&otherClient).Error)
 
 	for i, kind := range []string{"authorize_code", "access_token", "refresh_token", "par", "device_code"} {
 		session := OAuth2Session{
-			Base:        model.Base{ID: "deleted-client-session-" + strconv.Itoa(i)},
+			ID:          "deleted-client-session-" + strconv.Itoa(i),
 			Kind:        kind,
 			Key:         "deleted-client-key-" + strconv.Itoa(i),
 			RequestID:   "deleted-client-request",
@@ -63,7 +63,7 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 		require.NoError(t, db.Create(&session).Error)
 	}
 	require.NoError(t, db.Create(&OAuth2Session{
-		Base:        model.Base{ID: "other-client-session"},
+		ID:          "other-client-session",
 		Kind:        "refresh_token",
 		Key:         "other-client-key",
 		RequestID:   "other-client-request",
@@ -87,9 +87,9 @@ func TestClientService_DeleteClientDeletesOAuth2Sessions(t *testing.T) {
 func TestClientService_RevokeAuthorizedClientRevokesAccessTokenWithoutRefreshToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	const clientID = "client-without-refresh-token"
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Client"}).Error)
 	for _, userID := range []string{"revoking-user", "other-user"} {
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: userID}).Error)
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: userID}).Error)
 		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 	}
 	store := NewStore(db, nil)
@@ -602,7 +602,7 @@ func TestClientService_CreateClient_byClientActingForItself(t *testing.T) {
 
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
-	input := dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{Name: "Provisioned Client"}}
+	input := dto.ClientCreateDto{Name: "Provisioned Client"}
 	client, _, err := s.CreateClient(t.Context(), input, auditlogs.Origin{}, true)
 	require.NoError(t, err)
 
@@ -617,11 +617,11 @@ func TestClientService_CreateClient_rejectsAPIResourceAsID(t *testing.T) {
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: userAccess(map[string][]string{"api://orders": nil})}
 
 	for _, id := range []string{"api://orders", "api://orders/"} {
-		_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: id, ClientUpdateDto: dto.ClientUpdateDto{Name: "Orders"}}, auditlogs.Origin{}, false)
+		_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: id, Name: "Orders"}, auditlogs.Origin{}, false)
 		require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), "client ID %q: %v", id, err)
 	}
 
-	_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: "api://photos", ClientUpdateDto: dto.ClientUpdateDto{Name: "Photos"}}, auditlogs.Origin{}, false)
+	_, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ID: "api://photos", Name: "Photos"}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
 }
 
@@ -640,10 +640,8 @@ func TestClientService_CreateClient_initialSecret(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 			input := dto.ClientCreateDto{
-				ClientUpdateDto: dto.ClientUpdateDto{
-					Name:     "Test Client",
-					IsPublic: test.isPublic,
-				},
+				Name:     "Test Client",
+				IsPublic: test.isPublic,
 			}
 
 			client, value, err := s.CreateClient(t.Context(), input, auditlogs.Origin{Principal: authz.Principal{UserID: "user-id"}}, test.autoCreateSecret)
@@ -700,12 +698,10 @@ func TestClientService_CreateClient_tokenLifetimes(t *testing.T) {
 			s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 			input := dto.ClientCreateDto{
-				ClientUpdateDto: dto.ClientUpdateDto{
-					Name:                        "Test Client",
-					CallbackURLs:                []string{"https://example.com/callback"},
-					AccessTokenDurationMinutes:  test.access,
-					RefreshTokenDurationMinutes: test.refresh,
-				},
+				Name:                        "Test Client",
+				CallbackURLs:                []string{"https://example.com/callback"},
+				AccessTokenDurationMinutes:  test.access,
+				RefreshTokenDurationMinutes: test.refresh,
 			}
 
 			client, _, err := s.CreateClient(t.Context(), input, auditlogs.Origin{Principal: authz.Principal{UserID: "user-id"}}, true)
@@ -798,10 +794,10 @@ func TestClientService_UpdateClient_deviceCodeEnabled(t *testing.T) {
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
 	// A client created without the setting may use the device authorization grant
-	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
+	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{
 		Name:         "Test Client",
 		CallbackURLs: []string{"https://example.com/callback"},
-	}}, auditlogs.Origin{}, false)
+	}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
 	assert.Contains(t, Client{Client: created}.GetGrantTypes(), string(fosite.GrantTypeDeviceCode))
 
@@ -828,11 +824,11 @@ func TestClientService_UpdateClient_tokenSigningAlg(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := &clientService{db: db, auditLog: &fakeAuditLogger{}, apiAccess: fakeAPIAccess{}}
 
-	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
+	created, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{
 		Name:            "Test Client",
 		CallbackURLs:    []string{"https://example.com/callback"},
 		TokenSigningAlg: "ML-DSA-65",
-	}}, auditlogs.Origin{}, false)
+	}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
 	assert.Equal(t, "ML-DSA-65", created.TokenSigningAlg)
 

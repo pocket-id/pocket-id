@@ -16,7 +16,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/instanceid"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/signingkey"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -24,9 +23,7 @@ import (
 func newScopeTestRequester(clientID string, granted fosite.Arguments, audience fosite.Arguments) *fosite.Request {
 	request := fosite.NewRequest()
 	request.Client = Client{
-		Client: model.Client{
-			Base: model.Base{ID: clientID},
-		},
+		ID: clientID,
 	}
 	request.GrantedScope = granted
 	request.GrantedAudience = audience
@@ -130,7 +127,7 @@ func TestAccessTokensAreSignedWithTheAlgorithmOfTheirAudience(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			request := newScopeTestRequester("client-1", tc.scopes, tc.audience)
-			request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}, TokenSigningAlg: tc.clientAlg}}
+			request.Client = Client{ID: "client-1", TokenSigningAlg: tc.clientAlg}
 			session := NewEmptySession()
 			session.Subject = "user-1"
 			session.SetExpiresAt(fosite.AccessToken, time.Now().Add(time.Hour))

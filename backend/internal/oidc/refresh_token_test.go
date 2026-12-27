@@ -39,8 +39,8 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 			db := testutils.NewConcurrentDatabaseForTest(t)
 			require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 			store := NewStore(db, nil)
-			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Grace client", IsPublic: true}).Error)
-			require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "grace"}).Error)
+			require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Grace client", IsPublic: true}).Error)
+			require.NoError(t, db.Create(&model.User{ID: userID, Username: "grace"}).Error)
 			provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{BaseURL: issuer, TokenBaseURL: issuer, Secret: []byte(secret), InternalTokenKeys: testInternalTokenKeys}, nil)
 			require.NoError(t, err)
 			handler := newTokenHandler(provider, newClaimsService(db, nil, issuer, nil, appconfig.StaticResolver{}), nil, nil)
@@ -131,7 +131,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 				require.Equal(t, "invalid_grant", body(refresh(clientID, token), http.StatusBadRequest)["error"])
 				body(refresh(clientID, first["refresh_token"].(string)), http.StatusOK)
 			case "wrong client":
-				require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "other-client"}, Name: "Other", IsPublic: true}).Error)
+				require.NoError(t, db.Create(&model.Client{ID: "other-client", Name: "Other", IsPublic: true}).Error)
 				require.Equal(t, "invalid_grant", body(refresh("other-client", token), http.StatusBadRequest)["error"])
 				body(refresh(clientID, first["refresh_token"].(string)), http.StatusOK)
 			case "disabled user":

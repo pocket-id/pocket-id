@@ -38,19 +38,19 @@ func TestClientPreviewBuilderUsesFositeTokenStrategies(t *testing.T) {
 	)
 	email := "user@example.com"
 	require.NoError(t, db.Create(&model.User{
-		Base:          model.Base{ID: userID},
+		ID:            userID,
 		Username:      "test-user",
 		Email:         &email,
 		EmailVerified: true,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base:                       model.Base{ID: clientID},
+		ID:                         clientID,
 		Name:                       "Test Client",
 		AccessTokenDurationMinutes: 2 * 60,
 	}).Error)
 
 	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
-		Base:                       model.Base{ID: clientID},
+		ID:                         clientID,
 		Name:                       "Test Client",
 		AccessTokenDurationMinutes: 2 * 60,
 	}, userID, []string{"openid", "email"}, "phr")
@@ -94,11 +94,11 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.User{
-		Base:     model.Base{ID: "test-user"},
+		ID:       "test-user",
 		Username: "test-user",
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "test-client"},
+		ID:   "test-client",
 		Name: "Test Client",
 	}).Error)
 
@@ -106,7 +106,7 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 	// from the previewed tokens instead of failing the preview.
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
 	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
-		Base: model.Base{ID: "test-client"},
+		ID:   "test-client",
 		Name: "Test Client",
 	}, "test-user", []string{"openid", "unknown"}, "")
 	require.NoError(t, err)
@@ -130,16 +130,16 @@ func TestClientPreviewBuilderReleasesCustomScopeClaims(t *testing.T) {
 
 	require.NoError(t, db.Create(&claimmappingpolicy.CustomScope{Key: "kuber", Name: "Kubernetes", Description: "Your cluster"}).Error)
 	policy := claimmappingpolicy.ClaimMappingPolicy{
-		Base: model.Base{ID: "kubernetes-policy"},
+		ID:   "kubernetes-policy",
 		Name: "Kubernetes",
 		ClaimMappings: claimmappingpolicy.ClaimMappings{
 			{ClaimName: "cluster", SourceType: claimmappingpolicy.MappingSourceStatic, SourceValue: "prod", Scope: []string{"kuber"}, IDToken: true},
 		},
 	}
 	require.NoError(t, db.Create(&policy).Error)
-	client := model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client", ClaimMappingPolicyId: &policy.ID}
+	client := model.Client{ID: "test-client", Name: "Test Client", ClaimMappingPolicyId: &policy.ID}
 	require.NoError(t, db.Create(&client).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "test-user"}, Username: "test-user"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "test-user", Username: "test-user"}).Error)
 
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
 	preview, err := builder.BuildClientPreview(t.Context(), client, "test-user", []string{"openid", "kuber"}, "")
@@ -163,13 +163,13 @@ func TestClientPreviewBuilderReleasesClientGroupsWithTheirScope(t *testing.T) {
 	}, nil)
 	require.NoError(t, err)
 
-	developers := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "developers", FriendlyName: "Developers"}
-	admins := model.UserGroup{Base: model.Base{ID: "group-2"}, Name: "admins", FriendlyName: "Admins"}
+	developers := model.UserGroup{ID: "group-1", Name: "developers", FriendlyName: "Developers"}
+	admins := model.UserGroup{ID: "group-2", Name: "admins", FriendlyName: "Admins"}
 	require.NoError(t, db.Create(&[]model.UserGroup{developers, admins}).Error)
-	user := model.User{Base: model.Base{ID: "test-user"}, Username: "test-user"}
+	user := model.User{ID: "test-user", Username: "test-user"}
 	require.NoError(t, db.Create(&user).Error)
 	require.NoError(t, db.Model(&user).Association("UserGroups").Append(&developers, &admins))
-	client := model.Client{Base: model.Base{ID: "test-client"}, Name: "Test Client", IsGroupRestricted: true, AllowedUserGroups: []model.UserGroup{admins}}
+	client := model.Client{ID: "test-client", Name: "Test Client", IsGroupRestricted: true, AllowedUserGroups: []model.UserGroup{admins}}
 	require.NoError(t, db.Create(&client).Error)
 
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
@@ -195,17 +195,17 @@ func TestClientPreviewBuilderWithoutOpenIDScope(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.User{
-		Base:     model.Base{ID: "test-user"},
+		ID:       "test-user",
 		Username: "test-user",
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "test-client"},
+		ID:   "test-client",
 		Name: "Test Client",
 	}).Error)
 
 	builder := newClientPreviewBuilder(newClaimsService(db, nil, "https://issuer.example.com", nil, appconfig.StaticResolver{}), provider.tokenStrategies)
 	preview, err := builder.BuildClientPreview(t.Context(), model.Client{
-		Base: model.Base{ID: "test-client"},
+		ID:   "test-client",
 		Name: "Test Client",
 	}, "test-user", []string{"email"}, "")
 	require.NoError(t, err)

@@ -27,8 +27,7 @@ type ClassifiedError struct {
 
 // ClassifyError maps an error to the code, status and message shown to the caller, hiding unexpected errors behind a generic internal error
 func ClassifyError(err error) ClassifiedError {
-	var structuredErr *apperror.Error
-	if errors.As(err, &structuredErr) && structuredErr != nil {
+	if structuredErr, ok := errors.AsType[*apperror.Error](err); ok && structuredErr != nil {
 		return ClassifiedError{
 			Code:       structuredErr.Code(),
 			Status:     normalizeStatus(structuredErr.HTTPStatus()),
@@ -47,14 +46,12 @@ func ClassifyError(err error) ClassifiedError {
 		}
 	}
 
-	var validationErrors validator.ValidationErrors
-	if errors.As(err, &validationErrors) && len(validationErrors) > 0 {
+	if validationErrors, ok := errors.AsType[validator.ValidationErrors](err); ok && len(validationErrors) > 0 {
 		return classifiedValidationError(validationErrors)
 	}
 
-	var sliceValidationErrors binding.SliceValidationError
-	if errors.As(err, &sliceValidationErrors) && len(sliceValidationErrors) > 0 {
-		if errors.As(sliceValidationErrors[0], &validationErrors) {
+	if sliceValidationErrors, ok := errors.AsType[binding.SliceValidationError](err); ok && len(sliceValidationErrors) > 0 {
+		if validationErrors, ok := errors.AsType[validator.ValidationErrors](sliceValidationErrors[0]); ok {
 			return classifiedValidationError(validationErrors)
 		}
 	}

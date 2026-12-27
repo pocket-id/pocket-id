@@ -69,7 +69,7 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 	}
 
 	// Fosite signs each token with the first key for the algorithm its header asks for, and with the default key when it asks for none
-	keyGetter := func(context.Context) (interface{}, error) {
+	keyGetter := func(context.Context) (any, error) {
 		return signer.SigningKeys(), nil
 	}
 	sig := &jwt.DefaultSigner{GetPrivateKey: keyGetter}
@@ -120,11 +120,9 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 	return &oidcProvider{
 		OAuth2Provider: provider,
 		deviceStrategy: deviceStrategy,
-		tokenStrategies: tokenStrategies{
-			accessToken: accessTokenStrategy,
-			idToken:     idTokenStrategy,
-			config:      fositeConfig,
-		},
+		accessToken:    accessTokenStrategy,
+		idToken:        idTokenStrategy,
+		config:         fositeConfig,
 	}, nil
 }
 

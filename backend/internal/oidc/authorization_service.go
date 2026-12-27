@@ -545,9 +545,7 @@ func (s *authorizationService) createInteractionSession(ctx context.Context, req
 	}
 
 	return s.interactionSessionService.create(ctx, InteractionSession{
-		Base: model.Base{
-			ID: requester.GetID(),
-		},
+		ID:                       requester.GetID(),
 		Scopes:                   datatype.StringList(scopes),
 		ClientID:                 requester.GetClient().GetID(),
 		SessionID:                utils.PtrOrNil(sessionID),

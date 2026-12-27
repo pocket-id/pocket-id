@@ -45,14 +45,14 @@ func TestDeleteClaimMappingPolicyResetsClients(t *testing.T) {
 	service := newService(db)
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
 	})
 	require.NoError(t, err)
 
-	client := model.Client{Base: model.Base{ID: "attached-client"}, Name: "Attached Client", ClaimMappingPolicyId: new(policy.ID)}
+	client := model.Client{ID: "attached-client", Name: "Attached Client", ClaimMappingPolicyId: new(policy.ID)}
 	require.NoError(t, db.Create(&client).Error)
 
 	require.NoError(t, service.DeleteClaimMappingPolicy(context.Background(), policy.ID))
@@ -76,10 +76,8 @@ func TestCreateClaimMappingPolicy(t *testing.T) {
 	service := newTestService(t)
 
 	policyInput := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Test Policy",
-			IsDefault: false,
-		},
+		Name:      "Test Policy",
+		IsDefault: false,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -120,10 +118,8 @@ func TestCreateClaimMappingPolicyWithDefault(t *testing.T) {
 
 	// Create a default policy
 	policyInput := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Default Policy",
-			IsDefault: true,
-		},
+		Name:      "Default Policy",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -148,10 +144,8 @@ func TestCreateClaimMappingPolicyDefaultUnsetsOthers(t *testing.T) {
 
 	// Create first default policy
 	dto1 := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "First Default",
-			IsDefault: true,
-		},
+		Name:      "First Default",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -166,10 +160,8 @@ func TestCreateClaimMappingPolicyDefaultUnsetsOthers(t *testing.T) {
 
 	// Create second default policy - should unset the first one
 	dto2 := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Second Default",
-			IsDefault: true,
-		},
+		Name:      "Second Default",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -222,18 +214,14 @@ func TestUpdateClaimMappingPolicy(t *testing.T) {
 		},
 	}
 	updateDto := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Updated Policy",
-			IsDefault: false,
-		},
+		Name:          "Updated Policy",
+		IsDefault:     false,
 		ClaimMappings: mappings,
 	}
 	// Create initial policy
 	policyInput := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Initial Policy",
-			IsDefault: false,
-		},
+		Name:      "Initial Policy",
+		IsDefault: false,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -263,10 +251,8 @@ func TestUpdateClaimMappingPolicySetAsDefault(t *testing.T) {
 
 	// Create two policies, neither default
 	dto1 := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Policy 1",
-			IsDefault: false,
-		},
+		Name:      "Policy 1",
+		IsDefault: false,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -280,10 +266,8 @@ func TestUpdateClaimMappingPolicySetAsDefault(t *testing.T) {
 	require.NoError(t, err)
 
 	dto2 := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Policy 2",
-			IsDefault: false,
-		},
+		Name:      "Policy 2",
+		IsDefault: false,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -298,10 +282,8 @@ func TestUpdateClaimMappingPolicySetAsDefault(t *testing.T) {
 
 	// Update policy 1 to be default
 	updateDto := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Policy 1",
-			IsDefault: true,
-		},
+		Name:      "Policy 1",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -331,10 +313,8 @@ func TestDeleteClaimMappingPolicy(t *testing.T) {
 
 	// Create a non-default policy
 	policyInput := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "To Delete",
-			IsDefault: false,
-		},
+		Name:      "To Delete",
+		IsDefault: false,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -363,10 +343,8 @@ func TestDeleteDefaultClaimMappingPolicyFallsBackToBuiltIn(t *testing.T) {
 
 	// Create a default policy, which takes the default flag over from the built-in one
 	policyInput := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-			Name:      "Default Policy",
-			IsDefault: true,
-		},
+		Name:      "Default Policy",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{
 				ClaimName:   "user_id",
@@ -398,7 +376,8 @@ func TestUpdateClaimMappingPolicyUnsetDefaultFallsBackToBuiltIn(t *testing.T) {
 	require.NoError(t, Bootstrap(t.Context(), service.db))
 
 	input := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Custom", IsDefault: true},
+		Name:      "Custom",
+		IsDefault: true,
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -482,7 +461,8 @@ func TestUpdateBuiltInClaimMappingPolicyOnlyAllowsDefaultFlag(t *testing.T) {
 	t.Run("deleting is rejected even when not default", func(t *testing.T) {
 		// Make another policy the default so the built-in one is no longer protected by the default check
 		_, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-			ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "New Default", IsDefault: true},
+			Name:      "New Default",
+			IsDefault: true,
 			ClaimMappings: []ClaimMappingDto{
 				{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 			},
@@ -685,12 +665,10 @@ func TestListClaimMappingPolicyWithData(t *testing.T) {
 	require.NoError(t, Bootstrap(t.Context(), service.db))
 
 	// Create multiple policies
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		policyInput := ClaimMappingPolicyDto{
-			ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{
-				Name:      "Policy " + string(rune('A'+i)),
-				IsDefault: i == 0,
-			},
+			Name:      "Policy " + string(rune('A'+i)),
+			IsDefault: i == 0,
 			ClaimMappings: []ClaimMappingDto{
 				{
 					ClaimName:   "user_id",
@@ -718,7 +696,7 @@ func TestListClientsByClaimMappingPolicy(t *testing.T) {
 	service := newService(db)
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -726,7 +704,7 @@ func TestListClientsByClaimMappingPolicy(t *testing.T) {
 	require.NoError(t, err)
 
 	otherPolicy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Other"},
+		Name: "Other",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -734,18 +712,18 @@ func TestListClientsByClaimMappingPolicy(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-b"}, Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-b", Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	// Assigned to another policy, must not show up
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-c"}, Name: "Gitea", ClaimMappingPolicyId: &otherPolicy.ID,
+		ID: "client-c", Name: "Gitea", ClaimMappingPolicyId: &otherPolicy.ID,
 	}).Error)
 	// Assigned to no policy at all, must not show up either
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-d"}, Name: "Immich",
+		ID: "client-d", Name: "Immich",
 	}).Error)
 
 	clients, pagination, err := service.ListClientsByClaimMappingPolicy(
@@ -764,7 +742,7 @@ func TestListClientsByClaimMappingPolicyFiltersBySearchTerm(t *testing.T) {
 	service := newService(db)
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -772,10 +750,10 @@ func TestListClientsByClaimMappingPolicyFiltersBySearchTerm(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-b"}, Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-b", Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 
 	clients, pagination, err := service.ListClientsByClaimMappingPolicy(
@@ -793,7 +771,7 @@ func TestListClientsByClaimMappingPolicyEscapesWildcards(t *testing.T) {
 	service := newService(db)
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -801,13 +779,13 @@ func TestListClientsByClaimMappingPolicyEscapesWildcards(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "100% Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-a", Name: "100% Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-b"}, Name: "Next_cloud", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-b", Name: "Next_cloud", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-c"}, Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-c", Name: "Nextcloud", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 
 	// A bare % would match every client if it were not escaped
@@ -828,7 +806,7 @@ func TestListClientsByClaimMappingPolicyPaginates(t *testing.T) {
 	service := newService(db)
 
 	policy, err := service.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -837,7 +815,7 @@ func TestListClientsByClaimMappingPolicyPaginates(t *testing.T) {
 
 	for _, name := range []string{"Client A", "Client B", "Client C"} {
 		require.NoError(t, db.Create(&model.Client{
-			Base: model.Base{ID: name}, Name: name, ClaimMappingPolicyId: &policy.ID,
+			ID: name, Name: name, ClaimMappingPolicyId: &policy.ID,
 		}).Error)
 	}
 
@@ -871,7 +849,7 @@ func TestListClientsByClaimMappingPolicyNotFound(t *testing.T) {
 func newPolicyWithClients(t *testing.T, svc *Service, name string) ClaimMappingPolicy {
 	t.Helper()
 	policy, err := svc.CreateClaimMappingPolicy(context.Background(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: name},
+		Name: name,
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "user_id", SourceType: "user_field", SourceValue: string(UserFieldID), IDToken: true},
 		},
@@ -888,13 +866,13 @@ func TestListAssignableClientsExcludesClientsAlreadyOnThePolicy(t *testing.T) {
 	otherPolicy := newPolicyWithClients(t, service, "Other")
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-on-policy"}, Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-on-policy", Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-on-other"}, Name: "Gitea", ClaimMappingPolicyId: &otherPolicy.ID,
+		ID: "client-on-other", Name: "Gitea", ClaimMappingPolicyId: &otherPolicy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-unassigned"}, Name: "Immich",
+		ID: "client-unassigned", Name: "Immich",
 	}).Error)
 
 	clients, pagination, err := service.ListAssignableClients(
@@ -919,7 +897,7 @@ func TestAssignClientToClaimMappingPolicy(t *testing.T) {
 	otherPolicy := newPolicyWithClients(t, service, "Other")
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &otherPolicy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &otherPolicy.ID,
 	}).Error)
 
 	err := service.AssignClientToClaimMappingPolicy(context.Background(), policy.ID, "client-a")
@@ -946,7 +924,7 @@ func TestAssignClientToClaimMappingPolicyUnknownPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db)
 
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "Grafana"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client-a", Name: "Grafana"}).Error)
 
 	err := service.AssignClientToClaimMappingPolicy(context.Background(), "nonexistent", "client-a")
 	require.Error(t, err)
@@ -960,7 +938,7 @@ func TestRemoveClientFromClaimMappingPolicy(t *testing.T) {
 	policy := newPolicyWithClients(t, service, "Target")
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 
 	err := service.RemoveClientFromClaimMappingPolicy(context.Background(), policy.ID, "client-a")
@@ -980,7 +958,7 @@ func TestRemoveClientFromClaimMappingPolicyLeavesClientsOfOtherPolicies(t *testi
 	otherPolicy := newPolicyWithClients(t, service, "Other")
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &otherPolicy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &otherPolicy.ID,
 	}).Error)
 
 	err := service.RemoveClientFromClaimMappingPolicy(context.Background(), policy.ID, "client-a")
@@ -999,18 +977,18 @@ func TestClientCountsAddsUnassignedClientsToTheDefault(t *testing.T) {
 	require.NoError(t, Bootstrap(t.Context(), db))
 
 	policy, err := service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Attached"},
+		Name: "Attached",
 	})
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-a"}, Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
+		ID: "client-a", Name: "Grafana", ClaimMappingPolicyId: &policy.ID,
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-b"}, Name: "Immich",
+		ID: "client-b", Name: "Immich",
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: "client-c"}, Name: "Gitea",
+		ID: "client-c", Name: "Gitea",
 	}).Error)
 
 	policies, _, err := service.ListClaimMappingPolicy(t.Context(), "", utils.ListRequestOptions{})
@@ -1037,7 +1015,8 @@ func TestCreateClaimMappingPolicyConcurrentDefaults(t *testing.T) {
 	for i := range errs {
 		wg.Go(func() {
 			_, errs[i] = service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
-				ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: fmt.Sprintf("Policy %d", i), IsDefault: true},
+				Name:      fmt.Sprintf("Policy %d", i),
+				IsDefault: true,
 			})
 		})
 	}
@@ -1054,8 +1033,8 @@ func TestCreateClaimMappingPolicyConcurrentDefaults(t *testing.T) {
 // The validator collects every violation, so it must not look at the items of a list that is too long
 func TestOversizedClaimMappingsAreRejectedWithoutValidatingEachItem(t *testing.T) {
 	err := binding.Validator.ValidateStruct(ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "policy"},
-		ClaimMappings:                 make([]ClaimMappingDto, 201),
+		Name:          "policy",
+		ClaimMappings: make([]ClaimMappingDto, 201),
 	})
 
 	violations, ok := errors.AsType[validator.ValidationErrors](err)

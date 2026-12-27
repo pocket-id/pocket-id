@@ -28,7 +28,7 @@ func TestPermissionToolsChangeOnlyTheGivenPermissions(t *testing.T) {
 		{Key: "write:orders", Name: "Write"},
 	}})
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "shop", Name: "Shop"}).Error)
 	_, err = h.service.SetAPIClientAccess(t.Context(), orders.ID, "shop", APIClientGrant{UserDelegatedPermissionIDs: []string{findPermission(orders, "read:orders").ID}})
 	require.NoError(t, err)
 
@@ -87,8 +87,8 @@ func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 		{Key: "write:orders", Name: "Write"},
 	}})
 	require.NoError(t, err)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "shop"}, Name: "Shop"}).Error)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "spa"}, Name: "SPA", IsPublic: true}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "shop", Name: "Shop"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "spa", Name: "SPA", IsPublic: true}).Error)
 
 	update := func(input updateAPIClientAccessInput) (grantResult, error) {
 		output, err := h.updateAPIClientAccessTool(t.Context(), mcp.Call{}, input)
@@ -98,9 +98,9 @@ func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 		return output.(grantResult), nil
 	}
 
-	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, UserDelegatedPermissionKeys: &[]string{"read:orders"}})
+	_, err = update(updateAPIClientAccessInput{APIID: orders.ID, ClientID: "shop", UserDelegatedPermissionKeys: &[]string{"read:orders"}})
 	require.NoError(t, err)
-	grant, err := update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, ClientPermissionKeys: &[]string{"write:orders"}})
+	grant, err := update(updateAPIClientAccessInput{APIID: orders.ID, ClientID: "shop", ClientPermissionKeys: &[]string{"write:orders"}})
 	require.NoError(t, err)
 	require.Equal(t, grantResult{
 		UserDelegatedAccess:         true,
@@ -110,11 +110,11 @@ func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	}, grant)
 
 	// A key the API doesn't have is rejected instead of ignored
-	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "shop"}, UserDelegatedPermissionKeys: &[]string{"read:orders", "missing"}})
+	_, err = update(updateAPIClientAccessInput{APIID: orders.ID, ClientID: "shop", UserDelegatedPermissionKeys: &[]string{"read:orders", "missing"}})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 
 	// Client access for a public client is rejected instead of dropped
-	_, err = update(updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: orders.ID, ClientID: "spa"}, ClientPermissionKeys: &[]string{"write:orders"}})
+	_, err = update(updateAPIClientAccessInput{APIID: orders.ID, ClientID: "spa", ClientPermissionKeys: &[]string{"write:orders"}})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }
 
@@ -122,7 +122,7 @@ func TestToolsChangingAccessToTheBuiltInAPIRequireAdminAccess(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := newHandler(New(Dependencies{DB: db, Issuer: bootstrapTestAppURL}).service)
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "automation"}, Name: "Automation"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "automation", Name: "Automation"}).Error)
 	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
 	require.NoError(t, err)
 
@@ -130,7 +130,7 @@ func TestToolsChangingAccessToTheBuiltInAPIRequireAdminAccess(t *testing.T) {
 		return updateAPIInput{ID: apiID, AllowCIMDClients: new(true)}
 	}
 	clientAccess := func(apiID string) updateAPIClientAccessInput {
-		return updateAPIClientAccessInput{apiClientInput: apiClientInput{APIID: apiID, ClientID: "automation"}, ClientPermissionKeys: &[]string{string(authz.UsersRead)}}
+		return updateAPIClientAccessInput{APIID: apiID, ClientID: "automation", ClientPermissionKeys: &[]string{string(authz.UsersRead)}}
 	}
 
 	// Without admin access only the custom API's access may change

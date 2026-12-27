@@ -35,11 +35,11 @@ func TestIntrospectionHandlerBindsTokenToCallerClient(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "Client A"}).Error)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-b"}, Name: "Client B"}).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-a"}, Username: "user-a"}).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-b"}, Username: "user-b"}).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-disabled"}, Username: "user-disabled", Disabled: true}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client-a", Name: "Client A"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client-b", Name: "Client B"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-a", Username: "user-a"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-b", Username: "user-b"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-disabled", Username: "user-disabled", Disabled: true}).Error)
 
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
@@ -61,7 +61,7 @@ func TestIntrospectionHandlerBindsTokenToCallerClient(t *testing.T) {
 
 		request := fosite.NewAccessRequest(session)
 		request.ID = requestID
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+		request.Client = Client{ID: clientID}
 		request.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}
@@ -140,10 +140,10 @@ func TestIntrospectionHandlerAllowsReusedFederatedClientAssertion(t *testing.T) 
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-a"}, Username: "user-a"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-a", Username: "user-a"}).Error)
 	replayProtection := false
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: clientID},
+		ID:   clientID,
 		Name: "Federated Client",
 		Credentials: model.ClientCredentials{
 			FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -176,7 +176,7 @@ func TestIntrospectionHandlerAllowsReusedFederatedClientAssertion(t *testing.T) 
 
 	accessRequest := fosite.NewAccessRequest(session)
 	accessRequest.ID = "replay-test-request"
-	accessRequest.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}}}
+	accessRequest.Client = Client{ID: clientID}
 	accessRequest.GrantTypes = fosite.Arguments{string(fosite.GrantTypeClientCredentials)}
 	accessRequest.RequestedScope = fosite.Arguments{"openid"}
 	accessRequest.GrantedScope = fosite.Arguments{"openid"}

@@ -31,7 +31,7 @@ import (
 func TestCreateReauthenticationTokenWithSession(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	user := model.User{
-		Base:     model.Base{ID: "reauth-user"},
+		ID:       "reauth-user",
 		Username: "reauth-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -109,7 +109,7 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			waitForBackgroundWork(t)
 			user := model.User{
-				Base:     model.Base{ID: "configured-user"},
+				ID:       "configured-user",
 				Username: "configured-user",
 			}
 			require.NoError(t, db.Create(&user).Error)
@@ -258,11 +258,9 @@ func TestDiscardUnrequestedFalseAppIDOutput(t *testing.T) {
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
 			credential := &protocol.ParsedCredentialAssertionData{
-				ParsedPublicKeyCredential: protocol.ParsedPublicKeyCredential{
-					ClientExtensionResults: protocol.AuthenticationExtensionsClientOutputs{
-						AppID: new(tc.appID),
-						Extra: tc.extra,
-					},
+				ClientExtensionResults: protocol.AuthenticationExtensionsClientOutputs{
+					AppID: new(tc.appID),
+					Extra: tc.extra,
 				},
 			}
 			session := protocol.SessionExtensions{Requested: tc.requested}
@@ -309,7 +307,7 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, db.Create(&model.User{
-			Base:     model.Base{ID: userID},
+			ID:       userID,
 			Username: userID,
 		}).Error)
 
@@ -431,7 +429,7 @@ func TestConsumeReauthenticationTokenReturnsTokenCreationTime(t *testing.T) {
 		token  = "reauthentication-token"
 	)
 	require.NoError(t, db.Create(&model.User{
-		Base: model.Base{ID: userID},
+		ID: userID,
 	}).Error)
 	require.NoError(t, db.Create(&ReauthenticationToken{
 		Token:     utils.CreateSha256Hash(token),
@@ -478,7 +476,7 @@ func TestUpdateCredentialKeepsAAGUID(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&model.User{
-		Base:     model.Base{ID: userID},
+		ID:       userID,
 		Username: userID,
 	}).Error)
 
@@ -533,9 +531,10 @@ func TestDescribeFillsTheCredentialDto(t *testing.T) {
 func TestHasOversizedPublicKey(t *testing.T) {
 	rsaKey := func(bits int) []byte {
 		key, err := webauthncbor.Marshal(webauthncose.RSAPublicKeyData{
-			PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.RSAKey), Algorithm: int64(webauthncose.AlgRS256)},
-			Modulus:       bytes.Repeat([]byte{0xff}, bits/8),
-			Exponent:      []byte{1, 0, 1},
+			KeyType:   int64(webauthncose.RSAKey),
+			Algorithm: int64(webauthncose.AlgRS256),
+			Modulus:   bytes.Repeat([]byte{0xff}, bits/8),
+			Exponent:  []byte{1, 0, 1},
 		})
 		require.NoError(t, err)
 		return key
@@ -559,12 +558,12 @@ func TestRequireSudoToEnroll(t *testing.T) {
 	passkeys := []WebauthnCredential{{}}
 
 	// Another passkey of an admin holds all of their access, so the session has to prove an existing one first
-	err := requireSudoToEnroll(session, &passkeyUser{User: model.User{IsAdmin: true}, credentials: passkeys})
+	err := requireSudoToEnroll(session, &passkeyUser{IsAdmin: true, credentials: passkeys})
 	require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired), err)
 
 	// Removing every passkey without sudo must not reopen enrolment, or a hijacked session could swap in its own passkey and start sudo with it
 	passkeySignIn := authz.Principal{Kind: authz.KindSession, AuthenticationMethod: authenticationMethodPhishingResistant, AuthenticationTime: time.Now()}
-	err = requireSudoToEnroll(passkeySignIn, &passkeyUser{User: model.User{IsAdmin: true}})
+	err = requireSudoToEnroll(passkeySignIn, &passkeyUser{IsAdmin: true})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 
 	// Other users hold no admin access
@@ -572,8 +571,8 @@ func TestRequireSudoToEnroll(t *testing.T) {
 
 	// A login code lets an admin replace lost passkeys, but only right after signing in with it
 	loginCode := authz.Principal{Kind: authz.KindSession, MayEnrollPasskey: true, AuthenticationTime: time.Now()}
-	require.NoError(t, requireSudoToEnroll(loginCode, &passkeyUser{User: model.User{IsAdmin: true}, credentials: passkeys}))
+	require.NoError(t, requireSudoToEnroll(loginCode, &passkeyUser{IsAdmin: true, credentials: passkeys}))
 	loginCode.AuthenticationTime = time.Now().Add(-enrollmentWindow)
-	err = requireSudoToEnroll(loginCode, &passkeyUser{User: model.User{IsAdmin: true}, credentials: passkeys})
+	err = requireSudoToEnroll(loginCode, &passkeyUser{IsAdmin: true, credentials: passkeys})
 	require.True(t, apperror.IsCode(err, apperror.CodeSudoRequired), err)
 }

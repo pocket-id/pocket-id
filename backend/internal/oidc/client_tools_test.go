@@ -26,7 +26,7 @@ func TestUpdateClientToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	h := clientHandler{service: s}
 
 	launchURL := "https://photos.example.com"
-	client, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{ClientUpdateDto: dto.ClientUpdateDto{
+	client, _, err := s.CreateClient(t.Context(), dto.ClientCreateDto{
 		Name:                       "Photos",
 		CallbackURLs:               []string{"https://photos.example.com/callback"},
 		LogoutCallbackURLs:         []string{"https://photos.example.com/logout"},
@@ -36,7 +36,7 @@ func TestUpdateClientToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 		Credentials: dto.ClientCredentialsDto{FederatedIdentities: []dto.ClientFederatedIdentityDto{
 			{Issuer: "https://issuer.example.com", Subject: "photos", JWKS: "https://issuer.example.com/jwks"},
 		}},
-	}}, auditlogs.Origin{}, false)
+	}, auditlogs.Origin{}, false)
 	require.NoError(t, err)
 
 	group := model.UserGroup{FriendlyName: "Family", Name: "family"}

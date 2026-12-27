@@ -710,10 +710,8 @@ func discardUnrequestedFalseAppIDOutput(session protocol.SessionExtensions, cred
 		return
 	}
 
-	for _, requested := range session.Requested {
-		if requested == protocol.ExtensionAppID {
-			return
-		}
+	if slices.Contains(session.Requested, protocol.ExtensionAppID) {
+		return
 	}
 
 	// Safari reports appid=false for security keys even when the relying party did not request the legacy extension

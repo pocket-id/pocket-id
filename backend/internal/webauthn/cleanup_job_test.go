@@ -40,7 +40,7 @@ func TestNewCleanupJobsCreatesOneCronActorPerTable(t *testing.T) {
 func TestWebauthnCleanupJobsDeleteExpiredRows(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	user := model.User{
-		Base:        model.Base{ID: "cleanup-job-user"},
+		ID:          "cleanup-job-user",
 		Username:    "cleanup-job-user",
 		FirstName:   "Cleanup",
 		LastName:    "Job",
@@ -54,14 +54,14 @@ func TestWebauthnCleanupJobsDeleteExpiredRows(t *testing.T) {
 		future = datatype.DateTime(time.Now().Add(time.Hour))
 	)
 
-	err = db.Create(&WebauthnSession{Base: model.Base{ID: "session-expired"}, Challenge: "c-expired", ExpiresAt: past}).Error
+	err = db.Create(&WebauthnSession{ID: "session-expired", Challenge: "c-expired", ExpiresAt: past}).Error
 	require.NoError(t, err)
-	err = db.Create(&WebauthnSession{Base: model.Base{ID: "session-active"}, Challenge: "c-active", ExpiresAt: future}).Error
+	err = db.Create(&WebauthnSession{ID: "session-active", Challenge: "c-active", ExpiresAt: future}).Error
 	require.NoError(t, err)
 
-	err = db.Create(&ReauthenticationToken{Base: model.Base{ID: "token-expired"}, Token: "t-expired", ExpiresAt: past, UserID: user.ID}).Error
+	err = db.Create(&ReauthenticationToken{ID: "token-expired", Token: "t-expired", ExpiresAt: past, UserID: user.ID}).Error
 	require.NoError(t, err)
-	err = db.Create(&ReauthenticationToken{Base: model.Base{ID: "token-active"}, Token: "t-active", ExpiresAt: future, UserID: user.ID}).Error
+	err = db.Create(&ReauthenticationToken{ID: "token-active", Token: "t-active", ExpiresAt: future, UserID: user.ID}).Error
 	require.NoError(t, err)
 
 	jobs := &cleanupJobs{db: db}

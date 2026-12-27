@@ -145,9 +145,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 	err := s.db.Transaction(func(tx *gorm.DB) error {
 		users := []model.User{
 			{
-				Base: model.Base{
-					ID: "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
-				},
+				ID:            "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e",
 				Username:      "tim",
 				Email:         new("tim.cook@test.com"),
 				EmailVerified: true,
@@ -157,9 +155,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				IsAdmin:       true,
 			},
 			{
-				Base: model.Base{
-					ID: "1cd19686-f9a6-43f4-a41f-14a0bf5b4036",
-				},
+				ID:            "1cd19686-f9a6-43f4-a41f-14a0bf5b4036",
 				Username:      "craig",
 				Email:         new("craig.federighi@test.com"),
 				EmailVerified: false,
@@ -169,9 +165,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				IsAdmin:       false,
 			},
 			{
-				Base: model.Base{
-					ID: "d9256384-98ad-49a7-bc58-99ad0b4dc23c",
-				},
+				ID:          "d9256384-98ad-49a7-bc58-99ad0b4dc23c",
 				Username:    "eddy",
 				Email:       new("eddy.cue@test.com"),
 				FirstName:   "Eddy",
@@ -191,17 +185,13 @@ func (s *Service) SeedDatabase(baseURL string) error {
 
 		userGroups := []model.UserGroup{
 			{
-				Base: model.Base{
-					ID: "c7ae7c01-28a3-4f3c-9572-1ee734ea8368",
-				},
+				ID:           "c7ae7c01-28a3-4f3c-9572-1ee734ea8368",
 				Name:         "developers",
 				FriendlyName: "Developers",
 				Users:        []model.User{users[0], users[1]},
 			},
 			{
-				Base: model.Base{
-					ID: "adab18bf-f89d-4087-9ee1-70ff15b48211",
-				},
+				ID:           "adab18bf-f89d-4087-9ee1-70ff15b48211",
 				Name:         "designers",
 				FriendlyName: "Designers",
 				Users:        []model.User{users[0]},
@@ -223,9 +213,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 
 		clients := []model.Client{
 			{
-				Base: model.Base{
-					ID: "3654a746-35d4-4321-ac61-0bdcff2b4055",
-				},
+				ID:                   "3654a746-35d4-4321-ac61-0bdcff2b4055",
 				Name:                 "Nextcloud",
 				Notes:                "Nextcloud reads its OIDC settings from the user_oidc app",
 				LaunchURL:            new("https://nextcloud.local"),
@@ -237,9 +225,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				CreatedByID:          new(users[0].ID),
 			},
 			{
-				Base: model.Base{
-					ID: "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
-				},
+				ID:                "606c7782-f2b1-49e5-8ea9-26eb1b06d018",
 				Name:              "Immich",
 				LaunchURL:         new("https://immich.local"),
 				Credentials:       seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000002", "PYjrE9u4v9GVqXKi52eur0eb2Ci4kc0x"),
@@ -251,9 +237,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				},
 			},
 			{
-				Base: model.Base{
-					ID: "7c21a609-96b5-4011-9900-272b8d31a9d1",
-				},
+				ID:                   "7c21a609-96b5-4011-9900-272b8d31a9d1",
 				Name:                 "Tailscale",
 				Credentials:          seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000003", "n4VfQeXlTzA6yKpWbR9uJcMdSx2qH0Lo"),
 				CallbackURLs:         datatype.StringList{"http://tailscale.localhost/auth/callback"},
@@ -267,9 +251,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				},
 			},
 			{
-				Base: model.Base{
-					ID: "c48232ff-ff65-45ed-ae96-7afa8a9b443b",
-				},
+				ID:                "c48232ff-ff65-45ed-ae96-7afa8a9b443b",
 				Name:              "Federated",
 				CallbackURLs:      datatype.StringList{"http://federated.localhost/auth/callback"},
 				CreatedByID:       new(users[1].ID),
@@ -287,9 +269,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				},
 			},
 			{
-				Base: model.Base{
-					ID: "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
-				},
+				ID:                "c46d2090-37a0-4f2b-8748-6aa53b0c1afa",
 				Name:              "SCIM Client",
 				Credentials:       seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000005", "nQbiuMRG7FpdK2EnDd5MBivWQeKFXohn"),
 				CallbackURLs:      datatype.StringList{"http://scimclient.localhost/auth/callback"},
@@ -301,18 +281,14 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				},
 			},
 			{
-				Base: model.Base{
-					ID: "a1b2c3d4-e5f6-7890-abcd-ef0000000001",
-				},
+				ID:           "a1b2c3d4-e5f6-7890-abcd-ef0000000001",
 				Name:         "PAR Test Client",
 				Credentials:  seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000006", "w2mUeZISmEvIDMEDvpY0PnxQIpj1m3zY"),
 				CallbackURLs: datatype.StringList{"http://par-client.localhost/auth/callback"},
 				CreatedByID:  new(users[0].ID),
 			},
 			{
-				Base: model.Base{
-					ID: "e1f2a3b4-c5d6-7890-abcd-ef0000000002",
-				},
+				ID:           "e1f2a3b4-c5d6-7890-abcd-ef0000000002",
 				Name:         "Skip Consent Client",
 				Credentials:  seededClientCredentials("2f1b8f1a-1d3e-4f0c-9c1a-000000000007", "w2mUeZISmEvIDMEDvpY0PnxQIpj1m3zY"),
 				CallbackURLs: datatype.StringList{"http://skip-consent.localhost/auth/callback"},
@@ -329,9 +305,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 
 		farFuture := datatype.DateTime(time.Date(2099, 1, 1, 0, 0, 0, 0, time.UTC))
 		oauth2Session := oidc.OAuth2Session{
-			Base: model.Base{
-				ID: "551ab785-c830-47d3-8a07-60c9f3bb4859",
-			},
+			ID:          "551ab785-c830-47d3-8a07-60c9f3bb4859",
 			Kind:        "access_token",
 			Key:         utils.CreateSha256Hash("cross-database-test-session"),
 			RequestID:   "cross-database-test-request",
@@ -354,9 +328,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 		}
 
 		interactionSession := oidc.InteractionSession{
-			Base: model.Base{
-				ID: "aaf5dd23-cd1f-4748-a2aa-baa6af94d800",
-			},
+			ID:              "aaf5dd23-cd1f-4748-a2aa-baa6af94d800",
 			Scopes:          datatype.StringList{"openid"},
 			ClientID:        clients[0].ID,
 			ConsentRequired: true,
@@ -370,9 +342,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 		}
 
 		reauthenticationToken := webauthn.ReauthenticationToken{
-			Base: model.Base{
-				ID: "71839ace-d978-4e6f-8fb1-b8648a21031b",
-			},
+			ID:        "71839ace-d978-4e6f-8fb1-b8648a21031b",
 			Token:     "cross-database-reauthentication-token",
 			ExpiresAt: farFuture,
 			UserID:    users[0].ID,
@@ -414,9 +384,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 		}
 
 		ordersAPI := api.API{
-			Base: model.Base{
-				ID: "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
-			},
+			ID:       "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
 			Name:     "Orders API",
 			Audience: "https://api.orders.test",
 		}
@@ -426,9 +394,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 
 		apiPermissions := []api.Permission{
 			{
-				Base: model.Base{
-					ID: "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
-				},
+				ID:          "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
 				APIID:       ordersAPI.ID,
 				Key:         "read:orders",
 				Name:        "Read orders",
@@ -436,9 +402,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Icon:        "cart-large-2",
 			},
 			{
-				Base: model.Base{
-					ID: "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
-				},
+				ID:          "2b3c4d5e-6f7a-4b8c-9d0e-1f2a3b4c5d6e",
 				APIID:       ordersAPI.ID,
 				Key:         "write:orders",
 				Name:        "Write orders",
@@ -535,9 +499,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 
 		apiKeys := []apikey.ApiKey{
 			{
-				Base: model.Base{
-					ID: "5f1fa856-c164-4295-961e-175a0d22d725",
-				},
+				ID:        "5f1fa856-c164-4295-961e-175a0d22d725",
 				Name:      "Test API Key",
 				Key:       "6c34966f57ef2bb7857649aff0e7ab3ad67af93c846342ced3f5a07be8706c20",
 				UserID:    users[0].ID,
@@ -545,9 +507,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				Scopes:    apikey.AllScopes(),
 			},
 			{
-				Base: model.Base{
-					ID: "98900330-7a7b-48fe-881b-2cc6ad049976",
-				},
+				ID:        "98900330-7a7b-48fe-881b-2cc6ad049976",
 				Name:      "Expired API Key",
 				Key:       "141ff8ac9db640ba93630099de83d0ead8e7ac673e3a7d31b4fd7ff2252e6389",
 				UserID:    users[0].ID,
@@ -988,7 +948,7 @@ func (s *Service) SignAccessToken(ctx context.Context, userID, clientID string, 
 		AccessTokenLifespan: accessTokenDuration,
 		AccessTokenIssuer:   common.EnvConfig.AppURL,
 	}
-	keyGetter := func(context.Context) (interface{}, error) {
+	keyGetter := func(context.Context) (any, error) {
 		return s.signingKey.SigningKeys(), nil
 	}
 	strategy := oidc.NewAccessTokenStrategy(compose.NewOAuth2RFC9068JWTStrategy(keyGetter, fositeConfig), common.EnvConfig.AppURL, s.db)
@@ -1070,7 +1030,7 @@ func (s *Service) newFositeTokenRequest(session fositeTokenSession) *fosite.Requ
 	request := fosite.NewRequest()
 	request.ID = session.RequestID
 	request.RequestedAt = requestedAt
-	request.Client = oidc.Client{Client: model.Client{Base: model.Base{ID: session.ClientID}}}
+	request.Client = oidc.Client{ID: session.ClientID}
 	request.RequestedScope = session.Scopes
 	request.GrantedScope = session.Scopes
 	request.RequestedAudience = fosite.Arguments{session.ClientID}

@@ -162,7 +162,7 @@ func TestActorAlarmSwallowsSyncFailures(t *testing.T) {
 func TestActorRunsManualSyncInItsTurn(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	service := newService(db, nil, nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client-1", Name: "Client 1"}).Error)
 	provider, err := service.CreateServiceProvider(t.Context(), &ScimServiceProviderCreateDTO{Endpoint: "https://scim.example.com/v1", ClientID: "client-1"})
 	require.NoError(t, err)
 

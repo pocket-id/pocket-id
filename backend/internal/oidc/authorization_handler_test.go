@@ -6,6 +6,7 @@ import (
 	"crypto/elliptic"
 	"crypto/rand"
 	"encoding/base64"
+	"maps"
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
@@ -150,9 +151,9 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	// Use the real provider and an authenticated user so a bypass would issue an authorization code
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base:                                model.Base{ID: clientID},
+		ID:                                  clientID,
 		Name:                                "PAR client",
 		CallbackURLs:                        datatype.StringList{callbackURL},
 		IsPublic:                            clientType == "public",
@@ -219,9 +220,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 	if tt.method == http.MethodPost {
 		body = params.Encode()
 	} else {
-		for k, values := range params {
-			query[k] = values
-		}
+		maps.Copy(query, params)
 	}
 	if tt.multipart {
 		var buf bytes.Buffer
@@ -300,7 +299,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			require.NoError(t, db.Create(&model.Client{
-				Base:         model.Base{ID: clientID},
+				ID:           clientID,
 				Name:         "Cancel client",
 				CallbackURLs: datatype.StringList{callbackURL},
 				IsPublic:     true,
@@ -375,9 +374,9 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base:         model.Base{ID: clientID},
+		ID:           clientID,
 		Name:         "Resume client",
 		CallbackURLs: datatype.StringList{callbackURL, otherCallbackURL},
 		Credentials:  testClientCredentials("test-client-secret"),

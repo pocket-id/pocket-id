@@ -104,7 +104,7 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 		t.Helper()
 		store := &fakeFederatedStore{
 			client: Client{Client: model.Client{
-				Base: model.Base{ID: clientID},
+				ID:   clientID,
 				Name: "Federated Client",
 				Credentials: model.ClientCredentials{
 					FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -287,7 +287,7 @@ func TestFederatedClientAuthenticatorAllowsConfiguredSubjectDifferentFromClientI
 
 	store := &fakeFederatedStore{
 		client: Client{Client: model.Client{
-			Base: model.Base{ID: clientID},
+			ID:   clientID,
 			Name: "Federated Client",
 			Credentials: model.ClientCredentials{
 				FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -343,7 +343,7 @@ func TestFederatedClientAuthenticatorSelectsIdentityBySubject(t *testing.T) {
 
 	store := &fakeFederatedStore{
 		client: Client{Client: model.Client{
-			Base: model.Base{ID: clientID},
+			ID: clientID,
 			Credentials: model.ClientCredentials{
 				FederatedIdentities: []model.ClientFederatedIdentity{firstIdentity, secondIdentity, defaultIdentity},
 			},
@@ -396,7 +396,7 @@ func TestFederatedClientAuthenticatorCachesJWKS(t *testing.T) {
 	httpClient, requests := newCountingJWKSetHTTPClient(t, jwks, true)
 	store := &fakeFederatedStore{
 		client: Client{Client: model.Client{
-			Base: model.Base{ID: clientID},
+			ID:   clientID,
 			Name: "Federated Client",
 			Credentials: model.ClientCredentials{
 				FederatedIdentities: []model.ClientFederatedIdentity{{
@@ -466,7 +466,7 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 
 		store := &fakeFederatedStore{
 			client: Client{Client: model.Client{
-				Base:        model.Base{ID: clientID},
+				ID:          clientID,
 				Name:        "Federated Client",
 				Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{identity}},
 			}},

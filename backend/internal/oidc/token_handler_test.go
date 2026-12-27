@@ -58,7 +58,7 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:                       model.Base{ID: clientID},
+		ID:                         clientID,
 		Name:                       "Client Credentials Client",
 		Credentials:                testClientCredentials(clientPlain),
 		IsPublic:                   false,
@@ -119,7 +119,7 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: clientID},
+		ID:          clientID,
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
 		IsPublic:    false,
@@ -173,7 +173,7 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: clientID},
+		ID:          clientID,
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
 		IsPublic:    false,
@@ -245,7 +245,7 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: clientID},
+		ID:          clientID,
 		Name:        "Client Credentials Client",
 		Credentials: testClientCredentials(clientPlain),
 		IsPublic:    false,
@@ -401,7 +401,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{ID: clientID, IsPublic: true}}
 		request.RequestedScope = fosite.Arguments{"openid"}
 		request.GrantedScope = fosite.Arguments{"openid"}
 		request.RequestedAudience = fosite.Arguments{clientID}
@@ -456,8 +456,8 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-ok", "user-ok"
-		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
+		createClient(t, db, model.Client{ID: clientID, Name: "Client", IsPublic: true})
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
 		body := doRefresh(t, db, clientID, token)
@@ -473,8 +473,8 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		const clientID, userID = "client-custom-lifetimes", "user-custom-lifetimes"
 		const accessDuration = 2 * time.Hour
 		const refreshDuration = 7 * 24 * time.Hour
-		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
+		createClient(t, db, model.Client{ID: clientID, Name: "Client", IsPublic: true})
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
 		globalSecret, err := DeriveGlobalSecret([]byte(secret))
@@ -512,8 +512,8 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-disabled", "user-disabled"
-		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim", Disabled: true}).Error)
+		createClient(t, db, model.Client{ID: clientID, Name: "Client", IsPublic: true})
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim", Disabled: true}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
 		body := doRefresh(t, db, clientID, token)
@@ -526,17 +526,17 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID, userID = "client-restricted", "user-outsider"
-		group := model.UserGroup{Base: model.Base{ID: "allowed-group"}, Name: "allowed", FriendlyName: "Allowed"}
+		group := model.UserGroup{ID: "allowed-group", Name: "allowed", FriendlyName: "Allowed"}
 		require.NoError(t, db.Create(&group).Error)
 		createClient(t, db, model.Client{
-			Base:              model.Base{ID: clientID},
+			ID:                clientID,
 			Name:              "Restricted",
 			IsPublic:          true,
 			IsGroupRestricted: true,
 			AllowedUserGroups: []model.UserGroup{group},
 		})
 		// User is not a member of the allowed group.
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "outsider"}).Error)
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "outsider"}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
 		body := doRefresh(t, db, clientID, token)
@@ -549,7 +549,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 		const clientID = "client-session"
-		createClient(t, db, model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true})
+		createClient(t, db, model.Client{ID: clientID, Name: "Client", IsPublic: true})
 		sessions := fakeSessions{"live-session": true}
 
 		for name, test := range map[string]struct {
@@ -563,7 +563,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		} {
 			t.Run(name, func(t *testing.T) {
 				userID := "user-" + strings.ReplaceAll(name, " ", "-")
-				require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: strings.ReplaceAll(name, " ", "")}).Error)
+				require.NoError(t, db.Create(&model.User{ID: userID, Username: strings.ReplaceAll(name, " ", "")}).Error)
 				token := mintRefreshToken(t, db, clientID, userID, func(request *fosite.Request) {
 					request.Session.(*Session).SessionID = test.sessionID
 					request.GrantedScope = append(request.GrantedScope, test.scopes...)
@@ -625,7 +625,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 		request := fosite.NewRequest()
 		request.ID = "refresh-req-" + userID
 		request.RequestedAt = now
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: clientID}, IsPublic: true}}
+		request.Client = Client{Client: model.Client{ID: clientID, IsPublic: true}}
 		request.RequestedScope = grantedScope
 		request.GrantedScope = grantedScope
 		request.RequestedAudience = grantedAudience
@@ -675,9 +675,9 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 
 	seedUserAndClient := func(t *testing.T, db *gorm.DB, clientID, userID string) {
 		t.Helper()
-		rErr := db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true}).Error
+		rErr := db.Create(&model.Client{ID: clientID, Name: "Client", IsPublic: true}).Error
 		require.NoError(t, rErr)
-		rErr = db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error
+		rErr = db.Create(&model.User{ID: userID, Username: "tim"}).Error
 		require.NoError(t, rErr)
 	}
 
@@ -844,7 +844,7 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 	credentials.Secrets[2].ExpiresAt = &expiredAt
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: clientID},
+		ID:          clientID,
 		Name:        "Secret Rotation Client",
 		Credentials: credentials,
 		IsPublic:    false,
@@ -914,7 +914,7 @@ func TestTokenHandlerClientWithoutSecrets(t *testing.T) {
 	require.NoError(t, err)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:     model.Base{ID: clientID},
+		ID:       clientID,
 		Name:     "Client Without Secrets",
 		IsPublic: false,
 	}).Error)
@@ -967,7 +967,7 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)
 		expiresAt := datatype.DateTime(metadataExpiresAt)
 		require.NoError(t, db.Create(&model.Client{
-			Base:              model.Base{ID: clientID},
+			ID:                clientID,
 			Name:              "Metadata Client",
 			ClientType:        model.ClientTypeCIMD,
 			IsPublic:          true,
@@ -1066,9 +1066,9 @@ func TestTokenHandlerRefusesCodesOfEndedSessions(t *testing.T) {
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	client := model.Client{Base: model.Base{ID: clientID}, Name: "Client", IsPublic: true, CallbackURLs: datatype.StringList{redirectURI}}
+	client := model.Client{ID: clientID, Name: "Client", IsPublic: true, CallbackURLs: datatype.StringList{redirectURI}}
 	require.NoError(t, db.Create(&client).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,

@@ -38,12 +38,12 @@ func TestClientPolicy(t *testing.T) {
 	service := newTestService(t)
 	require.NoError(t, Bootstrap(t.Context(), service.db))
 	custom, err := service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Custom"},
+		Name: "Custom",
 	})
 	require.NoError(t, err)
 	require.NoError(t, service.db.Create([]model.Client{
-		{Base: model.Base{ID: "client-default"}, Name: "Default Client"},
-		{Base: model.Base{ID: "client-custom"}, Name: "Custom Client", ClaimMappingPolicyId: &custom.ID},
+		{ID: "client-default", Name: "Default Client"},
+		{ID: "client-custom", Name: "Custom Client", ClaimMappingPolicyId: &custom.ID},
 	}).Error)
 
 	tests := []struct {
@@ -75,7 +75,7 @@ func TestClientCustomScopeKeysFollowThePolicy(t *testing.T) {
 		return ClaimMappingDto{ClaimName: key, SourceType: string(MappingSourceCustomClaim), SourceValue: key, Scope: scopes, IDToken: true}
 	}
 	policy, err := service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Kubernetes"},
+		Name: "Kubernetes",
 		ClaimMappings: []ClaimMappingDto{
 			customClaim("k8s_role", "kuber", "profile"),
 			customClaim("k8s_groups", "kuber"),
@@ -87,9 +87,9 @@ func TestClientCustomScopeKeysFollowThePolicy(t *testing.T) {
 	require.NoError(t, service.db.Delete(&CustomScope{}, "key = ?", "caddy").Error)
 
 	require.NoError(t, service.db.Create([]model.Client{
-		{Base: model.Base{ID: "k3s"}, Name: "K3S", ClaimMappingPolicyId: &policy.ID},
-		{Base: model.Base{ID: "nextcloud"}, Name: "Nextcloud"},
-		{Base: model.Base{ID: "https://app.example.com/client.json"}, Name: "CIMD", ClientType: model.ClientTypeCIMD, ClaimMappingPolicyId: &policy.ID},
+		{ID: "k3s", Name: "K3S", ClaimMappingPolicyId: &policy.ID},
+		{ID: "nextcloud", Name: "Nextcloud"},
+		{ID: "https://app.example.com/client.json", Name: "CIMD", ClientType: model.ClientTypeCIMD, ClaimMappingPolicyId: &policy.ID},
 	}).Error)
 
 	tests := []struct {
@@ -118,7 +118,7 @@ func TestClaimMappingsReleasedWithCustomScope(t *testing.T) {
 
 	policyWithScope := func(scope string) ClaimMappingPolicyDto {
 		return ClaimMappingPolicyDto{
-			ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Kubernetes"},
+			Name: "Kubernetes",
 			ClaimMappings: []ClaimMappingDto{
 				{ClaimName: "k8s_role", SourceType: string(MappingSourceCustomClaim), SourceValue: "k8s_role", Scope: []string{scope}, IDToken: true},
 			},

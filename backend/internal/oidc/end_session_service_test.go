@@ -27,8 +27,8 @@ import (
 // only be honored when it exactly matches one the client registered, otherwise logout
 // would be an open redirect.
 func TestLogoutCallbackURL(t *testing.T) {
-	noURLs := &model.Client{Base: model.Base{ID: "c"}}
-	withURLs := &model.Client{Base: model.Base{ID: "c"}, LogoutCallbackURLs: datatype.StringList{
+	noURLs := &model.Client{ID: "c"}
+	withURLs := &model.Client{ID: "c", LogoutCallbackURLs: datatype.StringList{
 		"https://app.example/logout",
 		"https://app.example/logout2",
 		"https://*.example/logout",
@@ -133,11 +133,11 @@ func TestEndSessionService(t *testing.T) {
 		t.Helper()
 		db := testutils.NewDatabaseForTest(t)
 		require.NoError(t, db.Create(&model.Client{
-			Base:               model.Base{ID: clientID},
+			ID:                 clientID,
 			Name:               "Test Client",
 			LogoutCallbackURLs: datatype.StringList{"https://app.example/logout"},
 		}).Error)
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "tim"}).Error)
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
 		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		store := NewStore(db, nil)
 		return newEndSessionService(db, store, signer, baseURL, cimdPolicy{}), store

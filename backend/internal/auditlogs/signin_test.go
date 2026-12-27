@@ -52,11 +52,11 @@ func TestSignInBrowserRecognition(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+			user := model.User{ID: "user", Username: "user"}
 			testutils.CreateUser(t, db, &user)
 			historyUserID := user.ID
 			if tt.otherUser {
-				other := model.User{Base: model.Base{ID: "other"}, Username: "other"}
+				other := model.User{ID: "other", Username: "other"}
 				require.NoError(t, db.Create(&other).Error)
 				historyUserID = other.ID
 			}
@@ -82,7 +82,7 @@ func TestSignInBrowserRecognition(t *testing.T) {
 func TestSignInWithoutAddress(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+	user := model.User{ID: "user", Username: "user"}
 	testutils.CreateUser(t, db, &user)
 	first := s.CreateSignIn(t.Context(), EventSignIn, "", "browser", user.ID, "", db)
 	require.True(t, first.Notify)
@@ -112,7 +112,7 @@ func TestSignInWithInvalidAddress(t *testing.T) {
 func TestSignInWithOverlongUserAgent(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+	user := model.User{ID: "user", Username: "user"}
 	testutils.CreateUser(t, db, &user)
 	agent := "Mozilla/5.0 " + strings.Repeat("a", 10_000)
 
@@ -128,7 +128,7 @@ func TestSignInWithOverlongUserAgent(t *testing.T) {
 func TestSignInAuditRollsBackWithLogin(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+	user := model.User{ID: "user", Username: "user"}
 	testutils.CreateUser(t, db, &user)
 	tx := db.Begin()
 	require.NoError(t, tx.Error)
@@ -167,7 +167,7 @@ func TestSignInNotificationsForEveryMethod(t *testing.T) {
 		t.Run(tt.method, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			email := "user@example.test"
-			user := model.User{Base: model.Base{ID: "user"}, Username: "user", Email: &email}
+			user := model.User{ID: "user", Username: "user", Email: &email}
 			testutils.CreateUser(t, db, &user)
 			sender := loginNotificationSender{sent: make(chan loginNotification, 1)}
 			config := &appconfig.AppConfigModel{SmtpEnabled: "true"}
@@ -253,7 +253,7 @@ func TestSignInBrowserSigningFailurePreservesLogin(t *testing.T) {
 			s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{
 				userID: "user", signErr: errors.New("signing failed"),
 			})
-			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+			user := model.User{ID: "user", Username: "user"}
 			testutils.CreateUser(t, db, &user)
 			tx := db.Begin()
 			require.NoError(t, tx.Error)
@@ -288,7 +288,7 @@ func TestSignInNotificationPreferences(t *testing.T) {
 				if tt.preference == model.SignInNotificationsUnrecognizedBrowser {
 					s.browserTokens = browserTokenStub{userID: "user"}
 				}
-				user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+				user := model.User{ID: "user", Username: "user"}
 				require.NoError(t, db.Create(&user).Error)
 				require.NoError(t, db.Create(&model.UserPreference{UserID: user.ID, SignInNotifications: tt.preference}).Error)
 				if tt.knownHistory {
@@ -328,7 +328,7 @@ func TestSignInFlagsNewBrowser(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-			user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+			user := model.User{ID: "user", Username: "user"}
 			testutils.CreateUser(t, db, &user)
 			for _, entry := range tt.previous {
 				_, created := s.Create(t.Context(), entry.Event, "192.0.2.1", entry.UserAgent, user.ID, Data{}, db)
@@ -347,7 +347,7 @@ func TestSignInComparesOnlyRecentBrowsers(t *testing.T) {
 
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	user := model.User{Base: model.Base{ID: "user"}, Username: "user"}
+	user := model.User{ID: "user", Username: "user"}
 	testutils.CreateUser(t, db, &user)
 
 	// Firefox was used before as many other browsers as the comparison covers

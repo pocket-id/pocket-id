@@ -329,7 +329,7 @@ func (s *Store) upsertMetadataClient(ctx context.Context, tx *gorm.DB, client *m
 			Create(client).Error
 	}
 	return tx.WithContext(ctx).
-		Model(&model.Client{Base: model.Base{ID: client.ID}}).
+		Model(&model.Client{ID: client.ID}).
 		Select("Name", "CallbackURLs", "LogoutCallbackURLs", "Credentials",
 			"IsPublic", "PkceEnabled", "ClientType", "MetadataExpiresAt",
 			"MetadataGrantTypes").

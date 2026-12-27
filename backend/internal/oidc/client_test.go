@@ -40,10 +40,10 @@ func testClientCredentials(values ...string) model.ClientCredentials {
 }
 
 func TestClientGetEffectiveLifespan(t *testing.T) {
-	client := Client{Client: model.Client{
+	client := Client{
 		AccessTokenDurationMinutes:  2 * 60,
 		RefreshTokenDurationMinutes: 7 * 24 * 60,
-	}}
+	}
 	fallback := 13 * time.Minute
 
 	for _, test := range []struct {
@@ -87,23 +87,23 @@ func TestClientSecretHashes(t *testing.T) {
 	})
 
 	t.Run("expired secrets are never returned", func(t *testing.T) {
-		client := Client{Client: model.Client{Credentials: model.ClientCredentials{
+		client := Client{Credentials: model.ClientCredentials{
 			Secrets: []model.ClientSecret{
 				{ID: "expired", Algorithm: model.ClientSecretHashSHA256, Hash: "expired-hash", ExpiresAt: &past},
 			},
-		}}}
+		}}
 		assert.Nil(t, client.GetHashedSecret())
 		assert.Empty(t, client.GetRotatedHashes())
 	})
 
 	t.Run("the most recent active secret comes first", func(t *testing.T) {
-		client := Client{Client: model.Client{Credentials: model.ClientCredentials{
+		client := Client{Credentials: model.ClientCredentials{
 			Secrets: []model.ClientSecret{
 				{ID: "older", Algorithm: model.ClientSecretHashSHA256, Hash: "older-hash", CreatedAt: older},
 				{ID: "expired", Algorithm: model.ClientSecretHashSHA256, Hash: "expired-hash", CreatedAt: newer, ExpiresAt: &past},
 				{ID: "newer", Algorithm: model.ClientSecretHashSHA256, Hash: "newer-hash", CreatedAt: newer, ExpiresAt: &future},
 			},
-		}}}
+		}}
 
 		assert.Equal(t, "sha256:newer-hash", string(client.GetHashedSecret()))
 		rotated := client.GetRotatedHashes()

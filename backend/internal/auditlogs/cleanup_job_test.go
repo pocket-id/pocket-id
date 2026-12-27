@@ -9,7 +9,6 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -19,8 +18,8 @@ func TestModuleCleanupDeletesLogsPastRetention(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 
 	// Preserve a recent record while proving that the registered job honors the configured retention window
-	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "expired-log"}, Event: EventSignIn}).Error)
-	require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: "recent-log"}, Event: EventSignIn}).Error)
+	require.NoError(t, db.Create(&AuditLog{ID: "expired-log", Event: EventSignIn}).Error)
+	require.NoError(t, db.Create(&AuditLog{ID: "recent-log", Event: EventSignIn}).Error)
 	require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", "expired-log").Update("created_at", datatype.DateTime(time.Now().AddDate(0, 0, -retentionDays-1))).Error)
 
 	testutils.NewActorHostForTest(t, func(t *testing.T, host *local.Host) {

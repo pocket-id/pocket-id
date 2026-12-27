@@ -52,7 +52,7 @@ func newProtocolTestRouter(t *testing.T, client model.Client) *gin.Engine {
 // A request object is much smaller than the claims it adds to the stored form when their characters have to be escaped
 func TestPushedAuthorizationRequestRefusesOversizedRequestObject(t *testing.T) {
 	const callbackURL = "https://client.example.com/callback"
-	router := newProtocolTestRouter(t, model.Client{Base: model.Base{ID: "public"}, Name: "Public", IsPublic: true, CallbackURLs: datatype.StringList{callbackURL}})
+	router := newProtocolTestRouter(t, model.Client{ID: "public", Name: "Public", IsPublic: true, CallbackURLs: datatype.StringList{callbackURL}})
 	push := func(state string) *httptest.ResponseRecorder {
 		header := base64.RawURLEncoding.EncodeToString([]byte(`{"alg":"none"}`))
 		payload := base64.RawURLEncoding.EncodeToString([]byte(`{"state":"` + state + `"}`))

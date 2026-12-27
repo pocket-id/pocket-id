@@ -95,8 +95,7 @@ type AppConfigModel struct {
 // appConfigEnvName returns the explicit environment variable name for a JSON configuration field
 func appConfigEnvName(jsonName string) (string, bool) {
 	modelType := reflect.TypeFor[AppConfigModel]()
-	for i := range modelType.NumField() {
-		field := modelType.Field(i)
+	for field := range modelType.Fields() {
 		fieldJSONName, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 		if fieldJSONName == jsonName {
 			envName := field.Tag.Get("env")

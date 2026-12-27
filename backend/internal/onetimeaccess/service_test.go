@@ -178,7 +178,7 @@ func TestExchangeTokenSuccess(t *testing.T) {
 	svc, host, auditLog := newServiceForTest(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "enabled-user"},
+		ID:       "enabled-user",
 		Username: "enabled-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -257,7 +257,7 @@ func TestExchangeTokenAcceptsAmbiguousAliases(t *testing.T) {
 	svc, host, _ := newServiceForTest(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "alias-user"},
+		ID:       "alias-user",
 		Username: "alias-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -288,7 +288,7 @@ func TestExchangeTokenDeviceMismatch(t *testing.T) {
 	svc, host, _ := newServiceForTest(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "device-user"},
+		ID:       "device-user",
 		Username: "device-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -428,7 +428,7 @@ func TestExchangeTokenRejectsDisabledUser(t *testing.T) {
 	svc, host, auditLog := newServiceForTest(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "disabled-user"},
+		ID:       "disabled-user",
 		Username: "disabled-user",
 		Disabled: true,
 	}

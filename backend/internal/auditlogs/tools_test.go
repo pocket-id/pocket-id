@@ -22,12 +22,12 @@ import (
 func TestSearchAuditLogsToolFiltersEventsAndOrder(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	h := newHandler(newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{}))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "alice", Username: "alice"}).Error)
 
 	start := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
 	for i, event := range []Event{EventSignIn, EventPasskeyAdded, EventRemoteSignIn, EventOneTimeAccessTokenSignIn} {
 		id := string(rune('a' + i))
-		require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: id}, UserID: "alice", Event: event}).Error)
+		require.NoError(t, db.Create(&AuditLog{ID: id, UserID: "alice", Event: event}).Error)
 		// Creating always stamps the current time, so the test time is set afterwards
 		require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", id).Update("created_at", datatype.DateTime(start.Add(time.Duration(i)*time.Hour))).Error)
 	}

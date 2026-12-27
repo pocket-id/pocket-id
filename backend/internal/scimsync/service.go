@@ -591,11 +591,9 @@ func (s *Service) syncUser(ctx context.Context, cfg *appconfig.AppConfigModel, p
 	}
 
 	payload := ScimUser{
-		ScimResourceData: ScimResourceData{
-			Schemas:    []string{scimUserSchema},
-			ExternalID: user.ID,
-		},
-		UserName: user.Username,
+		Schemas:    []string{scimUserSchema},
+		ExternalID: user.ID,
+		UserName:   user.Username,
 		Name: &ScimName{
 			GivenName:  user.FirstName,
 			FamilyName: user.LastName,
@@ -658,12 +656,10 @@ func (s *Service) syncGroup(ctx context.Context, provider ServiceProvider, group
 	}
 
 	groupPayload := ScimGroup{
-		ScimResourceData: ScimResourceData{
-			Schemas:    []string{scimGroupSchema},
-			ExternalID: group.ID,
-		},
-		Display: group.FriendlyName,
-		Members: members,
+		Schemas:    []string{scimGroupSchema},
+		ExternalID: group.ID,
+		Display:    group.FriendlyName,
+		Members:    members,
 	}
 
 	// If the group exists on the SCIM provider, update it unless the provider already has the current data

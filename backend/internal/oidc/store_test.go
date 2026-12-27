@@ -27,7 +27,7 @@ import (
 func TestStoreGetClientRefusesDisabledClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "disabled-client"}, Name: "Disabled", Disabled: true}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "disabled-client", Name: "Disabled", Disabled: true}).Error)
 
 	_, err := store.GetClient(t.Context(), "disabled-client")
 	require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled), "expected a disabled client error, got %v", err)
@@ -46,7 +46,7 @@ func TestStoreGetPARSessionIsSingleUse(t *testing.T) {
 		clientID   = "par-client"
 		requestURI = "urn:ietf:params:oauth:request_uri:single-use-test"
 	)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "PAR Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "PAR Client"}).Error)
 
 	session := NewEmptySession()
 	session.SetExpiresAt(fosite.PushedAuthorizeRequestContext, time.Now().UTC().Add(time.Minute))
@@ -54,17 +54,15 @@ func TestStoreGetPARSessionIsSingleUse(t *testing.T) {
 	require.NoError(t, err)
 
 	request := &fosite.AuthorizeRequest{
-		Request: fosite.Request{
-			ID:             "par-request",
-			RequestedAt:    time.Now().UTC(),
-			Client:         Client{Client: model.Client{Base: model.Base{ID: clientID}}},
-			RequestedScope: fosite.Arguments{"openid"},
-			Form:           url.Values{},
-			Session:        session,
-		},
-		RedirectURI:   redirectURI,
-		ResponseTypes: fosite.Arguments{"code"},
-		State:         "state-value",
+		ID:             "par-request",
+		RequestedAt:    time.Now().UTC(),
+		Client:         Client{Client: model.Client{ID: clientID}},
+		RequestedScope: fosite.Arguments{"openid"},
+		Form:           url.Values{},
+		Session:        session,
+		RedirectURI:    redirectURI,
+		ResponseTypes:  fosite.Arguments{"code"},
+		State:          "state-value",
 	}
 	require.NoError(t, store.CreatePARSession(t.Context(), requestURI, request))
 
@@ -92,14 +90,14 @@ func TestStoreInvalidateAuthorizeCodeSessionIsAtomic(t *testing.T) {
 		code      = "auth-code-single-use"
 		signature = "auth-code-single-use-signature"
 	)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: "Code Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Code Client"}).Error)
 
 	session := NewEmptySession()
 	session.SetExpiresAt(fosite.AuthorizeCode, time.Now().UTC().Add(time.Minute))
 	request := &fosite.Request{
 		ID:             "code-request",
 		RequestedAt:    time.Now().UTC(),
-		Client:         Client{Client: model.Client{Base: model.Base{ID: clientID}}},
+		Client:         Client{Client: model.Client{ID: clientID}},
 		RequestedScope: fosite.Arguments{"openid"},
 		Form:           url.Values{},
 		Session:        session,
@@ -134,11 +132,11 @@ func testRevokeSessionsByIDTokenHintRevokesMatchingFositeSessions(t *testing.T, 
 	)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: clientID},
+		ID:   clientID,
 		Name: "Test Client",
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: otherClientID},
+		ID:   otherClientID,
 		Name: "Other Client",
 	}).Error)
 
@@ -199,11 +197,11 @@ func testRevokeSessionsByIDTokenHintSkipsSessionsWithoutMatchingJTI(t *testing.T
 	)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: clientID},
+		ID:   clientID,
 		Name: "Test Client",
 	}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base: model.Base{ID: otherClientID},
+		ID:   otherClientID,
 		Name: "Other Client",
 	}).Error)
 
@@ -244,7 +242,7 @@ func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
 		t.Run(name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			store := NewStore(db, nil)
-			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+			require.NoError(t, db.Create(&model.Client{ID: "client", Name: "Client"}).Error)
 
 			// The grant has a token rotated before the grace period, one rotated within it and the active one
 			request := newTestRequester("grant", "client", "user", "jti")
@@ -277,7 +275,7 @@ func TestStoreRevokeRefreshTokenSkipsUnusableTokens(t *testing.T) {
 func TestStoreSignsIDTokensWithTheAlgorithmOfTheTokenRequest(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client", Name: "Client"}).Error)
 
 	// The stored session has no header, so the ID token takes the algorithm from the token request
 	approved := newTestRequester("grant", "client", "user", "jti")
@@ -304,7 +302,7 @@ func newTestRequester(requestID, clientID, subject, idTokenJTI string) fosite.Re
 		RequestedAt: time.Now().UTC(),
 		Client: Client{
 			Client: model.Client{
-				Base: model.Base{ID: clientID},
+				ID: clientID,
 			},
 		},
 		GrantedScope: fosite.Arguments{"openid"},
@@ -333,7 +331,7 @@ func TestRevokeRefreshTokenCatchesConcurrentRefresh(t *testing.T) {
 	})
 
 	const clientID = "test-client"
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: clientID}).Error)
 	grant := newBrowserSessionRequester("grant", clientID, "test-user", "")
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "rotated", "", grant))
 
@@ -385,7 +383,7 @@ func testEndBrowserSession(t *testing.T, db *gorm.DB) {
 		sessionID = "ended-session"
 	)
 	for _, clientID := range []string{"client-a", "client-b", "client-c", "client-d"} {
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: clientID, Name: clientID}).Error)
 	}
 
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-refresh", "a-access", newBrowserSessionRequester("a", "client-a", userID, sessionID)))
@@ -433,7 +431,7 @@ func TestEndingAGrantDoesNotLoadItsRows(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		const rows = 20
 		store := NewStore(db, nil)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client"}, Name: "client"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client", Name: "client"}).Error)
 		for i := range rows {
 			require.NoError(t, store.CreateRefreshTokenSession(t.Context(), strconv.Itoa(i), "", newBrowserSessionRequester("request", "client", "user", "session", "offline_access")))
 		}
@@ -454,7 +452,7 @@ func TestGrantSessions(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		store := NewStore(db, nil)
 		for _, clientID := range []string{"client-a", "client-b"} {
-			require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+			require.NoError(t, db.Create(&model.Client{ID: clientID, Name: clientID}).Error)
 		}
 
 		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-1", "", newBrowserSessionRequester("a-1", "client-a", "user-1", "session-1")))
@@ -485,7 +483,7 @@ func TestRevokeUserGrants(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
 	for _, clientID := range []string{"client-a", "client-b"} {
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: clientID}, Name: clientID}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: clientID, Name: clientID}).Error)
 	}
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "a-refresh", "", newBrowserSessionRequester("a", "client-a", "user-1", "session-1")))
 	require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "b-offline", "", newBrowserSessionRequester("b", "client-b", "user-1", "", "offline_access")))
@@ -506,7 +504,7 @@ func TestRevokeUserGrants(t *testing.T) {
 func TestRevokeUserGrantsWithMoreGrantsThanBindParameters(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		store := NewStore(db, nil)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "client-a"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-a", Name: "client-a"}).Error)
 		require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "refresh", "", newBrowserSessionRequester("grant", "client-a", "user-1", "")))
 
 		// Postgres binds at most 65535 parameters and SQLite 32766
@@ -537,9 +535,9 @@ func TestRetireAudience(t *testing.T) {
 			kept    = "https://other.example.com"
 		)
 		store := NewStore(db, nil)
-		require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}, Username: "user"}).Error)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-a"}, Name: "client-a"}).Error)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-b"}, Name: "client-b"}).Error)
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "user"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-a", Name: "client-a"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-b", Name: "client-b"}).Error)
 
 		// One grant for the retired audience with a refresh and an access token, one for another audience
 		retiredGrant := newBrowserSessionRequester("retired", "client-a", userID, "")
@@ -581,7 +579,7 @@ func TestRetireAudience(t *testing.T) {
 func TestStoreKeepsAccessTokensWithLongSignatures(t *testing.T) {
 	forEachTestDatabase(t, func(t *testing.T, db *gorm.DB) {
 		store := NewStore(db, nil)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-1", Name: "Client"}).Error)
 
 		// The signature is random like a real one, because Postgres compresses a repetitive value below the limit
 		raw := make([]byte, 4627)
@@ -603,8 +601,8 @@ func TestStoreKeepsAccessTokensWithLongSignatures(t *testing.T) {
 func TestGetClientLoadsRegisteredClientOncePerRequest(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	store := NewStore(db, nil)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "registered"}, Name: "old"}).Error)
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "https://example.com/client"}, Name: "old", ClientType: model.ClientTypeCIMD}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "registered", Name: "old"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "https://example.com/client", Name: "old", ClientType: model.ClientTypeCIMD}).Error)
 
 	ctx := withLoadedClients(t.Context())
 	name := func(ctx context.Context, id string) string {

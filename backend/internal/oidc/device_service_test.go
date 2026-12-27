@@ -316,9 +316,9 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: userID}}).Error)
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
 	require.NoError(t, db.Create(&model.Client{
-		Base:                     model.Base{ID: clientID},
+		ID:                       clientID,
 		Name:                     "Test Client",
 		IsPublic:                 true,
 		RequiresReauthentication: requiresReauthentication,

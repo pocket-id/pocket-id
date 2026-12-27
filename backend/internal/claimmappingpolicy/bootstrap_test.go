@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
@@ -59,7 +58,7 @@ func TestBootstrapKeepsAnotherDefaultPolicy(t *testing.T) {
 		require.NoError(t, Bootstrap(t.Context(), db))
 
 		// The admin promotes a custom policy to default
-		custom := ClaimMappingPolicy{Base: model.Base{ID: "11111111-1111-1111-1111-111111111111"}, Name: "Custom", IsDefault: true, ClaimMappings: ClaimMappings{}}
+		custom := ClaimMappingPolicy{ID: "11111111-1111-1111-1111-111111111111", Name: "Custom", IsDefault: true, ClaimMappings: ClaimMappings{}}
 		require.NoError(t, db.Model(&ClaimMappingPolicy{}).Where("id = ?", BuiltInClaimMappingPolicyID).Update("is_default", false).Error)
 		require.NoError(t, db.Create(&custom).Error)
 

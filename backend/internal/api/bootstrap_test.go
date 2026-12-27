@@ -87,7 +87,7 @@ func TestBootstrapFollowsAppURLAndKeepsAdminSettings(t *testing.T) {
 		usersRead := findPermission(loadBuiltInAPI(t, db), string(authz.UsersRead))
 		require.NotNil(t, usersRead)
 		require.NoError(t, db.Model(&API{}).Where("id = ?", BuiltInAPIID).Update("allow_cimd_clients", true).Error)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-1", Name: "Client 1"}).Error)
 		require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: usersRead.ID, SubjectType: oidc.SubjectTypeUser}).Error)
 
 		require.NoError(t, Bootstrap(t.Context(), db, "https://new.example.com"))
@@ -108,7 +108,7 @@ func TestPruneBuiltInPermissionsRemovesScopesThatLeftTheCatalog(t *testing.T) {
 		// Simulate a scope that an older version had and a client was granted
 		stale := Permission{APIID: BuiltInAPIID, Key: "legacy:read", Name: "legacy:read"}
 		require.NoError(t, db.Create(&stale).Error)
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client 1"}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: "client-1", Name: "Client 1"}).Error)
 		require.NoError(t, db.Create(&ClientAllowedAPI{ClientID: "client-1", APIID: BuiltInAPIID, SubjectType: oidc.SubjectTypeUser}).Error)
 		require.NoError(t, db.Create(&ClientAllowedAPIPermission{ClientID: "client-1", APIPermissionID: stale.ID, SubjectType: oidc.SubjectTypeUser}).Error)
 
@@ -157,7 +157,7 @@ func TestBuiltInAPIGrantsClientsOnlyAdminScopesForThemselves(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	svc := New(Dependencies{DB: db, Issuer: bootstrapTestAppURL}).service
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "confidential-1"}, Name: "Confidential"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "confidential-1", Name: "Confidential"}).Error)
 
 	builtIn := loadBuiltInAPI(t, db)
 	usersRead := findPermission(builtIn, string(authz.UsersRead))
@@ -260,7 +260,7 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	m := New(Dependencies{DB: db, Issuer: bootstrapTestAppURL})
 	require.NoError(t, Bootstrap(t.Context(), db, bootstrapTestAppURL))
 	for _, id := range []string{"automation", "photos"} {
-		require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: id}, Name: id}).Error)
+		require.NoError(t, db.Create(&model.Client{ID: id, Name: id}).Error)
 	}
 
 	// Access as itself counts just like access on behalf of users
@@ -275,7 +275,7 @@ func TestChangingClientsWithPocketIDAccessRequiresAdminAccess(t *testing.T) {
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}, "automation"))
 
 	// A CIMD client reaches the API through its opt-in, without an access row
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "https://agent.example.com/client.json"}, Name: "Agent", ClientType: model.ClientTypeCIMD}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "https://agent.example.com/client.json", Name: "Agent", ClientType: model.ClientTypeCIMD}).Error)
 	require.NoError(t, m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "https://agent.example.com/client.json"))
 	require.NoError(t, db.Model(&API{}).Where("id = ?", BuiltInAPIID).Update("allow_cimd_clients", true).Error)
 	err = m.RequireAdminAccessForClients(t.Context(), nil, clientsWrite, "photos", "https://agent.example.com/client.json")
@@ -292,8 +292,8 @@ func TestAddingAdminsToGroupsOfClientsWithPocketIDAccessRequiresAdminAccess(t *t
 	member := model.User{Username: "member"}
 	require.NoError(t, db.Create(&admin).Error)
 	require.NoError(t, db.Create(&member).Error)
-	operators := model.UserGroup{Name: "operators", AllowedClients: []model.Client{{Base: model.Base{ID: "automation"}, Name: "Automation"}}}
-	family := model.UserGroup{Name: "family", AllowedClients: []model.Client{{Base: model.Base{ID: "photos"}, Name: "Photos"}}}
+	operators := model.UserGroup{Name: "operators", AllowedClients: []model.Client{{ID: "automation", Name: "Automation"}}}
+	family := model.UserGroup{Name: "family", AllowedClients: []model.Client{{ID: "photos", Name: "Photos"}}}
 	require.NoError(t, db.Create(&operators).Error)
 	require.NoError(t, db.Create(&family).Error)
 

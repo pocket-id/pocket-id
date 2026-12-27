@@ -158,7 +158,7 @@ func TestUpdateProfilePictureRejectsInvalidImageData(t *testing.T) {
 
 func TestSyncProfilePictureSkipsUnchangedPicture(t *testing.T) {
 	userService := newTestUserService(t)
-	user := model.User{Base: model.Base{ID: uuid.NewV4().String()}, Username: "synced"}
+	user := model.User{ID: uuid.NewV4().String(), Username: "synced"}
 	require.NoError(t, userService.db.Create(&user).Error)
 
 	picture := func(c color.Gray) []byte {

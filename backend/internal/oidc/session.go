@@ -30,7 +30,7 @@ func NewEmptySession() *Session {
 	return &Session{
 		Claims: &fositejwt.IDTokenClaims{
 			RequestedAt: time.Now().UTC(),
-			Extra:       map[string]interface{}{},
+			Extra:       map[string]any{},
 		},
 	}
 }
@@ -75,12 +75,12 @@ func (s *Session) GetUsername() string {
 	return s.GetSubject()
 }
 
-func (s *Session) GetExtraClaims() map[string]interface{} {
+func (s *Session) GetExtraClaims() map[string]any {
 	if s == nil || s.Claims == nil || s.Claims.Issuer == "" {
-		return map[string]interface{}{}
+		return map[string]any{}
 	}
 
-	return map[string]interface{}{
+	return map[string]any{
 		"iss": s.Claims.Issuer,
 	}
 }
@@ -114,7 +114,7 @@ func (s *Session) IDTokenClaims() *fositejwt.IDTokenClaims {
 		s.Claims = &fositejwt.IDTokenClaims{}
 	}
 	if s.Claims.Extra == nil {
-		s.Claims.Extra = map[string]interface{}{}
+		s.Claims.Extra = map[string]any{}
 	}
 	return s.Claims
 }
@@ -124,7 +124,7 @@ func (s *Session) IDTokenHeaders() *fositejwt.Headers {
 		s.Headers = &fositejwt.Headers{}
 	}
 	if s.Headers.Extra == nil {
-		s.Headers.Extra = map[string]interface{}{}
+		s.Headers.Extra = map[string]any{}
 	}
 	return s.Headers
 }
@@ -137,7 +137,7 @@ func (s *Session) GetJWTClaims() fositejwt.JWTClaimsContainer {
 		s.JWTClaims.Subject = s.GetSubject()
 	}
 	if s.JWTClaims.Extra == nil {
-		s.JWTClaims.Extra = map[string]interface{}{}
+		s.JWTClaims.Extra = map[string]any{}
 	}
 	return s.JWTClaims
 }
@@ -147,7 +147,7 @@ func (s *Session) GetJWTHeader() *fositejwt.Headers {
 		s.JWTHeader = &fositejwt.Headers{}
 	}
 	if s.JWTHeader.Extra == nil {
-		s.JWTHeader.Extra = map[string]interface{}{}
+		s.JWTHeader.Extra = map[string]any{}
 	}
 	return s.JWTHeader
 }

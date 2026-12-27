@@ -50,7 +50,7 @@ func newSCIMSyncFixture(t *testing.T, restricted bool) *scimSyncFixture {
 	db := testutils.NewDatabaseForTest(t)
 	providerToken := t.Name()
 	client := model.Client{
-		Base:              model.Base{ID: "client"},
+		ID:                "client",
 		Name:              "SCIM client",
 		IsGroupRestricted: restricted,
 	}
@@ -58,7 +58,7 @@ func newSCIMSyncFixture(t *testing.T, restricted bool) *scimSyncFixture {
 	require.NoError(t, err)
 
 	provider := ServiceProvider{
-		Base:     model.Base{ID: "scim-provider"},
+		ID:       "scim-provider",
 		Endpoint: mockSCIMEndpoint,
 		Token:    datatype.EncryptedString(providerToken),
 		ClientID: client.ID,
@@ -84,7 +84,7 @@ func (f *scimSyncFixture) createUser(t *testing.T, id, username string, email *s
 	t.Helper()
 
 	user := model.User{
-		Base:        model.Base{ID: id},
+		ID:          id,
 		Username:    username,
 		Email:       email,
 		FirstName:   strings.ToUpper(username[:1]) + username[1:],
@@ -101,7 +101,7 @@ func (f *scimSyncFixture) createGroup(t *testing.T, id, name string, users ...mo
 	t.Helper()
 
 	group := model.UserGroup{
-		Base:         model.Base{ID: id},
+		ID:           id,
 		Name:         name,
 		FriendlyName: name + " friendly",
 	}
@@ -189,7 +189,7 @@ func TestSyncSkipsGroups(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
 	alice := fixture.createUser(t, "user-alice", "alice", nil, false)
 	fixture.createGroup(t, "group-engineering", "engineering", alice)
-	fixture.transport.groups["remote-group"] = ScimGroup{ScimResourceData: ScimResourceData{ID: "remote-group", ExternalID: "group-removed"}}
+	fixture.transport.groups["remote-group"] = ScimGroup{ID: "remote-group", ExternalID: "group-removed"}
 	require.NoError(t, fixture.db.Model(&fixture.provider).Update("skip_groups", true).Error)
 
 	require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
@@ -247,9 +247,9 @@ func TestSyncDeactivatesDisabledUserWithoutSendingItsProfile(t *testing.T) {
 	email := "changed@example.com"
 	user := fixture.createUser(t, "user-disabled", "changed-name", &email, true)
 	fixture.transport.seedUser(ScimUser{
-		ScimResourceData: ScimResourceData{ID: "remote-user", ExternalID: user.ID, Schemas: []string{scimUserSchema}},
-		UserName:         "name-at-provider",
-		Active:           true,
+		ID: "remote-user", ExternalID: user.ID, Schemas: []string{scimUserSchema},
+		UserName: "name-at-provider",
+		Active:   true,
 	})
 
 	require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
@@ -273,10 +273,10 @@ func TestSyncHoldsBackUsersWithUnverifiedEmail(t *testing.T) {
 	require.NoError(t, fixture.db.Model(&verified).Update("email_verified", true).Error)
 	group := fixture.createGroup(t, "group-all", "all", newcomer, known, verified)
 	fixture.transport.seedUser(ScimUser{
-		ScimResourceData: ScimResourceData{ID: "remote-known", ExternalID: known.ID, Schemas: []string{scimUserSchema}},
-		UserName:         "known",
-		Emails:           []ScimEmail{{Value: "old@example.com", Primary: true}},
-		Active:           true,
+		ID: "remote-known", ExternalID: known.ID, Schemas: []string{scimUserSchema},
+		UserName: "known",
+		Emails:   []ScimEmail{{Value: "old@example.com", Primary: true}},
+		Active:   true,
 	})
 
 	require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
@@ -969,8 +969,8 @@ func firstRequestIndex(requests []mockSCIMRequest, method, path string) int {
 }
 
 func lastRequestIndex(requests []mockSCIMRequest, method, path string) int {
-	for i := len(requests) - 1; i >= 0; i-- {
-		if requests[i].method == method && requests[i].path == path {
+	for i, request := range slices.Backward(requests) {
+		if request.method == method && request.path == path {
 			return i
 		}
 	}
@@ -1034,12 +1034,12 @@ func TestSyncRemovesGroupMemberDespiteRefusedMember(t *testing.T) {
 	fixture.transport.failCreates[eve.ID] = http.StatusConflict
 
 	for id, user := range map[string]string{"remote-carol": carol.ID, "remote-mallory": mallory.ID} {
-		fixture.transport.seedUser(ScimUser{ScimResourceData: ScimResourceData{ID: id, ExternalID: user, Schemas: []string{scimUserSchema}}, UserName: id, Active: true})
+		fixture.transport.seedUser(ScimUser{ID: id, ExternalID: user, Schemas: []string{scimUserSchema}, UserName: id, Active: true})
 	}
 	fixture.transport.seedGroup(ScimGroup{
-		ScimResourceData: ScimResourceData{ID: "remote-group", ExternalID: group.ID, Schemas: []string{scimGroupSchema}},
-		Display:          group.FriendlyName,
-		Members:          []ScimGroupMember{{Value: "remote-carol"}, {Value: "remote-mallory"}},
+		ID: "remote-group", ExternalID: group.ID, Schemas: []string{scimGroupSchema},
+		Display: group.FriendlyName,
+		Members: []ScimGroupMember{{Value: "remote-carol"}, {Value: "remote-mallory"}},
 	})
 
 	err := fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID)
@@ -1088,16 +1088,16 @@ func TestSyncClearsEmptiedGroup(t *testing.T) {
 			user := fixture.createUser(t, "user-mallory", "mallory", nil, false)
 			group := fixture.createGroup(t, "group-operators", "operators")
 			fixture.transport.seedUser(ScimUser{
-				ScimResourceData: ScimResourceData{ID: "remote-user", ExternalID: user.ID, Schemas: []string{scimUserSchema}},
-				UserName:         user.Username,
-				Name:             &ScimName{GivenName: user.FirstName, FamilyName: user.LastName},
-				Display:          user.DisplayName,
-				Active:           true,
+				ID: "remote-user", ExternalID: user.ID, Schemas: []string{scimUserSchema},
+				UserName: user.Username,
+				Name:     &ScimName{GivenName: user.FirstName, FamilyName: user.LastName},
+				Display:  user.DisplayName,
+				Active:   true,
 			})
 			fixture.transport.seedGroup(ScimGroup{
-				ScimResourceData: ScimResourceData{ID: "remote-group", ExternalID: group.ID, Schemas: []string{scimGroupSchema}},
-				Display:          group.FriendlyName,
-				Members:          []ScimGroupMember{{Value: "remote-user"}},
+				ID: "remote-group", ExternalID: group.ID, Schemas: []string{scimGroupSchema},
+				Display: group.FriendlyName,
+				Members: []ScimGroupMember{{Value: "remote-user"}},
 			})
 
 			require.NoError(t, fixture.service.SyncServiceProvider(t.Context(), fixture.provider.ID))
@@ -1121,8 +1121,8 @@ func (f scimTransportFunc) RoundTrip(req *http.Request) (*http.Response, error) 
 func TestListScimResourcesWithoutItemsPerPage(t *testing.T) {
 	fixture := newSCIMSyncFixture(t, false)
 	fixture.transport.pageSize = 1
-	fixture.transport.seedUser(ScimUser{ScimResourceData: ScimResourceData{ID: "remote-alice"}, UserName: "alice"})
-	fixture.transport.seedUser(ScimUser{ScimResourceData: ScimResourceData{ID: "remote-bob"}, UserName: "bob"})
+	fixture.transport.seedUser(ScimUser{ID: "remote-alice", UserName: "alice"})
+	fixture.transport.seedUser(ScimUser{ID: "remote-bob", UserName: "bob"})
 	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
 		resp, err := fixture.transport.RoundTrip(req)
 		if err != nil {
@@ -1157,7 +1157,7 @@ func TestListScimResourcesStopsAtBodyLimit(t *testing.T) {
 	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
 		requests++
 		return mockSCIMJSONResponse(req, http.StatusOK, ScimListResponse[ScimUser]{
-			Resources:    []ScimUser{{ScimResourceData: ScimResourceData{ID: "remote-user"}, UserName: "user", Display: padding}},
+			Resources:    []ScimUser{{ID: "remote-user", UserName: "user", Display: padding}},
 			TotalResults: 1_000_000_000,
 		}), nil
 	})}
@@ -1212,17 +1212,17 @@ func TestCreateScimUserKeepsOnlyTheIDOfTheResponse(t *testing.T) {
 	respond := func(id string) {
 		fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
 			return mockSCIMJSONResponse(req, http.StatusCreated, ScimUser{
-				ScimResourceData: ScimResourceData{ID: id, ExternalID: "other"},
-				Emails:           make([]ScimEmail, 1000),
+				ID: id, ExternalID: "other",
+				Emails: make([]ScimEmail, 1000),
 			}), nil
 		})}
 	}
-	payload := ScimUser{ScimResourceData: ScimResourceData{ExternalID: "local-id"}, UserName: "alice"}
+	payload := ScimUser{ExternalID: "local-id", UserName: "alice"}
 
 	respond("remote-id")
 	created, err := fixture.service.createScimUser(t.Context(), fixture.provider, payload)
 	require.NoError(t, err)
-	assert.Equal(t, &ScimUser{ScimResourceData: ScimResourceData{ID: "remote-id", ExternalID: "local-id"}, UserName: "alice"}, created)
+	assert.Equal(t, &ScimUser{ID: "remote-id", ExternalID: "local-id", UserName: "alice"}, created)
 
 	respond(strings.Repeat("a", maxScimResourceIDLength+1))
 	_, err = fixture.service.createScimUser(t.Context(), fixture.provider, payload)

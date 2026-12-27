@@ -328,8 +328,7 @@ func loadEnvOverrides() (map[string]string, error) {
 
 	// Iterate through each field
 	rt := reflect.TypeFor[AppConfigModel]()
-	for i := range rt.NumField() {
-		field := rt.Field(i)
+	for field := range rt.Fields() {
 		key, _, _ := strings.Cut(field.Tag.Get("json"), ",")
 
 		envVarName := field.Tag.Get("env")

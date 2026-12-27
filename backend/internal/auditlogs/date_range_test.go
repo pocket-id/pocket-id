@@ -15,12 +15,12 @@ import (
 func TestListAuditLogsByDateRange(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alice"}, Username: "alice"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "alice", Username: "alice"}).Error)
 
 	day := time.Date(2026, 10, 10, 0, 0, 0, 0, time.UTC)
 	for i, at := range []time.Time{day.Add(-time.Second), day, day.Add(12 * time.Hour), day.Add(24 * time.Hour)} {
 		id := string(rune('a' + i))
-		require.NoError(t, db.Create(&AuditLog{Base: model.Base{ID: id}, UserID: "alice", Event: EventSignIn}).Error)
+		require.NoError(t, db.Create(&AuditLog{ID: id, UserID: "alice", Event: EventSignIn}).Error)
 		// Creating always stamps the current time, so the test time is set afterwards
 		require.NoError(t, db.Model(&AuditLog{}).Where("id = ?", id).Update("created_at", datatype.DateTime(at)).Error)
 	}

@@ -135,9 +135,7 @@ func (s *clientService) ListClients(ctx context.Context, name string, listReques
 
 func (s *clientService) CreateClient(ctx context.Context, input dto.ClientCreateDto, origin auditlogs.Origin, autoCreateSecret bool) (model.Client, string, error) {
 	client := model.Client{
-		Base: model.Base{
-			ID: input.ID,
-		},
+		ID: input.ID,
 	}
 	// A client acting as itself has no user to name as the creator
 	userID := origin.Principal.UserID
@@ -1141,15 +1139,13 @@ func (s *clientService) ListAccessibleClients(ctx context.Context, userID string
 			lastUsedAt = &client.UserAuthorizedClients[0].LastUsedAt
 		}
 		dtos[i] = dto.AccessibleClientDto{
-			ClientMetaDataDto: dto.ClientMetaDataDto{
-				ID:          client.ID,
-				Name:        client.Name,
-				LaunchURL:   client.LaunchURL,
-				HasLogo:     client.HasLogo(),
-				HasDarkLogo: client.HasDarkLogo(),
-				ClientType:  string(client.ClientType),
-			},
-			LastUsedAt: lastUsedAt,
+			ID:          client.ID,
+			Name:        client.Name,
+			LaunchURL:   client.LaunchURL,
+			HasLogo:     client.HasLogo(),
+			HasDarkLogo: client.HasDarkLogo(),
+			ClientType:  string(client.ClientType),
+			LastUsedAt:  lastUsedAt,
 		}
 	}
 

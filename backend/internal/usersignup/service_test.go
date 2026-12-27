@@ -98,7 +98,7 @@ func signupTokenUsageCount(t *testing.T, svc *Service, tokenID string) int {
 
 func TestSignUpConsumesTokenOnSuccess(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-user"}})
 
 	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
 	require.NoError(t, err)
@@ -134,7 +134,7 @@ func TestSignupTokenIsStoredOnlyAsHash(t *testing.T) {
 
 func TestSignUpAuditsTokenIDInsteadOfValue(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-user"}})
 	auditLog := &fakeAuditLogger{}
 	svc.auditLog = auditLog
 
@@ -171,7 +171,7 @@ func TestSignUpCompensatesTokenOnFailure(t *testing.T) {
 
 func TestSignUpRejectsInvalidToken(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-user"}})
 
 	config := tokenSignupConfig()
 	_, _, err := svc.SignUp(t.Context(), config, signUpDto{
@@ -185,7 +185,7 @@ func TestSignUpRejectsInvalidToken(t *testing.T) {
 // Disabling sign-ups must also close links created before, and no new ones may be created
 func TestSignUpWithTokenWhileSignupsDisabled(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-user"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-user"}})
 
 	token, err := svc.CreateSignupToken(t.Context(), tokenSignupConfig(), time.Hour, 2, nil, "")
 	require.NoError(t, err)
@@ -205,7 +205,7 @@ func TestSignUpWithTokenWhileSignupsDisabled(t *testing.T) {
 
 func TestSignUpInitialAdminCreatesAdmin(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-admin"}})
 	config := appconfig.NewTestConfig(nil)
 
 	// Complete setup and return the generated administrator session
@@ -226,7 +226,7 @@ func TestSignUpInitialAdminAllowsRetryAfterFailure(t *testing.T) {
 	require.ErrorIs(t, err, boom)
 
 	// Confirm a later setup can complete after the failed transaction rolls back
-	svc.userCreator = fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}}
+	svc.userCreator = fakeUserCreator{user: model.User{ID: "new-admin"}}
 	user, _, err := svc.SignUpInitialAdmin(t.Context(), config, signUpDto{Username: "new-admin"}, "", "")
 	require.NoError(t, err)
 	require.Equal(t, "new-admin", user.ID)
@@ -235,7 +235,7 @@ func TestSignUpInitialAdminAllowsRetryAfterFailure(t *testing.T) {
 func TestSignUpInitialAdminRejectsExistingInstallation(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&model.User{Username: "existing-admin", IsAdmin: true}).Error)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-admin"}})
 
 	// Reject setup when the installation already contains a user
 	_, _, err := svc.SignUpInitialAdmin(t.Context(), appconfig.NewTestConfig(nil), signUpDto{Username: "new-admin"}, "", "")
@@ -270,7 +270,7 @@ func TestSignUpInitialAdminDoesNotWaitOnAnExistingInstallation(t *testing.T) {
 // A sync that deletes every LDAP user must not hand the instance to the next visitor of the setup page
 func TestSignUpInitialAdminIsClosedWhileLDAPIsEnabled(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}})
+	svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-admin"}})
 	config := appconfig.NewTestConfig(nil)
 	config.LdapEnabled = "true"
 
@@ -282,7 +282,7 @@ func TestSignUpInitialAdminIsClosedWhileLDAPIsEnabled(t *testing.T) {
 func TestSignUpInitialAdminIsClosedAfterAFailedImport(t *testing.T) {
 	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
 		require.NoError(t, db.Exec("CREATE TABLE "+backup.UnfinishedImportTable+" (id INTEGER)").Error)
-		svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{Base: model.Base{ID: "new-admin"}}})
+		svc := newSignupServiceForTest(t, db, fakeUserCreator{user: model.User{ID: "new-admin"}})
 
 		_, _, err := svc.SignUpInitialAdmin(t.Context(), appconfig.NewTestConfig(nil), signUpDto{Username: "new-admin"}, "", "")
 		require.True(t, apperror.IsCode(err, apperror.CodeSetupAlreadyCompleted))

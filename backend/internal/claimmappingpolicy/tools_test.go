@@ -14,7 +14,7 @@ import (
 func newToolTestPolicy(t *testing.T, h *handler) ClaimMappingPolicy {
 	t.Helper()
 	policy, err := h.service.CreateClaimMappingPolicy(t.Context(), ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: "Wiki"},
+		Name: "Wiki",
 		ClaimMappings: []ClaimMappingDto{
 			{ClaimName: "email", SourceType: "user_field", SourceValue: "email", Scope: []string{"email"}, IDToken: true},
 			{ClaimName: "nickname", SourceType: "user_field", SourceValue: "username", Scope: []string{"profile"}, IDToken: true},

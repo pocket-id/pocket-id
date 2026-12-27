@@ -42,7 +42,7 @@ func TestModuleSendsEveryEmailType(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	userEmail := "recipient@example.test"
 	user := model.User{
-		Base:      model.Base{ID: "email-recipient"},
+		ID:        "email-recipient",
 		Username:  "email-recipient",
 		Email:     &userEmail,
 		FirstName: "Test",
@@ -154,7 +154,7 @@ func TestModuleSendsEveryEmailType(t *testing.T) {
 func TestModuleSendsInRecipientLanguage(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	userEmail := "recipient@example.test"
-	user := model.User{Base: model.Base{ID: "email-recipient"}, Username: "email-recipient", Email: &userEmail, Locale: new("de")}
+	user := model.User{ID: "email-recipient", Username: "email-recipient", Email: &userEmail, Locale: new("de")}
 	require.NoError(t, db.Create(&user).Error)
 
 	module, err := New(db)
@@ -232,7 +232,7 @@ func decodedBody(t *testing.T, message *mail.Message) string {
 func TestSendTestEmailRequiresUserEmail(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	user := model.User{
-		Base:     model.Base{ID: "user-without-email"},
+		ID:       "user-without-email",
 		Username: "user-without-email",
 	}
 	require.NoError(t, db.Create(&user).Error)

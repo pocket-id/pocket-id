@@ -18,7 +18,7 @@ func TestDeletingAUserKeepsTheirEntries(t *testing.T) {
 		if db.Name() == "sqlite" {
 			require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
 		}
-		user := model.User{Base: model.Base{ID: "00000000-0000-0000-0000-000000000001"}, Username: "alice"}
+		user := model.User{ID: "00000000-0000-0000-0000-000000000001", Username: "alice"}
 		require.NoError(t, db.Create(&user).Error)
 		s := newService(db, nil, signInLocationResolver{}, nil, browserTokenStub{})
 		entry, ok := s.Create(t.Context(), EventPasskeyRemoved, "", "", user.ID, Data{"passkeyName": "Laptop"}, db)
@@ -83,8 +83,8 @@ func TestListFilterChoices(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, []string{}, clientNames)
 
-		alice := model.User{Base: model.Base{ID: "00000000-0000-0000-0000-000000000001"}, Username: "alice"}
-		bob := model.User{Base: model.Base{ID: "00000000-0000-0000-0000-000000000002"}, Username: "bob"}
+		alice := model.User{ID: "00000000-0000-0000-0000-000000000001", Username: "alice"}
+		bob := model.User{ID: "00000000-0000-0000-0000-000000000002", Username: "bob"}
 		require.NoError(t, db.Create([]*model.User{&alice, &bob}).Error)
 		for _, data := range []Data{{"clientName": "Nextcloud"}, {"clientName": "Immich"}, {"clientName": "Nextcloud"}, {"clientName": "Émile’s app"}, {}} {
 			_, ok := s.Create(t.Context(), EventClientAuthorization, "", "", alice.ID, data, db)

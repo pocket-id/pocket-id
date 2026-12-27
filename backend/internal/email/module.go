@@ -288,8 +288,7 @@ func (m *Module) getEmailer(ctx context.Context, dbConfig *appconfig.AppConfigMo
 	})
 	if err != nil {
 		// The *url.Error of a malformed host or port quotes the connection string, which carries the SMTP password, so only its cause is kept
-		var urlErr *url.Error
-		if errors.As(err, &urlErr) {
+		if urlErr, ok := errors.AsType[*url.Error](err); ok {
 			return nil, fmt.Errorf("invalid SMTP host or port: %w", urlErr.Err)
 		}
 		return nil, err

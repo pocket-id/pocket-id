@@ -1065,17 +1065,17 @@ func (f *fakeScimSync) ScheduleSync(context.Context) {
 func TestLoadGroupMembers(t *testing.T) {
 	svc, db := newTestLdapService(t, nil)
 
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "user1"}).Error)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-2"}, Username: "user2"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "user1"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-2", Username: "user2"}).Error)
 
-	group := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "group1", FriendlyName: "Group 1"}
+	group := model.UserGroup{ID: "group-1", Name: "group1", FriendlyName: "Group 1"}
 	require.NoError(t, db.Create(&group).Error)
 	require.NoError(t, db.Model(&group).Association("Users").Append([]model.User{
-		{Base: model.Base{ID: "user-1"}},
-		{Base: model.Base{ID: "user-2"}},
+		{ID: "user-1"},
+		{ID: "user-2"},
 	}))
 
-	emptyGroup := model.UserGroup{Base: model.Base{ID: "group-2"}, Name: "group2", FriendlyName: "Group 2"}
+	emptyGroup := model.UserGroup{ID: "group-2", Name: "group2", FriendlyName: "Group 2"}
 	require.NoError(t, db.Create(&emptyGroup).Error)
 
 	membersByGroup, err := svc.loadGroupMembers(t.Context(), db, []model.UserGroup{group, emptyGroup})

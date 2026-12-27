@@ -226,6 +226,6 @@ func isS3NotFound(err error) bool {
 			return true
 		}
 	}
-	var missingKey *s3types.NoSuchKey
-	return errors.As(err, &missingKey)
+	_, ok := errors.AsType[*s3types.NoSuchKey](err)
+	return ok
 }

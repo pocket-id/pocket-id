@@ -28,26 +28,26 @@ func TestClaimsServiceLoadGrantClaimsSource(t *testing.T) {
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	claimsService := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
-	group := model.UserGroup{Base: model.Base{ID: "group-allowed"}, Name: "allowed", FriendlyName: "Allowed"}
+	group := model.UserGroup{ID: "group-allowed", Name: "allowed", FriendlyName: "Allowed"}
 	require.NoError(t, db.Create(&group).Error)
 
-	enabledUser := model.User{Base: model.Base{ID: "user-enabled"}, Username: "enabled"}
+	enabledUser := model.User{ID: "user-enabled", Username: "enabled"}
 	require.NoError(t, db.Create(&enabledUser).Error)
 	require.NoError(t, db.Model(&enabledUser).Association("UserGroups").Append(&group))
 
-	disabledUser := model.User{Base: model.Base{ID: "user-disabled"}, Username: "disabled", Disabled: true}
+	disabledUser := model.User{ID: "user-disabled", Username: "disabled", Disabled: true}
 	require.NoError(t, db.Create(&disabledUser).Error)
 
-	outsiderUser := model.User{Base: model.Base{ID: "user-outsider"}, Username: "outsider"}
+	outsiderUser := model.User{ID: "user-outsider", Username: "outsider"}
 	require.NoError(t, db.Create(&outsiderUser).Error)
 
-	openClient := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
-	restrictedClient := Client{Client: model.Client{
-		Base:              model.Base{ID: "client-restricted"},
+	openClient := Client{ID: "client-open", Name: "Open"}
+	restrictedClient := Client{
+		ID:                "client-restricted",
 		Name:              "Restricted",
 		IsGroupRestricted: true,
 		AllowedUserGroups: []model.UserGroup{group},
-	}}
+	}
 
 	t.Run("empty subject is allowed (client_credentials)", func(t *testing.T) {
 		src, err := claimsService.loadGrantClaimsSource(t.Context(), "", openClient)
@@ -96,14 +96,14 @@ func TestClaimsServiceLoadGrantClaimsSourceEmailVerification(t *testing.T) {
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	claimsService := newClaimsService(db, nil, "", nil, requiredEmailVerification())
 
-	unverifiedUser := model.User{Base: model.Base{ID: "user-unverified"}, Username: "unverified"}
+	unverifiedUser := model.User{ID: "user-unverified", Username: "unverified"}
 	require.NoError(t, db.Create(&unverifiedUser).Error)
-	verifiedUser := model.User{Base: model.Base{ID: "user-verified"}, Username: "verified", EmailVerified: true}
+	verifiedUser := model.User{ID: "user-verified", Username: "verified", EmailVerified: true}
 	require.NoError(t, db.Create(&verifiedUser).Error)
-	unverifiedAdmin := model.User{Base: model.Base{ID: "admin-unverified"}, Username: "admin", IsAdmin: true}
+	unverifiedAdmin := model.User{ID: "admin-unverified", Username: "admin", IsAdmin: true}
 	require.NoError(t, db.Create(&unverifiedAdmin).Error)
 
-	client := Client{Client: model.Client{Base: model.Base{ID: "client-open"}, Name: "Open"}}
+	client := Client{ID: "client-open", Name: "Open"}
 
 	t.Run("unverified user is rejected with invalid_grant", func(t *testing.T) {
 		_, err := claimsService.loadGrantClaimsSource(t.Context(), unverifiedUser.ID, client)
@@ -159,16 +159,16 @@ func TestClaimsServiceBuildClaims(t *testing.T) {
 	}}
 	service := newClaimsService(db, customClaims, baseURL, nil, appconfig.StaticResolver{})
 
-	group := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "developers", FriendlyName: "Developers"}
+	group := model.UserGroup{ID: "group-1", Name: "developers", FriendlyName: "Developers"}
 	require.NoError(t, db.Create(&group).Error)
 
 	user := model.User{
-		Base:          model.Base{ID: userID},
+		ID:            userID,
 		Username:      "tim",
 		FirstName:     "Tim",
 		LastName:      "Cook",
 		DisplayName:   "Tim Cook",
-		Email:         stringPointer("tim@example.com"),
+		Email:         new("tim@example.com"),
 		EmailVerified: true,
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -226,8 +226,8 @@ func TestClaimsServiceBuildClaims(t *testing.T) {
 
 func TestClaimsServiceBuildClaimsLimitsClientGroupsToAllowedGroups(t *testing.T) {
 	service := newClaimsService(nil, nil, "", nil, appconfig.StaticResolver{})
-	developers := model.UserGroup{Base: model.Base{ID: "group-1"}, Name: "developers"}
-	admins := model.UserGroup{Base: model.Base{ID: "group-2"}, Name: "admins"}
+	developers := model.UserGroup{ID: "group-1", Name: "developers"}
+	admins := model.UserGroup{ID: "group-2", Name: "admins"}
 	src := &userClaimsSource{
 		user: model.User{UserGroups: []model.UserGroup{developers, admins}},
 		policy: claimmappingpolicy.ClaimMappingPolicy{ClaimMappings: claimmappingpolicy.ClaimMappings{
@@ -243,7 +243,7 @@ func TestClaimsServiceBuildClaimsLimitsClientGroupsToAllowedGroups(t *testing.T)
 	// A client limited to selected groups only gets those the user is a member of, while the plain groups field stays complete
 	src.client = model.Client{
 		IsGroupRestricted: true,
-		AllowedUserGroups: []model.UserGroup{admins, {Base: model.Base{ID: "group-3"}, Name: "finance"}},
+		AllowedUserGroups: []model.UserGroup{admins, {ID: "group-3", Name: "finance"}},
 	}
 	claims = service.buildClaims(src, []string{"groups"}, IDTokenType)
 	require.Equal(t, []string{"admins"}, claims["groups"])
@@ -262,7 +262,7 @@ func TestClaimsServiceBuildClaimsKeepsUserFieldClaimsOverCustomClaims(t *testing
 		{Key: "department", Value: "engineering"},
 	}}
 	service := newClaimsService(db, customClaims, "https://id.example.com", nil, appconfig.StaticResolver{})
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim"}).Error)
 
 	claimsSource, err := service.loadUserClaimsSource(t.Context(), "user-1", model.Client{})
 	require.NoError(t, err)
@@ -278,7 +278,7 @@ func TestClaimsServiceBuildClaimsKeepsUserFieldClaimsOverCustomClaims(t *testing
 func TestClaimsServiceBuildClaimsKeepsIntegerCustomClaims(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim"}).Error)
 
 	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{
 		{Key: "discord_id", Value: "1234567890123456789"},
@@ -305,7 +305,7 @@ func TestClaimsServiceBuildClaimsKeepsIntegerCustomClaims(t *testing.T) {
 func TestClaimsServiceBuildClaimsMergesSameKeyCustomClaims(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim"}).Error)
 
 	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{
 		{Key: "roles", Value: "ocisAdmin"},
@@ -348,7 +348,7 @@ func TestMergeCustomClaimsIsLinearInTheNumberOfItems(t *testing.T) {
 // SHA-384, ES512 -> SHA-512) instead of always defaulting to SHA-256.
 func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "alg-user"}, Username: "alg"}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "alg-user", Username: "alg"}).Error)
 
 	for _, alg := range []jwa.SignatureAlgorithm{jwa.RS256(), jwa.RS384(), jwa.ES512()} {
 		t.Run(alg.String(), func(t *testing.T) {
@@ -356,7 +356,7 @@ func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 
 			session := NewEmptySession()
 			session.Subject = "alg-user"
-			src := &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}
+			src := &userClaimsSource{user: model.User{ID: "alg-user"}}
 
 			require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 			require.Equal(t, alg.String(), session.IDTokenHeaders().Get("alg"))
@@ -366,8 +366,8 @@ func TestClaimsServiceAppliesSigningAlgToIDTokenHeader(t *testing.T) {
 	// A client's own algorithm replaces the default key's, so fosite signs with the key for it
 	service := newClaimsService(db, nil, "", algTestSigner{alg: jwa.RS256()}, appconfig.StaticResolver{})
 	session := NewEmptySession()
-	client := Client{Client: model.Client{TokenSigningAlg: "ML-DSA-65"}}
-	require.NoError(t, service.applyTokenClaims(session, client, fosite.Arguments{"openid"}, &userClaimsSource{user: model.User{Base: model.Base{ID: "alg-user"}}}))
+	client := Client{TokenSigningAlg: "ML-DSA-65"}
+	require.NoError(t, service.applyTokenClaims(session, client, fosite.Arguments{"openid"}, &userClaimsSource{user: model.User{ID: "alg-user"}}))
 	require.Equal(t, "ML-DSA-65", session.IDTokenHeaders().Get("alg"))
 }
 
@@ -375,7 +375,7 @@ func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
 	service := newClaimsService(nil, nil, "", nil, appconfig.StaticResolver{})
 	session := NewEmptySession()
 	session.SessionID = "browser-session"
-	src := &userClaimsSource{user: model.User{Base: model.Base{ID: "sid-user"}}}
+	src := &userClaimsSource{user: model.User{ID: "sid-user"}}
 
 	require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 	require.Equal(t, "browser-session", session.IDTokenClaims().Extra["sid"])
@@ -385,7 +385,7 @@ func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
 func TestClaimsServicePreviewClaimMappingsIgnoresTheDefaultPolicy(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer("tim@example.com")}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim", Email: new("tim@example.com")}).Error)
 
 	customClaims := fakeCustomClaimSource{claims: []model.CustomClaim{{Key: "department", Value: "engineering"}}}
 	service := newClaimsService(db, customClaims, "", nil, appconfig.StaticResolver{})
@@ -406,7 +406,7 @@ func TestClaimsServicePreviewClaimMappingsIgnoresTheDefaultPolicy(t *testing.T) 
 func TestClaimsServiceOmitsEmailClaimsForEmptyEmail(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer(""), EmailVerified: true}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim", Email: new(""), EmailVerified: true}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
 	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"openid", "email"}, claimmappingpolicy.ClaimMappings{
@@ -420,7 +420,7 @@ func TestClaimsServiceOmitsEmailClaimsForEmptyEmail(t *testing.T) {
 func TestClaimsServicePreviewClaimMappingsWithoutOpenIDScope(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
-	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: "user-1"}, Username: "tim", Email: stringPointer("tim@example.com")}).Error)
+	require.NoError(t, db.Create(&model.User{ID: "user-1", Username: "tim", Email: new("tim@example.com")}).Error)
 	service := newClaimsService(db, nil, "", nil, appconfig.StaticResolver{})
 
 	preview, err := service.PreviewClaimMappings(t.Context(), "user-1", []string{"email"}, claimmappingpolicy.ClaimMappings{

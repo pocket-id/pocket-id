@@ -154,8 +154,9 @@ func (h *handler) getPolicyTool(ctx context.Context, _ mcp.Call, input policyIDI
 
 func (h *handler) createPolicyTool(ctx context.Context, _ mcp.Call, input createPolicyInput) (any, error) {
 	createDto := ClaimMappingPolicyDto{
-		ClaimMappingPolicyMetadataDto: ClaimMappingPolicyMetadataDto{Name: input.Name, IsDefault: input.IsDefault},
-		ClaimMappings:                 toClaimMappingDtos(input.ClaimMappings),
+		Name:          input.Name,
+		IsDefault:     input.IsDefault,
+		ClaimMappings: toClaimMappingDtos(input.ClaimMappings),
 	}
 	if err := httpserver.Validate(&createDto); err != nil {
 		return nil, err

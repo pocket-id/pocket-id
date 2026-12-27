@@ -97,7 +97,7 @@ func createTestUser(t *testing.T, db *gorm.DB, userID, address string) model.Use
 	t.Helper()
 
 	user := model.User{
-		Base:      model.Base{ID: userID},
+		ID:        userID,
 		Username:  userID,
 		Email:     &address,
 		FirstName: "Test",

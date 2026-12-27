@@ -127,7 +127,8 @@ func (acc *handler) listAllAppConfigHandler(c *gin.Context) ([]AppConfigVariable
 		return nil, err
 	}
 	configVariablesDto = append(configVariablesDto, AppConfigVariableDto{
-		PublicAppConfigVariableDto: PublicAppConfigVariableDto{Key: "assetEnvFiles", Value: string(envFiles)},
+		Key:   "assetEnvFiles",
+		Value: string(envFiles),
 	})
 
 	return configVariablesDto, nil

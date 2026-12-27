@@ -7,7 +7,6 @@ import (
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 )
 
@@ -51,7 +50,7 @@ func Bootstrap(ctx context.Context, db *gorm.DB) error {
 
 		// Upsert on the fixed ID so concurrent instances booting at the same time converge on a single row
 		policy := ClaimMappingPolicy{
-			Base:          model.Base{ID: BuiltInClaimMappingPolicyID},
+			ID:            BuiltInClaimMappingPolicyID,
 			Name:          builtInClaimMappingPolicyName,
 			IsDefault:     noDefault,
 			ClaimMappings: builtInClaimMappings(),

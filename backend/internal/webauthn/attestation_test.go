@@ -138,7 +138,7 @@ func TestVerifyRegistrationAttestation(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			waitForBackgroundWork(t)
-			user := model.User{Base: model.Base{ID: "attested-user"}, Username: "attested-user"}
+			user := model.User{ID: "attested-user", Username: "attested-user"}
 			require.NoError(t, db.Create(&user).Error)
 
 			service, err := newService(Dependencies{DB: db, AppURL: "https://example.com", AuditLog: noopAuditLogger{}})
@@ -288,10 +288,11 @@ func (a testAuthenticator) registrationResponse(t *testing.T, challenge protocol
 	require.NoError(t, err)
 	point := publicKey.Bytes()
 	coseKey, err := webauthncbor.Marshal(webauthncose.EC2PublicKeyData{
-		PublicKeyData: webauthncose.PublicKeyData{KeyType: int64(webauthncose.EllipticKey), Algorithm: int64(webauthncose.AlgES256)},
-		Curve:         int64(webauthncose.P256),
-		XCoord:        point[1:33],
-		YCoord:        point[33:],
+		KeyType:   int64(webauthncose.EllipticKey),
+		Algorithm: int64(webauthncose.AlgES256),
+		Curve:     int64(webauthncose.P256),
+		XCoord:    point[1:33],
+		YCoord:    point[33:],
 	})
 	require.NoError(t, err)
 	credentialUUID := uuid.New()

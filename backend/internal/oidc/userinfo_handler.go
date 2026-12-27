@@ -59,8 +59,7 @@ func (h *userInfoHandler) userInfo(c *gin.Context) {
 	// Disabling a user or removing them from the client's groups does not revoke the tokens already issued, so the user is re-checked like on the token endpoint
 	client, _ := accessRequest.GetClient().(Client)
 	claimsSource, err := h.claimsService.loadGrantClaimsSource(ctx, session.GetSubject(), client)
-	var rfcErr *fosite.RFC6749Error
-	if errors.As(err, &rfcErr) {
+	if rfcErr, ok := errors.AsType[*fosite.RFC6749Error](err); ok {
 		// A token whose user was deleted or lost access is an authentication failure, not a missing or forbidden resource
 		writeUserInfoError(c, fosite.ErrRequestUnauthorized.WithDescription("The access token is invalid").WithHint(rfcErr.HintField))
 		return

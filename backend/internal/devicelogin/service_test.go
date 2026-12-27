@@ -131,7 +131,7 @@ func TestRequestLifecycle(t *testing.T) {
 	fixture := newServiceFixture(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "device-login-user"},
+		ID:       "device-login-user",
 		Username: "device-login-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -302,7 +302,7 @@ func TestRejectsDisabledUserAtExchange(t *testing.T) {
 	fixture := newServiceFixture(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "disabled-device-login-user"},
+		ID:       "disabled-device-login-user",
 		Username: "disabled-device-login-user",
 		Disabled: true,
 	}
@@ -340,7 +340,7 @@ func TestFailedTokenGenerationConsumesApprovedRequest(t *testing.T) {
 	fixture.sessions.err = errors.New("session creation failed")
 
 	user := model.User{
-		Base:     model.Base{ID: "token-failure-device-login-user"},
+		ID:       "token-failure-device-login-user",
 		Username: "token-failure-device-login-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -408,7 +408,7 @@ func TestConcurrentExchangeAllowsOnlyOneSuccess(t *testing.T) {
 	fixture := newServiceFixture(t, db)
 
 	user := model.User{
-		Base:     model.Base{ID: "single-use-device-login-user"},
+		ID:       "single-use-device-login-user",
 		Username: "single-use-device-login-user",
 	}
 	require.NoError(t, db.Create(&user).Error)
@@ -424,12 +424,10 @@ func TestConcurrentExchangeAllowsOnlyOneSuccess(t *testing.T) {
 	}
 	results := make(chan exchangeResult, 2)
 	for range 2 {
-		waitGroup.Add(1)
-		go func() {
-			defer waitGroup.Done()
+		waitGroup.Go(func() {
 			_, token, _, exchangeErr := fixture.service.Exchange(t.Context(), testConfig, request.ID, deviceToken, "", "", "", true)
 			results <- exchangeResult{token: token.SessionToken, err: exchangeErr}
-		}()
+		})
 	}
 	waitGroup.Wait()
 	close(results)
@@ -497,7 +495,7 @@ func TestCompletedExchangeIsInvalidAfterActorHostRestart(t *testing.T) {
 	deps := persistentTestDependencies(db)
 
 	user := model.User{
-		Base:     model.Base{ID: "completed-exchange-user"},
+		ID:       "completed-exchange-user",
 		Username: "completed-exchange-user",
 	}
 	require.NoError(t, db.Create(&user).Error)

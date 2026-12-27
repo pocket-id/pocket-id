@@ -40,7 +40,7 @@ func TestNewCleanupJobsCreatesOneCronActorPerTable(t *testing.T) {
 
 func TestOIDCCleanupJobsDeleteExpiredRows(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
-	err := db.Create(&model.Client{Base: model.Base{ID: "cleanup-job-client"}, Name: "Cleanup Job Client"}).Error
+	err := db.Create(&model.Client{ID: "cleanup-job-client", Name: "Cleanup Job Client"}).Error
 	require.NoError(t, err)
 
 	var (
@@ -49,28 +49,28 @@ func TestOIDCCleanupJobsDeleteExpiredRows(t *testing.T) {
 	)
 
 	err = db.Create(&OAuth2Session{
-		Base: model.Base{ID: "session-expired"}, Kind: "access_token", Key: "k-expired", RequestID: "r1",
+		ID: "session-expired", Kind: "access_token", Key: "k-expired", RequestID: "r1",
 		ClientID: "cleanup-job-client", Active: true, RequestData: `{"client_id":"cleanup-job-client"}`, ExpiresAt: &past,
 	}).Error
 	require.NoError(t, err)
 	err = db.Create(&OAuth2Session{
-		Base: model.Base{ID: "session-active"}, Kind: "access_token", Key: "k-active", RequestID: "r2",
+		ID: "session-active", Kind: "access_token", Key: "k-active", RequestID: "r2",
 		ClientID: "cleanup-job-client", Active: true, RequestData: `{"client_id":"cleanup-job-client"}`, ExpiresAt: &future,
 	}).Error
 	require.NoError(t, err)
 
-	err = db.Create(&clientAssertionJTI{Base: model.Base{ID: "jti-expired"}, JTI: "expired", ExpiresAt: past}).Error
+	err = db.Create(&clientAssertionJTI{ID: "jti-expired", JTI: "expired", ExpiresAt: past}).Error
 	require.NoError(t, err)
-	err = db.Create(&clientAssertionJTI{Base: model.Base{ID: "jti-active"}, JTI: "active", ExpiresAt: future}).Error
+	err = db.Create(&clientAssertionJTI{ID: "jti-active", JTI: "active", ExpiresAt: future}).Error
 	require.NoError(t, err)
 
 	err = db.Create(&InteractionSession{
-		Base: model.Base{ID: "interaction-abandoned"}, Scopes: datatype.StringList{"openid"},
+		ID: "interaction-abandoned", Scopes: datatype.StringList{"openid"},
 		ClientID: "cleanup-job-client", RequestedAt: datatype.DateTime(time.Now()), Parameters: map[string]string{},
 	}).Error
 	require.NoError(t, err)
 	err = db.Create(&InteractionSession{
-		Base: model.Base{ID: "interaction-pending"}, Scopes: datatype.StringList{"openid"},
+		ID: "interaction-pending", Scopes: datatype.StringList{"openid"},
 		ClientID: "cleanup-job-client", RequestedAt: datatype.DateTime(time.Now()), Parameters: map[string]string{},
 	}).Error
 	require.NoError(t, err)

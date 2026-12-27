@@ -13,7 +13,6 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
 // fakeAPIAccess implements APIAccessProvider from an audience -> subject type -> allowed-scopes map.
@@ -270,7 +269,7 @@ func TestValidateGrantAPIAccessFollowsCurrentClientGrant(t *testing.T) {
 		session := NewEmptySession()
 		session.Subject = subject
 		request := fosite.NewAccessRequest(session)
-		request.Client = Client{Client: model.Client{Base: model.Base{ID: "client-1"}}}
+		request.Client = Client{ID: "client-1"}
 		request.GrantedAudience = audience
 		request.GrantedScope = scopes
 		return request

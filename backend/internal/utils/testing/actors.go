@@ -102,8 +102,7 @@ func waitForActorHostPeerServer(t *testing.T, address string, done <-chan struct
 			return
 		}
 
-		var transportErr *quic.TransportError
-		if errors.As(err, &transportErr) && transportErr.Remote {
+		if transportErr, ok := errors.AsType[*quic.TransportError](err); ok && transportErr.Remote {
 			return
 		}
 

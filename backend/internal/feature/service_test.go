@@ -44,7 +44,7 @@ func TestListCombinesEnabledFeaturesWithUsage(t *testing.T) {
 	require.NoError(t, db.Create(&claimmappingpolicy.ClaimMappingPolicy{Name: "Roles"}).Error)
 
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: "client-1"},
+		ID:          "client-1",
 		Name:        "Grafana",
 		Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://ci.example.com"}}},
 	}).Error)
@@ -64,7 +64,7 @@ func TestListCombinesEnabledFeaturesWithUsage(t *testing.T) {
 
 	// A metadata document client alone puts CIMD in use, and its own federated identities do not count
 	require.NoError(t, db.Create(&model.Client{
-		Base:        model.Base{ID: "https://app.example.com/oauth-client.json"},
+		ID:          "https://app.example.com/oauth-client.json",
 		Name:        "Example app",
 		ClientType:  model.ClientTypeCIMD,
 		Credentials: model.ClientCredentials{FederatedIdentities: []model.ClientFederatedIdentity{{Issuer: "https://app.example.com"}}},
@@ -104,7 +104,7 @@ func TestListCountsTheBuiltInAPIOnlyOnceClientsMayUseIt(t *testing.T) {
 	require.NoError(t, err)
 	assert.False(t, statuses[APIs].InUse)
 
-	require.NoError(t, db.Create(&model.Client{Base: model.Base{ID: "client-1"}, Name: "Client"}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: "client-1", Name: "Client"}).Error)
 	require.NoError(t, db.Create(&api.ClientAllowedAPI{ClientID: "client-1", APIID: api.BuiltInAPIID, SubjectType: oidc.SubjectTypeClient}).Error)
 	statuses, err = svc.List(t.Context())
 	require.NoError(t, err)
