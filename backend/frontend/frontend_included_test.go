@@ -3,6 +3,8 @@
 package frontend
 
 import (
+	"bytes"
+	"compress/gzip"
 	"context"
 	"net/http"
 	"net/http/httptest"
@@ -65,7 +67,8 @@ func TestSetupRedirect(t *testing.T) {
 
 func TestIsSPARequest(t *testing.T) {
 	distFS := fstest.MapFS{
-		"assets/app.js": &fstest.MapFile{Data: []byte("console.log('test')")},
+		"assets/app.js.gz":  &fstest.MapFile{Data: []byte("gzip")},
+		"assets/font.woff2": &fstest.MapFile{Data: []byte("font")},
 	}
 
 	t.Run("root path is spa request", func(t *testing.T) {
@@ -74,6 +77,7 @@ func TestIsSPARequest(t *testing.T) {
 
 	t.Run("existing bundled asset is not spa request", func(t *testing.T) {
 		assert.False(t, isSPARequest("assets/app.js", distFS))
+		assert.False(t, isSPARequest("assets/font.woff2", distFS))
 	})
 
 	t.Run("unknown path is spa request", func(t *testing.T) {
@@ -82,10 +86,15 @@ func TestIsSPARequest(t *testing.T) {
 }
 
 func TestFileServerWithCachingServesPrecompressedAssets(t *testing.T) {
+	var gzipped bytes.Buffer
+	writer := gzip.NewWriter(&gzipped)
+	_, err := writer.Write([]byte("original"))
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+
 	distFS := fstest.MapFS{
-		"assets/app.js":    &fstest.MapFile{Data: []byte("original")},
 		"assets/app.js.br": &fstest.MapFile{Data: []byte("brotli")},
-		"assets/app.js.gz": &fstest.MapFile{Data: []byte("gzip")},
+		"assets/app.js.gz": &fstest.MapFile{Data: gzipped.Bytes()},
 	}
 
 	fileServer := NewFileServerWithCaching(http.FS(distFS))
@@ -105,13 +114,13 @@ func TestFileServerWithCachingServesPrecompressedAssets(t *testing.T) {
 		{
 			name:            "serves gzip when brotli is not accepted",
 			acceptEncoding:  "gzip",
-			expectedBody:    "gzip",
+			expectedBody:    gzipped.String(),
 			contentEncoding: "gzip",
 		},
 		{
 			name:            "honors encoding quality",
 			acceptEncoding:  "br;q=0.5, gzip;q=1",
-			expectedBody:    "gzip",
+			expectedBody:    gzipped.String(),
 			contentEncoding: "gzip",
 		},
 		{
@@ -143,6 +152,41 @@ func TestFileServerWithCachingServesPrecompressedAssets(t *testing.T) {
 			assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
 		})
 	}
+}
+
+// Gin presets a 404 for unmatched routes, which is where the frontend is served
+func TestFileServerWithCachingServesUnpackedAssetOfUnmatchedRoute(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	var gzipped bytes.Buffer
+	writer := gzip.NewWriter(&gzipped)
+	_, err := writer.Write([]byte("original"))
+	require.NoError(t, err)
+	require.NoError(t, writer.Close())
+
+	fileServer := NewFileServerWithCaching(http.FS(fstest.MapFS{"assets/app.js.gz": &fstest.MapFile{Data: gzipped.Bytes()}}))
+	router := gin.New()
+	router.NoRoute(gin.WrapH(fileServer))
+	res := httptest.NewRecorder()
+
+	router.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil))
+
+	assert.Equal(t, http.StatusOK, res.Code)
+	assert.Equal(t, "original", res.Body.String())
+	assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
+}
+
+// The embedded index.html has no nonce, so a visitor must be sent to the page that gets one
+func TestFileServerWithCachingRedirectsUncompressedIndex(t *testing.T) {
+	fileServer := NewFileServerWithCaching(http.FS(fstest.MapFS{
+		"index.html":    &fstest.MapFile{Data: []byte("index")},
+		"index.html.gz": &fstest.MapFile{Data: []byte("gzip")},
+	}))
+	res := httptest.NewRecorder()
+
+	fileServer.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/index.html", nil))
+
+	assert.Equal(t, http.StatusMovedPermanently, res.Code)
+	assert.Equal(t, "./", res.Header().Get("Location"))
 }
 
 func TestFileServerWithCachingDoesNotCompressUnsupportedExtensions(t *testing.T) {

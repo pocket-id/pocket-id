@@ -4,6 +4,7 @@ package frontend
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"embed"
 	"fmt"
@@ -138,11 +139,14 @@ func isSPARequest(path string, distFS fs.FS) bool {
 		return true
 	}
 
-	if _, err := fs.Stat(distFS, path); err != nil {
-		return true
+	for _, name := range []string{path, path + ".gz"} {
+		_, err := fs.Stat(distFS, name)
+		if err == nil {
+			return false
+		}
 	}
 
-	return false
+	return true
 }
 
 // FileServerWithCaching wraps http.FileServer to add caching headers
@@ -183,28 +187,51 @@ func (f *FileServerWithCaching) ServeHTTP(w http.ResponseWriter, r *http.Request
 		w.Header().Set("Cache-Control", "public, max-age=86400")
 	}
 
-	// SvelteKit creates both sidecars for every asset with a precompressed extension
+	// The build creates a gzip and a Brotli version of every asset with a precompressed extension
 	_, ok := precompressedExtensions[path.Ext(r.URL.Path)]
 	if ok {
 		// Add a "Vary" with "Accept-Encoding" so CDNs are aware that content is pre-compressed
 		w.Header().Add("Vary", "Accept-Encoding")
 
+		// Set the content type explicitly, because the compressed path and the unpacked content don't reveal it
+		ct := mime.TypeByExtension(path.Ext(r.URL.Path))
+		if ct != "" {
+			w.Header().Set("Content-Type", ct)
+		}
+
 		// Select the encoding if any
 		ext, ce := selectEncoding(r)
 		if ext != "" {
-			// Set the content type explicitly before changing the path
-			ct := mime.TypeByExtension(path.Ext(r.URL.Path))
-			if ct != "" {
-				w.Header().Set("Content-Type", ct)
-			}
-
 			// Make the serve return the encoded content
 			w.Header().Set("Content-Encoding", ce)
 			r.URL.Path += "." + ext
+		} else if r.URL.Path != "/index.html" {
+			// A client that accepts neither encoding gets the unpacked asset, but index.html is left to the file server, which redirects to the page that gets a nonce
+			f.serveUnpacked(w, r)
+			return
 		}
 	}
 
 	http.FileServer(f.root).ServeHTTP(w, r)
+}
+
+func (f *FileServerWithCaching) serveUnpacked(w http.ResponseWriter, r *http.Request) {
+	file, err := f.root.Open(r.URL.Path + ".gz")
+	if err != nil {
+		http.NotFound(w, r)
+		return
+	}
+	defer file.Close()
+
+	reader, err := gzip.NewReader(file)
+	if err != nil {
+		http.Error(w, "Failed to read the asset", http.StatusInternalServerError)
+		return
+	}
+
+	// Gin starts the response of an unmatched route with a 404
+	w.WriteHeader(http.StatusOK)
+	_, _ = io.Copy(w, reader)
 }
 
 func selectEncoding(r *http.Request) (ext string, contentEnc string) {
