@@ -1296,6 +1296,50 @@ func TestAuthorizationServiceInteractionRejectsUserOutsideAllowedGroups(t *testi
 	require.Empty(t, auditLogger.events)
 }
 
+// TestAuthorizationServiceOffersAnotherAccountToRefusedUser guards that a signed-in user outside the allowed groups gets an interaction that another account can continue
+func TestAuthorizationServiceOffersAnotherAccountToRefusedUser(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
+
+	const (
+		outsiderID = "outsider-user"
+		memberID   = "member-user"
+	)
+
+	allowedGroup := model.UserGroup{Base: model.Base{ID: "allowed-group"}, Name: "allowed", FriendlyName: "Allowed"}
+	client := model.Client{Base: model.Base{ID: "restricted-client"}, Name: "Restricted Client", IsGroupRestricted: true, AllowedUserGroups: []model.UserGroup{allowedGroup}}
+	require.NoError(t, db.Create(&client).Error)
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: outsiderID}, Username: "outsider"}).Error)
+	require.NoError(t, db.Create(&model.User{Base: model.Base{ID: memberID}, Username: "member", UserGroups: []model.UserGroup{allowedGroup}}).Error)
+
+	authorizeAsOutsider := func(prompt string) (authorizationResult, error) {
+		requester := newTestAuthorizeRequester("request-"+prompt, client.ID, prompt)
+		requester.(*fosite.AuthorizeRequest).Client = Client{Client: client}
+		return service.authorize(t.Context(), authorizeInput{
+			userID:             outsiderID,
+			sessionID:          "outsider-session",
+			authenticationTime: time.Now().UTC(),
+			requester:          requester,
+		})
+	}
+
+	// A request that forbids any interaction is still refused right away
+	_, err := authorizeAsOutsider("none")
+	require.ErrorIs(t, err, fosite.ErrAccessDenied)
+
+	authorization, err := authorizeAsOutsider("")
+	require.NoError(t, err)
+	require.True(t, authorization.RequiresInteraction)
+
+	_, err = service.completeInteractionStep(t.Context(), authorization.InteractionID, outsiderID, "outsider-session", interactionStepAuthenticate, nil, "", time.Now().UTC(), requestMeta{})
+	require.True(t, apperror.IsCode(err, apperror.CodeOidcAccessDenied), "%v", err)
+
+	response, err := service.completeInteractionStep(t.Context(), authorization.InteractionID, memberID, "member-session", interactionStepAuthenticate, nil, "", time.Now().UTC(), requestMeta{})
+	require.NoError(t, err)
+	require.NotNil(t, response.Interaction)
+	require.Equal(t, interactionStepConsent, response.Interaction.CurrentStep)
+}
+
 func TestValidateClientPKCERequirement(t *testing.T) {
 	pkceClient := Client{Client: model.Client{Base: model.Base{ID: "c"}, PkceEnabled: true}}
 	plainClient := Client{Client: model.Client{Base: model.Base{ID: "c"}}}

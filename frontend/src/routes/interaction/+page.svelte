@@ -63,7 +63,9 @@
 				? 'sign-in'
 				: emailVerificationRequired
 					? 'verify'
-					: (currentStep ?? 'authenticate')
+					: failure?.code === 'oidc_access_denied'
+						? 'denied'
+						: (currentStep ?? 'authenticate')
 	);
 	// A browser without WebAuthn can never finish a passkey sign-in, so the sign-in step points to the other ways right away
 	const passkeysUnsupported = $derived(view === 'sign-in' && !browserSupportsWebAuthn());
@@ -74,10 +76,10 @@
 		if ($userStore && currentStep === 'authenticate') handlePipeline();
 	});
 
+	// Without a signed-in user the page goes back to the sign-in step, which continues the same request
 	async function useDifferentAccount() {
 		await webauthnService.logout();
-		await completeInteraction('select_account', true);
-		await refreshAll();
+		failure = undefined;
 	}
 
 	async function handlePipeline() {
@@ -128,7 +130,7 @@
 		}
 	}
 
-	async function completeInteraction(step: InteractionStep, skipRedirect = false) {
+	async function completeInteraction(step: InteractionStep) {
 		const result = await oidcService.completeAuthorizeInteractionStep(
 			interactionSession.id,
 			step,
@@ -151,7 +153,7 @@
 			return;
 		}
 
-		if (result.redirectUrl && !skipRedirect) {
+		if (result.redirectUrl) {
 			granted = step === 'consent';
 			redirectUrl = result.redirectUrl;
 			// A slow client keeps this page on screen, so a hint follows after a few seconds
@@ -303,6 +305,10 @@
 							</Button>
 							<Button variant="link" class={authQuietClass} href={alternativeSignInHref()}>
 								{m.auth_other_ways_to_sign_in()}
+							</Button>
+						{:else if view === 'denied'}
+							<Button {@attach focusPrimary} class={authPrimaryClass} onclick={useDifferentAccount}>
+								{m.use_a_different_account()}
 							</Button>
 						{:else if view === 'select_account'}
 							<Button variant="link" class={authQuietClass} onclick={useDifferentAccount}>

@@ -202,12 +202,7 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 			return authorizationResult{RequiresInteraction: true, InteractionID: interactionSession.ID}, nil
 		}
 
-		created, err := s.createInteractionSession(ctx, input.requester, input.requestParams, "", interactionRequirements{
-			AuthenticationRequired:   true,
-			ReauthenticationRequired: prompt.has("login") || client.RequiresReauthentication,
-			AccountSelectionRequired: prompt.has("select_account"),
-			ConsentRequired:          prompt.has("consent"),
-		})
+		created, err := s.createInteractionSession(ctx, input.requester, input.requestParams, "", signInRequirements(client, prompt))
 		if err != nil {
 			return authorizationResult{}, err
 		}
@@ -262,6 +257,15 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 	}
 
 	if !IsUserGroupAllowedToAuthorize(user, req.client.Client) {
+		// The interaction page is refused the sign-in step for this user too, so it shows the denial and lets them continue the request with another account
+		if req.interactionSession == nil && !req.prompt.has("none") {
+			created, err := s.createInteractionSession(ctx, req.requester, req.requestParams, "", signInRequirements(req.client, req.prompt))
+			if err != nil {
+				return authorizationResult{}, err
+			}
+			return authorizationResult{RequiresInteraction: true, InteractionID: created.ID}, nil
+		}
+
 		// The wrapped application error lets the interaction error page translate the message by its code
 		return authorizationResult{}, fosite.ErrAccessDenied.WithWrap(apperror.OidcAccessDenied())
 	}
@@ -510,6 +514,16 @@ type interactionRequirements struct {
 
 func (r interactionRequirements) any() bool {
 	return r.ConsentRequired || r.ReauthenticationRequired || r.AuthenticationRequired || r.AccountSelectionRequired
+}
+
+// signInRequirements are the steps of an interaction that starts with a sign-in, before the user and with it the remaining steps are known
+func signInRequirements(client Client, prompt promptValues) interactionRequirements {
+	return interactionRequirements{
+		AuthenticationRequired:   true,
+		ReauthenticationRequired: prompt.has("login") || client.RequiresReauthentication,
+		AccountSelectionRequired: prompt.has("select_account"),
+		ConsentRequired:          prompt.has("consent"),
+	}
 }
 
 func (s *authorizationService) createInteractionSession(ctx context.Context, requester fosite.AuthorizeRequester, requestParams map[string]string, sessionID string, requirements interactionRequirements) (InteractionSession, error) {

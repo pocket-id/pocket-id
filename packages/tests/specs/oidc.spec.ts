@@ -1,6 +1,13 @@
-import test, { expect, type APIRequestContext, type Page, type Request } from '@playwright/test';
+import test, {
+	expect,
+	type APIRequestContext,
+	type BrowserContext,
+	type Page,
+	type Request
+} from '@playwright/test';
 import { createLocalJWKSet, jwtVerify, type JSONWebKeySet } from 'jose';
 import { oidcClients, oneTimeAccessTokens, refreshTokens, users } from '../data';
+import authUtil from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
 import { generateIdToken } from '../utils/jwt.util';
 import * as oidcUtil from '../utils/oidc.util';
@@ -27,6 +34,16 @@ async function generateSeededOauthAccessToken(
 			}
 		})
 		.then((r) => r.text());
+}
+
+// Passkeys belong to a tab here, so signing in from another tab keeps them apart from those of an account that signs in later
+async function changeUserInOtherTab(
+	context: BrowserContext,
+	username: keyof typeof passkeyUtil.passkeys
+) {
+	const page = await context.newPage();
+	await authUtil.changeUser(page, username);
+	await page.close();
 }
 
 test('Authorize existing client', async ({ page }) => {
@@ -371,6 +388,33 @@ test('Authorize new client shows Pocket ID error when user group not allowed', a
 	await expect(
 		page.getByRole('paragraph').filter({ hasText: "You're not allowed to access this service" })
 	).toBeVisible();
+});
+
+test('User whose group is not allowed can continue with a different account', async ({
+	page,
+	context
+}) => {
+	const oidcClient = oidcClients.immich;
+	const urlParams = createUrlParams(oidcClient);
+
+	await changeUserInOtherTab(context, 'craig');
+
+	const denial = page
+		.getByRole('paragraph')
+		.filter({ hasText: "You're not allowed to access this service" });
+	await page.goto(`/authorize?${urlParams.toString()}`);
+	await expect(denial).toBeVisible();
+
+	await page.getByRole('button', { name: 'Use a different account' }).click();
+	await expect(denial).toBeHidden();
+
+	await (await passkeyUtil.init(page)).addPasskey('tim');
+	await page.getByRole('button', { name: 'Sign in with passkey' }).click();
+
+	await expectScopes(page, ['Email', 'Profile']);
+	await expectCallbackRedirect(page, oidcClient.callbackUrl, () =>
+		page.getByRole('button', { name: /^Continue to / }).click()
+	);
 });
 
 test('Unknown authorize interaction shows the interaction error page', async ({
@@ -1160,25 +1204,31 @@ test('Authorize client with device authorization flow with invalid code', async 
 	).toBeVisible();
 });
 
-test('Authorize new client with device authorization with user group not allowed', async ({
-	page
+test('Authorize new client with device authorization with a different account when user group not allowed', async ({
+	page,
+	context
 }) => {
-	await page.context().clearCookies();
 	const client = oidcClients.immich;
 	const userCode = await oidcUtil.getUserCode(page, client.id, client.secret);
+	await changeUserInOtherTab(context, 'craig');
 
-	await page.goto(`/device?user_code=${userCode}`);
-
-	await (await passkeyUtil.init(page)).addPasskey('craig');
+	// The code is typed in, so it only survives the switch if the page keeps it
+	await page.goto('/device');
+	await page.getByRole('textbox', { name: 'Device code' }).fill(userCode);
 	await page.getByRole('button', { name: 'Continue', exact: true }).click();
-
 	await expectScopes(page, ['Email', 'Profile']);
-
 	await page.getByRole('button', { name: 'Approve' }).click();
 
 	await expect(
 		page.getByRole('paragraph').filter({ hasText: "You're not allowed to access this service" })
 	).toBeVisible();
+	await page.getByRole('button', { name: 'Use a different account' }).click();
+
+	await (await passkeyUtil.init(page)).addPasskey('tim');
+	await page.getByRole('button', { name: 'Continue', exact: true }).click();
+	await expectScopes(page, ['Email', 'Profile']);
+	await page.getByRole('button', { name: 'Approve' }).click();
+	await expect(page.getByRole('heading', { name: 'Device connected' })).toBeVisible();
 });
 
 test('Federated identity fails with invalid client assertion', async ({ page }) => {

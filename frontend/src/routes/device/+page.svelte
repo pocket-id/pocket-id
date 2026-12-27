@@ -147,6 +147,14 @@
 		await userStore.setUser(user);
 	}
 
+	// The code stays valid when an account is refused, so the page goes back to it and loads what the next account may grant
+	async function useDifferentAccount() {
+		await webauthnService.logout();
+		deviceInfo = undefined;
+		reauthenticated = false;
+		failure = undefined;
+	}
+
 	async function decideDeviceLogin(decision: 'approve' | 'deny') {
 		isLoading = true;
 		deviceLoginDecision = decision;
@@ -280,9 +288,11 @@
 			)}
 		</AuthHeading>
 		<TrustLine {client} />
-		<div class="mb-6">
-			<IdentityRow user={$userStore!} />
-		</div>
+		{#if $userStore}
+			<div class="mb-6">
+				<IdentityRow user={$userStore} />
+			</div>
+		{/if}
 	{:else}
 		<AuthHeading title={m.auth_connect_a_device()}>
 			{@render status(
@@ -353,6 +363,10 @@
 					{#if failure?.code === 'email_verification_required'}
 						<Button class={authPrimaryClass} href="/settings/account">
 							{m.verify_email_address()}
+						</Button>
+					{:else if failure?.code === 'oidc_access_denied'}
+						<Button class={authPrimaryClass} onclick={useDifferentAccount}>
+							{m.use_a_different_account()}
 						</Button>
 					{:else}
 						<Button class={authPrimaryClass} {isLoading} onclick={authorize}>
