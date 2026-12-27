@@ -42,7 +42,7 @@ var tags = openapi3.Tags{
 	{Name: "Audit Logs", Description: "Sign-ins and other security events, of the current user or of everyone."},
 	{Name: "SCIM", Description: "SCIM provisioning of a client."},
 	{Name: "Device Login", Description: "The requests behind sign-in with another device."},
-	{Name: "OIDC", Description: "The userinfo and token introspection endpoints, which clients call with their tokens."},
+	{Name: "OIDC", Description: "The userinfo, token introspection and token revocation endpoints, which clients call with their tokens."},
 	{Name: "Well Known", Description: "Discovery documents and signing keys, which clients read without authentication."},
 	{Name: "Version", Description: "The running version and the latest release."},
 	{Name: "Health", Description: "A health check for container orchestrators and load balancers."},

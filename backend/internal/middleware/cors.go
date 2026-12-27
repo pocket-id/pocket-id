@@ -57,6 +57,7 @@ func isCorsPath(path string) bool {
 		"/api/oidc/userinfo",
 		"/api/oidc/end-session",
 		"/api/oidc/introspect",
+		"/api/oidc/revoke",
 		"/.well-known/jwks.json",
 		"/.well-known/openid-configuration",
 		"/.well-known/oauth-authorization-server",

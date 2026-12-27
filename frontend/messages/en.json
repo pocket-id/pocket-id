@@ -195,6 +195,7 @@
 	"audit_event_session_revoked": "Session revoked",
 	"audit_event_signed_out": "Signed out",
 	"audit_event_client_authorization_revoked": "Client authorization revoked",
+	"audit_event_client_tokens_revoked": "Client tokens revoked",
 	"audit_event_account_deleted": "Account deleted",
 	"audit_event_account_disabled": "Account disabled",
 	"audit_event_account_enabled": "Account enabled",

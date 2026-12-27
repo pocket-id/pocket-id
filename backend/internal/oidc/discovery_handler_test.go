@@ -112,7 +112,7 @@ func TestOAuthAuthorizationServerMetadata(t *testing.T) {
 	assert.Equal(t, "https://pocket-id.org/docs", doc["service_documentation"])
 	assert.Equal(t, []any{"RS256", "ML-DSA-65"}, doc["id_token_signing_alg_values_supported"])
 	assert.ElementsMatch(t, []any{"query", "fragment", "form_post"}, doc["response_modes_supported"])
-	assert.NotContains(t, doc, "revocation_endpoint")
+	assert.Equal(t, common.EnvConfig.InternalAppURL+"/api/oidc/revoke", doc["revocation_endpoint"])
 	assert.NotContains(t, doc, "registration_endpoint")
 
 	for name, value := range doc {

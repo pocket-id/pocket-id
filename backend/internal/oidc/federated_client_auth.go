@@ -176,6 +176,10 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 
 	client, err := a.clients.GetClient(ctx, clientID)
 	if err != nil {
+		// A failed lookup says nothing about the client, so it must not be told that its credentials are wrong
+		if !errors.As(err, new(*fosite.RFC6749Error)) {
+			return nil, fosite.ErrTemporarilyUnavailable.WithWrap(err)
+		}
 		return nil, fosite.ErrInvalidClient.WithWrap(err)
 	}
 

@@ -25,6 +25,7 @@ func newCrossOriginProtectionTestRouter() *gin.Engine {
 	router.POST("/api/oidc/token", ok)
 	router.POST("/api/oidc/userinfo", ok)
 	router.POST("/api/oidc/introspect", ok)
+	router.POST("/api/oidc/revoke", ok)
 	router.POST("/api/oidc/end-session", ok)
 	router.POST("/api/oidc/par", ok)
 	router.POST("/api/oidc/device/authorize", ok)
@@ -77,7 +78,7 @@ func TestCrossOriginProtectionMiddleware(t *testing.T) {
 	}
 
 	// Protocol endpoints are called by relying parties from their own origin
-	for _, path := range []string{"/authorize", "/api/oidc/token", "/api/oidc/userinfo", "/api/oidc/introspect", "/api/oidc/end-session", "/api/oidc/par", "/api/oidc/device/authorize"} {
+	for _, path := range []string{"/authorize", "/api/oidc/token", "/api/oidc/userinfo", "/api/oidc/introspect", "/api/oidc/revoke", "/api/oidc/end-session", "/api/oidc/par", "/api/oidc/device/authorize"} {
 		tests = append(tests, testCase{"cross-site protocol endpoint " + path, http.MethodPost, path, map[string]string{"Sec-Fetch-Site": "cross-site", "Origin": "https://rp.test"}, http.StatusOK})
 	}
 

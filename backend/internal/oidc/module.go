@@ -123,6 +123,7 @@ type Module struct {
 	userInfoHandler      *userInfoHandler
 	parHandler           *parHandler
 	introspectionHandler *introspectionHandler
+	revocationHandler    *revocationHandler
 	endSessionHandler    *endSessionHandler
 	deviceHandler        *deviceHandler
 
@@ -187,6 +188,7 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 		userInfoHandler:      newUserInfoHandler(provider, claimsService, deps.Config.BaseURL),
 		parHandler:           newPARHandler(provider),
 		introspectionHandler: newIntrospectionHandler(provider, authenticator, claimsService, deps.APIAccess, deps.Config.BaseURL),
+		revocationHandler:    &revocationHandler{provider: provider, auditLog: deps.AuditLog},
 		endSessionHandler:    newEndSessionHandler(endSessionService, deps.Sessions, deps.Config.BaseURL),
 		deviceHandler:        newDeviceHandler(provider, deviceService, deps.Sessions),
 
@@ -275,6 +277,13 @@ func (m *Module) RegisterRoutes(root, api *authz.Router, logoSizeLimit, authoriz
 		option.Tags("OIDC"),
 		openapi.Body[introspectionForm]("application/x-www-form-urlencoded"),
 		openapi.Response[map[string]any](http.StatusOK, "Response with the introspection result."),
+	)
+	protocol.POST("/oidc/revoke", authz.Public, httpserver.Endpoint{Handler: m.revocationHandler.revokeToken},
+		option.Summary("Revoke OIDC tokens"),
+		option.Description("End the grant that an access or refresh token of the client belongs to, together with all its other tokens."),
+		option.Tags("OIDC"),
+		openapi.Body[revocationForm]("application/x-www-form-urlencoded"),
+		openapi.Status(http.StatusOK, "The token is revoked, or was already invalid"),
 	)
 
 	api.Optional().GET("/oidc/end-session", authz.AccountSession, httpserver.Endpoint{Handler: m.endSessionHandler.endSession})

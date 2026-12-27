@@ -31,7 +31,7 @@ OAuth access tokens issued to relying parties cannot call the management `/api`.
 
 ### OAuth 2.0 and OIDC (`backend/internal/oidc/`)
 
-- `/authorize`, `/api/oidc/par`, `/api/oidc/token`, `/api/oidc/userinfo`, `/api/oidc/introspect`, `/api/oidc/device/*`, `/api/oidc/end-session`, the interaction endpoints and the `/.well-known/*` documents.
+- `/authorize`, `/api/oidc/par`, `/api/oidc/token`, `/api/oidc/userinfo`, `/api/oidc/introspect`, `/api/oidc/revoke`, `/api/oidc/device/*`, `/api/oidc/end-session`, the interaction endpoints and the `/.well-known/*` documents.
 - Grants: authorization code with PKCE, refresh token (with reuse detection), device code and client credentials.
 - Redirect URI matching, including wildcards, lives in `backend/internal/utils/callback_url_util.go`.
 - Client ID Metadata Documents (`oidc/cimd.go`) and federated client authentication (`oidc/federated_client_auth.go`) fetch remote documents and JWKS.

@@ -111,6 +111,7 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		compose.OpenIDConnectRefreshFactory,
 		compose.OpenIDConnectDeviceFactory,
 		compose.OAuth2TokenIntrospectionFactory,
+		compose.OAuth2TokenRevocationFactory,
 		compose.OAuth2PKCEFactory,
 		compose.PushedAuthorizeHandlerFactory,
 	).(*fosite.Fosite)

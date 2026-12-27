@@ -19,6 +19,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	jwkutils "github.com/pocket-id/pocket-id/backend/internal/utils/jwk"
+	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
 type fakeFederatedStore struct {
@@ -133,6 +134,18 @@ func TestFederatedClientAuthenticatorAssertionValidation(t *testing.T) {
 		require.NoError(t, err)
 		return string(signed)
 	}
+
+	t.Run("unreachable database does not make the client invalid", func(t *testing.T) {
+		db := testutils.NewDatabaseForTest(t)
+		sqlDB, err := db.DB()
+		require.NoError(t, err)
+		require.NoError(t, sqlDB.Close())
+		authenticator, err := newFederatedClientAuthenticator(t.Context(), NewStore(db, nil), newJWKSetHTTPClient(t, jwks), audience)
+		require.NoError(t, err)
+
+		_, err = authenticator.authenticateAssertion(t.Context(), signAssertion(t, func(b *jwt.Builder) *jwt.Builder { return b }), clientID)
+		require.ErrorIs(t, err, fosite.ErrTemporarilyUnavailable)
+	})
 
 	t.Run("valid assertion with jti authenticates once when replay protection is enabled", func(t *testing.T) {
 		authenticator, _ := newAuthenticator(t, true)

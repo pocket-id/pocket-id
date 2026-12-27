@@ -578,6 +578,27 @@ test('Refresh token fails when used for the wrong user', async ({ request }) => 
 	expect(refreshResponse.status()).toBe(400);
 });
 
+test('A revoked refresh token can no longer be used', async ({ request }) => {
+	const { token, clientId, userId } = refreshTokens.filter((token) => !token.expired)[0];
+	const client = { client_id: clientId, client_secret: 'w2mUeZISmEvIDMEDvpY0PnxQIpj1m3zY' };
+
+	// Sign the refresh token
+	const refreshToken = await request
+		.post('/api/test/refreshtoken', { data: { rt: token, client: clientId, user: userId } })
+		.then((r) => r.text());
+
+	const revocationResponse = await request.post('/api/oidc/revoke', {
+		form: { ...client, token: refreshToken }
+	});
+	expect(revocationResponse.status()).toBe(200);
+
+	const refreshResponse = await request.post('/api/oidc/token', {
+		form: { ...client, grant_type: 'refresh_token', refresh_token: refreshToken }
+	});
+	expect(refreshResponse.status()).toBe(400);
+	expect((await refreshResponse.json()).error).toBe('invalid_grant');
+});
+
 test.describe('Introspection endpoint', () => {
 	test('fails without client credentials', async ({ request }) => {
 		const validAccessToken = await generateSeededOauthAccessToken(

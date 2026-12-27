@@ -68,6 +68,7 @@ const (
 	EventSessionRevoked             Event = "SESSION_REVOKED"
 	EventSignedOut                  Event = "SIGNED_OUT"
 	EventClientAuthorizationRevoked Event = "CLIENT_AUTHORIZATION_REVOKED"
+	EventClientTokensRevoked        Event = "CLIENT_TOKENS_REVOKED" // #nosec G101 -- event name, not a credential
 	EventAccountDeleted             Event = "ACCOUNT_DELETED"
 	EventAccountDisabled            Event = "ACCOUNT_DISABLED"
 	EventAccountEnabled             Event = "ACCOUNT_ENABLED"
@@ -91,7 +92,7 @@ var allEvents = []Event{
 	EventClientAuthorization, EventNewClientAuthorization, EventDeviceCodeAuthorization, EventNewDeviceCodeAuthorization,
 	EventPasskeyAdded, EventPasskeyRemoved, EventLoginCodeCreated, EventEmailChanged, EventEmailVerified,
 	EventAPIKeyCreated, EventAPIKeyRenewed, EventAPIKeyRevoked, EventClientSecretCreated, EventClientSecretDeleted,
-	EventSessionRevoked, EventSignedOut, EventClientAuthorizationRevoked,
+	EventSessionRevoked, EventSignedOut, EventClientAuthorizationRevoked, EventClientTokensRevoked,
 	EventAccountDeleted, EventAccountDisabled, EventAccountEnabled, EventAdminGranted, EventAdminRevoked,
 	EventClientCreated, EventClientUpdated, EventClientDeleted, EventClientGroupAdded, EventClientGroupRemoved,
 	EventGroupCreated, EventGroupUpdated, EventGroupDeleted, EventGroupMemberAdded, EventGroupMemberRemoved,

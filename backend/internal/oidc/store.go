@@ -98,6 +98,7 @@ type storedRequester struct {
 
 // GetClient is the lookup behind every client Fosite authenticates or restores from a stored session, so it is where a disabled client is refused
 // The error is not fosite.ErrNotFound, which keeps the CIMD resolver from fetching the metadata document of a disabled client again
+// Fosite takes any error that isn't one of its own for a failed lookup and asks the client to try again later
 func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error) {
 	loaded, _ := ctx.Value(loadedClientsCtxKey{}).(map[string]Client)
 	if client, ok := loaded[id]; ok {
@@ -111,7 +112,7 @@ func (s *Store) GetClient(ctx context.Context, id string) (fosite.Client, error)
 		return nil, err
 	}
 	if clientModel.Disabled {
-		return nil, apperror.ClientDisabled()
+		return nil, fosite.ErrInvalidClient.WithWrap(apperror.ClientDisabled())
 	}
 
 	client, err := s.clientFromModel(ctx, s.dbFor(ctx), clientModel)

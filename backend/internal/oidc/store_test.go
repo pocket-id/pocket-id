@@ -31,6 +31,7 @@ func TestStoreGetClientRefusesDisabledClient(t *testing.T) {
 
 	_, err := store.GetClient(t.Context(), "disabled-client")
 	require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled), "expected a disabled client error, got %v", err)
+	require.ErrorIs(t, err, fosite.ErrInvalidClient, "Fosite would otherwise ask the client to try again later")
 }
 
 // TestStoreGetPARSessionIsSingleUse verifies that a pushed-authorization request_uri can be

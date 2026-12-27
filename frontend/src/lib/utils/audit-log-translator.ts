@@ -22,6 +22,7 @@ export const eventTypes: Record<string, string> = {
 	SESSION_REVOKED: m.audit_event_session_revoked(),
 	SIGNED_OUT: m.audit_event_signed_out(),
 	CLIENT_AUTHORIZATION_REVOKED: m.audit_event_client_authorization_revoked(),
+	CLIENT_TOKENS_REVOKED: m.audit_event_client_tokens_revoked(),
 	ACCOUNT_DELETED: m.audit_event_account_deleted(),
 	ACCOUNT_DISABLED: m.audit_event_account_disabled(),
 	ACCOUNT_ENABLED: m.audit_event_account_enabled(),
