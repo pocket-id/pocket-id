@@ -164,18 +164,24 @@ for (const activation of ['automatic', 'double click', 'keyboard']) {
 	test(`Slow OIDC redirect only resumes once via ${activation}`, async ({ page }) => {
 		const client = oidcClients.immich;
 		const authorize = `/authorize?${createUrlParams(client)}`;
+		if (activation !== 'automatic') {
+			// Skip the native tile animation so the dwell timer starts before manual activation.
+			await page.emulateMedia({ reducedMotion: 'reduce' });
+			await page.clock.install();
+		}
 		await page.goto(authorize);
 		await expectScopes(page, ['Email', 'Profile']);
 
-		// Let the fallback win the race for manual activation.
+		const dwellMs = 1500;
 		if (activation !== 'automatic') {
 			await page.addStyleTag({
-				content: ':root { --t-redirect-fallback: 0ms; --t-success-dwell: 1500ms; }'
+				content: `:root { --t-redirect-fallback: 0ms; --t-success-dwell: ${dwellMs}ms; }`
 			});
 		}
 
 		// A 204 leaves the interaction visible after dispatch without loading an external client.
 		const resume = (url: URL) => url.pathname === '/authorize';
+		const firstResume = page.waitForResponse((response) => resume(new URL(response.url())));
 		let resumes = 0;
 		await page.route(resume, async (route) => {
 			resumes++;
@@ -189,6 +195,8 @@ for (const activation of ['automatic', 'double click', 'keyboard']) {
 			if (activation === 'keyboard') await fallback.press('Enter', { noWaitAfter: true });
 			else await fallback.dblclick({ noWaitAfter: true });
 		}
+		await firstResume;
+		if (activation !== 'automatic') await page.clock.runFor(dwellMs + 100);
 		await expect(page.getByText(/reopen the application/)).toBeVisible();
 		await expect(fallback).toHaveCount(0);
 		await expect(page.getByRole('link', { name: /^Continue to / })).toHaveCount(0);
