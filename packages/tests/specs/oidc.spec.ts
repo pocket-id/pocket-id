@@ -487,6 +487,33 @@ test('End session without id token hint shows confirmation page', async ({ page 
 	await expect(page).toHaveURL('/login');
 });
 
+for (const url of ['/logout', '/end-session']) {
+	test(`Signing out on ${url} ignores a click that arrives as the window comes to the front`, async ({
+		page
+	}) => {
+		const idToken = await generateIdToken(
+			'fe81c12a-7336-4aee-bebc-d901a873bf48',
+			users.tim,
+			oidcClients.nextcloud.id
+		);
+		await page.goto(url === '/logout' ? url : `/api/oidc/end-session?id_token_hint=${idToken}`);
+		await expect(page).toHaveURL(new RegExp(url));
+
+		// The trial waits until the button accepts clicks, so only the focus event can make it ignore the next one
+		const signOut = page.getByRole('button', { name: 'Sign out' });
+		await signOut.click({ trial: true });
+		await signOut.evaluate((button: HTMLButtonElement) => {
+			window.dispatchEvent(new Event('focus'));
+			button.click();
+		});
+		await expect(signOut).toBeEnabled();
+
+		// A click after a pause still signs out
+		await signOut.click();
+		await expect(page.getByRole('heading', { name: 'Signed out' })).toBeVisible();
+	});
+}
+
 test('End session asks when the id token belongs to no session', async ({ page }) => {
 	const client = oidcClients.nextcloud;
 	const idToken = await generateIdToken(
