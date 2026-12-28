@@ -103,10 +103,20 @@ func (s *endSessionService) resolve(ctx context.Context, input dto.OidcLogoutDto
 		return endSessionRequest{}, err
 	}
 
+	// A metadata document client chooses its own name, so the user is told its host instead, like on the consent screen
+	clientName := authorizedClient.Client.Name
+	if authorizedClient.Client.IsMetadataDocument() {
+		clientURL, err := url.Parse(clientID)
+		if err != nil {
+			return endSessionRequest{}, err
+		}
+		clientName = clientURL.Host
+	}
+
 	return endSessionRequest{
 		userID:      subject,
 		clientID:    clientID,
-		clientName:  authorizedClient.Client.Name,
+		clientName:  clientName,
 		sessionID:   sessionID,
 		idTokenJTI:  idTokenJTI,
 		callbackURL: callbackURL,

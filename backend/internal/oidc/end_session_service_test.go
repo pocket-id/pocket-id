@@ -228,6 +228,19 @@ func TestEndSessionService(t *testing.T) {
 		require.True(t, apperror.IsCode(err, apperror.CodeClientDisabled))
 	})
 
+	t.Run("a metadata document client is named by its host", func(t *testing.T) {
+		const documentURL = "https://app.example/client.json"
+		service, _ := newService(t)
+		service.cimdPolicy.getURLAllowlist = func() []string { return []string{documentURL} }
+		require.NoError(t, service.db.Create(&model.Client{ID: documentURL, Name: "Trusted App", ClientType: model.ClientTypeCIMD}).Error)
+		require.NoError(t, service.db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: documentURL}).Error)
+
+		token := signToken(t, tokenOptions{issuer: baseURL, subject: userID, audience: documentURL, jti: jti})
+		req, err := service.resolve(t.Context(), dto.OidcLogoutDto{IdTokenHint: token}, userID)
+		require.NoError(t, err)
+		require.Equal(t, "app.example", req.clientName)
+	})
+
 	t.Run("unregistered post_logout_redirect_uri is rejected", func(t *testing.T) {
 		service, _ := newService(t)
 		token := signToken(t, validToken)
