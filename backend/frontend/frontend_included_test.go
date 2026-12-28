@@ -8,6 +8,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"sync"
 	"testing"
 	"testing/fstest"
 
@@ -63,6 +64,23 @@ func TestSetupRedirect(t *testing.T) {
 	t.Run("completed setup serves the login page", func(t *testing.T) {
 		assert.Equal(t, http.StatusOK, serve(true, "/login").Code)
 	})
+}
+
+// Only the race detector can see state that page loads share, which let failed writes of two requests crash the process
+func TestConcurrentPageLoadsShareNoState(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	require.NoError(t, RegisterFrontend(router, setupCompleted(true)))
+
+	var wg sync.WaitGroup
+	for range 4 {
+		wg.Go(func() {
+			for range 100 {
+				router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/settings", nil))
+			}
+		})
+	}
+	wg.Wait()
 }
 
 func TestIsSPARequest(t *testing.T) {
