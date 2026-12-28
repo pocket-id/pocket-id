@@ -108,8 +108,8 @@
 		/>
 	{/if}
 	{#each customScopes as scope (scope)}
-		{@const info = infoByKey.get(scope)}
-		{@const label = info?.builtIn ? scopeLabel(scope) : info}
+		{const info = $derived(infoByKey.get(scope))}
+		{const label = $derived(info?.builtIn ? scopeLabel(scope) : info)}
 		<ScopeItem
 			icon={label?.icon ?? ''}
 			name={label?.name ?? scope}

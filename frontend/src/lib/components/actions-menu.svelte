@@ -39,7 +39,7 @@
 					variant={action.variant === 'danger' ? 'destructive' : 'default'}
 				>
 					{#if action.icon}
-						{@const Icon = action.icon}
+						{const Icon = $derived(action.icon)}
 						<Icon />
 					{/if}
 					{action.label}

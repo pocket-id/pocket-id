@@ -39,8 +39,8 @@
 			<legend class="text-caption text-fg-muted mb-2 font-medium">{m.granted_permissions()}</legend>
 			<div class="rounded-md border">
 				{#if api.permissions.length > 1}
-					{@const allSelected = api.permissions.every((p) =>
-						$inputs.permissionIds.value.includes(p.id)
+					{const allSelected = $derived(
+						api.permissions.every((p) => $inputs.permissionIds.value.includes(p.id))
 					)}
 					<label class="flex min-h-(--row) items-center gap-3 border-b px-4 py-2">
 						<Checkbox

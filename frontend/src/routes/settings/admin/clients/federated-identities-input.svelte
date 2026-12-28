@@ -72,7 +72,7 @@
 	label: string | undefined,
 	placeholder: string
 )}
-	{@const error = getFieldError(i, field)}
+	{const error = $derived(getFieldError(i, field))}
 	<Field.Field>
 		{#if label}
 			<Field.Label optional={field !== 'issuer'} for="{field}-{i}">{label}</Field.Label>

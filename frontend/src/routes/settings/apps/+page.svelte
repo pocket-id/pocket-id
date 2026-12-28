@@ -323,7 +323,7 @@
 
 <!-- In the pinned row every tile is pinned, while the tile grid marks the pinned ones -->
 {#snippet appTile(client: AccessibleClient, inPinnedRow: boolean)}
-	{@const pinned = inPinnedRow || pinnedIds.includes(client.id)}
+	{const pinned = $derived(inPinnedRow || pinnedIds.includes(client.id))}
 	<div class="flex items-start justify-between">
 		<ClientAvatar
 			id={client.id}

@@ -240,7 +240,7 @@
 								<span class="text-[34px] leading-none" style:font-family={fontFamily(option.value)}>
 									Aa
 								</span>
-								{@const name = option.label ?? customFont?.name}
+								{const name = $derived(option.label ?? customFont?.name)}
 								<span class="text-caption text-fg-muted w-full truncate" title={name}>{name}</span>
 								{@render check(checked, 'absolute top-3 end-3')}
 							{/snippet}

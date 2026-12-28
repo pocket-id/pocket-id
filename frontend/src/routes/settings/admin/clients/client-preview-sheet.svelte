@@ -114,7 +114,7 @@
 	{:else if value === '' || value === null}
 		<span class="text-fg-muted font-mono">{value === null ? 'null' : '""'}</span>
 	{:else}
-		{@const formattedDate = TIMESTAMP_CLAIMS.has(key) ? formatTimestamp(value) : null}
+		{const formattedDate = $derived(TIMESTAMP_CLAIMS.has(key) ? formatTimestamp(value) : null)}
 		<span class="flex min-w-0 items-center gap-1">
 			<span class="min-w-0 wrap-anywhere">
 				<span class={cn(typeof value !== 'string' || formattedDate ? 'font-mono' : '')}>

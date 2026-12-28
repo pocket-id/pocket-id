@@ -264,7 +264,7 @@
 				>
 					<ul class="border-t">
 						{#each api.permissions as permission (permission.id)}
-							{@const label = scopeLabel(permission.key)}
+							{const label = $derived(scopeLabel(permission.key))}
 							<li class="flex items-start gap-3 border-b px-4 py-2.5">
 								<ScopeIcon name={label.icon} class="text-fg-muted mt-0.5 size-4 shrink-0" />
 								<div class="flex min-w-0 flex-col gap-0.5">

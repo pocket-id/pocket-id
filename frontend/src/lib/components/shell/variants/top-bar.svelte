@@ -186,7 +186,7 @@
 						<span aria-hidden="true" class="bg-border mx-2 h-5 w-px shrink-0"></span>
 					{/if}
 					{#if gi > 0 && folded}
-						{@const groupActive = group.items.some((i) => i.href === current)}
+						{const groupActive = $derived(group.items.some((i) => i.href === current))}
 						<DropdownMenu.Root
 							onOpenChange={(open) => {
 								if (open) jumping = false;
@@ -217,7 +217,7 @@
 						</DropdownMenu.Root>
 					{:else}
 						{#each group.items as item (item.href)}
-							{@const active = item.href === current}
+							{const active = $derived(item.href === current)}
 							<a
 								href={item.href}
 								aria-current={active ? 'page' : undefined}
