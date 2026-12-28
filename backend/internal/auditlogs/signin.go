@@ -159,7 +159,10 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 		}
 
 		// An address the user entered without confirming it may be a stranger's, whom signing in again and again must not flood
+		// Such an email leaves out the texts the sender can choose, which are the name and all of the User-Agent but the operating system
+		fullName, device := user.FullName(), s.DeviceStringFromUserAgent(entry.UserAgent)
 		if user.EmailUnconfirmed {
+			fullName, device = "", utils.ParseUserAgent(entry.UserAgent).OS
 			allowed, _, innerErr := s.unconfirmedLimiter.Allow(innerCtx, user.ID)
 			if innerErr != nil {
 				slog.ErrorContext(innerCtx, "Failed to check the limit of notification emails", slog.Any("error", innerErr))
@@ -173,13 +176,13 @@ func (s *service) SendSignInNotification(ctx context.Context, result SignInResul
 		innerErr = s.emailSender.SendNewLogin(
 			innerCtx,
 			dbConfig,
-			user.FullName(),
+			fullName,
 			*user.Email,
 			user.Locale,
 			ipAddress,
 			entry.Country,
 			entry.City,
-			s.DeviceStringFromUserAgent(entry.UserAgent),
+			device,
 			signInMethod(entry.Event),
 			entry.CreatedAt.UTC(),
 		)
