@@ -509,16 +509,33 @@ func (s *Store) RevokeSessionsByIDTokenHint(ctx context.Context, userID, clientI
 	if err != nil {
 		return err
 	}
-	return s.revokeGrants(ctx, userID, clientID, db.Where(jtiField+" = ? AND NOT "+grantedOfflineAccess(db), idTokenJTI))
+	subjectField, err := requestDataField(db, "subject")
+	if err != nil {
+		return err
+	}
+
+	// Every refresh gives the grant a new ID token, so one from before the last refresh is only found on the spent rows the grant left behind
+	var requestIDs []string
+	err = db.
+		Model(&OAuth2Session{}).
+		Where("client_id = ? AND "+subjectField+" = ?", clientID, userID).
+		Where(jtiField+" = ? AND NOT "+grantedOfflineAccess(db), idTokenJTI).
+		Distinct().
+		Pluck("request_id", &requestIDs).
+		Error
+	if err != nil {
+		return err
+	}
+	return s.revokeRequestIDs(ctx, requestIDs)
 }
 
 func RevokeUserClientSessions(ctx context.Context, db *gorm.DB, userID, clientID string) error {
-	return NewStore(db, nil).revokeGrants(ctx, userID, clientID, db)
+	return NewStore(db, nil).revokeGrants(ctx, userID, clientID)
 }
 
 // RevokeUserGrants revokes every grant of the user at every client, offline_access ones included
 func RevokeUserGrants(ctx context.Context, db *gorm.DB, userID string) error {
-	return NewStore(db, nil).revokeGrants(ctx, userID, "", db)
+	return NewStore(db, nil).revokeGrants(ctx, userID, "")
 }
 
 // RetireAudience ends every grant whose tokens carry the audience, which an API gives up when its resource URI changes or the API is deleted
@@ -594,10 +611,10 @@ func RetireAudience(ctx context.Context, tx *gorm.DB, audience, replacement stri
 	return nil
 }
 
-// revokeGrants revokes the usable grants of the user and the optional client that match the condition
+// revokeGrants revokes the usable grants of the user, at the client if one is given
 // Grants are found through their refresh and access tokens and through codes that weren't exchanged yet, which become grants once they are
 // Access tokens are searched as well because clients without the refresh_token grant never get a refresh token session
-func (s *Store) revokeGrants(ctx context.Context, userID, clientID string, condition *gorm.DB) error {
+func (s *Store) revokeGrants(ctx context.Context, userID, clientID string) error {
 	query := s.dbFor(ctx).
 		Model(&OAuth2Session{}).
 		Where("kind = ? OR (kind IN ? AND (active = ? OR rotated_at > ?))", sessionKindAccessToken, []string{sessionKindAuthorizeCode, sessionKindDeviceCode, sessionKindRefreshToken}, true, datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod)))
@@ -612,7 +629,7 @@ func (s *Store) revokeGrants(ctx context.Context, userID, clientID string, condi
 
 	// A grant has a row for every token issued from it, so the database leaves out the repeated IDs instead of having every row loaded
 	var requestIDs []string
-	err = query.Where(subjectField+" = ?", userID).Where(condition).Distinct().Pluck("request_id", &requestIDs).Error
+	err = query.Where(subjectField+" = ?", userID).Distinct().Pluck("request_id", &requestIDs).Error
 	if err != nil {
 		return err
 	}
