@@ -123,6 +123,18 @@ func (h *authorizationHandler) authorize(c *gin.Context) {
 		return
 	}
 
+	// A grant that ends its session doesn't name it, so the token endpoint can't refuse one whose session was ended while loading the client held the request open
+	if authorization.EndSession {
+		active, err := h.sessions.IsActive(ctx, principal.UserID, principal.SessionID)
+		if err == nil && !active {
+			err = fosite.ErrLoginRequired
+		}
+		if err != nil {
+			h.writeAuthorizeError(ctx, c, ar, err)
+			return
+		}
+	}
+
 	response, err := h.provider.NewAuthorizeResponse(ctx, ar, authorization.Session)
 	if err != nil {
 		slog.ErrorContext(ctx, "Failed to create authorize response", "error", err.Error())
