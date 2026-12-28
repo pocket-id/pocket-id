@@ -155,5 +155,6 @@ func (r ScimResourceData) GetExternalID() string {
 }
 
 type ScimResource interface {
+	GetID() string
 	GetExternalID() string
 }
