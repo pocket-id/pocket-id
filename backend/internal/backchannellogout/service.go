@@ -284,7 +284,17 @@ func (s *Service) SessionsExpired(ctx context.Context, userID string, sessionIDs
 	return errors.Join(errs...)
 }
 
-// SignedOutEverywhere deletes the user's login codes and revokes their remaining grants, which are those that outlive sessions such as offline_access and device grants
+// DeleteLoginCodes deletes the user's unused login codes
+// It implements session.EndNotifier
+func (s *Service) DeleteLoginCodes(ctx context.Context, userID string) error {
+	err := onetimeaccess.DeleteUserTokens(ctx, s.actors, userID)
+	if err != nil {
+		return fmt.Errorf("error deleting the user's login codes: %w", err)
+	}
+	return nil
+}
+
+// SignedOutEverywhere revokes the user's remaining grants, which are those that outlive sessions such as offline_access and device grants
 // It then tells every client the user authorized to end all of the user's sessions, as SessionsEnded can't reach the clients of a grant that belongs to no session
 // It implements session.EndNotifier
 func (s *Service) SignedOutEverywhere(ctx context.Context, userID string) error {
@@ -293,10 +303,6 @@ func (s *Service) SignedOutEverywhere(ctx context.Context, userID string) error 
 	err := oidc.RevokeUserGrants(ctx, s.db, userID)
 	if err != nil {
 		errs = append(errs, fmt.Errorf("error revoking the user's grants: %w", err))
-	}
-	err = onetimeaccess.DeleteUserTokens(ctx, s.actors, userID)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("error deleting the user's login codes: %w", err))
 	}
 	authorizations, err := s.authorizationsForUsers(ctx, s.db, []string{userID})
 	if err != nil {

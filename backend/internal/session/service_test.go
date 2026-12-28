@@ -60,6 +60,14 @@ func (r endRecorder) SessionsExpired(_ context.Context, userID string, sessionID
 	return nil
 }
 
+func (r endRecorder) DeleteLoginCodes(ctx context.Context, userID string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	r <- []string{"codes", userID}
+	return nil
+}
+
 func (r endRecorder) SignedOutEverywhere(ctx context.Context, userID string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -380,6 +388,7 @@ func TestSignOutEverywhere(t *testing.T) {
 	_, sessionID, _, _ := parseToken(token)
 
 	require.NoError(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", testutils.UserID("everywhere")}, ended.next(t))
 	require.Equal(t, []string{"ended", testutils.UserID("everywhere"), sessionID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
@@ -394,6 +403,7 @@ func TestSignOutDeletedUser(t *testing.T) {
 
 	auditLog.events = nil
 	require.NoError(t, service.SignOutDeletedUser(t.Context(), userID))
+	require.Equal(t, []string{"codes", userID}, ended.next(t))
 	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
 	require.Empty(t, auditLog.events, "an entry can't reference a user who no longer exists")
@@ -424,6 +434,7 @@ func TestSigningOutSurvivesAClientThatHangsUp(t *testing.T) {
 	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
 
 	require.NoError(t, service.SignOutEverywhere(canceled, userID, auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", userID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
 }
 
@@ -433,6 +444,7 @@ func TestSignOutEverywhereNotifiesWhenTheSessionsCannotBeEnded(t *testing.T) {
 	service := newService(host.Service(), fakeIPLocator{}, &fakeAuditLogger{}, ended)
 
 	require.Error(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", testutils.UserID("everywhere")}, ended.next(t))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 

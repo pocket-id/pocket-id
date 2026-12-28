@@ -245,8 +245,10 @@ func (s *Service) SignOutEverywhere(ctx context.Context, userID string, origin a
 	// Clients can hang up at any time, which must not keep the grants and apps of an ended session alive
 	ctx = context.WithoutCancel(ctx)
 
+	// The login codes go first, or whoever has one could start a new session with it as soon as the old ones are refused
 	// The clients must also be told when the sessions could not be ended
 	return errors.Join(
+		s.endNotifier.DeleteLoginCodes(ctx, userID),
 		s.RevokeAll(ctx, userID, "", origin),
 		s.endNotifier.SignedOutEverywhere(ctx, userID),
 	)
@@ -257,8 +259,9 @@ func (s *Service) SignOutDeletedUser(ctx context.Context, userID string) error {
 	// Clients can hang up at any time, which must not leave sessions behind for a user who is created with the same ID
 	ctx = context.WithoutCancel(ctx)
 
+	codesErr := s.endNotifier.DeleteLoginCodes(ctx, userID)
 	_, err := s.endAll(ctx, userID, "")
-	return errors.Join(err, s.endNotifier.SignedOutEverywhere(ctx, userID))
+	return errors.Join(codesErr, err, s.endNotifier.SignedOutEverywhere(ctx, userID))
 }
 
 // Remember keeps a session that was started without being remembered until it expires, and returns it
