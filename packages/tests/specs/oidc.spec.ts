@@ -377,6 +377,28 @@ test('Authorize new client while not signed in', async ({ page }) => {
 	await expectCallbackRedirect(page, oidcClient.callbackUrl, () => page.keyboard.press('Enter'));
 });
 
+test('Pressing Enter quickly after the window comes to the front never confirms the consent', async ({
+	page
+}) => {
+	const oidcClient = oidcClients.immich;
+	await page.goto(`/authorize?${createUrlParams(oidcClient).toString()}`);
+
+	// The trial waits until the button accepts clicks, so only the focus event can make it ignore the next key presses
+	const continueButton = page.getByRole('button', { name: /^Continue to / });
+	await expect(continueButton).toBeFocused();
+	await continueButton.click({ trial: true });
+	await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+	for (let i = 0; i < 5; i++) {
+		await page.keyboard.press('Enter');
+		await page.waitForTimeout(150);
+	}
+	await expect(continueButton).toBeEnabled();
+
+	// A key press after a pause still confirms
+	await continueButton.click({ trial: true });
+	await expectCallbackRedirect(page, oidcClient.callbackUrl, () => page.keyboard.press('Enter'));
+});
+
 test('Authorize new client shows Pocket ID error when user group not allowed', async ({ page }) => {
 	const oidcClient = oidcClients.immich;
 	const urlParams = createUrlParams(oidcClient);

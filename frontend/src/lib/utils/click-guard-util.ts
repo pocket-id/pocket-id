@@ -17,14 +17,15 @@ export const clickGuard: Attachment<HTMLElement> = (node) => {
 		}, GUARD_MS);
 	}
 
-	// Someone who is lured into clicking quickly many times must pause first
+	// Someone who is lured into clicking or pressing Enter quickly many times must pause first
 	function onPointerDown() {
 		if (timer) arm();
 	}
 
 	// A key that is still held from another window must be released first
+	// Other keys don't click, so typing a code and confirming it right away keeps working
 	function onKeyDown(event: KeyboardEvent) {
-		if (event.repeat) arm();
+		if (event.repeat || (timer && (event.key === 'Enter' || event.key === ' '))) arm();
 	}
 
 	// Keys and submitted forms click without a pointer, and the click can arrive before the window's focus event
