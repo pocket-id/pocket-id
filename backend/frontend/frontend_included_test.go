@@ -181,16 +181,20 @@ func TestFileServerWithCachingServesUnpackedAssetOfUnmatchedRoute(t *testing.T) 
 	require.NoError(t, err)
 	require.NoError(t, writer.Close())
 
-	fileServer := NewFileServerWithCaching(http.FS(fstest.MapFS{"assets/app.js.gz": &fstest.MapFile{Data: gzipped.Bytes()}}))
+	distFS := fstest.MapFS{"assets/app.js.gz": &fstest.MapFile{Data: gzipped.Bytes()}}
 	router := gin.New()
-	router.NoRoute(gin.WrapH(fileServer))
-	res := httptest.NewRecorder()
+	router.NoRoute(gin.WrapH(NewFileServerWithCaching(http.FS(distFS))))
 
-	router.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil))
+	// The second request must not unpack the asset again, so it works without the packed one
+	for range 2 {
+		res := httptest.NewRecorder()
+		router.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil))
 
-	assert.Equal(t, http.StatusOK, res.Code)
-	assert.Equal(t, "original", res.Body.String())
-	assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
+		assert.Equal(t, http.StatusOK, res.Code)
+		assert.Equal(t, "original", res.Body.String())
+		assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
+		delete(distFS, "assets/app.js.gz")
+	}
 }
 
 // The embedded index.html has no nonce, so a visitor must be sent to the page that gets one

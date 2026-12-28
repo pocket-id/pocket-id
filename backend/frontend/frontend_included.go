@@ -17,6 +17,7 @@ import (
 	"path"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -154,6 +155,8 @@ type FileServerWithCaching struct {
 	root                    http.FileSystem
 	lastModified            time.Time
 	lastModifiedHeaderValue string
+	// unpacked keeps the assets that were served without compression by their path, because unpacking one takes far longer than serving it
+	unpacked sync.Map
 }
 
 func NewFileServerWithCaching(root http.FileSystem) *FileServerWithCaching {
@@ -216,22 +219,31 @@ func (f *FileServerWithCaching) ServeHTTP(w http.ResponseWriter, r *http.Request
 }
 
 func (f *FileServerWithCaching) serveUnpacked(w http.ResponseWriter, r *http.Request) {
-	file, err := f.root.Open(r.URL.Path + ".gz")
-	if err != nil {
-		http.NotFound(w, r)
-		return
-	}
-	defer file.Close()
+	content, ok := f.unpacked.Load(r.URL.Path)
+	if !ok {
+		file, err := f.root.Open(r.URL.Path + ".gz")
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		defer file.Close()
 
-	reader, err := gzip.NewReader(file)
-	if err != nil {
-		http.Error(w, "Failed to read the asset", http.StatusInternalServerError)
-		return
+		reader, err := gzip.NewReader(file)
+		if err != nil {
+			http.Error(w, "Failed to read the asset", http.StatusInternalServerError)
+			return
+		}
+		content, err = io.ReadAll(reader)
+		if err != nil {
+			http.Error(w, "Failed to read the asset", http.StatusInternalServerError)
+			return
+		}
+		f.unpacked.Store(r.URL.Path, content)
 	}
 
 	// Gin starts the response of an unmatched route with a 404
 	w.WriteHeader(http.StatusOK)
-	_, _ = io.Copy(w, reader)
+	_, _ = w.Write(content.([]byte))
 }
 
 func selectEncoding(r *http.Request) (ext string, contentEnc string) {
