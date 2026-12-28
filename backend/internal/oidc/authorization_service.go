@@ -338,7 +338,7 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		}
 	}
 
-	hasAlreadyAuthorizedClient, err := s.consent(ctx, req.userID, req.client.GetID(), consentKeys)
+	hasAlreadyAuthorizedClient, err := s.consent(ctx, req.userID, req.client.GetID(), consentKeys, nil)
 	if err != nil {
 		return authorizationResult{}, err
 	}
@@ -779,17 +779,18 @@ func (s *authorizationService) completeReauthenticationStep(ctx context.Context,
 
 func (s *authorizationService) completeConsentStep(ctx context.Context, interactionSession *InteractionSession, userID string, approvedScopes []string, meta requestMeta) error {
 	// Narrow the request to the scopes the user approved before recording consent, so deselected scopes are neither consented to nor granted
+	offeredScopes := interactionSession.Scopes
 	if err := narrowInteractionScopes(interactionSession, approvedScopes); err != nil {
 		return err
 	}
 
 	// Record consent for the approved scopes only
 	resource := interactionSession.Parameters["resource"]
-	_, _, consentKeys, err := s.resolveGrant(ctx, interactionSession.ClientID, userID, resource, interactionSession.Scopes)
+	audience, _, consentKeys, err := s.resolveGrant(ctx, interactionSession.ClientID, userID, resource, interactionSession.Scopes)
 	if err != nil {
 		return err
 	}
-	hasAlreadyAuthorizedClient, err := s.consent(ctx, userID, interactionSession.ClientID, consentKeys)
+	hasAlreadyAuthorizedClient, err := s.consent(ctx, userID, interactionSession.ClientID, consentKeys, consentScopeKeys(audience, offeredScopes))
 	if err != nil {
 		return err
 	}
@@ -927,7 +928,9 @@ func requiresReauthenticationForMaxAge(maxAgeRaw string, authenticationTime time
 	return !now.Before(authenticationTime.UTC().Add(time.Duration(maxAge) * time.Second)), nil
 }
 
-func (s *authorizationService) consent(ctx context.Context, userID string, clientID string, scope []string) (hasAlreadyAuthorizedClient bool, err error) {
+// consent records the scope keys the user approved
+// Offered keys that the user didn't approve are dropped from an earlier consent, so the next request has to ask for them again
+func (s *authorizationService) consent(ctx context.Context, userID string, clientID string, scope, offered []string) (hasAlreadyAuthorizedClient bool, err error) {
 	now := datatype.DateTime(time.Now())
 	err = dbFromContext(ctx, s.db).Transaction(func(tx *gorm.DB) error {
 		// Create the record without scopes if the user has not authorized the client yet, so concurrent consents lock the same row instead of racing to insert it
@@ -951,11 +954,12 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 
 		// Merge the requested scopes into the authorized ones, since the user may authorize scopes for several resources
 		hasAlreadyAuthorizedClient = !created && consentScopesInclude(existing.Scope, scope)
+		kept := slices.DeleteFunc(existing.Scope, func(key string) bool { return slices.Contains(offered, key) })
 		return tx.
 			Model(&model.UserAuthorizedClient{}).
 			Where("user_id = ? AND client_id = ?", userID, clientID).
 			Updates(map[string]any{
-				"scope":        mergeConsentScopes(existing.Scope, scope),
+				"scope":        mergeConsentScopes(kept, scope),
 				"last_used_at": now,
 			}).
 			Error
