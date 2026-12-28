@@ -159,6 +159,28 @@ func TestService_AuthorizationsForAuthorization(t *testing.T) {
 	})
 }
 
+// Each announced session costs a delivery, so a user must not be able to have the same ones announced over and over
+func TestService_RevokedAuthorizationForgetsItsSessions(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	seedFixtures(t, db)
+	s := &Service{db: db}
+	createGrant(t, db, "first", user1, "client-open", "session-1")
+	createGrant(t, db, "second", user1, "client-open", "session-2")
+
+	announced := func() []string {
+		authorizations, err := s.authorizationsForAuthorization(t.Context(), db, user1, "client-open")
+		require.NoError(t, err)
+		require.Len(t, authorizations, 1)
+		return authorizations[0].GrantSessionIDs
+	}
+	require.ElementsMatch(t, []string{"session-1", "session-2"}, announced())
+
+	// The user revokes the client's access and gives it again
+	require.NoError(t, oidc.RevokeUserClientSessions(t.Context(), db, user1, "client-open"))
+	createGrant(t, db, "third", user1, "client-open", "session-3")
+	require.Equal(t, []string{"session-3"}, announced())
+}
+
 func TestService_AuthorizationsForClient(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	seedFixtures(t, db)

@@ -529,8 +529,33 @@ func (s *Store) RevokeSessionsByIDTokenHint(ctx context.Context, userID, clientI
 	return s.revokeRequestIDs(ctx, requestIDs)
 }
 
+// RevokeUserClientSessions revokes every grant of the user at the client
+// The caller must have collected the sessions of these grants for the logout notifications before, because the grants don't name them afterwards
 func RevokeUserClientSessions(ctx context.Context, db *gorm.DB, userID, clientID string) error {
-	return NewStore(db, nil).revokeGrants(ctx, userID, clientID)
+	err := NewStore(db, nil).revokeGrants(ctx, userID, clientID)
+	if err != nil {
+		return err
+	}
+
+	// The grants no longer name their sessions, or each time the user authorizes and revokes the client again would announce all of them again
+	subjectField, err := requestDataField(db, "subject")
+	if err != nil {
+		return err
+	}
+	return db.
+		WithContext(ctx).
+		Model(&OAuth2Session{}).
+		Where("client_id = ? AND "+subjectField+" = ?", clientID, userID).
+		Update("request_data", gorm.Expr(withoutSessionID(db))).
+		Error
+}
+
+// withoutSessionID is the SQL expression for the request data of a row without the Pocket ID session it was issued in
+func withoutSessionID(db *gorm.DB) string {
+	if db.Name() == "sqlite" {
+		return "json_remove(CAST(request_data AS TEXT), '$.session.sid')"
+	}
+	return "request_data #- '{session,sid}'"
 }
 
 // RevokeUserGrants revokes every grant of the user at every client, offline_access ones included
@@ -661,10 +686,6 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 
 	// A grant leaves a row behind for every refresh, so the rows are grouped and rewritten in the database instead of being loaded
 	offline := grantedOfflineAccess(tx)
-	withoutSessionID := "request_data #- '{session,sid}'"
-	if tx.Name() == "sqlite" {
-		withoutSessionID = "json_remove(CAST(request_data AS TEXT), '$.session.sid')"
-	}
 	sessions := tx.
 		Model(&OAuth2Session{}).
 		Where("kind IN ?", []string{sessionKindAuthorizeCode, sessionKindOpenID, sessionKindAccessToken, sessionKindRefreshToken}).
@@ -690,7 +711,7 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 	}
 
 	if !expired {
-		err = sessions.Update("request_data", gorm.Expr(withoutSessionID)).Error
+		err = sessions.Update("request_data", gorm.Expr(withoutSessionID(tx))).Error
 		if err != nil {
 			return nil, err
 		}
