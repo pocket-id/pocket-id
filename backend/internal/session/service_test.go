@@ -343,6 +343,35 @@ func TestSudo(t *testing.T) {
 	})
 }
 
+func TestCreateEndsTheLeastActiveSessionOfAUserWithTooMany(t *testing.T) {
+	service, ended := newServiceForTest(t)
+	userID := testutils.UserID("many-sessions")
+
+	tokens := make([]string, 101)
+	for i := range tokens {
+		token, err := service.Create(t.Context(), userID, "phr", "", "", time.Hour, true, false)
+		require.NoError(t, err)
+		tokens[i] = token
+
+		// The first session is used again after the second one started
+		if i == 1 {
+			_, sessionID, _, _ := parseToken(tokens[0])
+			_, err = service.actorService.Invoke(t.Context(), ActorType, userID, methodTouch, sessionRequest{SessionID: sessionID})
+			require.NoError(t, err)
+		}
+	}
+
+	_, _, err := service.Validate(t.Context(), tokens[1])
+	require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
+	_, sessionID, _, _ := parseToken(tokens[1])
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+
+	for _, token := range []string{tokens[0], tokens[2], tokens[100]} {
+		_, _, err = service.Validate(t.Context(), token)
+		require.NoError(t, err)
+	}
+}
+
 func TestSignOutEverywhere(t *testing.T) {
 	service, ended := newServiceForTest(t)
 

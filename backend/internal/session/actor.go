@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"slices"
 	"time"
 
 	"github.com/italypaleale/francis/actor"
@@ -99,6 +100,9 @@ func (s Session) endsAt() time.Time {
 func (s Session) alarmAt() time.Time {
 	return s.endsAt().Add(time.Second)
 }
+
+// maxSessions bounds the sessions of a user, because every request of theirs copies all of them
+const maxSessions = 100
 
 type actorState struct {
 	Sessions map[string]Session
@@ -272,8 +276,25 @@ func (a *sessionsActor) create(ctx context.Context, session Session) error {
 		return fmt.Errorf("error setting the expiry alarm: %w", err)
 	}
 
+	// Make room for the new session by ending the ones that went unused the longest
+	leastActive := slices.SortedFunc(maps.Values(state.Sessions), func(x, y Session) int { return x.LastActiveAt.Compare(y.LastActiveAt) })
+	var endedIDs []string
+	for _, old := range leastActive[:max(0, len(leastActive)-maxSessions+1)] {
+		delete(state.Sessions, old.ID)
+		endedIDs = append(endedIDs, old.ID)
+	}
+
 	state.Sessions[session.ID] = session
-	return a.save(ctx, state)
+	err = a.save(ctx, state)
+	if err != nil || len(endedIDs) == 0 {
+		return err
+	}
+
+	for _, sessionID := range endedIDs {
+		a.deleteAlarm(ctx, sessionID)
+	}
+	a.endNotifier.SessionsEnded(ctx, a.userID, endedIDs)
+	return nil
 }
 
 func (a *sessionsActor) validate(ctx context.Context, req validateRequest) (validateResponse, error) {
