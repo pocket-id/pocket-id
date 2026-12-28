@@ -167,8 +167,8 @@
 				</thead>
 				<tbody>
 					{#if api.permissions.length > 1}
-						{@const allUser = selectableUserIds.every((id) => userIds.includes(id))}
-						{@const allClient = selectableClientIds.every((id) => clientIds.includes(id))}
+						{const allUser = $derived(selectableUserIds.every((id) => userIds.includes(id)))}
+						{const allClient = $derived(selectableClientIds.every((id) => clientIds.includes(id)))}
 						<tr class="border-b">
 							<th scope="row" class="text-fg py-2.5 pe-3 text-start font-medium">
 								{m.select_all()}
@@ -201,7 +201,7 @@
 						</tr>
 					{/if}
 					{#each api.permissions as permission (permission.id)}
-						{@const implicit = implicitUserIds.includes(permission.id)}
+						{const implicit = $derived(implicitUserIds.includes(permission.id))}
 						<tr class="border-b">
 							<td class="py-2 pe-3">
 								<span class="text-fg flex items-center gap-1.5 font-medium wrap-anywhere">

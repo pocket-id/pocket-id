@@ -360,8 +360,8 @@
 				</thead>
 				<tbody class="max-sm:block">
 					{#each mapping as row (row.key)}
-						{@const input = $inputs[row.key]!}
-						{@const envOverride = envOverrides.has(row.key)}
+						{const input = $derived($inputs[row.key]!)}
+						{const envOverride = $derived(envOverrides.has(row.key))}
 						<tr
 							class="shadow-[inset_0_-1px_0_var(--border)] last:shadow-none max-sm:flex max-sm:flex-col max-sm:gap-1.5 max-sm:py-3"
 						>

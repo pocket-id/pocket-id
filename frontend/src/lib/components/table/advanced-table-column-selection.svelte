@@ -113,8 +113,8 @@
 		</p>
 		<ul aria-labelledby={labelId} class={cn('-mx-1.5 select-none', drag && 'cursor-grabbing')}>
 			{#each rows as column, i (columnKey(column))}
-				{@const key = columnKey(column)}
-				{@const dragged = drag?.key === key}
+				{const key = $derived(columnKey(column))}
+				{const dragged = $derived(drag?.key === key)}
 				<li
 					class={cn(
 						'bg-surface-raised flex h-10 items-center gap-1 rounded-sm pe-1.5',

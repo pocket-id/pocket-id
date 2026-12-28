@@ -228,8 +228,8 @@
 {/snippet}
 
 {#snippet mappingCells(mapping: ClaimMappingDto)}
-	{@const source = sourceOf(mapping)}
-	{@const marks = tokenMarks(mapping)}
+	{const source = $derived(sourceOf(mapping))}
+	{const marks = $derived(tokenMarks(mapping))}
 	<span class="min-w-0">
 		{#if mapping.claimName === '*'}
 			<span class="text-control text-fg-muted italic">{m.each_custom_claims_own_key()}</span>
@@ -369,8 +369,9 @@
 						</div>
 						<div role="list" aria-label={m.claims()} onpointerleave={() => (highlighted = null)}>
 							{#each draft as mapping (mapping.key)}
-								{@const rowClass =
-									'grid w-full min-h-(--row) items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-start @2xl:grid-cols-[minmax(160px,1.2fr)_16px_minmax(140px,1.3fr)_minmax(0,1fr)_156px_16px]'}
+								{const rowClass = $derived(
+									'grid w-full min-h-(--row) items-center gap-x-3 gap-y-1.5 px-4 py-2.5 text-start @2xl:grid-cols-[minmax(160px,1.2fr)_16px_minmax(140px,1.3fr)_minmax(0,1fr)_156px_16px]'
+								)}
 								<div
 									role="listitem"
 									class="border-b last:border-b-0"

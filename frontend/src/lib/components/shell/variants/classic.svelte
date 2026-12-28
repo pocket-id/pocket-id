@@ -88,7 +88,7 @@
 			{#each groups as group, gi (group.label)}
 				{#if gi === 0}
 					{#each group.items as item (item.href)}
-						{@const active = item.href === current}
+						{const active = $derived(item.href === current)}
 						<a
 							href={item.href}
 							aria-current={active ? 'page' : undefined}
@@ -98,7 +98,7 @@
 						</a>
 					{/each}
 				{:else}
-					{@const open = isOpen(group)}
+					{const open = $derived(isOpen(group))}
 					<div>
 						<button
 							type="button"
@@ -117,7 +117,7 @@
 						{#if open}
 							<ul class="ms-2 border-s ps-2" transition:slide={{ duration: 120 }}>
 								{#each group.items as item (item.href)}
-									{@const active = item.href === current}
+									{const active = $derived(item.href === current)}
 									<li class="my-1">
 										<a
 											href={item.href}

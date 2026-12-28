@@ -154,7 +154,7 @@
 {/snippet}
 
 {#snippet ExpiresCell({ item }: { item: ApiKey })}
-	{@const status = expiryStatus(item)}
+	{const status = $derived(expiryStatus(item))}
 	{#if status}
 		<Badge variant={status.variant} title={formatDate(item.expiresAt)}>{status.label}</Badge>
 	{:else}

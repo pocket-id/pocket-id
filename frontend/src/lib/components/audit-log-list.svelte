@@ -286,35 +286,42 @@
 			<ul>
 				{#each day.logs as log (log.id)}
 					<!-- Deleted users keep their username but lose their ID -->
-					{@const selfAction =
+					{const selfAction = $derived(
 						log.actorType === 'user' &&
-						(log.userID ? log.actorID === log.userID : log.actorName === log.username)}
+							(log.userID ? log.actorID === log.userID : log.actorName === log.username)
+					)}
 					<!-- The user is the resource only when someone else acted on them, while users acting on themselves show what they changed -->
 					<!-- Users' own activity is all about them, so it never names them -->
-					{@const subject =
+					{const subject = $derived(
 						isAdmin && !selfAction && (log.userID || log.username)
 							? log.username || m.unknown()
-							: undefined}
-					{@const actor = actorName(log)}
-					{@const via = credentialVia(log)}
-					{@const performedBy =
-						actor && via ? m.audit_actor_via({ name: actor, via }) : actor || via}
-					{@const actedBy = selfAction
-						? via
-						: actor && (via ? m.audit_by_via({ name: actor, via }) : m.audit_by({ name: actor }))}
-					{@const objectName =
+							: undefined
+					)}
+					{const actor = $derived(actorName(log))}
+					{const via = $derived(credentialVia(log))}
+					{const performedBy = $derived(
+						actor && via ? m.audit_actor_via({ name: actor, via }) : actor || via
+					)}
+					{const actedBy = $derived(
+						selfAction
+							? via
+							: actor && (via ? m.audit_by_via({ name: actor, via }) : m.audit_by({ name: actor }))
+					)}
+					{const objectName = $derived(
 						log.data?.groupName ||
-						log.data?.apiKeyName ||
-						(subject
-							? undefined
-							: log.data?.passkeyName || log.data?.email || signedOutDevice(log))}
+							log.data?.apiKeyName ||
+							(subject
+								? undefined
+								: log.data?.passkeyName || log.data?.email || signedOutDevice(log))
+					)}
 					<!-- A client acting on itself, such as rotating its own secret, is already named as the actor -->
-					{@const client =
+					{const client = $derived(
 						log.actorType === 'client' && log.actorID === log.data?.clientID
 							? undefined
-							: log.data?.clientName}
-					{@const resources = [subject, client, objectName].filter(Boolean)}
-					{@const open = expanded.has(log.id)}
+							: log.data?.clientName
+					)}
+					{const resources = $derived([subject, client, objectName].filter(Boolean))}
+					{const open = $derived(expanded.has(log.id))}
 					<!-- Like table rows, a filled row hides the dividers around it, but an open row keeps the one below its details -->
 					<li
 						class="border-b transition-colors duration-(--dur-fast) has-[+li>button:is(:hover,:focus-visible)]:border-transparent has-[>button[aria-expanded=false]:is(:hover,:focus-visible)]:border-transparent"
@@ -350,7 +357,7 @@
 										</span>
 									</span>
 								{:else if column.key === 'actor'}
-									{@const ActorIcon = actorIcons[log.actorType]}
+									{const ActorIcon = $derived(actorIcons[log.actorType])}
 									<span class="hidden min-w-0 items-center gap-2 sm:flex">
 										{#if log.actorType === 'user'}
 											{@render userAvatar(log.actorID, log.actorName)}
@@ -400,7 +407,9 @@
 									</time>
 								{:else if column.key === 'location'}
 									<!-- Entries without an IP address show the device alone -->
-									{@const [place, device] = [formatLocation(log), log.device].filter(Boolean)}
+									{const [place, device] = $derived(
+										[formatLocation(log), log.device].filter(Boolean)
+									)}
 									<span class="hidden min-w-0 flex-col sm:flex">
 										<span class="truncate">{place}</span>
 										{#if device}<span class="text-caption text-fg-muted truncate">

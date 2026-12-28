@@ -44,7 +44,7 @@
 </script>
 
 {#snippet row(item: BannerItem)}
-	{@const Icon = item.icon ?? TriangleAlertIcon}
+	{const Icon = $derived(item.icon ?? TriangleAlertIcon)}
 	<!-- The minimum height matches a row with an action button, so rows without one line up with it -->
 	<div
 		class={cn(

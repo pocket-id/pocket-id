@@ -265,10 +265,12 @@
 			</div>
 			<ul class="flex flex-col gap-0.5">
 				{#each group.items as item (item.href)}
-					{@const active = item.href === current}
-					{@const iconClass = cn(
-						'size-[17px] shrink-0 transition-colors',
-						active ? 'text-primary-control' : 'text-fg-muted group-hover:text-fg'
+					{const active = $derived(item.href === current)}
+					{const iconClass = $derived(
+						cn(
+							'size-[17px] shrink-0 transition-colors',
+							active ? 'text-primary-control' : 'text-fg-muted group-hover:text-fg'
+						)
 					)}
 					<li>
 						<Tooltip.Root>

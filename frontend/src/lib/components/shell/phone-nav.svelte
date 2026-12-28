@@ -93,7 +93,7 @@
 					</h2>
 					<ul class="flex flex-col gap-0.5">
 						{#each group.items as item (item.href)}
-							{@const active = item.href === current}
+							{const active = $derived(item.href === current)}
 							<li>
 								<a
 									href={item.href}

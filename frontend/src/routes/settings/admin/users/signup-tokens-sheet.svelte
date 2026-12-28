@@ -184,8 +184,8 @@
 					</p>
 				{:else}
 					{#each tokens as token (token.id)}
-						{@const status = statusOf(token)}
-						{@const open = expandedId === token.id}
+						{const status = $derived(statusOf(token))}
+						{const open = $derived(expandedId === token.id)}
 						<div class="border-b last:border-b-0">
 							<button
 								type="button"

@@ -47,7 +47,7 @@
 	options: Swatch[],
 	set: (value: string) => void
 )}
-	{@const custom = !options.some((option) => option.value === value)}
+	{const custom = $derived(!options.some((option) => option.value === value))}
 	<div role="group" aria-labelledby="{uid}-{id}" class="flex flex-col gap-2.5">
 		<div class="flex flex-col gap-0.5">
 			<p id="{uid}-{id}" class="text-control text-fg font-medium">{label}</p>

@@ -375,10 +375,11 @@
 					{/if}
 
 					{#each visibleColumns as column, i (column.key ?? column.column ?? column.label)}
-						{@const sortDirection =
+						{const sortDirection = $derived(
 							requestOptions.sort?.column === column.column
 								? requestOptions.sort?.direction
-								: undefined}
+								: undefined
+						)}
 						<Table.Head
 							class={columnClass(column, i)}
 							aria-sort={column.sortable
@@ -428,8 +429,8 @@
 			</Table.Header>
 			<Table.Body>
 				{#each items.data as item (item.id)}
-					{@const selected = selectedIds?.includes(item.id)}
-					{@const nameId = `${id}-${item.id}-name`}
+					{const selected = $derived(selectedIds?.includes(item.id))}
+					{const nameId = $derived(`${id}-${item.id}-name`)}
 					<Table.Row
 						data-state={selected ? 'selected' : undefined}
 						class={cn((getPrimaryAction(item) || onRowClick) && 'cursor-pointer')}
