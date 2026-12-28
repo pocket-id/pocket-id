@@ -1080,18 +1080,28 @@ func TestAuthorizationServiceAuthorizeReusesInteractionWhileNotSignedIn(t *testi
 	require.Equal(t, int64(1), count)
 }
 
-func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) {
+func TestAuthorizationServiceAuthorizeRejectsOversizedRequest(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
-	const clientID = "test-client"
-	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+	const clientID, userID = "test-client", "test-user"
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client", SkipConsent: true}).Error)
 
-	_, err := service.authorize(t.Context(), authorizeInput{
-		requester:     newTestAuthorizeRequester("oversized-request", clientID, ""),
-		requestParams: map[string]string{"client_id": clientID, "state": strings.Repeat("a", maxRequestParametersSize)},
-	})
-	require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+	// Each character takes six bytes once stored
+	// A visitor's request would be stored with an interaction, and a signed-in user's one with the grant
+	form := url.Values{"nonce": {"small", strings.Repeat("<", maxRequestParametersSize/2)}}
+	for _, user := range []string{"", userID} {
+		requester := newTestAuthorizeRequesterWithForm("oversized-request", clientID, form)
+		requester.(*fosite.AuthorizeRequest).Client = Client{ID: clientID, Name: "Test Client", SkipConsent: true}
+		_, err := service.authorize(t.Context(), authorizeInput{
+			userID:             user,
+			authenticationTime: time.Now().UTC(),
+			requester:          requester,
+		})
+		require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+	}
 
 	var count int64
 	require.NoError(t, db.Model(&InteractionSession{}).Count(&count).Error)

@@ -166,6 +166,14 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 		return authorizationResult{}, err
 	}
 
+	// The parameters are stored with the interaction or the grant, and those of a resumed interaction were checked when it started
+	if interactionSession == nil {
+		err = validateStoredForm(input.requester.GetRequestForm())
+		if err != nil {
+			return authorizationResult{}, err
+		}
+	}
+
 	// Reject authorization requests that require PAR when the request is not a resumed interaction and doesn't have a valid PAR
 	if client.RequiresPushedAuthorizationRequests && !input.hasPushedAuthorizationRequest && interactionSession == nil {
 		return authorizationResult{}, apperror.OidcPARRequired()
@@ -522,15 +530,6 @@ func signInRequirements(client Client, prompt promptValues) interactionRequireme
 }
 
 func (s *authorizationService) createInteractionSession(ctx context.Context, requester fosite.AuthorizeRequester, requestParams map[string]string, sessionID string, requirements interactionRequirements) (InteractionSession, error) {
-	// Anyone can start an interaction, which keeps its parameters for an hour, so they are bounded like the URL most proxies accept
-	var size int
-	for key, value := range requestParams {
-		size += len(key) + len(value)
-	}
-	if size > maxRequestParametersSize {
-		return InteractionSession{}, fosite.ErrInvalidRequest.WithHint("The authorization request is too large.")
-	}
-
 	parameters := make(map[string]string, len(requestParams))
 	maps.Copy(parameters, requestParams)
 
