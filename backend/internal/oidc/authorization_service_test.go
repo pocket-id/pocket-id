@@ -820,6 +820,7 @@ func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing
 		ID:   clientID,
 		Name: "Test Client",
 	}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
 
 	newInteractionSession := func(id string) {
 		require.NoError(t, db.Create(&InteractionSession{
@@ -857,6 +858,55 @@ func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing
 	var authorizedClient model.UserAuthorizedClient
 	require.NoError(t, db.First(&authorizedClient, "user_id = ? AND client_id = ?", userID, clientID).Error)
 	require.Equal(t, datatype.StringList{"openid"}, authorizedClient.Scope)
+}
+
+func TestAuthorizationServiceAuthorizeAsksAgainForConsentRevokedDuringTheInteraction(t *testing.T) {
+	const (
+		userID    = "test-user"
+		clientID  = "test-client"
+		sessionID = "session"
+	)
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	reauth := &fakeReauthenticationConsumer{token: testReauthenticationToken, userID: userID, reauthenticatedAt: time.Now().UTC()}
+	service := newAuthorizationService(db, newInteractionSessionService(db), reauth, nil, nil)
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
+
+	authorize := func(interactionID string) authorizationResult {
+		result, err := service.authorize(t.Context(), authorizeInput{
+			userID:             userID,
+			sessionID:          sessionID,
+			authenticationTime: time.Now().UTC(),
+			requester:          newTestAuthorizeRequester("request", clientID, "login"),
+			interactionID:      interactionID,
+			requestParams:      map[string]string{"prompt": "login", "scope": "openid"},
+		})
+		require.NoError(t, err)
+		return result
+	}
+
+	// The user already consented, so the interaction only asks for the passkey
+	started := authorize("")
+	require.True(t, started.RequiresInteraction)
+	_, err := service.completeInteractionStep(t.Context(), started.InteractionID, userID, sessionID, interactionStepReauthenticate, nil, testReauthenticationToken, time.Now().UTC(), requestMeta{})
+	require.NoError(t, err)
+
+	// A metadata document client that changes its redirect URIs loses every consent
+	_, err = NewStore(db, nil).revokeClientGrants(t.Context(), clientID)
+	require.NoError(t, err)
+
+	// The resumed request must not grant and record the consent that is gone
+	require.True(t, authorize(started.InteractionID).RequiresInteraction)
+	interaction, err := service.getInteractionSession(t.Context(), started.InteractionID, userID)
+	require.NoError(t, err)
+	require.Equal(t, interactionStepConsent, interaction.CurrentStep)
+
+	// Consenting again completes the request
+	_, err = service.completeInteractionStep(t.Context(), started.InteractionID, userID, sessionID, interactionStepConsent, nil, "", time.Now().UTC(), requestMeta{})
+	require.NoError(t, err)
+	require.False(t, authorize(started.InteractionID).RequiresInteraction)
 }
 
 func TestAuthorizationServiceAuthorizeRejectsInteractionSessionOfOtherClient(t *testing.T) {

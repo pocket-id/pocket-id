@@ -381,6 +381,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 		CallbackURLs: datatype.StringList{callbackURL, otherCallbackURL},
 		Credentials:  testClientCredentials("test-client-secret"),
 	}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
 	interaction := InteractionSession{
 		ClientID:    clientID,
 		Scopes:      datatype.StringList{"openid"},

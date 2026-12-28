@@ -282,7 +282,17 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		}
 	}
 
-	requirements, authenticationTime, err := s.resolveRequirements(ctx, req, interactionSession)
+	// The grant is resolved once, so the steps are decided for exactly the scopes that are granted
+	resource, err := req.requester.GetResource()
+	if err != nil {
+		return authorizationResult{}, err
+	}
+	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
+	if err != nil {
+		return authorizationResult{}, err
+	}
+
+	requirements, authenticationTime, err := s.resolveRequirements(ctx, req, interactionSession, audience, grantedScopes, consentKeys)
 	if err != nil {
 		return authorizationResult{}, err
 	}
@@ -290,8 +300,9 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 	if requirements.any() {
 		if interactionSession != nil {
 			// The interaction page only shows stored steps, so one that was added since the interaction started must be saved
-			if requirements.ReauthenticationRequired != interactionSession.ReauthenticationRequired {
+			if requirements.ReauthenticationRequired != interactionSession.ReauthenticationRequired || requirements.ConsentRequired != interactionSession.ConsentRequired {
 				interactionSession.ReauthenticationRequired = requirements.ReauthenticationRequired
+				interactionSession.ConsentRequired = requirements.ConsentRequired
 				err = s.interactionSessionService.update(ctx, *interactionSession)
 				if err != nil {
 					return authorizationResult{}, err
@@ -317,15 +328,6 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		if err != nil {
 			return authorizationResult{}, err
 		}
-	}
-
-	resource, err := req.requester.GetResource()
-	if err != nil {
-		return authorizationResult{}, err
-	}
-	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
-	if err != nil {
-		return authorizationResult{}, err
 	}
 
 	hasAlreadyAuthorizedClient, err := s.consent(ctx, req.userID, req.client.GetID(), consentKeys)
@@ -369,19 +371,11 @@ func flagPkceSupportedClient(ctx context.Context, clientID string, tx *gorm.DB) 
 	return nil
 }
 
-// resolveRequirements determines the interaction steps still required; the requirements
-// of a resumed interaction session win over the ones derived from the request.
-func (s *authorizationService) resolveRequirements(ctx context.Context, req authorizeRequest, interactionSession *InteractionSession) (interactionRequirements, time.Time, error) {
+// resolveRequirements determines the interaction steps still required
+// A resumed interaction keeps the steps it still requires, and gets a consent or passkey step added when the grant needs one by now
+func (s *authorizationService) resolveRequirements(ctx context.Context, req authorizeRequest, interactionSession *InteractionSession, audience string, grantedScopes, consentKeys []string) (interactionRequirements, time.Time, error) {
 	authenticationTime := req.authenticationTime
 
-	resource, err := req.requester.GetResource()
-	if err != nil {
-		return interactionRequirements{}, authenticationTime, err
-	}
-	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
-	if err != nil {
-		return interactionRequirements{}, authenticationTime, err
-	}
 	hasAlreadyAuthorizedClient, err := s.hasAuthorizedClient(ctx, req.client.GetID(), req.userID, consentKeys)
 	if err != nil {
 		return interactionRequirements{}, authenticationTime, err
@@ -403,8 +397,9 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 		// A user who became an admin since the interaction started now gets admin access from it, which always takes the passkey
 		adminAccessAdded := interactionSession.ReauthenticatedAt == nil && grantsAdminAccess(audience, grantedScopes)
 
+		// A consent that was revoked since the interaction started, or doesn't cover what the user can grant by now, has to be given again
 		requirements = interactionRequirements{
-			ConsentRequired:          interactionSession.ConsentRequired,
+			ConsentRequired:          interactionSession.ConsentRequired || consentRequired(hasAlreadyAuthorizedClient, skipsConsent(req.client.Client, audience), nil),
 			ReauthenticationRequired: interactionSession.ReauthenticationRequired || adminAccessAdded,
 			AccountSelectionRequired: interactionSession.AccountSelectionRequired,
 			AuthenticationRequired:   interactionSession.AuthenticationRequired,
