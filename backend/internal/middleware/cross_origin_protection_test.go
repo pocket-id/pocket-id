@@ -65,9 +65,10 @@ func TestCrossOriginProtectionMiddleware(t *testing.T) {
 		// Non-browser clients such as API key scripts send neither header
 		{"non-browser client", http.MethodPost, "/api/oidc/device/verify", nil, http.StatusOK},
 
-		// A form_post authorization response to a redirect URI on Pocket ID's own host is a same-origin form with the user's session
-		{"same-origin form with a session", http.MethodPost, "/api/oidc/device/verify", map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://id.example.com", "Cookie": cookie.SessionTokenCookieName + "=session", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusForbidden},
-		{"form from a script without a session", http.MethodPost, "/api/oidc/device/verify", map[string]string{"X-API-Key": "key", "Cookie": "proxy_affinity=1", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusOK},
+		// A form_post authorization response to a redirect URI on Pocket ID's own host is a same-origin form, which could also sign a visitor without a session in to another account
+		{"same-origin form", http.MethodPost, "/api/oidc/device/verify", map[string]string{"Sec-Fetch-Site": "same-origin", "Origin": "https://id.example.com", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusForbidden},
+		{"same-origin form from an old browser", http.MethodPost, "/api/oidc/device/verify", map[string]string{"Origin": "https://id.example.com", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusForbidden},
+		{"form from a script", http.MethodPost, "/api/oidc/device/verify", map[string]string{"X-API-Key": "key", "Cookie": "proxy_affinity=1", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusOK},
 		{"form with a session to a protocol endpoint", http.MethodPost, "/authorize", map[string]string{"Sec-Fetch-Site": "cross-site", "Cookie": cookie.SessionTokenCookieName + "=session", "Content-Type": "application/x-www-form-urlencoded"}, http.StatusOK},
 
 		// Browser MCP clients start without a token to get the endpoint's 401 challenge
