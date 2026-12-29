@@ -33,8 +33,9 @@
 	<AuthLogo class="mt-8 mb-6 aspect-auto h-11 w-auto max-w-56 sm:mt-9" />
 
 	{#if Icon || badge || outcome}
-		<div class="flex w-full items-center">
-			<span class="bg-border h-px flex-1"></span>
+		<!-- The badge hangs from the divider, which crosses it at about a quarter of its height -->
+		<div class="flex w-full items-start">
+			<span class="bg-border mt-5.5 h-px flex-1"></span>
 			<!-- Each color has its own layer, so a badge that empties again keeps its color until it is gone -->
 			<div
 				class="border-border-strong/60 mx-2.5 grid size-20 shrink-0 place-items-center rounded-full border-2 p-1"
@@ -75,7 +76,7 @@
 					{/each}
 				</div>
 			</div>
-			<span class="bg-border h-px flex-1"></span>
+			<span class="bg-border mt-5.5 h-px flex-1"></span>
 		</div>
 	{:else}
 		<span class="bg-border mb-4 h-px w-full"></span>

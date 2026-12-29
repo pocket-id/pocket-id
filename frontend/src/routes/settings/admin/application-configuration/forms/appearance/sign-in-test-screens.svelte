@@ -24,7 +24,6 @@
 	import { Button } from '@pocket-id/ui/button';
 	import { untrack } from 'svelte';
 	import { prefersReducedMotion } from 'svelte/motion';
-	import PasskeyIcon from '~icons/solar/key-minimalistic-bold-duotone';
 
 	// The buttons only lead from one step to the next, nothing here signs in or grants anything
 	let {
@@ -83,7 +82,7 @@
 			{/if}
 		{/if}
 	{:else}
-		<AuthTile icon={PasskeyIcon} error={screen === 'failed'} />
+		<AuthTile error={screen === 'failed'} />
 		<AuthHeading title={m.sign_in_to_appname({ appName: $appConfigStore.appName })}>
 			{screen === 'failed' ? m.auth_passkey_prompt_closed() : m.auth_confirm_its_you_to_continue()}
 		</AuthHeading>
