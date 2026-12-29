@@ -1,4 +1,7 @@
 <script module lang="ts">
+	// How much of the photo shows above the login widget on phones
+	const WIDGET_STRIP = 72;
+
 	let backgroundImageExists = $state<boolean | undefined>(undefined);
 
 	// Where the card was when the last auth page left, so the next step grows or slides from there instead of jumping
@@ -161,6 +164,7 @@
 			drawn = card.getBoundingClientRect();
 		}
 		settleResize(column);
+		fitStrip(card, column, stack);
 		cardHeight = card.offsetHeight;
 		updateContentBelow();
 
@@ -183,6 +187,17 @@
 		if (isCard) growCard(card, column, from, to, entering || to.width > from.width);
 		else if (photo) slideSheet(card, column, from.top - to.top, entering);
 		else if (entering) fadeIn(column, 0);
+	}
+
+	// The login widget leaves a strip of the photo above its phone card, but a step that would cut into it takes the whole screen instead of leaving a sliver
+	// It is written to the element right away, because the card is measured before Svelte would update it
+	function fitStrip(card: HTMLDivElement, column: HTMLDivElement, stack: HTMLDivElement) {
+		const { paddingTop, paddingBottom } = getComputedStyle(column);
+		const height = stack.offsetHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+		card.style.setProperty(
+			'--widget-strip',
+			height > innerHeight - WIDGET_STRIP ? '0px' : `${WIDGET_STRIP}px`
+		);
 	}
 
 	// The content keeps its final size throughout, so the card's edge reveals it instead of it reflowing on every frame
@@ -274,6 +289,11 @@
 	bind:innerWidth={windowWidth}
 	bind:innerHeight={windowHeight}
 	onresize={() => {
+		// The login widget's phone card follows the window's height, which its content never notices
+		if (widget && card && column && stack) {
+			fitStrip(card, column, stack);
+			cardHeight = card.offsetHeight;
+		}
 		updateContentBelow();
 		repin();
 	}}
@@ -358,7 +378,9 @@
 							: 'max-sm:h-full',
 						// The login widget fills the phone down from a strip of the photo, so every step starts at the same height
 						photo &&
-							(widget ? 'max-sm:min-h-[calc(100%-72px)]' : !fullHeight && 'max-sm:rounded-t-md')
+							(widget
+								? 'max-sm:min-h-[calc(100%-var(--widget-strip))]'
+								: !fullHeight && 'max-sm:rounded-t-md')
 					]
 		)}
 	>
