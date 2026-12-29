@@ -13,6 +13,13 @@
 	import { fade } from 'svelte/transition';
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
 
+	let {
+		onchoose
+	}: {
+		// Replaces saving the choice, for the preview of the appearance settings
+		onchoose?: () => void;
+	} = $props();
+
 	const sessionService = new SessionService();
 
 	let isLoading = $state(false);
@@ -21,6 +28,7 @@
 	onDestroy(keepSignedIn.dismiss);
 
 	async function stay() {
+		if (onchoose) return onchoose();
 		isLoading = true;
 		try {
 			await sessionService.rememberCurrent();
@@ -51,7 +59,7 @@
 			variant="link"
 			class={authQuietClass}
 			disabled={isLoading}
-			onclick={() => keepSignedIn.choose(false, remember)}
+			onclick={() => (onchoose ? onchoose() : keepSignedIn.choose(false, remember))}
 		>
 			{m.auth_dont_stay_signed_in()}
 		</Button>

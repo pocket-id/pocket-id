@@ -7,17 +7,16 @@
 
 <script lang="ts">
 	import { beforeNavigate, onNavigate } from '$app/navigation';
-	import { setLoginWidget } from '#lib/components/auth/auth-util.ts';
+	import { isAuthPreview, setLoginWidget } from '#lib/components/auth/auth-util.ts';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
-	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
+	import { appearance, reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 	import { appReveal } from '#lib/stores/app-reveal-store.svelte.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import { cachedBackgroundImage } from '#lib/utils/cached-asset-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import { cssMs, cssVar } from '#lib/utils/style.ts';
 	import { tick, type Snippet } from 'svelte';
-	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
 	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
 
@@ -45,12 +44,21 @@
 	const isCard = new MediaQuery('(min-width: 640px)');
 	// Matches the lg breakpoint where a wide card splits into two columns
 	const isTwoColumn = new MediaQuery('(min-width: 1024px)');
-	const photo = $derived(backgroundImageExists !== false);
+	// The preview of the appearance settings shows the draft, and keeps what it learns about the draft's background to itself
+	const preview = isAuthPreview();
+	const look = $derived(preview ? appearance.value : appearance.saved);
+	const photoUrl = $derived(
+		preview ? appearance.imageUrl('background') : cachedBackgroundImage.getUrl()
+	);
+	let draftPhotoFailed = $state(false);
+	const photo = $derived(
+		preview ? !!photoUrl && !draftPhotoFailed : backgroundImageExists !== false
+	);
 	// The login widget is one narrow card for every step, so it replaces the panel and never splits into columns
-	const widget = $derived(appearance.saved.signInLayout === 'widget');
+	const widget = $derived(look.signInLayout === 'widget');
 	setLoginWidget(() => widget);
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
-	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
+	const split = $derived(look.signInLayout === 'panel' && isTwoColumn.current && photo);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
 	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
 	const sheet = $derived(sideOnPhoto && !done);
@@ -64,10 +72,10 @@
 	let stack = $state<HTMLDivElement>();
 	let surface = $state<HTMLDivElement>();
 	// The strip starts at the previous step's height so it follows the sheet instead of zooming out from full height
-	let cardHeight = $state(previousCard?.rect.height ?? 0);
+	let cardHeight = $state((!preview && previousCard?.rect.height) || 0);
 	let innerHeight = $state(0);
 	const fullHeight = $derived(cardHeight >= innerHeight - 1);
-	let photoLoaded = $state(backgroundImageExists === true);
+	let photoLoaded = $state(!preview && backgroundImageExists === true);
 
 	let last: { rect: DOMRect; width: number; height: number } | undefined;
 	let resizing = $state.raw<Animation>();
@@ -78,7 +86,8 @@
 	let contentBelow = $state(false);
 
 	beforeNavigate(() => {
-		if (card) previousCard = { rect: card.getBoundingClientRect(), at: performance.now() };
+		if (card && !preview)
+			previousCard = { rect: card.getBoundingClientRect(), at: performance.now() };
 	});
 
 	// Leaving sign-up for the app unfolds the card into the app's surface, and the settings shell then fades in on it
@@ -152,7 +161,9 @@
 		const from =
 			drawn ??
 			last?.rect ??
-			(previousCard && performance.now() - previousCard.at < 5000 ? previousCard.rect : undefined);
+			(!preview && previousCard && performance.now() - previousCard.at < 5000
+				? previousCard.rect
+				: undefined);
 		previousCard = undefined;
 
 		const windowResized = last && (last.width !== innerWidth || last.height !== innerHeight);
@@ -286,7 +297,7 @@
 			<!-- On phones the photo fills the strip above the full-width sheet and follows its top edge, on wider screens it is the backdrop behind the card -->
 			<!-- Its height only transitions while the sheet slides, so a page that opens without a slide does not zoom the photo -->
 			<img
-				src={cachedBackgroundImage.getUrl()}
+				src={photoUrl}
 				alt=""
 				class={cn(
 					'pointer-events-none absolute inset-x-0 top-0 h-(--strip) w-full object-cover opacity-0 transition-opacity duration-(--dur-slow) ease-in-out sm:h-full',
@@ -294,8 +305,14 @@
 					photoLoaded && 'opacity-100'
 				)}
 				style:--strip="{fullHeight ? 0 : innerHeight - cardHeight + 12}px"
-				onload={() => (backgroundImageExists = photoLoaded = true)}
-				onerror={() => (backgroundImageExists = false)}
+				onload={() => {
+					photoLoaded = true;
+					if (!preview) backgroundImageExists = true;
+				}}
+				onerror={() => {
+					if (preview) draftPhotoFailed = true;
+					else backgroundImageExists = false;
+				}}
 			/>
 
 			<!-- The second column of a wide step rises onto the photo, so the content panel keeps its width -->

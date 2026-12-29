@@ -35,6 +35,7 @@
 	import ImageSections from './image-sections.svelte';
 	import PreviewFigure from './preview-figure.svelte';
 	import PreviewSection, { tileClass } from './preview-section.svelte';
+	import SignInTest from './sign-in-test.svelte';
 	import SurfacesSection from './surfaces-section.svelte';
 
 	let {
@@ -210,6 +211,7 @@
 				</RadioGroup.Item>
 			{/each}
 		</RadioGroup.Root>
+		<SignInTest />
 	</PreviewSection>
 
 	<PreviewSection title={m.appearance_typography()} preview={typePreview}>
