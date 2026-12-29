@@ -442,10 +442,10 @@ test('should switch the sign-in layout to the login widget and back', async ({ p
 test('should test the sign-in screens with the unsaved appearance', async ({ page }) => {
 	await page.goto(`${configUrl}/appearance`);
 	await page.getByRole('radio', { name: 'Login widget', exact: true }).click();
-	await page.getByRole('button', { name: 'Test sign-in screens' }).click();
+	await page.getByRole('button', { name: 'Preview sign-in screens' }).click();
 
 	// The unsaved layout applies, and the buttons lead through the steps without signing in
-	const preview = page.getByRole('dialog', { name: 'Test sign-in screens' });
+	const preview = page.getByRole('dialog', { name: 'Preview sign-in screens' });
 	await expect(preview.locator('[data-login-widget]')).toBeVisible();
 	await preview.getByRole('button', { name: 'Sign in with passkey' }).click();
 	await expect(preview.getByRole('heading', { name: 'Stay signed in?' })).toBeVisible();
