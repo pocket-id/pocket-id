@@ -5,13 +5,33 @@
 	import { cn } from '@pocket-id/ui/utils';
 	import { Dialog, RadioGroup } from 'bits-ui';
 	import { prefersReducedMotion } from 'svelte/motion';
+	import { MediaQuery } from 'svelte/reactivity';
 	import CloseIcon from '~icons/solar/close-linear';
 	import EyeIcon from '~icons/solar/eye-bold';
+	import MonitorIcon from '~icons/solar/monitor-linear';
+	import PhoneIcon from '~icons/solar/smartphone-linear';
+	import IconSwitch from './icon-switch.svelte';
 	import PreviewModeSwitch from './preview-mode-switch.svelte';
+	import SignInTestPhone from './sign-in-test-phone.svelte';
 	import SignInTestScreens, { type Screen } from './sign-in-test-screens.svelte';
 
 	let open = $state(false);
 	let screen = $state<Screen>('sign-in');
+	let device = $state<'desktop' | 'phone'>('desktop');
+
+	// A phone already shows the phone layout, so it gets neither the switch nor a phone inside the phone
+	const canSwitchDevice = new MediaQuery('(min-width: 640px)');
+	const devices = [
+		{ value: 'desktop', label: m.appearance_preview_desktop(), icon: MonitorIcon },
+		{ value: 'phone', label: m.appearance_preview_phone(), icon: PhoneIcon }
+	] as const;
+
+	const stageClass = $derived(
+		cn(
+			previewClass(),
+			appearance.value.animations && !prefersReducedMotion.current && 'allow-motion'
+		)
+	);
 
 	const screens: { value: Screen; label: () => string }[] = [
 		{ value: 'sign-in', label: m.sign_in },
@@ -58,6 +78,14 @@
 						</RadioGroup.Item>
 					{/each}
 				</RadioGroup.Root>
+				{#if canSwitchDevice.current}
+					<IconSwitch
+						label={m.appearance_preview_device()}
+						options={devices}
+						class="shrink-0"
+						bind:value={device}
+					/>
+				{/if}
 				<PreviewModeSwitch class="shrink-0" />
 				<Dialog.Close>
 					{#snippet child({ props })}
@@ -67,16 +95,14 @@
 					{/snippet}
 				</Dialog.Close>
 			</div>
-			<!-- The sign-in pages are fixed to the window, and layout containment fixes them to this stage below the bar instead -->
-			<div
-				class={cn(
-					previewClass(),
-					'relative min-h-0 flex-1 contain-layout',
-					appearance.value.animations && !prefersReducedMotion.current && 'allow-motion'
-				)}
-			>
-				<SignInTestScreens bind:screen />
-			</div>
+			{#if device === 'phone' && canSwitchDevice.current}
+				<SignInTestPhone bind:screen {stageClass} onescape={() => (open = false)} />
+			{:else}
+				<!-- The sign-in pages are fixed to the window, and layout containment fixes them to this stage below the bar instead -->
+				<div class={cn(stageClass, 'relative min-h-0 flex-1 contain-layout')}>
+					<SignInTestScreens bind:screen />
+				</div>
+			{/if}
 		</Dialog.Content>
 	</Dialog.Portal>
 </Dialog.Root>

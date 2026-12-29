@@ -21,12 +21,15 @@ export function getLoginWidget(): () => boolean {
 // The sign-in preview of the appearance settings renders the real steps, which then show the draft instead of the saved appearance
 const authPreviewContext = Symbol('auth-preview');
 
-export function setAuthPreview() {
-	setContext(authPreviewContext, true);
+// Steps rendered into a frame lay out for the size of that frame, which the scripts of this window can't measure on their own
+export type AuthPreview = { viewport?: { width: number; height: number } };
+
+export function setAuthPreview(preview: AuthPreview) {
+	setContext(authPreviewContext, preview);
 }
 
-export function isAuthPreview() {
-	return getContext<true | undefined>(authPreviewContext) ?? false;
+export function getAuthPreview() {
+	return getContext<AuthPreview | undefined>(authPreviewContext);
 }
 
 // The one filled button of an auth step, full width and taller in the desktop card

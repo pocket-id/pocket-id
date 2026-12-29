@@ -7,7 +7,7 @@
 
 <script lang="ts">
 	import { beforeNavigate, onNavigate } from '$app/navigation';
-	import { isAuthPreview, setLoginWidget } from '#lib/components/auth/auth-util.ts';
+	import { getAuthPreview, setLoginWidget } from '#lib/components/auth/auth-util.ts';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
 	import { appearance, reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
@@ -41,11 +41,16 @@
 		done?: boolean;
 	} = $props();
 
-	const isCard = new MediaQuery('(min-width: 640px)');
 	// Matches the lg breakpoint where a wide card splits into two columns
-	const isTwoColumn = new MediaQuery('(min-width: 1024px)');
+	const twoColumnQuery = new MediaQuery('(min-width: 1024px)');
+	const cardQuery = new MediaQuery('(min-width: 640px)');
 	// The preview of the appearance settings shows the draft, and keeps what it learns about the draft's background to itself
-	const preview = isAuthPreview();
+	const preview = getAuthPreview();
+	const frameViewport = preview?.viewport;
+	const isCard = $derived(frameViewport ? frameViewport.width >= 640 : cardQuery.current);
+	const isTwoColumn = $derived(
+		frameViewport ? frameViewport.width >= 1024 : twoColumnQuery.current
+	);
 	const look = $derived(preview ? appearance.value : appearance.saved);
 	const photoUrl = $derived(
 		preview ? appearance.imageUrl('background') : cachedBackgroundImage.getUrl()
@@ -58,7 +63,7 @@
 	const widget = $derived(look.signInLayout === 'widget');
 	setLoginWidget(() => widget);
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
-	const split = $derived(look.signInLayout === 'panel' && isTwoColumn.current && photo);
+	const split = $derived(look.signInLayout === 'panel' && isTwoColumn && photo);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
 	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
 	const sheet = $derived(sideOnPhoto && !done);
@@ -73,7 +78,10 @@
 	let surface = $state<HTMLDivElement>();
 	// The strip starts at the previous step's height so it follows the sheet instead of zooming out from full height
 	let cardHeight = $state((!preview && previousCard?.rect.height) || 0);
-	let innerHeight = $state(0);
+	let windowWidth = $state(0);
+	let windowHeight = $state(0);
+	const innerWidth = $derived(frameViewport?.width ?? windowWidth);
+	const innerHeight = $derived(frameViewport?.height ?? windowHeight);
 	const fullHeight = $derived(cardHeight >= innerHeight - 1);
 	let photoLoaded = $state(!preview && backgroundImageExists === true);
 
@@ -146,7 +154,7 @@
 		// An interrupted animation continues from where the card is drawn right now
 		// The new layout already applies here, so the sheet is drawn at its previous layout shifted by the running translate
 		let drawn: DOMRect | undefined;
-		if (resizing && last && !isCard.current) {
+		if (resizing && last && !isCard) {
 			const dy = parseFloat(getComputedStyle(card).translate.split(' ')[1] ?? '0');
 			drawn = new DOMRect(last.rect.x, last.rect.y + dy, last.rect.width, last.rect.height);
 		} else if (resizing) {
@@ -172,7 +180,7 @@
 		last = { rect: to, width: innerWidth, height: innerHeight };
 		if (!from || windowResized || reducedMotion.current) return;
 
-		if (isCard.current) growCard(card, column, from, to, entering || to.width > from.width);
+		if (isCard) growCard(card, column, from, to, entering || to.width > from.width);
 		else if (photo) slideSheet(card, column, from.top - to.top, entering);
 		else if (entering) fadeIn(column, 0);
 	}
@@ -263,7 +271,8 @@
 </script>
 
 <svelte:window
-	bind:innerHeight
+	bind:innerWidth={windowWidth}
+	bind:innerHeight={windowHeight}
 	onresize={() => {
 		updateContentBelow();
 		repin();
@@ -400,11 +409,11 @@
 						<!-- The columns dissolve outside the wide layout, so the phone action panel still sticks to the whole sheet -->
 						<div class={cn('contents', columnsWide && 'lg:flex lg:flex-col')}>
 							{@render children()}
-							{#if columnsWide && isTwoColumn.current}
+							{#if columnsWide && isTwoColumn}
 								{@render actions?.()}
 							{/if}
 						</div>
-						{#if columnsWide && isTwoColumn.current}
+						{#if columnsWide && isTwoColumn}
 							<!-- The padding gives focus rings room inside the scroll clip and puts the scrollbar beside the content instead of over it -->
 							<ScrollArea class="-m-1 -me-4" viewportClass="p-1 pe-4">
 								{@render side()}

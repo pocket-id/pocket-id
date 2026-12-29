@@ -10,7 +10,8 @@
 	import {
 		authPrimaryClass,
 		authQuietClass,
-		setAuthPreview
+		setAuthPreview,
+		type AuthPreview
 	} from '#lib/components/auth/auth-util.ts';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
@@ -26,9 +27,17 @@
 	import PasskeyIcon from '~icons/solar/key-minimalistic-bold-duotone';
 
 	// The buttons only lead from one step to the next, nothing here signs in or grants anything
-	let { screen = $bindable() }: { screen: Screen } = $props();
+	let {
+		screen = $bindable(),
+		viewport
+	}: {
+		screen: Screen;
+		// The size of the frame the steps are rendered into, they fill the window without one
+		viewport?: AuthPreview['viewport'];
+	} = $props();
 
-	setAuthPreview();
+	// svelte-ignore state_referenced_locally
+	setAuthPreview({ viewport });
 
 	const client = {
 		id: 'preview',
