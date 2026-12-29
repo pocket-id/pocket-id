@@ -1,7 +1,9 @@
 package webauthn
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/hex"
 	"errors"
 	"fmt"
@@ -51,10 +53,12 @@ const maxPasskeysPerUser = 20
 const missingUserVerificationErrorInfo = "User verification required but flag not set by authenticator"
 
 type Service struct {
-	db       *gorm.DB
-	webAuthn *gowebauthn.WebAuthn
-	sessions SessionStore
-	auditLog AuditLogger
+	db               *gorm.DB
+	webAuthn         *gowebauthn.WebAuthn
+	previousWebAuthn *gowebauthn.WebAuthn
+	sessions         SessionStore
+	auditLog         AuditLogger
+	emailSender      EmailSender
 
 	displayMetadata     *displayMetadata
 	attestationMetadata *attestationMetadata
@@ -66,24 +70,16 @@ func newService(deps Dependencies) (*Service, error) {
 		return nil, fmt.Errorf("failed to parse app URL: %w", err)
 	}
 
-	wa, err := gowebauthn.New(&gowebauthn.Config{
-		// Set a default value, it will be set again later
-		RPDisplayName: defaultRPDisplayName,
-		RPID:          appURL.Hostname(),
-		RPOrigins:     []string{deps.AppURL},
-		// A ceremony in a cross-origin iframe is only accepted below an embedding page the admin allowed
-		RPTopOrigins:       deps.TopOrigins,
-		RPAllowCrossOrigin: len(deps.TopOrigins) > 0,
-		AuthenticatorSelection: protocol.AuthenticatorSelection{
-			UserVerification: protocol.VerificationRequired,
-		},
-		Timeouts: gowebauthn.TimeoutsConfig{
-			Login:        gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
-			Registration: gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
-		},
-	})
+	wa, err := newRelyingParty(deps, appURL.Hostname())
 	if err != nil {
-		return nil, fmt.Errorf("failed to init webauthn object: %w", err)
+		return nil, err
+	}
+	var previousWebAuthn *gowebauthn.WebAuthn
+	if deps.PreviousRPID != "" {
+		previousWebAuthn, err = newRelyingParty(deps, deps.PreviousRPID)
+		if err != nil {
+			return nil, err
+		}
 	}
 
 	// Replicas read the FIDO blobs the cluster downloaded to the file storage, or the ones an admin placed there while downloads are disabled
@@ -103,11 +99,46 @@ func newService(deps Dependencies) (*Service, error) {
 	return &Service{
 		db:                  deps.DB,
 		webAuthn:            wa,
+		previousWebAuthn:    previousWebAuthn,
 		sessions:            deps.Sessions,
 		auditLog:            deps.AuditLog,
+		emailSender:         deps.EmailSender,
 		displayMetadata:     display,
 		attestationMetadata: attestation,
 	}, nil
+}
+
+// newRelyingParty accepts passkeys created for rpID, but only when they were used at the current address
+func newRelyingParty(deps Dependencies, rpID string) (*gowebauthn.WebAuthn, error) {
+	relyingParty, err := gowebauthn.New(&gowebauthn.Config{
+		// Set a default value, it will be set again later
+		RPDisplayName: defaultRPDisplayName,
+		RPID:          rpID,
+		RPOrigins:     []string{deps.AppURL},
+		// A ceremony in a cross-origin iframe is only accepted below an embedding page the admin allowed
+		RPTopOrigins:       deps.TopOrigins,
+		RPAllowCrossOrigin: len(deps.TopOrigins) > 0,
+		AuthenticatorSelection: protocol.AuthenticatorSelection{
+			UserVerification: protocol.VerificationRequired,
+		},
+		Timeouts: gowebauthn.TimeoutsConfig{
+			Login:        gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
+			Registration: gowebauthn.TimeoutConfig{Enforce: true, Timeout: ceremonyTimeout},
+		},
+	})
+	if err != nil {
+		return nil, fmt.Errorf("failed to init webauthn object: %w", err)
+	}
+	return relyingParty, nil
+}
+
+// acceptedRPIDs are the RP IDs whose passkeys can sign in
+func (s *Service) acceptedRPIDs() []string {
+	rpIDs := []string{s.webAuthn.Config.RPID}
+	if s.previousWebAuthn != nil {
+		rpIDs = append(rpIDs, s.previousWebAuthn.Config.RPID)
+	}
+	return rpIDs
 }
 
 func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.AppConfigModel, principal authz.Principal) (*PublicKeyCredentialCreationOptions, error) {
@@ -116,7 +147,7 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 		tx.Rollback()
 	}()
 
-	user, err := loadPasskeyUser(ctx, tx, principal.UserID)
+	user, err := loadPasskeyUser(ctx, tx, principal.UserID, s.acceptedRPIDs()...)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, apperror.UserNotFound()
 	}
@@ -125,10 +156,15 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 	}
 
 	// Check this before the browser prompts for the new passkey, so the ceremony isn't wasted on a registration that would be refused
-	err = checkEnrollment(principal, user)
+	err = checkEnrollment(principal, user, s.webAuthn.Config.RPID)
 	if err != nil {
 		return nil, err
 	}
+
+	// An authenticator that has a passkey for the previous domain can still create one for the current domain
+	user.credentials = slices.DeleteFunc(user.credentials, func(credential WebauthnCredential) bool {
+		return credential.RPID != s.webAuthn.Config.RPID
+	})
 
 	// Ask for an attestation only when it will be verified, because browsers prompt before sending one
 	// The FIDO metadata loads while the user completes the ceremony, and if the cluster has none yet, that also starts its download
@@ -188,7 +224,8 @@ func (s *Service) BeginRegistration(ctx context.Context, dbConfig *appconfig.App
 	}, nil
 }
 
-func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, principal authz.Principal, credentialCreationData *protocol.ParsedCredentialCreationData, ipAddress, userAgent string) (WebauthnCredential, error) {
+// VerifyRegistration stores a new passkey, and replacedID is the passkey of the previous domain it was created in place of, if any
+func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, principal authz.Principal, credentialCreationData *protocol.ParsedCredentialCreationData, replacedID, ipAddress, userAgent string) (WebauthnCredential, error) {
 	// Load the FIDO metadata before the transaction starts, because the first load reads it from the file storage
 	minCertification, attestationRequired := requiredAttestation(dbConfig)
 	var metadataProvider metadata.Provider
@@ -222,7 +259,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		UserID:           []byte(principal.UserID),
 	}
 
-	user, err := loadPasskeyUser(ctx, s.db, principal.UserID)
+	user, err := loadPasskeyUser(ctx, s.db, principal.UserID, s.acceptedRPIDs()...)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return WebauthnCredential{}, apperror.UserNotFound()
 	}
@@ -231,7 +268,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 	}
 
 	// The check when the registration began isn't enough, because the stored challenge isn't bound to the user who requested it, so one that another account began could be finished here
-	err = checkEnrollment(principal, user)
+	err = checkEnrollment(principal, user, s.webAuthn.Config.RPID)
 	if err != nil {
 		return WebauthnCredential{}, err
 	}
@@ -272,6 +309,7 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		PublicKey:       credential.PublicKey,
 		Transport:       credential.Transport,
 		UserID:          user.ID,
+		RPID:            s.webAuthn.Config.RPID,
 		BackupEligible:  credential.Flags.BackupEligible,
 		BackupState:     credential.Flags.BackupState,
 		AAGUID:          aaguid.String(),
@@ -292,6 +330,19 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 		return WebauthnCredential{}, fmt.Errorf("failed to store WebAuthn credential: %w", err)
 	}
 
+	// The replaced passkey keeps working on devices that don't have the new one yet, but its owner isn't asked to replace it again
+	if replacedID != "" && s.previousWebAuthn != nil {
+		err = tx.
+			WithContext(ctx).
+			Model(&WebauthnCredential{}).
+			Where("id = ? AND user_id = ? AND rp_id = ?", replacedID, user.ID, s.previousWebAuthn.Config.RPID).
+			Update("replaced", true).
+			Error
+		if err != nil {
+			return WebauthnCredential{}, fmt.Errorf("failed to mark the passkey of the previous domain as replaced: %w", err)
+		}
+	}
+
 	auditLogData := auditlogs.Data{"credentialID": hex.EncodeToString(credential.ID), "passkeyName": passkeyName}
 	s.auditLog.Create(ctx, auditlogs.EventPasskeyAdded, ipAddress, userAgent, user.ID, auditLogData, tx)
 
@@ -304,9 +355,10 @@ func (s *Service) VerifyRegistration(ctx context.Context, dbConfig *appconfig.Ap
 	return credentialToStore, nil
 }
 
-// describe fills in what the display metadata knows about the credential's authenticator
+// describe fills in what the display metadata knows about the credential's authenticator and whether the passkey is for the current domain
 // The name is only set if the attestation was verified, because the AAGUID of an unverified passkey is only a claim
 func (s *Service) describe(credential *WebauthnCredential) {
+	credential.Outdated = credential.RPID != s.webAuthn.Config.RPID
 	entry := s.displayMetadata.lookup(credential.AAGUID)
 	credential.HasIcon = entry.iconLight.length != 0
 	if credential.AttestationVerified {
@@ -315,8 +367,15 @@ func (s *Service) describe(credential *WebauthnCredential) {
 }
 
 // checkEnrollment refuses another passkey for a user who has the most allowed, or for an admin who has to prove an existing one first
-func checkEnrollment(principal authz.Principal, user *passkeyUser) error {
-	if len(user.credentials) >= maxPasskeysPerUser {
+// Passkeys of the previous domain don't count, so that all of them can be replaced
+func checkEnrollment(principal authz.Principal, user *passkeyUser, rpID string) error {
+	count := 0
+	for _, credential := range user.credentials {
+		if credential.RPID == rpID {
+			count++
+		}
+	}
+	if count >= maxPasskeysPerUser {
 		return apperror.ValidationMessage(fmt.Sprintf("You can have at most %d passkeys", maxPasskeysPerUser))
 	}
 	return requireSudoToEnroll(principal, user)
@@ -342,8 +401,17 @@ func requireSudoToEnroll(principal authz.Principal, user *passkeyUser) error {
 	return err
 }
 
-func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel) (*PublicKeyCredentialRequestOptions, error) {
-	options, session, err := s.webAuthn.BeginDiscoverableLogin(
+// BeginLogin asks for a passkey of the current domain, or of the previous one, because a browser prompt only covers a single domain
+func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel, previousDomain bool) (*PublicKeyCredentialRequestOptions, error) {
+	relyingParty := s.webAuthn
+	if previousDomain {
+		if s.previousWebAuthn == nil {
+			return nil, apperror.ValidationMessage("Passkeys of the previous domain are no longer accepted")
+		}
+		relyingParty = s.previousWebAuthn
+	}
+
+	options, session, err := relyingParty.BeginDiscoverableLogin(
 		gowebauthn.WithUserVerification(userVerificationRequirement(dbConfig)),
 	)
 	if err != nil {
@@ -371,7 +439,8 @@ func (s *Service) BeginLogin(ctx context.Context, dbConfig *appconfig.AppConfigM
 	}, nil
 }
 
-func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, credentialAssertionData *protocol.ParsedCredentialAssertionData, ipAddress, userAgent, browserToken string, remember bool) (model.User, model.LoginTokens, error) {
+// VerifyLogin signs a user in and also returns the ID of the passkey if it belongs to the previous domain and hasn't been replaced yet
+func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfigModel, sessionID string, credentialAssertionData *protocol.ParsedCredentialAssertionData, ipAddress, userAgent, browserToken string, remember bool) (model.User, model.LoginTokens, string, error) {
 	// Consume the challenge on its own, so a failed verification can't restore it for another attempt
 	var storedSession WebauthnSession
 	result := s.db.
@@ -379,10 +448,10 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 		Clauses(clause.Returning{}).
 		Delete(&storedSession, "id = ? AND expires_at > ?", sessionID, datatype.DateTime(time.Now()))
 	if result.Error != nil {
-		return model.User{}, model.LoginTokens{}, fmt.Errorf("failed to load WebAuthn session: %w", result.Error)
+		return model.User{}, model.LoginTokens{}, "", fmt.Errorf("failed to load WebAuthn session: %w", result.Error)
 	}
 	if result.RowsAffected == 0 {
-		return model.User{}, model.LoginTokens{}, apperror.InvalidWebAuthnSession()
+		return model.User{}, model.LoginTokens{}, "", apperror.InvalidWebAuthnSession()
 	}
 
 	tx := s.db.Begin()
@@ -390,6 +459,44 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 		tx.Rollback()
 	}()
 
+	user, credential, err := s.verifyAssertion(ctx, tx, storedSession, credentialAssertionData)
+	if err != nil {
+		return model.User{}, model.LoginTokens{}, "", err
+	}
+
+	if user.Disabled {
+		return model.User{}, model.LoginTokens{}, "", apperror.UserDisabled()
+	}
+
+	// Prepare browser recognition and the notification within the login transaction
+	signIn := s.auditLog.CreateSignIn(ctx, auditlogs.EventSignIn, ipAddress, userAgent, user.ID, browserToken, tx)
+	if !signIn.Created {
+		return model.User{}, model.LoginTokens{}, "", errors.New("failed to create sign-in audit log")
+	}
+
+	err = tx.Commit().Error
+	if err != nil {
+		return model.User{}, model.LoginTokens{}, "", err
+	}
+
+	// Start the session only after the login transaction has committed, since it invokes an actor
+	token, err := s.sessions.Create(ctx, user.ID, authenticationMethodPhishingResistant, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember, false)
+	if err != nil {
+		return model.User{}, model.LoginTokens{}, "", err
+	}
+
+	// Deliver the notification only after the login transaction has committed
+	s.auditLog.SendSignInNotification(ctx, signIn)
+
+	outdatedPasskeyID := ""
+	if credential.RPID != s.webAuthn.Config.RPID && !credential.Replaced {
+		outdatedPasskeyID = credential.ID
+	}
+	return user.User, model.LoginTokens{SessionToken: token, KnownBrowserToken: signIn.KnownBrowserToken}, outdatedPasskeyID, nil
+}
+
+// verifyAssertion verifies a passkey response against its stored challenge and returns the user and the passkey it came from
+func (s *Service) verifyAssertion(ctx context.Context, tx *gorm.DB, storedSession WebauthnSession, credentialAssertionData *protocol.ParsedCredentialAssertionData) (*passkeyUser, *WebauthnCredential, error) {
 	session := gowebauthn.SessionData{
 		Challenge:        storedSession.Challenge,
 		Expires:          storedSession.ExpiresAt.ToTime(),
@@ -399,10 +506,19 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 	}
 	discardUnrequestedFalseAppIDOutput(session.Extensions, credentialAssertionData)
 
+	// The authenticator signs which domain the passkey was used for, so that decides which passkeys can match
+	relyingParty := s.webAuthn
+	if s.previousWebAuthn != nil {
+		previousHash := sha256.Sum256([]byte(s.previousWebAuthn.Config.RPID))
+		if bytes.Equal(credentialAssertionData.Response.AuthenticatorData.RPIDHash, previousHash[:]) {
+			relyingParty = s.previousWebAuthn
+		}
+	}
+
 	var user *passkeyUser
-	_, err := s.webAuthn.ValidateDiscoverableLogin(func(_, userHandle []byte) (gowebauthn.User, error) {
+	verified, err := relyingParty.ValidateDiscoverableLogin(func(_, userHandle []byte) (gowebauthn.User, error) {
 		var innerErr error
-		user, innerErr = loadPasskeyUser(ctx, tx, string(userHandle))
+		user, innerErr = loadPasskeyUser(ctx, tx, string(userHandle), relyingParty.Config.RPID)
 		// Preserve infrastructure failures through go-webauthn's wrapped callback error
 		if innerErr != nil {
 			if !errors.Is(innerErr, gorm.ErrRecordNotFound) {
@@ -413,45 +529,22 @@ func (s *Service) VerifyLogin(ctx context.Context, dbConfig *appconfig.AppConfig
 		discardOversizedCredentials(user)
 		return user, nil
 	}, session, credentialAssertionData)
-
 	if err != nil {
-		return model.User{}, model.LoginTokens{}, classifyPasskeyError(err, apperror.WebAuthnAuthenticationFailed)
-	}
-	if user == nil {
-		return model.User{}, model.LoginTokens{}, apperror.WebAuthnAuthenticationFailed(errors.New("WebAuthn response did not resolve to a user"))
+		return nil, nil, classifyPasskeyError(err, apperror.WebAuthnAuthenticationFailed)
 	}
 
-	if user.Disabled {
-		return model.User{}, model.LoginTokens{}, apperror.UserDisabled()
-	}
-
-	// Prepare browser recognition and the notification within the login transaction
-	signIn := s.auditLog.CreateSignIn(ctx, auditlogs.EventSignIn, ipAddress, userAgent, user.ID, browserToken, tx)
-	if !signIn.Created {
-		return model.User{}, model.LoginTokens{}, errors.New("failed to create sign-in audit log")
-	}
-
-	err = tx.Commit().Error
-	if err != nil {
-		return model.User{}, model.LoginTokens{}, err
-	}
-
-	// Start the session only after the login transaction has committed, since it invokes an actor
-	token, err := s.sessions.Create(ctx, user.ID, authenticationMethodPhishingResistant, ipAddress, userAgent, dbConfig.SessionDuration.AsDurationMinutes(), remember, false)
-	if err != nil {
-		return model.User{}, model.LoginTokens{}, err
-	}
-
-	// Deliver the notification only after the login transaction has committed
-	s.auditLog.SendSignInNotification(ctx, signIn)
-	return user.User, model.LoginTokens{SessionToken: token, KnownBrowserToken: signIn.KnownBrowserToken}, nil
+	index := slices.IndexFunc(user.credentials, func(credential WebauthnCredential) bool {
+		return bytes.Equal(credential.CredentialID, verified.ID)
+	})
+	return user, &user.credentials[index], nil
 }
 
+// ListCredentials returns the passkeys a user can sign in with
 func (s *Service) ListCredentials(ctx context.Context, userID string) ([]WebauthnCredential, error) {
 	var credentials []WebauthnCredential
 	err := s.db.
 		WithContext(ctx).
-		Find(&credentials, "user_id = ?", userID).
+		Find(&credentials, "user_id = ? AND rp_id IN ?", userID, s.acceptedRPIDs()).
 		Error
 	if err != nil {
 		return nil, err
@@ -480,6 +573,19 @@ func (s *Service) DeleteCredential(ctx context.Context, userID string, credentia
 	}
 	if result.RowsAffected == 0 {
 		return apperror.NotFound("Passkey")
+	}
+
+	// Without a passkey of the current domain the owner depends on the old ones again, so they are asked to replace them once more
+	if credential.RPID == s.webAuthn.Config.RPID {
+		err := tx.
+			WithContext(ctx).
+			Model(&WebauthnCredential{}).
+			Where("user_id = ? AND replaced AND NOT EXISTS (SELECT 1 FROM webauthn_credentials AS current WHERE current.user_id = ? AND current.rp_id = ?)", userID, userID, s.webAuthn.Config.RPID).
+			Update("replaced", false).
+			Error
+		if err != nil {
+			return fmt.Errorf("failed to mark the passkeys of the previous domain as not replaced: %w", err)
+		}
 	}
 
 	s.auditLog.Record(ctx, auditlogs.EventPasskeyRemoved, origin, userID, auditlogs.Data{"credentialID": hex.EncodeToString(credential.CredentialID), "passkeyName": credential.Name}, tx)
@@ -593,36 +699,9 @@ func (s *Service) CreateReauthenticationTokenWithWebauthn(ctx context.Context, s
 		tx.Rollback()
 	}()
 
-	session := gowebauthn.SessionData{
-		Challenge:        storedSession.Challenge,
-		Expires:          storedSession.ExpiresAt.ToTime(),
-		UserVerification: protocol.UserVerificationRequirement(storedSession.UserVerification),
-		Extensions:       storedSession.Extensions,
-		CredParams:       storedSession.CredentialParams,
-	}
-	discardUnrequestedFalseAppIDOutput(session.Extensions, credentialAssertionData)
-
-	// Validate the credential assertion
-	var user *passkeyUser
-	_, err := s.webAuthn.ValidateDiscoverableLogin(func(_, userHandle []byte) (gowebauthn.User, error) {
-		var innerErr error
-		user, innerErr = loadPasskeyUser(ctx, tx, string(userHandle))
-		// Preserve infrastructure failures through go-webauthn's wrapped callback error
-		if innerErr != nil {
-			if !errors.Is(innerErr, gorm.ErrRecordNotFound) {
-				return nil, apperror.Internal(innerErr)
-			}
-			return nil, innerErr
-		}
-		discardOversizedCredentials(user)
-		return user, nil
-	}, session, credentialAssertionData)
-
+	user, _, err := s.verifyAssertion(ctx, tx, storedSession, credentialAssertionData)
 	if err != nil {
-		return "", classifyPasskeyError(err, apperror.WebAuthnAuthenticationFailed)
-	}
-	if user == nil {
-		return "", apperror.WebAuthnAuthenticationFailed(errors.New("WebAuthn response did not resolve to a user"))
+		return "", err
 	}
 
 	// The passkey of another account proves nothing about the user of this session
@@ -661,15 +740,15 @@ func hasOversizedPublicKey(publicKey []byte) bool {
 	return ok && new(big.Int).SetBytes(rsaKey.Modulus).BitLen() > maxRSAKeyBits
 }
 
-// loadPasskeyUser loads a user with their passkeys and returns gorm.ErrRecordNotFound if the user doesn't exist
-func loadPasskeyUser(ctx context.Context, tx *gorm.DB, userID string) (*passkeyUser, error) {
+// loadPasskeyUser loads a user with their passkeys for the given RP IDs and returns gorm.ErrRecordNotFound if the user doesn't exist
+func loadPasskeyUser(ctx context.Context, tx *gorm.DB, userID string, rpIDs ...string) (*passkeyUser, error) {
 	user := &passkeyUser{}
 	err := tx.WithContext(ctx).First(&user.User, "id = ?", userID).Error
 	if err != nil {
 		return nil, err
 	}
 
-	err = tx.WithContext(ctx).Find(&user.credentials, "user_id = ?", userID).Error
+	err = tx.WithContext(ctx).Find(&user.credentials, "user_id = ? AND rp_id IN ?", userID, rpIDs).Error
 	if err != nil {
 		return nil, fmt.Errorf("failed to load passkeys: %w", err)
 	}

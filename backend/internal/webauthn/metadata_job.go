@@ -2,7 +2,6 @@ package webauthn
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -16,10 +15,9 @@ import (
 	"github.com/go-webauthn/webauthn/metadata"
 	"github.com/italypaleale/francis/builtin/cronjob"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
@@ -64,17 +62,6 @@ type metadataState struct {
 	Path string `json:"path"`
 	// DueAt is when the blob is due to be downloaded or checked again, which is also when a failed download may be retried
 	DueAt time.Time `json:"dueAt"`
-}
-
-func loadMetadataState(ctx context.Context, db *gorm.DB, key string) (metadataState, error) {
-	var row model.KV
-	err := db.WithContext(ctx).Where("key = ?", key).Limit(1).Find(&row).Error
-
-	var state metadataState
-	if err == nil && row.Value != nil {
-		err = json.Unmarshal([]byte(*row.Value), &state)
-	}
-	return state, err
 }
 
 // metadataBlob describes one of the two FIDO blobs to the downloader
@@ -198,7 +185,7 @@ func (j *metadataJob) run(ctx context.Context) {
 	j.refresh(ctx, j.display, stored)
 
 	// Delete the C-MDS versions that the replicas had time to move on from, which FIDO's terms of use also ask for
-	current, err := loadMetadataState(ctx, j.db, displayMetadataKey)
+	current, err := kv.Load[metadataState](ctx, j.db, displayMetadataKey)
 	currentSince, isStored := stored[current.Path]
 	if err != nil || !isStored || time.Since(currentSince) < displayMetadataGracePeriod {
 		return
@@ -223,7 +210,7 @@ func (j *metadataJob) refresh(ctx context.Context, blob metadataBlob, stored map
 		return
 	}
 
-	state, err := loadMetadataState(ctx, j.db, blob.key)
+	state, err := kv.Load[metadataState](ctx, j.db, blob.key)
 	if err != nil {
 		log.WarnContext(ctx, "Failed to load the state of the FIDO metadata", slog.Any("error", err))
 		return
@@ -252,10 +239,7 @@ func (j *metadataJob) refresh(ctx context.Context, blob metadataBlob, stored map
 
 	// Tell the replicas only now that the blob is saved, so the row never points at a missing file
 	if state != previous {
-		value, err := json.Marshal(state)
-		if err == nil {
-			err = j.db.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&model.KV{Key: blob.key, Value: new(string(value))}).Error
-		}
+		err := kv.Store(ctx, j.db, blob.key, state)
 		if err != nil {
 			log.WarnContext(ctx, "Failed to store the state of the FIDO metadata", slog.Any("error", err))
 		}

@@ -180,6 +180,7 @@ func initServices(
 		DB:                     db,
 		Actors:                 actors,
 		AppURL:                 common.EnvConfig.AppURL,
+		PreviousRPID:           common.EnvConfig.PreviousDomain(),
 		TopOrigins:             common.EnvConfig.AllowedFrameAncestors,
 		FileStorage:            fileStorage,
 		MetadataHTTPClient:     fidoMetadataClient,
@@ -187,6 +188,7 @@ func initServices(
 		DisplayMetadataURL:     convenienceMetadataURL,
 		Sessions:               svc.sessionModule,
 		AuditLog:               svc.auditLogsModule,
+		EmailSender:            svc.emailModule,
 		AppConfig:              svc.appConfigService,
 		// Disable in test environment
 		CronJobsDisabled: common.EnvConfig.AppEnv.IsTest(),

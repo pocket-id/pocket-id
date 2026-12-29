@@ -87,7 +87,14 @@ func buildCSP(nonce string, formActionExtra, scriptSrcExtra []string) string {
 		frameAncestors = strings.Join(common.EnvConfig.AllowedFrameAncestors, " ")
 	}
 
+	// The domain move page checks that browsers can read the related origins document of the previous domain
+	connectSrc := "'self'"
+	if common.EnvConfig.PreviousAppURL != "" {
+		connectSrc += " " + common.EnvConfig.PreviousAppURL
+	}
+
 	return "default-src 'self'; " +
+		"connect-src " + connectSrc + "; " +
 		"base-uri 'self'; " +
 		"object-src 'none'; " +
 		"frame-ancestors " + frameAncestors + "; " +

@@ -90,6 +90,13 @@ export function axiosErrorToast(
 	toast.error(message);
 }
 
+// Thrown when the browser or a password manager can't use a passkey of the previous domain at the current address
+export class PreviousDomainPasskeyError extends Error {
+	constructor(readonly domain: string) {
+		super(`Passkeys for ${domain} can't be used at this address`);
+	}
+}
+
 export function getWebauthnErrorMessage(e: unknown) {
 	const errors = {
 		ERROR_CEREMONY_ABORTED: m.authentication_process_was_aborted(),
@@ -109,7 +116,9 @@ export function getWebauthnErrorMessage(e: unknown) {
 
 	const response = getApiErrorResponse(e);
 	let message: string = m.an_unknown_error_occurred();
-	if (e instanceof WebAuthnError && e.code in errors) {
+	if (e instanceof PreviousDomainPasskeyError) {
+		message = m.auth_previous_domain_passkey_unsupported({ domain: e.domain });
+	} else if (e instanceof WebAuthnError && e.code in errors) {
 		message = errors[e.code as keyof typeof errors];
 	} else if (e instanceof WebAuthnError && e.cause instanceof Error && e.cause.name in errors) {
 		message = errors[e.cause.name as keyof typeof errors];

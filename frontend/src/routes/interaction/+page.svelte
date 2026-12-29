@@ -7,8 +7,10 @@
 		authPrimaryClass,
 		authQuietClass,
 		focusPrimary,
-		isPasskeyPromptClosed
+		isPasskeyPromptClosed,
+		mayLackPasskey
 	} from '#lib/components/auth/auth-util.ts';
+	import OtherPasskeyDomainButton from '#lib/components/auth/other-passkey-domain-button.svelte';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
 	import TrustLine from '#lib/components/auth/trust-line.svelte';
 	import IdentityRow from '#lib/components/identity-row.svelte';
@@ -21,13 +23,14 @@
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
+	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { InteractionStep } from '#lib/types/oidc.type.ts';
 	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 	import { onMount } from 'svelte';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';
 	import type { PageProps } from './$types';
@@ -44,7 +47,9 @@
 	let showFallback = $state(false);
 	// Scopes granted on this page stay in view while the browser leaves, so the wide card does not collapse into a small one
 	let granted = $state(false);
-	let failure: { message: string; code?: string; closed: boolean } | undefined = $state();
+	let failure:
+		| { message: string; code?: string; closed: boolean; mayLackPasskey: boolean }
+		| undefined = $state();
 	let currentStep = $derived(interactionSession.currentStep);
 	// Every requested scope starts selected so the user only has to deselect the ones they do not want to grant
 	let selectedScopes = $state([...(data.interactionSession.scopes ?? [])]);
@@ -83,20 +88,22 @@
 		failure = undefined;
 	}
 
-	async function handlePipeline() {
+	async function handlePipeline(otherDomain = false) {
 		isLoading = true;
 		signingIn = !$userStore;
 		failure = undefined;
 		try {
 			if (!$userStore) {
-				await authenticate();
+				await authenticate(otherDomain);
+				// The browser remembers by now which passkey worked, so the next prompt asks for that one
+				otherDomain = false;
 
 				// Signing in is not consent, so an interaction that already waits at the consent step shows it first
 				if (currentStep === 'consent') return;
 			}
 
 			if (currentStep === 'reauthenticate') {
-				await reauthenticate();
+				await reauthenticate(otherDomain);
 			}
 
 			await completeInteraction(currentStep!);
@@ -104,7 +111,8 @@
 			failure = {
 				message: getWebauthnErrorMessage(e),
 				code: getAxiosErrorCode(e),
-				closed: isPasskeyPromptClosed(e)
+				closed: isPasskeyPromptClosed(e),
+				mayLackPasskey: mayLackPasskey(e)
 			};
 		} finally {
 			isLoading = false;
@@ -112,21 +120,20 @@
 		}
 	}
 
-	async function authenticate() {
-		const loginOptions = await webauthnService.getLoginOptions();
-		const authResponse = await startAuthentication({ optionsJSON: loginOptions });
+	async function authenticate(otherDomain: boolean) {
+		const authResponse = await webauthnService.requestPasskey(otherDomain);
 		const user = await webauthnService.finishLogin(authResponse);
+		await passkeyMove.ask(user.outdatedPasskeyId);
 		await keepSignedIn.ask();
 		await userStore.setUser(user);
 		await refreshAll();
 	}
 
-	async function reauthenticate() {
+	async function reauthenticate(otherDomain: boolean) {
 		try {
 			await webauthnService.reauthenticate();
 		} catch {
-			const loginOptions = await webauthnService.getLoginOptions();
-			const authResponse = await startAuthentication({ optionsJSON: loginOptions });
+			const authResponse = await webauthnService.requestPasskey(otherDomain);
 			await webauthnService.reauthenticate(authResponse);
 		}
 	}
@@ -233,7 +240,7 @@
 					class="group/account focus-visible:outline-ring after:bg-fg/4 transition-motion relative block w-full rounded-md text-start after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:opacity-0 after:transition-opacity after:duration-(--dur-fast) hover:after:opacity-100 focus-visible:outline-2 focus-visible:outline-offset-2 active:scale-(--press-scale)"
 					aria-busy={isLoading || undefined}
 					disabled={isLoading}
-					onclick={handlePipeline}
+					onclick={() => handlePipeline()}
 					{@attach focusPrimary}
 					{@attach clickGuard}
 				>
@@ -302,7 +309,7 @@
 								{@attach focusPrimary}
 								class={authPrimaryClass}
 								{isLoading}
-								onclick={handlePipeline}
+								onclick={() => handlePipeline()}
 							>
 								{failure ? m.try_again() : m.auth_sign_in_with_passkey()}
 							</Button>
@@ -324,7 +331,7 @@
 								{@attach clickGuard}
 								class={authPrimaryClass}
 								{isLoading}
-								onclick={handlePipeline}
+								onclick={() => handlePipeline()}
 							>
 								<span class="truncate">
 									{failure
@@ -334,6 +341,9 @@
 											: m.auth_continue_to({ name: clientName })}
 								</span>
 							</Button>
+						{/if}
+						{#if failure?.mayLackPasskey}
+							<OtherPasskeyDomainButton disabled={isLoading} onclick={() => handlePipeline(true)} />
 						{/if}
 						<!-- Cancel goes back through authorize, so the app hears access_denied instead of the person being left on Pocket ID -->
 						<!-- Signing in asks nothing of the person yet, so that step leaves it out -->

@@ -8,19 +8,22 @@
 		focusPrimary,
 		goToRedirect,
 		isPasskeyPromptClosed,
+		mayLackPasskey,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
+	import OtherPasskeyDomainButton from '#lib/components/auth/other-passkey-domain-button.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
+	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { cssMs } from '#lib/utils/style.ts';
-	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
+	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 	import { fade } from 'svelte/transition';
 
 	let { data } = $props();
@@ -29,26 +32,30 @@
 
 	let isLoading = $state(false);
 	let success = $state(false);
-	let failure: { message: string; closed: boolean } | undefined = $state();
+	let failure: { message: string; closed: boolean; mayLackPasskey: boolean } | undefined = $state();
 
 	// A browser without WebAuthn can never finish a passkey sign-in, so the page points to the other ways right away
 	const passkeysSupported = browserSupportsWebAuthn();
 
-	async function authenticate() {
+	async function authenticate(otherDomain = false) {
 		failure = undefined;
 		isLoading = true;
 		try {
-			const loginOptions = await webauthnService.getLoginOptions();
-			const authResponse = await startAuthentication({ optionsJSON: loginOptions });
+			const authResponse = await webauthnService.requestPasskey(otherDomain);
 			const user = await webauthnService.finishLogin(authResponse);
 
+			await passkeyMove.ask(user.outdatedPasskeyId);
 			await keepSignedIn.ask();
 			await userStore.setUser(user);
 			success = true;
 			await successHold();
 			await goToRedirect(data.redirect);
 		} catch (e) {
-			failure = { message: getWebauthnErrorMessage(e), closed: isPasskeyPromptClosed(e) };
+			failure = {
+				message: getWebauthnErrorMessage(e),
+				closed: isPasskeyPromptClosed(e),
+				mayLackPasskey: mayLackPasskey(e)
+			};
 		}
 		isLoading = false;
 	}
@@ -81,9 +88,17 @@
 	{#if !success}
 		<div class="flex flex-col items-center gap-3" out:fade={{ duration: cssMs('--dur-fast') }}>
 			{#if passkeysSupported}
-				<Button {@attach focusPrimary} class={authPrimaryClass} {isLoading} onclick={authenticate}>
+				<Button
+					{@attach focusPrimary}
+					class={authPrimaryClass}
+					{isLoading}
+					onclick={() => authenticate()}
+				>
 					{failure ? m.try_again() : m.auth_sign_in_with_passkey()}
 				</Button>
+				{#if failure?.mayLackPasskey}
+					<OtherPasskeyDomainButton disabled={isLoading} onclick={() => authenticate(true)} />
+				{/if}
 				<Button variant="link" class={authQuietClass} href={alternativeSignInHref()}>
 					{m.auth_other_ways_to_sign_in()}
 				</Button>

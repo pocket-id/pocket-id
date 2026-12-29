@@ -70,5 +70,12 @@
 	"api_key_expiring_description": "Hello {name}, one of your API keys expires soon. Anything that uses it will stop working once it expires.",
 	"api_key_expiring_name": "API key",
 	"api_key_expiring_expires": "Expires",
-	"api_key_expiring_button": "Renew API key"
+	"api_key_expiring_button": "Renew API key",
+
+	"passkey_move_subject": "Replace your passkey for {appName}",
+	"passkey_move_preview": "{appName} has a new address and needs a new passkey from you",
+	"passkey_move_title": "Replace your passkey",
+	"passkey_move_description": "{appName} moved from {previousDomain} to {domain}. Your passkey for the old address will stop working soon, so sign in and create a new one. It only takes a moment.",
+	"passkey_move_button": "Replace passkey",
+	"passkey_move_check": "Not sure if this email is real? Open {previousDomain} in your browser instead. It takes you to the new address."
 }

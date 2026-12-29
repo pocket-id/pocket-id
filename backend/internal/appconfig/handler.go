@@ -91,6 +91,12 @@ func (acc *handler) listAppConfigHandler(c *gin.Context) ([]PublicAppConfigVaria
 		Value: iconLibraryStatus(),
 	})
 
+	// Manually add previousPasskeyDomain, derived from PREVIOUS_APP_URL, so the frontend can ask for a passkey of the domain Pocket ID moved away from
+	configVariablesDto = append(configVariablesDto, PublicAppConfigVariableDto{
+		Key:   "previousPasskeyDomain",
+		Value: common.EnvConfig.PreviousDomain(),
+	})
+
 	return configVariablesDto, nil
 }
 

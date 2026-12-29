@@ -12,11 +12,10 @@ import (
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
@@ -68,17 +67,9 @@ func (s *Service) GetLatestVersion(ctx context.Context) (string, error) {
 	}
 
 	// Serve the version any replica fetched last
-	var row model.KV
-	err := s.db.WithContext(ctx).Where("key = ?", latestVersionKey).Limit(1).Find(&row).Error
+	stored, err := kv.Load[latestVersion](ctx, s.db, latestVersionKey)
 	if err != nil {
 		return "", err
-	}
-	var stored latestVersion
-	if row.Value != nil {
-		err = json.Unmarshal([]byte(*row.Value), &stored)
-		if err != nil {
-			return "", err
-		}
 	}
 
 	// A missing or expired version is refreshed in the background, so no request waits for GitHub
@@ -101,11 +92,7 @@ func (s *Service) refreshLatestVersion(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	value, err := json.Marshal(latestVersion{Version: version, FetchedAt: time.Now()})
-	if err != nil {
-		return err
-	}
-	err = s.db.WithContext(ctx).Clauses(clause.OnConflict{UpdateAll: true}).Create(&model.KV{Key: latestVersionKey, Value: new(string(value))}).Error
+	err = kv.Store(ctx, s.db, latestVersionKey, latestVersion{Version: version, FetchedAt: time.Now()})
 	if err != nil {
 		return fmt.Errorf("failed to store the latest version: %w", err)
 	}

@@ -137,6 +137,7 @@
 			category('oidc', m.oidc()),
 			category('appearance', m.appearance()),
 			setting(m.application_name(), 'general', m.general()),
+			setting(m.domain_move_title(), 'domain-move', m.configuration()),
 			setting(m.user_verification(), 'signin', m.config_tab_signin()),
 			setting(m.session_duration(), 'signin', m.config_tab_signin()),
 			setting(m.email_verification(), 'email', m.email()),

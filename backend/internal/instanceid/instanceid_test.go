@@ -8,14 +8,14 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
 // readInstanceID returns the value stored in the kv table under the "instance_id" key, together with the number of rows that match (to detect duplicates)
 func readInstanceID(t *testing.T, db *gorm.DB) (value string, count int) {
 	t.Helper()
-	var rows []model.KV
+	var rows []kv.Row
 	err := db.Where("key = ?", "instance_id").Find(&rows).Error
 	require.NoError(t, err)
 	if len(rows) == 0 {
@@ -65,7 +65,7 @@ func TestLoad(t *testing.T) {
 
 		// Seed an instance ID directly in the database, e.g. as written by the migration that moved it out of the app config table
 		existing := "existing-instance-id"
-		err := db.Create(&model.KV{Key: "instance_id", Value: &existing}).Error
+		err := db.Create(&kv.Row{Key: "instance_id", Value: &existing}).Error
 		require.NoError(t, err)
 
 		id, err := Load(t.Context(), db)

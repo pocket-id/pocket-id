@@ -156,6 +156,9 @@ func shouldTraceRequest(r *http.Request) bool {
 }
 
 func registerGlobalMiddleware(r *gin.Engine) {
+	if common.EnvConfig.PreviousAppURL != "" {
+		r.Use(middleware.PreviousDomainMiddleware(common.EnvConfig.PreviousDomain(), common.EnvConfig.AppURL))
+	}
 	if common.EnvConfig.CloudflareLocationHeaders {
 		r.Use(middleware.CloudflareLocationMiddleware())
 	}

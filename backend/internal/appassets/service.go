@@ -12,11 +12,10 @@ import (
 	"slices"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	imageutil "github.com/pocket-id/pocket-id/backend/internal/utils/image"
@@ -36,22 +35,21 @@ func (s *Service) GetAsset(ctx context.Context, name string) (io.ReadCloser, int
 		return openEnvFile(name, f)
 	}
 
-	var row model.KV
-	err := s.db.WithContext(ctx).Where("key = ?", assetKeyPrefix+name).Limit(1).Find(&row).Error
+	file, err := kv.Get(ctx, s.db, assetKeyPrefix+name)
 	if err != nil {
 		return nil, 0, "", fmt.Errorf("failed to load application asset '%s': %w", name, err)
 	}
-	if row.Value == nil || *row.Value == "" {
+	if file == "" {
 		return nil, 0, "", apperror.ImageNotFound()
 	}
 
-	ext := fileType(*row.Value)
+	ext := fileType(file)
 	mimeType := fileMimeType(name, ext)
 	if mimeType == "" {
 		return nil, 0, "", fmt.Errorf("unsupported image type '%s'", ext)
 	}
 
-	reader, size, err := s.storage.Open(ctx, path.Join(applicationAssetsPath, *row.Value))
+	reader, size, err := s.storage.Open(ctx, path.Join(applicationAssetsPath, file))
 	if err != nil {
 		if storage.IsNotExist(err) {
 			return nil, 0, "", apperror.ImageNotFound()
@@ -210,22 +208,13 @@ func (s *Service) checkChangeable(assetName string) error {
 // The row lock serializes concurrent uploads and deletions, so each one removes exactly the file it replaced
 func (s *Service) swapFile(ctx context.Context, name, file string) (previousFile string, err error) {
 	err = s.db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
-		// Create the row first, since a missing row can't be locked
-		row := model.KV{Key: assetKeyPrefix + name, Value: new("")}
-		err := tx.Clauses(clause.OnConflict{DoNothing: true}).Create(&row).Error
+		key := assetKeyPrefix + name
+		var err error
+		previousFile, err = kv.Lock(ctx, tx, key)
 		if err != nil {
 			return err
 		}
-
-		err = tx.Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).First(&row, "key = ?", row.Key).Error
-		if err != nil {
-			return err
-		}
-		if row.Value != nil {
-			previousFile = *row.Value
-		}
-
-		return tx.Model(&model.KV{}).Where("key = ?", row.Key).Update("value", file).Error
+		return kv.Set(ctx, tx, key, file)
 	})
 	if err != nil {
 		return "", fmt.Errorf("failed to record application asset '%s': %w", name, err)

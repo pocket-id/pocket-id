@@ -3,6 +3,7 @@ import { goto } from '$app/navigation';
 import { match } from '$app/paths';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
+import { getAxiosErrorCode, PreviousDomainPasskeyError } from '#lib/utils/error-util.ts';
 import { cssMs } from '#lib/utils/style.ts';
 import type { Attachment } from 'svelte/attachments';
 
@@ -48,6 +49,15 @@ export function isPasskeyPromptClosed(e: unknown) {
 		e instanceof WebAuthnError &&
 		(e.code === 'ERROR_CEREMONY_ABORTED' ||
 			(e.cause as Error | undefined)?.name === 'NotAllowedError')
+	);
+}
+
+// Browsers report a missing passkey like a closed prompt or a timeout, and a password manager may still offer one that the account no longer has
+export function mayLackPasskey(e: unknown) {
+	return (
+		isPasskeyPromptClosed(e) ||
+		e instanceof PreviousDomainPasskeyError ||
+		getAxiosErrorCode(e) === 'webauthn_authentication_failed'
 	);
 }
 

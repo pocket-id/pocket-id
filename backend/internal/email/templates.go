@@ -69,6 +69,13 @@ var emailVerificationTemplate = template[emailVerificationTemplateData]{
 	},
 }
 
+var passkeyMoveTemplate = template[passkeyMoveTemplateData]{
+	path: "passkey-move",
+	title: func(data *templateData[passkeyMoveTemplateData]) (string, error) {
+		return data.T("passkey_move_subject", "appName", data.AppName)
+	},
+}
+
 type newLoginTemplateData struct {
 	IPAddress string
 	Country   string
@@ -108,6 +115,11 @@ type emailVerificationTemplateData struct {
 	Expiration       time.Duration
 }
 
+type passkeyMoveTemplateData struct {
+	PreviousDomain string
+	Domain         string
+}
+
 var templatePaths = []string{
 	newLoginTemplate.path,
 	oneTimeAccessTemplate.path,
@@ -118,4 +130,5 @@ var templatePaths = []string{
 	testTemplate.path,
 	apiKeyExpiringSoonTemplate.path,
 	emailVerificationTemplate.path,
+	passkeyMoveTemplate.path,
 }

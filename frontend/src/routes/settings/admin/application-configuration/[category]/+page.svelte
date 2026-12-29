@@ -177,6 +177,7 @@
 						<AppConfigGeneralForm
 							{appConfig}
 							envOverrides={data.envOverrides}
+							migration={data.migration!}
 							callback={updateAppConfig}
 						/>
 					{:else if data.category === 'features'}

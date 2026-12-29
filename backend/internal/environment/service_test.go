@@ -13,7 +13,7 @@ import (
 
 	"github.com/pocket-id/pocket-id/backend/internal/background"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
 
@@ -79,7 +79,7 @@ func TestGetLatestVersionIsSharedBetweenReplicas(t *testing.T) {
 
 		// Once the stored version expired, it's still served while it's fetched again
 		expire := func() {
-			err := db.Model(&model.KV{}).Where("key = ?", latestVersionKey).Update("value", `{"version":"3.1.0","fetchedAt":"`+time.Now().Add(-versionTTL).Format(time.RFC3339)+`"}`).Error
+			err := db.Model(&kv.Row{}).Where("key = ?", latestVersionKey).Update("value", `{"version":"3.1.0","fetchedAt":"`+time.Now().Add(-versionTTL).Format(time.RFC3339)+`"}`).Error
 			require.NoError(t, err)
 		}
 		expire()

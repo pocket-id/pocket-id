@@ -14,15 +14,18 @@
 
 	const webauthnService = new WebAuthnService();
 
+	const sorted = $derived(passkeys.toSorted((a, b) => Number(a.replaced) - Number(b.replaced)));
+
 	let passkeyToRename: Passkey | null = $state(null);
 
 	async function refresh() {
 		passkeys = await webauthnService.listCredentials();
 	}
 
-	export async function createPasskey() {
+	// A passkey of the previous domain that the new one takes the place of is passed as replaces
+	export async function createPasskey(replaces?: string) {
 		try {
-			const passkey = await webauthnService.createCredential();
+			const passkey = await webauthnService.createCredential(replaces);
 
 			await refresh();
 			passkeyToRename = passkey;
@@ -63,18 +66,19 @@
 			aria-label={m.passkeys()}
 			class="-mt-4 self-stretch *:*:gap-4 *:*:px-0 *:*:py-4 *:shadow-[inset_0_-1px_0_var(--border)] *:*:*:first:size-9 *:last:shadow-none"
 		>
-			{#each passkeys as passkey (passkey.id)}
+			{#each sorted as passkey (passkey.id)}
 				<div role="listitem">
 					<PasskeyRow
 						{passkey}
 						onRename={() => (passkeyToRename = passkey)}
+						onReplace={() => createPasskey(passkey.id)}
 						onDelete={() => deletePasskey(passkey)}
 					/>
 				</div>
 			{/each}
 		</div>
 	{/if}
-	<Button variant="secondary" size="sm" usePromiseLoading onclick={createPasskey}>
+	<Button variant="secondary" size="sm" usePromiseLoading onclick={() => createPasskey()}>
 		<PlusIcon />
 		{m.add_passkey()}
 	</Button>

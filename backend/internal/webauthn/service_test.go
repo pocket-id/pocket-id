@@ -152,7 +152,7 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 			}
 			require.NoError(t, outputs.Verify(session.Extensions, protocol.CreateCeremony, protocol.UnsolicitedOutputPolicyReject))
 
-			login, err := service.BeginLogin(t.Context(), dbConfig)
+			login, err := service.BeginLogin(t.Context(), dbConfig, false)
 			require.NoError(t, err)
 			assert.Equal(t, tc.wantUserVerification, login.Response.UserVerification)
 		})
@@ -317,7 +317,7 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 	t.Run("registration rejects an unknown session", func(t *testing.T) {
 		service := setupService(t)
 
-		_, err := service.VerifyRegistration(t.Context(), &appconfig.AppConfigModel{}, "does-not-exist", authz.Principal{UserID: userID}, nil, "127.0.0.1", "")
+		_, err := service.VerifyRegistration(t.Context(), &appconfig.AppConfigModel{}, "does-not-exist", authz.Principal{UserID: userID}, nil, "", "127.0.0.1", "")
 
 		require.Error(t, err)
 		assert.True(t, apperror.IsCode(err, apperror.CodeInvalidWebAuthnSession))
@@ -326,7 +326,7 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 	t.Run("login rejects an unknown session", func(t *testing.T) {
 		service := setupService(t)
 
-		_, token, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, "does-not-exist", nil, "127.0.0.1", "test-agent", "", true)
+		_, token, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, "does-not-exist", nil, "127.0.0.1", "test-agent", "", true)
 
 		assert.Empty(t, token)
 		require.Error(t, err)
@@ -346,11 +346,11 @@ func TestCeremoniesRejectSessionThatDoesNotExist(t *testing.T) {
 	// An expired session must report the expired passkey request rather than a generic verification failure
 	expiredCeremonies := map[string]func(service *Service, sessionID string) error{
 		"registration": func(service *Service, sessionID string) error {
-			_, err := service.VerifyRegistration(t.Context(), &appconfig.AppConfigModel{}, sessionID, authz.Principal{UserID: userID}, nil, "127.0.0.1", "")
+			_, err := service.VerifyRegistration(t.Context(), &appconfig.AppConfigModel{}, sessionID, authz.Principal{UserID: userID}, nil, "", "127.0.0.1", "")
 			return err
 		},
 		"login": func(service *Service, sessionID string) error {
-			_, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, nil, "127.0.0.1", "test-agent", "", true)
+			_, _, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, nil, "127.0.0.1", "test-agent", "", true)
 			return err
 		},
 		"reauthentication": func(service *Service, sessionID string) error {
@@ -385,7 +385,7 @@ func TestFailedCeremonyConsumesTheChallenge(t *testing.T) {
 		{
 			name: "login",
 			verify: func(service *Service, sessionID string) error {
-				_, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, &protocol.ParsedCredentialAssertionData{}, "127.0.0.1", "test-agent", "", true)
+				_, _, _, err := service.VerifyLogin(t.Context(), &appconfig.AppConfigModel{}, sessionID, &protocol.ParsedCredentialAssertionData{}, "127.0.0.1", "test-agent", "", true)
 				return err
 			},
 		},
@@ -407,7 +407,7 @@ func TestFailedCeremonyConsumesTheChallenge(t *testing.T) {
 			})
 			require.NoError(t, err)
 
-			login, err := service.BeginLogin(t.Context(), &appconfig.AppConfigModel{})
+			login, err := service.BeginLogin(t.Context(), &appconfig.AppConfigModel{}, false)
 			require.NoError(t, err)
 
 			// An assertion without a user handle fails verification after the challenge was loaded
@@ -489,7 +489,7 @@ func TestUpdateCredentialKeepsAAGUID(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&credential).Error)
 
-	service := &Service{db: db, displayMetadata: &displayMetadata{}}
+	service := &Service{db: db, webAuthn: &gowebauthn.WebAuthn{Config: &gowebauthn.Config{}}, displayMetadata: &displayMetadata{}}
 
 	updated, err := service.UpdateCredential(t.Context(), userID, credential.ID, "New name")
 	require.NoError(t, err)
@@ -504,7 +504,7 @@ func TestUpdateCredentialKeepsAAGUID(t *testing.T) {
 
 func TestDescribeFillsTheCredentialDto(t *testing.T) {
 	const withIcon = "00000000-0000-0000-0000-00000000000a"
-	service := &Service{displayMetadata: loadTestBlob(t, testDisplayBlob)}
+	service := &Service{webAuthn: &gowebauthn.WebAuthn{Config: &gowebauthn.Config{}}, displayMetadata: loadTestBlob(t, testDisplayBlob)}
 
 	credentials := []WebauthnCredential{
 		{Name: "Verified", AAGUID: withIcon, AttestationVerified: true},
@@ -546,10 +546,13 @@ func TestHasOversizedPublicKey(t *testing.T) {
 
 func TestCheckEnrollmentCapsPasskeys(t *testing.T) {
 	user := &passkeyUser{credentials: make([]WebauthnCredential, maxPasskeysPerUser-1)}
-	require.NoError(t, checkEnrollment(authz.Principal{}, user))
+	require.NoError(t, checkEnrollment(authz.Principal{}, user, ""))
+
+	user.credentials = append(user.credentials, WebauthnCredential{RPID: "previous.example.com"})
+	require.NoError(t, checkEnrollment(authz.Principal{}, user, ""), "passkeys of another domain leave room to replace them")
 
 	user.credentials = append(user.credentials, WebauthnCredential{})
-	err := checkEnrollment(authz.Principal{}, user)
+	err := checkEnrollment(authz.Principal{}, user, "")
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }
 

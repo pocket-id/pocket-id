@@ -3,15 +3,13 @@ package version
 
 import (
 	"context"
-	"errors"
 	"runtime/debug"
 	"strings"
 
 	"golang.org/x/mod/semver"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 )
 
 // Current is the version of this build, which release builds set with -ldflags and other builds take from the commit they were built from
@@ -57,40 +55,26 @@ const newestKey = "newest_version"
 // It locks the row until tx ends, so replicas of different versions that start at the same time take turns
 // A build without a release version counts as the newest without being recorded
 func RecordNewest(ctx context.Context, tx *gorm.DB) (older bool, err error) {
-	// Lock the row, creating it first if no version started yet
-	err = tx.WithContext(ctx).Clauses(clause.OnConflict{DoNothing: true}).Create(&model.KV{Key: newestKey, Value: new("")}).Error
-	if err != nil {
-		return false, err
-	}
-	var row model.KV
-	err = tx.WithContext(ctx).Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Where("key = ?", newestKey).First(&row).Error
+	recorded, err := kv.Lock(ctx, tx, newestKey)
 	if err != nil {
 		return false, err
 	}
 
 	// Leave the row alone if a newer version started, or if this build has no release version
-	if isOlder(*row.Value) {
+	if isOlder(recorded) {
 		return true, nil
 	}
 	if !isRelease(Current) {
 		return false, nil
 	}
 
-	err = tx.WithContext(ctx).Model(&model.KV{}).Where("key = ?", newestKey).Update("value", strings.TrimPrefix(Current, "v")).Error
-	return false, err
+	return false, kv.Set(ctx, tx, newestKey, strings.TrimPrefix(Current, "v"))
 }
 
 // IsOlderThanNewest reports whether a version newer than this build has started
 func IsOlderThanNewest(ctx context.Context, db *gorm.DB) (bool, error) {
-	var row model.KV
-	err := db.WithContext(ctx).Where("key = ?", newestKey).First(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return isOlder(*row.Value), nil
+	recorded, err := kv.Get(ctx, db, newestKey)
+	return isOlder(recorded), err
 }
 
 // isOlder reports whether this build is older than recorded, which it never is when either is not a release version

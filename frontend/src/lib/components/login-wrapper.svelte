@@ -7,11 +7,13 @@
 
 <script lang="ts">
 	import { beforeNavigate, onNavigate } from '$app/navigation';
+	import PasskeyMoveStep from '#lib/components/auth/passkey-move-step.svelte';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
 	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
 	import { appReveal } from '#lib/stores/app-reveal-store.svelte.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
+	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import { cachedBackgroundImage } from '#lib/utils/cached-asset-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import { cssMs, cssVar } from '#lib/utils/style.ts';
@@ -48,7 +50,8 @@
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
 	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
-	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
+	const asking = $derived(keepSignedIn.asking || !!passkeyMove.outdatedPasskeyId);
+	const sideOnPhoto = $derived(split && wide && !!side && !asking);
 	const sheet = $derived(sideOnPhoto && !done);
 	const columnsWide = $derived(wide && !sideOnPhoto);
 
@@ -361,8 +364,10 @@
 							'lg:before:bg-border lg:relative lg:grid lg:h-full lg:grid-cols-2 lg:grid-rows-[minmax(0,1fr)] lg:gap-x-24 lg:before:absolute lg:before:inset-y-0 lg:before:left-1/2 lg:before:w-px'
 					)}
 				>
-					<!-- Every sign-in page asks in its own card, so the question sits here instead of in each page -->
-					{#if keepSignedIn.asking}
+					<!-- Every sign-in page asks in its own card, so the questions sit here instead of in each page -->
+					{#if passkeyMove.outdatedPasskeyId}
+						<PasskeyMoveStep />
+					{:else if keepSignedIn.asking}
 						<StaySignedInStep />
 					{:else if side && !sideOnPhoto}
 						<!-- The columns dissolve outside the wide layout, so the phone action panel still sticks to the whole sheet -->

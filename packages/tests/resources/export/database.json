@@ -1,6 +1,6 @@
 {
 	"provider": "sqlite",
-	"version": 20261226120000,
+	"version": 20261228120000,
 	"tableOrder": [
 		"users",
 		"user_groups",
@@ -797,6 +797,8 @@
 				"id": "309d18c9-969b-4553-bf81-9a9dd2966dbf",
 				"name": "Passkey 1",
 				"public_key": "pQMmIAEhWCDBw6jkpXXr0pHrtAQetxiR5cTcILG/YGDCdKrhVhNDHCJYIIu12YrF6B7Frwl3AUqEpdrYEwj3Fo3XkGgvrBIJEUmGAQI=",
+				"replaced": false,
+				"rp_id": "localhost",
 				"transport": "WyJpbnRlcm5hbCJd",
 				"user_id": "f4b89dc2-62fb-46bf-9f5f-c34f4eafe93e"
 			},
@@ -811,6 +813,8 @@
 				"id": "2337b3e4-6273-48dc-91d4-e42a4f7c3239",
 				"name": "Passkey 2",
 				"public_key": "pSJYIPmc+FlEB0neERqqscxKckGF8yq1AYrANiloshAUAouHAQIDJiABIVggj4qA0PrZzg8Co1C27nyUbzrp8Ewjr7eOlGI2LfrzmbI=",
+				"replaced": false,
+				"rp_id": "localhost",
 				"transport": "WyJpbnRlcm5hbCJd",
 				"user_id": "1cd19686-f9a6-43f4-a41f-14a0bf5b4036"
 			}

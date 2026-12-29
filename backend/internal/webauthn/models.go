@@ -35,11 +35,12 @@ type WebauthnCredential struct {
 	BackupEligible bool `json:"backupEligible"`
 	BackupState    bool `json:"backupState"`
 
-	AAGUID string `gorm:"column:aaguid;default:00000000-0000-0000-0000-000000000000"`
-
-	// AttestationVerified is set when the authenticator's make and model were proven through the FIDO Metadata Service at registration
+	AAGUID              string `gorm:"column:aaguid;default:00000000-0000-0000-0000-000000000000"`
 	AttestationVerified bool
 
+	RPID                      string `gorm:"column:rp_id"`
+	Replaced                  bool
+	Outdated                  bool   `gorm:"-"`
 	HasIcon                   bool   `gorm:"-"`
 	VerifiedAuthenticatorName string `gorm:"-"`
 

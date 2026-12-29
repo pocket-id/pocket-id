@@ -13,7 +13,7 @@ import (
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	cryptoutils "github.com/pocket-id/pocket-id/backend/internal/utils/crypto"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -108,7 +108,7 @@ func TestKeyProviderDatabase_LoadKey(t *testing.T) {
 		require.NoError(t, err)
 
 		// Insert invalid base64 data
-		err = db.Create(&model.KV{
+		err = db.Create(&kv.Row{
 			Key:   PrivateKeyDBKey,
 			Value: new("not-valid-base64"),
 		}).Error
@@ -133,7 +133,7 @@ func TestKeyProviderDatabase_LoadKey(t *testing.T) {
 		require.NoError(t, err)
 
 		// Insert valid base64 but invalid encrypted data
-		err = db.Create(&model.KV{
+		err = db.Create(&kv.Row{
 			Key:   PrivateKeyDBKey,
 			Value: new(base64.StdEncoding.EncodeToString([]byte("not-valid-encrypted-data"))),
 		}).Error
@@ -196,7 +196,7 @@ func TestKeyProviderDatabase_LoadKey(t *testing.T) {
 		require.NoError(t, err)
 
 		// Save to database
-		err = db.Create(&model.KV{
+		err = db.Create(&kv.Row{
 			Key:   PrivateKeyDBKey,
 			Value: new(base64.StdEncoding.EncodeToString(encryptedData)),
 		}).Error
@@ -234,14 +234,14 @@ func TestKeyProviderDatabase_SaveKey(t *testing.T) {
 		require.NoError(t, err, "Expected no error when saving key")
 
 		// Verify record exists in database
-		var kv model.KV
-		err = db.Where("key = ?", PrivateKeyDBKey).First(&kv).Error
+		var row kv.Row
+		err = db.Where("key = ?", PrivateKeyDBKey).First(&row).Error
 		require.NoError(t, err, "Expected to find key in database")
-		require.NotNil(t, kv.Value, "Expected non-nil value in database")
-		assert.NotEmpty(t, *kv.Value, "Expected non-empty value in database")
+		require.NotNil(t, row.Value, "Expected non-nil value in database")
+		assert.NotEmpty(t, *row.Value, "Expected non-empty value in database")
 
 		// Decode and decrypt to verify content
-		encBytes, err := base64.StdEncoding.DecodeString(*kv.Value)
+		encBytes, err := base64.StdEncoding.DecodeString(*row.Value)
 		require.NoError(t, err, "Expected valid base64 encoding")
 
 		decBytes, err := cryptoutils.Decrypt(kek, encBytes, nil)
@@ -447,7 +447,7 @@ func TestKeyProviderDatabase_DBKey(t *testing.T) {
 
 		// Both rows must exist in the database
 		var count int64
-		err = db.Model(&model.KV{}).Where("key IN ?", []string{PrivateKeyDBKey, SessionKeyDBKey}).Count(&count).Error
+		err = db.Model(&kv.Row{}).Where("key IN ?", []string{PrivateKeyDBKey, SessionKeyDBKey}).Count(&count).Error
 		require.NoError(t, err)
 		assert.Equal(t, int64(2), count)
 	})
@@ -466,8 +466,8 @@ func TestKeyProviderDatabase_DBKey(t *testing.T) {
 		require.NoError(t, err)
 		require.NoError(t, provider.SaveKey(t.Context(), key))
 
-		var kv model.KV
-		err = db.Where("key = ?", PrivateKeyDBKey).First(&kv).Error
+		var row kv.Row
+		err = db.Where("key = ?", PrivateKeyDBKey).First(&row).Error
 		require.NoError(t, err, "Expected the key to be stored in the token signing key row")
 	})
 }

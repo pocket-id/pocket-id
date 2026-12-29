@@ -17,6 +17,7 @@ import (
 	"github.com/google/uuid"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
@@ -85,7 +86,7 @@ func (m *displayMetadata) reload(ctx context.Context) error {
 	// Find the current version, which the downloader names in the kv row
 	path := m.handPlacedPath
 	if path == "" {
-		state, err := loadMetadataState(ctx, m.db, displayMetadataKey)
+		state, err := kv.Load[metadataState](ctx, m.db, displayMetadataKey)
 		if err != nil {
 			return err
 		}

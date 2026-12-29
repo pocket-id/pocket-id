@@ -6,8 +6,10 @@
 		alternativeSignInHref,
 		authPrimaryClass,
 		authQuietClass,
-		isPasskeyPromptClosed
+		isPasskeyPromptClosed,
+		mayLackPasskey
 	} from '#lib/components/auth/auth-util.ts';
+	import OtherPasskeyDomainButton from '#lib/components/auth/other-passkey-domain-button.svelte';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
 	import CodeGroup from '#lib/components/auth/code-group.svelte';
 	import CodeLine from '#lib/components/auth/code-line.svelte';
@@ -23,6 +25,7 @@
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
+	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { DeviceLoginVerificationInfo } from '#lib/types/device-login.type.ts';
 	import type { OidcDeviceCodeInfo } from '#lib/types/oidc.type.ts';
@@ -30,7 +33,6 @@
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
-	import { startAuthentication } from '@simplewebauthn/browser';
 	import { onMount, untrack } from 'svelte';
 
 	let { data } = $props();
@@ -46,7 +48,9 @@
 	let success = $state(false);
 	let deviceLoginOutcome: 'approved' | 'denied' | undefined = $state();
 	let deviceLoginDecision: 'approve' | 'deny' | undefined = $state();
-	let failure: { message: string; code?: string; closed: boolean } | undefined = $state();
+	let failure:
+		| { message: string; code?: string; closed: boolean; mayLackPasskey: boolean }
+		| undefined = $state();
 	let selectedScopes: string[] = $state([]);
 	let reauthenticated = $state(false);
 	let normalizedUserCode = $derived(
@@ -98,7 +102,7 @@
 		}
 	});
 
-	async function authorize() {
+	async function authorize(otherDomain = false) {
 		if (!codeComplete) return;
 		if (codeFailure === 'expired') {
 			userCode = '';
@@ -108,7 +112,7 @@
 		isLoading = true;
 		failure = undefined;
 		try {
-			await authenticateUserIfNeeded();
+			await authenticateUserIfNeeded(otherDomain);
 
 			let isDeviceLoginCode = normalizedUserCode.startsWith('P');
 			if (isDeviceLoginCode) {
@@ -125,7 +129,7 @@
 			}
 
 			if (deviceInfo.reauthenticationRequired && !reauthenticated) {
-				await reauthenticate();
+				await reauthenticate(otherDomain);
 				reauthenticated = true;
 			}
 
@@ -138,12 +142,12 @@
 		}
 	}
 
-	async function authenticateUserIfNeeded() {
+	async function authenticateUserIfNeeded(otherDomain: boolean) {
 		if ($userStore) return;
 
-		const loginOptions = await webauthnService.getLoginOptions();
-		const authResponse = await startAuthentication({ optionsJSON: loginOptions });
+		const authResponse = await webauthnService.requestPasskey(otherDomain);
 		const user = await webauthnService.finishLogin(authResponse);
+		await passkeyMove.ask(user.outdatedPasskeyId);
 		await keepSignedIn.ask();
 		await userStore.setUser(user);
 	}
@@ -156,13 +160,13 @@
 		failure = undefined;
 	}
 
-	async function decideDeviceLogin(decision: 'approve' | 'deny') {
+	async function decideDeviceLogin(decision: 'approve' | 'deny', otherDomain = false) {
 		isLoading = true;
 		deviceLoginDecision = decision;
 		failure = undefined;
 		try {
 			if (decision === 'approve') {
-				await reauthenticate();
+				await reauthenticate(otherDomain);
 			}
 			await deviceLoginService.decideRequest(normalizedUserCode, decision);
 			deviceLoginOutcome = decision === 'approve' ? 'approved' : 'denied';
@@ -174,12 +178,11 @@
 		}
 	}
 
-	async function reauthenticate() {
+	async function reauthenticate(otherDomain: boolean) {
 		try {
 			await webauthnService.reauthenticate();
 		} catch {
-			const loginOptions = await webauthnService.getLoginOptions();
-			const authResponse = await startAuthentication({ optionsJSON: loginOptions });
+			const authResponse = await webauthnService.requestPasskey(otherDomain);
 			await webauthnService.reauthenticate(authResponse);
 		}
 	}
@@ -188,7 +191,8 @@
 		failure = {
 			message: getWebauthnErrorMessage(error),
 			code: getAxiosErrorCode(error),
-			closed: isPasskeyPromptClosed(error)
+			closed: isPasskeyPromptClosed(error),
+			mayLackPasskey: mayLackPasskey(error)
 		};
 	}
 </script>
@@ -269,6 +273,12 @@
 				>
 					{statusFailure ? m.try_again() : m.approve()}
 				</Button>
+				{#if failure?.mayLackPasskey}
+					<OtherPasskeyDomainButton
+						disabled={isLoading}
+						onclick={() => decideDeviceLogin('approve', true)}
+					/>
+				{/if}
 				<Button
 					variant="secondary"
 					class={authPrimaryClass}
@@ -303,7 +313,7 @@
 					: m.auth_enter_device_code()
 			)}
 		</AuthHeading>
-		<form onsubmit={preventDefault(authorize)} class="flex flex-col">
+		<form onsubmit={preventDefault(() => authorize())} class="flex flex-col">
 			<Label for="device-code" class="mb-2">{m.auth_device_code()}</Label>
 			<CodeGroup
 				id="device-code"
@@ -327,6 +337,9 @@
 					{codeFailure === 'expired' ? m.auth_enter_a_new_code() : m.auth_continue()}
 				</Button>
 				{#if !$userStore}
+					{#if failure?.mayLackPasskey}
+						<OtherPasskeyDomainButton disabled={isLoading} onclick={() => authorize(true)} />
+					{/if}
 					<Button variant="link" class={authQuietClass} href={alternativeSignInHref()}>
 						{m.auth_other_ways_to_sign_in()}
 					</Button>
@@ -371,9 +384,17 @@
 							{m.use_a_different_account()}
 						</Button>
 					{:else}
-						<Button {@attach clickGuard} class={authPrimaryClass} {isLoading} onclick={authorize}>
+						<Button
+							{@attach clickGuard}
+							class={authPrimaryClass}
+							{isLoading}
+							onclick={() => authorize()}
+						>
 							{statusFailure ? m.try_again() : m.approve()}
 						</Button>
+						{#if failure?.mayLackPasskey}
+							<OtherPasskeyDomainButton disabled={isLoading} onclick={() => authorize(true)} />
+						{/if}
 					{/if}
 					<Button variant="link" class={authQuietClass} href="/">{m.cancel()}</Button>
 				</div>

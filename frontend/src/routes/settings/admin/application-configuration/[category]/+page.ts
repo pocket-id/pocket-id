@@ -1,6 +1,7 @@
 import { m } from '#lib/paraglide/messages.js';
 import AppConfigService from '#lib/services/app-config-service.ts';
 import FeatureService from '#lib/services/feature-service.ts';
+import WebAuthnService from '#lib/services/webauthn-service.ts';
 import type { OidcDiscoveryConfiguration } from '#lib/types/oidc.type.ts';
 import { error } from '@sveltejs/kit';
 import { categories, type Category } from '../categories.ts';
@@ -13,15 +14,16 @@ export const load: PageLoad = async ({ params, fetch, depends }) => {
 	const category = params.category as Category;
 	if (!categories.includes(category)) error(404, m.page_not_found());
 
-	const [{ appConfig, envOverrides }, features, oidcConfiguration] = await Promise.all([
+	const [{ appConfig, envOverrides }, features, oidcConfiguration, migration] = await Promise.all([
 		new AppConfigService().listWithEnvOverrides(),
 		new FeatureService().list(),
 		category === 'oidc'
 			? fetch('/.well-known/openid-configuration').then(
 					(res) => res.json() as Promise<OidcDiscoveryConfiguration>
 				)
-			: undefined
+			: undefined,
+		category === 'general' ? new WebAuthnService().getMigration() : undefined
 	]);
 
-	return { category, appConfig, envOverrides, features, oidcConfiguration };
+	return { category, appConfig, envOverrides, features, oidcConfiguration, migration };
 };
