@@ -594,7 +594,7 @@ func (s *Service) UpdateUser(ctx context.Context, cfg *appconfig.AppConfigModel,
 	// Editing an admin or making someone one decides who holds admin access
 	// An admin moving their own email elsewhere counts too, since a login code sent to the new address signs in with all of their access
 	// An email the user may not edit is ignored by the update, so leaving it out doesn't count as removing it
-	emailChanged := canEditProfile(cfg, &locked, updateOwnUser, isLdapSync) && emailsDiffer(locked.Email, updatedUser.Email)
+	emailChanged := canEditProfile(cfg, &locked, updateOwnUser, isLdapSync) && differ(locked.Email, updatedUser.Email)
 	if !isLdapSync && ((!updateOwnUser && (locked.IsAdmin || updatedUser.IsAdmin)) || (updateOwnUser && locked.IsAdmin && emailChanged)) {
 		if err := origin.Principal.RequireAdminAccess(); err != nil {
 			return model.User{}, err
@@ -717,8 +717,8 @@ func (s *Service) prepareOwnEmailChange(ctx context.Context, cfg *appconfig.AppC
 	return change, nil
 }
 
-// emailsDiffer reports whether an email was set, replaced or removed
-func emailsDiffer(previous, updated *string) bool {
+// differ reports whether an optional value was set, replaced or removed
+func differ[T comparable](previous, updated *T) bool {
 	if previous == nil || updated == nil {
 		return previous != updated
 	}
@@ -780,7 +780,7 @@ func (s *Service) updateUserInternal(ctx context.Context, cfg *appconfig.AppConf
 		user.Username = updatedUser.Username
 		user.Locale = updatedUser.Locale
 
-		if emailsDiffer(user.Email, updatedUser.Email) {
+		if differ(user.Email, updatedUser.Email) {
 			emailChange = auditlogs.Data{}
 			if user.Email != nil {
 				emailChange["previousEmail"] = *user.Email
@@ -859,7 +859,7 @@ func (s *Service) GetPreferences(ctx context.Context, userID string) (preference
 }
 
 // UpdatePreferences applies the update to the user's preferences
-func (s *Service) UpdatePreferences(ctx context.Context, userID string, update dto.Update[dto.UserPreferencesDto]) (model.UserPreference, error) {
+func (s *Service) UpdatePreferences(ctx context.Context, principal authz.Principal, update dto.Update[dto.UserPreferencesDto]) (model.UserPreference, error) {
 	tx := s.db.Begin()
 	defer func() {
 		tx.Rollback()
@@ -867,7 +867,7 @@ func (s *Service) UpdatePreferences(ctx context.Context, userID string, update d
 
 	// Lock the row so a PATCH merges onto the state it saves over
 	var preference model.UserPreference
-	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Where("user_id = ?", userID).First(&preference).Error
+	err := tx.WithContext(ctx).Clauses(clause.Locking{Strength: clause.LockingStrengthUpdate}).Where("user_id = ?", principal.UserID).First(&preference).Error
 	if err != nil {
 		return model.UserPreference{}, err
 	}
@@ -877,6 +877,15 @@ func (s *Service) UpdatePreferences(ctx context.Context, userID string, update d
 	if err != nil {
 		return model.UserPreference{}, err
 	}
+
+	// Emailed login codes open the whole account to whoever reads the mailbox, which is more than a key or token that may edit the profile was given
+	if differ(preference.EmailLoginCodes, updated.EmailLoginCodes) {
+		err = principal.RequireSession()
+		if err != nil {
+			return model.UserPreference{}, err
+		}
+	}
+
 	preference.SignInNotifications = updated.SignInNotifications
 	preference.APIKeyExpiryEmails = updated.APIKeyExpiryEmails
 	preference.EmailLoginCodes = updated.EmailLoginCodes

@@ -136,7 +136,7 @@ func (h *handler) getCurrentUserPreferencesHandler(c *gin.Context) (dto.UserPref
 }
 
 func (h *handler) updateCurrentUserPreferencesHandler(c *gin.Context, update dto.Update[dto.UserPreferencesDto]) (dto.UserPreferencesDto, error) {
-	preference, err := h.service.UpdatePreferences(c.Request.Context(), authz.PrincipalFrom(c).UserID, update)
+	preference, err := h.service.UpdatePreferences(c.Request.Context(), authz.PrincipalFrom(c), update)
 	if err != nil {
 		return dto.UserPreferencesDto{}, err
 	}

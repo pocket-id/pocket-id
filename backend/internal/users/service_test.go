@@ -820,10 +820,11 @@ func TestUpdatePreferencesMergesOntoTheDefaults(t *testing.T) {
 	user, err := userService.CreateUser(t.Context(), appconfig.NewTestConfig(nil), dto.UserCreateDto{Username: "user", FirstName: "User", Email: new("user@example.com")}, auditlogs.Origin{})
 	require.NoError(t, err)
 
+	session := authz.Principal{Kind: authz.KindSession, UserID: user.ID}
 	dismissedAt := datatype.DateTime(time.Date(2026, 12, 11, 10, 0, 0, 0, time.UTC))
-	_, err = userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"emailLoginCodes": false, "pinnedApps": []string{"app-2", "app-1"}, "backupPasskeyReminderDismissedAt": dismissedAt}))
+	_, err = userService.UpdatePreferences(t.Context(), session, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"emailLoginCodes": false, "pinnedApps": []string{"app-2", "app-1"}, "backupPasskeyReminderDismissedAt": dismissedAt}))
 	require.NoError(t, err)
-	updated, err := userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": model.SignInNotificationsAlways}))
+	updated, err := userService.UpdatePreferences(t.Context(), session, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": model.SignInNotificationsAlways}))
 	require.NoError(t, err)
 
 	want := model.UserPreference{UserID: user.ID, SignInNotifications: model.SignInNotificationsAlways, APIKeyExpiryEmails: true, EmailLoginCodes: new(false), PinnedApps: datatype.StringList{"app-2", "app-1"}, BackupPasskeyReminderDismissedAt: &dismissedAt}
@@ -832,6 +833,25 @@ func TestUpdatePreferencesMergesOntoTheDefaults(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, want, stored)
 
-	_, err = userService.UpdatePreferences(t.Context(), user.ID, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": "ipAndUserAgent"}))
+	_, err = userService.UpdatePreferences(t.Context(), session, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": "ipAndUserAgent"}))
 	require.Error(t, err)
+}
+
+// A key or token that may edit the profile must not open the account to whoever reads the user's mailbox
+func TestUpdatePreferencesLeavesLoginCodesToSessions(t *testing.T) {
+	userService := newTestUserService(t)
+	user, err := userService.CreateUser(t.Context(), appconfig.NewTestConfig(nil), dto.UserCreateDto{Username: "user", FirstName: "User", Email: new("user@example.com")}, auditlogs.Origin{})
+	require.NoError(t, err)
+	update := func(kind authz.PrincipalKind, emailLoginCodes any) error {
+		_, err := userService.UpdatePreferences(t.Context(), authz.Principal{Kind: kind, UserID: user.ID}, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"emailLoginCodes": emailLoginCodes, "apiKeyExpiryEmails": false}))
+		return err
+	}
+
+	require.NoError(t, update(authz.KindSession, false))
+	require.ErrorIs(t, update(authz.KindAPIKey, true), apperror.APIKeyAuthNotAllowed())
+	// Going back to the default can turn the codes on as well
+	require.ErrorIs(t, update(authz.KindAPIKey, nil), apperror.APIKeyAuthNotAllowed())
+
+	// A key that sends the unchanged value along with other preferences is fine
+	require.NoError(t, update(authz.KindAPIKey, false))
 }
