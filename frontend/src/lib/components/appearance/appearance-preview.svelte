@@ -12,7 +12,6 @@
 	let {
 		layout,
 		signInLayout,
-		loginWidget,
 		screen = 'app',
 		flush = false,
 		class: className
@@ -21,8 +20,6 @@
 		layout?: Layout;
 		// Defaults to the draft's sign-in layout, the sign-in layout picker passes each option instead
 		signInLayout?: SignInLayout;
-		// Defaults to the draft's choice, the sign-in layout picker turns it off to show its own options
-		loginWidget?: boolean;
 		screen?: 'app' | 'signin';
 		// Fills a card edge to edge, so the card's own border and corners frame it
 		flush?: boolean;
@@ -38,14 +35,10 @@
 	const showPhoto = $derived(
 		!!photo && failedPhoto !== photo && (screen === 'signin' || shown === 'backdrop')
 	);
+	const shownSignIn = $derived(signInLayout ?? appearance.value.signInLayout);
+	const widget = $derived(shownSignIn === 'widget');
 	// Like the sign-in pages, the panel needs a photo to sit beside and falls back to the card without one
-	const widget = $derived(loginWidget ?? appearance.value.loginWidget);
-	const panel = $derived(
-		!widget &&
-			screen === 'signin' &&
-			(signInLayout ?? appearance.value.signInLayout) === 'panel' &&
-			showPhoto
-	);
+	const panel = $derived(screen === 'signin' && shownSignIn === 'panel' && showPhoto);
 </script>
 
 {#snippet mark()}

@@ -47,12 +47,10 @@
 	const isTwoColumn = new MediaQuery('(min-width: 1024px)');
 	const photo = $derived(backgroundImageExists !== false);
 	// The login widget is one narrow card for every step, so it replaces the panel and never splits into columns
-	const widget = $derived(appearance.saved.loginWidget);
+	const widget = $derived(appearance.saved.signInLayout === 'widget');
 	setLoginWidget(() => widget);
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
-	const split = $derived(
-		!widget && appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo
-	);
+	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
 	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
 	const sheet = $derived(sideOnPhoto && !done);

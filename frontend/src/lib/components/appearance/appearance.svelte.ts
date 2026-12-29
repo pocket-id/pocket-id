@@ -19,17 +19,15 @@ import { fromStore } from 'svelte/store';
 
 export type Mode = 'light' | 'dark';
 export type Layout = 'backdrop' | 'sidebar' | 'top-bar' | 'classic';
-export type SignInLayout = 'panel' | 'card';
+export type SignInLayout = 'panel' | 'card' | 'widget';
 export type SurfaceRole = 'background' | 'sidebar' | 'surface';
 type Surfaces = Record<SurfaceRole, string>;
 export type Font = { kind: 'serif' } | { kind: 'custom'; name: string };
 
 export type Appearance = {
 	layout: Layout;
-	// The sign-in pages on desktop: a panel beside the background image, or a card on top of it
+	// The sign-in pages on desktop: a panel beside the background image, a card on top of it, or a compact centered card with the logo above a divider, a badge for the step and links below the button
 	signInLayout: SignInLayout;
-	// Replaces the sign-in layout with a compact centered card: the logo above a divider, a badge for the step and links below the button
-	loginWidget: boolean;
 	surfaces: Record<Mode, Surfaces>;
 	// One color for both modes, which each mode adjusts until its text passes contrast, null keeps the theme's monochrome ink
 	primary: string | null;
@@ -63,7 +61,6 @@ const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
 export const defaultAppearance: Appearance = {
 	layout: 'backdrop',
 	signInLayout: 'panel',
-	loginWidget: false,
 	surfaces: layoutSurfaces.backdrop,
 	primary: null,
 	font: { kind: 'serif' },
@@ -109,6 +106,11 @@ export const signInLayouts: {
 		value: 'card',
 		label: m.appearance_sign_in_layout_card,
 		description: m.appearance_sign_in_layout_card_description
+	},
+	{
+		value: 'widget',
+		label: m.appearance_sign_in_layout_widget,
+		description: m.appearance_sign_in_layout_widget_description
 	}
 ];
 
@@ -257,16 +259,22 @@ const setColors = (colors?: Partial<Record<SurfaceRole, string | null>>) =>
 	);
 
 // Settings saved before a field existed lack it, and older ones may name a layout or a font that is gone
-const withDefaults = (a: Partial<Appearance>): Appearance => {
+// The login widget used to be a checkbox that overrode the sign-in layout, so it is dropped here to not override a layout picked later
+const withDefaults = ({
+	loginWidget,
+	...a
+}: Partial<Appearance> & { loginWidget?: boolean }): Appearance => {
 	const layout = layouts.some((l) => l.value === a.layout) ? a.layout! : defaultAppearance.layout;
 	return {
 		...defaultAppearance,
 		...a,
 		layout,
-		signInLayout: signInLayouts.some((l) => l.value === a.signInLayout)
-			? a.signInLayout!
-			: defaultAppearance.signInLayout,
-		loginWidget: a.loginWidget === true,
+		signInLayout:
+			loginWidget === true
+				? 'widget'
+				: signInLayouts.some((l) => l.value === a.signInLayout)
+					? a.signInLayout!
+					: defaultAppearance.signInLayout,
 		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
 		primary: typeof a.primary === 'string' ? a.primary : defaultAppearance.primary,
 		textSize: typeof a.textSize === 'number' ? a.textSize : defaultAppearance.textSize,

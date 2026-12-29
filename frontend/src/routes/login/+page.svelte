@@ -75,7 +75,7 @@
 			{m.auth_passkeys_not_supported()}
 		{:else if failure}
 			{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
-		{:else if canSignUp && !appearance.saved.loginWidget}
+		{:else if canSignUp && appearance.saved.signInLayout !== 'widget'}
 			{@render signUpLink()}
 		{:else}
 			{m.auth_confirm_its_you_to_continue()}
@@ -97,7 +97,7 @@
 			{/if}
 		</div>
 		<!-- The login widget offers signing up below its links instead of in the subtitle -->
-		{#if canSignUp && appearance.saved.loginWidget}
+		{#if canSignUp && appearance.saved.signInLayout === 'widget'}
 			<p
 				class="text-body text-fg-muted border-border mt-4 border-t pt-5"
 				out:fade={{ duration: cssMs('--dur-fast') }}
