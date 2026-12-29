@@ -18,6 +18,17 @@ export function getLoginWidget(): () => boolean {
 	return getContext<(() => boolean) | undefined>(loginWidgetContext) ?? (() => false);
 }
 
+// The sign-in preview of the appearance settings renders the real steps, which then show the draft instead of the saved appearance
+const authPreviewContext = Symbol('auth-preview');
+
+export function setAuthPreview() {
+	setContext(authPreviewContext, true);
+}
+
+export function isAuthPreview() {
+	return getContext<true | undefined>(authPreviewContext) ?? false;
+}
+
 // The one filled button of an auth step, full width and taller in the desktop card
 // The login widget rounds it into a pill from the medium corner radius on, while a square or subtle radius still shows
 export const authPrimaryClass =

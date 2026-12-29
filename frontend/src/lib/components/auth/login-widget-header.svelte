@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Logo from '#lib/components/logo.svelte';
 	import { cn } from '@pocket-id/ui/utils';
 	import type { Component, Snippet } from 'svelte';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
 	import WarningIcon from '~icons/solar/danger-triangle-bold';
+	import AuthLogo from './auth-logo.svelte';
 
 	let {
 		icon: Icon,
@@ -30,7 +30,7 @@
 <!-- The negative margins mirror the side padding of login-wrapper's column, so the divider reaches the card's edges -->
 <div class="mb-6 flex flex-col items-center max-sm:-mx-(--sheet-x) sm:-mx-10" aria-hidden="true">
 	<!-- A custom logo can be wide, so it keeps its height and grows sideways -->
-	<Logo class="mt-4 mb-6 aspect-auto h-11 w-auto max-w-56 sm:mt-9" animate={false} />
+	<AuthLogo class="mt-4 mb-6 aspect-auto h-11 w-auto max-w-56 sm:mt-9" />
 
 	{#if Icon || badge || outcome}
 		<div class="flex w-full items-center">

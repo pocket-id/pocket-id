@@ -439,6 +439,31 @@ test('should switch the sign-in layout to the login widget and back', async ({ p
 	await expect(page.locator('[data-login-widget]')).toHaveCount(0);
 });
 
+test('should test the sign-in screens with the unsaved appearance', async ({ page }) => {
+	await page.goto(`${configUrl}/appearance`);
+	await page.getByRole('radio', { name: 'Login widget', exact: true }).click();
+	await page.getByRole('button', { name: 'Test sign-in screens' }).click();
+
+	// The unsaved layout applies, and the buttons lead through the steps without signing in
+	const preview = page.getByRole('dialog', { name: 'Test sign-in screens' });
+	await expect(preview.locator('[data-login-widget]')).toBeVisible();
+	await preview.getByRole('button', { name: 'Sign in with passkey' }).click();
+	await expect(preview.getByRole('heading', { name: 'Stay signed in?' })).toBeVisible();
+	await preview.getByRole('button', { name: 'Don’t stay signed in' }).click();
+	await expect(preview.getByRole('heading', { name: 'Allow access' })).toBeVisible();
+	await expect(preview.getByRole('checkbox', { name: /Groups/ })).toBeVisible();
+	await preview.getByRole('button', { name: 'Continue to Grafana' }).click();
+	await expect(preview.getByRole('heading', { name: 'Signed in' })).toBeVisible();
+	await preview.getByRole('radio', { name: 'Sign-in failed' }).click();
+	await expect(preview.getByRole('button', { name: 'Try again' })).toBeVisible();
+
+	// The browser keeps no choice from the preview, and leaving it keeps the draft unsaved
+	expect(await page.evaluate(() => localStorage.getItem('keep-signed-in'))).toBe('true');
+	await page.keyboard.press('Escape');
+	await expect(preview).toBeHidden();
+	await expect(unsavedChangesBar(page)).toBeVisible();
+});
+
 test.describe('Update application images', () => {
 	test.beforeEach(async ({ page }) => {
 		await page.goto(`${configUrl}/appearance`);

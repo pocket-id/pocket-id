@@ -1,5 +1,4 @@
 <script lang="ts">
-	import Logo from '#lib/components/logo.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import ConnectArrow from '#lib/icons/connect-arrow.svelte';
 	import type { InteractionClient } from '#lib/types/oidc.type.ts';
@@ -10,6 +9,7 @@
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
 	import WarningIcon from '~icons/solar/danger-triangle-bold';
+	import AuthLogo from './auth-logo.svelte';
 	import { getLoginWidget } from './auth-util.ts';
 	import LoginWidgetHeader from './login-widget-header.svelte';
 
@@ -134,7 +134,7 @@
 			style:transform="scale({1 - 0.15 * travelled})"
 			style:opacity={Math.min(1, (1 - travelled) / 0.15)}
 		>
-			<Logo class="size-8" animate={false} />
+			<AuthLogo class="size-8" />
 		</div>
 
 		<ConnectArrow

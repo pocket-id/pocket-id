@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Logo from '#lib/components/logo.svelte';
 	import { cn } from '@pocket-id/ui/utils';
 	import type { Component } from 'svelte';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
 	import WarningIcon from '~icons/solar/danger-triangle-bold';
+	import AuthLogo from './auth-logo.svelte';
 	import { getLoginWidget } from './auth-util.ts';
 	import LoginWidgetHeader from './login-widget-header.svelte';
 
@@ -44,12 +44,11 @@
 				)}
 			></div>
 		{/each}
-		<Logo
+		<AuthLogo
 			class={cn(
 				'transition-motion relative col-start-1 row-start-1 size-8 duration-(--dur-base)',
 				outcome && 'scale-60 opacity-0'
 			)}
-			animate={false}
 		/>
 		<CheckIcon
 			class={cn(
