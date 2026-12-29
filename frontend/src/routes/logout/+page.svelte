@@ -8,6 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import userStore from '#lib/stores/user-store.js';
+	import LogOutIcon from '~icons/solar/logout-2-bold-duotone';
 
 	const webauthnService = new WebAuthnService();
 
@@ -31,7 +32,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile error={failed} />
+	<AuthTile icon={LogOutIcon} error={failed} />
 	<!-- An app that signs someone out without saying where to go next also sends them here -->
 	{#if !$userStore}
 		<AuthHeading title={m.auth_signed_out()}>

@@ -538,6 +538,8 @@
 	"appearance_sign_in_layout_panel_description": "Content beside your sign-in background",
 	"appearance_sign_in_layout_card": "Card",
 	"appearance_sign_in_layout_card_description": "A card over your sign-in background",
+	"appearance_login_widget": "Login widget",
+	"appearance_login_widget_description": "A compact card with your logo on top, a badge for each step and links below the button. Replaces the layout above.",
 	"appearance_layout_sidebar": "Sidebar",
 	"appearance_layout_sidebar_description": "A sidebar with icons beside the page",
 	"appearance_layout_top_bar": "Top bar",

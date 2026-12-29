@@ -32,6 +32,7 @@
 	import { preventDefault } from '#lib/utils/event-util.ts';
 	import { startAuthentication } from '@simplewebauthn/browser';
 	import { onMount, untrack } from 'svelte';
+	import SmartphoneIcon from '~icons/solar/smartphone-bold-duotone';
 
 	let { data } = $props();
 
@@ -209,7 +210,7 @@
 	{#if client && (view === 'consent' || view === 'authorized')}
 		<AuthorizeTiles {client} success={view === 'authorized'} error={!!statusFailure} />
 	{:else}
-		<AuthTile success={view === 'approved'} error={!!statusFailure} />
+		<AuthTile icon={SmartphoneIcon} success={view === 'approved'} error={!!statusFailure} />
 	{/if}
 
 	{#if view === 'authorized'}

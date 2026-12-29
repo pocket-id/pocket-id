@@ -9,6 +9,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { page } from '$app/state';
+	import MailIcon from '~icons/solar/letter-bold-duotone';
 
 	const userService = new UserService();
 
@@ -38,7 +39,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile success={removed} error={linkInvalid || !!error} />
+	<AuthTile icon={MailIcon} success={removed} error={linkInvalid || !!error} />
 	{#if removed}
 		<AuthHeading title={m.auth_email_removed()}>{m.auth_email_removed_description()}</AuthHeading>
 		<Button class={authPrimaryClass} href="/login">{m.auth_go_to_sign_in()}</Button>

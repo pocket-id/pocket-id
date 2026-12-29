@@ -20,6 +20,7 @@
 	import { createForm } from '#lib/utils/form-util.ts';
 	import { emailSchema } from '#lib/utils/zod-util.ts';
 	import { z } from 'zod/v4';
+	import MailIcon from '~icons/solar/letter-bold-duotone';
 
 	const { data } = $props();
 
@@ -53,7 +54,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile error={!!error} />
+	<AuthTile icon={MailIcon} error={!!error} />
 	<AuthHeading title={m.auth_email_a_code()}>
 		{error ?? m.auth_email_a_code_description()}
 	</AuthHeading>

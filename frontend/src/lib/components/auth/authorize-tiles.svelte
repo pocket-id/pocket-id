@@ -10,6 +10,8 @@
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';
 	import WarningIcon from '~icons/solar/danger-triangle-bold';
+	import { getLoginWidget } from './auth-util.ts';
+	import LoginWidgetHeader from './login-widget-header.svelte';
 
 	type Outcome = 'success' | 'warning' | 'error';
 
@@ -35,6 +37,8 @@
 		// Overrides whether the tiles animate, for a preview of the appearance that is not saved yet
 		motion?: boolean;
 	} = $props();
+
+	const widget = getLoginWidget();
 
 	// The 56px tiles start this far apart, with the 100px arrow and 12px on each side of it
 	const GAP = 124;
@@ -111,60 +115,74 @@
 	}
 </script>
 
-<div class="mb-6 flex items-center gap-3" aria-hidden="true">
-	<div
-		class="bg-surface-raised inset-ring-border grid size-14 shrink-0 place-items-center rounded-md inset-ring"
-		style:transform="scale({1 - 0.15 * travelled})"
-		style:opacity={Math.min(1, (1 - travelled) / 0.15)}
-	>
-		<Logo class="size-8" animate={false} />
-	</div>
-
-	<ConnectArrow
-		class="w-25 shrink-0 {travelled >= CONTACT ? 'invisible' : ''}"
-		{taut}
-		squeeze={Math.min(1, travelled / CONTACT)}
+{#snippet clientBadge()}
+	<ClientAvatar
+		id={client!.id}
+		name={client!.name}
+		hasLogo={client!.hasLogo || client!.hasDarkLogo}
+		size={40}
 	/>
+{/snippet}
 
-	<div class="shrink-0" style:transform="translateX({-TRAVEL * travelled}px)">
-		<div bind:this={resultTile} class={['relative isolate size-14 rounded-md', { animated }]}>
-			<div class={['client', { faded: result }]}>
-				{#if client}
-					<ClientAvatar
-						id={client.id}
-						name={client.name}
-						hasLogo={client.hasLogo || client.hasDarkLogo}
-						size={56}
-					/>
-				{:else}
-					<div class="bg-fill-muted inset-ring-border size-14 rounded-md inset-ring"></div>
-				{/if}
-			</div>
+{#if widget()}
+	<!-- The outcome fills the badge while the unseen pull still times onsuccessshown -->
+	<LoginWidgetHeader badge={client && clientBadge} {success} {warning} {error} />
+{:else}
+	<div class="mb-6 flex items-center gap-3" aria-hidden="true">
+		<div
+			class="bg-surface-raised inset-ring-border grid size-14 shrink-0 place-items-center rounded-md inset-ring"
+			style:transform="scale({1 - 0.15 * travelled})"
+			style:opacity={Math.min(1, (1 - travelled) / 0.15)}
+		>
+			<Logo class="size-8" animate={false} />
+		</div>
 
-			<!-- The outcome color floods in from the edge where the tiles collided -->
-			<!-- The tile itself does not clip, because clipping at its own radius eats into the client tile's 1px ring on fractional positions -->
-			<div
-				class={[
-					'fill absolute inset-0 rounded-[inherit]',
-					fills[result ?? 'success'],
-					{ flooded: result }
-				]}
-			></div>
+		<ConnectArrow
+			class="w-25 shrink-0 {travelled >= CONTACT ? 'invisible' : ''}"
+			{taut}
+			squeeze={Math.min(1, travelled / CONTACT)}
+		/>
 
-			{#if result}
-				<div class="glyph absolute inset-0 grid place-items-center">
-					{#if result === 'success'}
-						<CheckIcon class="text-success-solid size-7" />
-					{:else if result === 'warning'}
-						<WarningIcon class="text-warning-solid size-7" />
+		<div class="shrink-0" style:transform="translateX({-TRAVEL * travelled}px)">
+			<div bind:this={resultTile} class={['relative isolate size-14 rounded-md', { animated }]}>
+				<div class={['client', { faded: result }]}>
+					{#if client}
+						<ClientAvatar
+							id={client.id}
+							name={client.name}
+							hasLogo={client.hasLogo || client.hasDarkLogo}
+							size={56}
+						/>
 					{:else}
-						<CrossIcon class="text-danger-solid size-5.5" />
+						<div class="bg-fill-muted inset-ring-border size-14 rounded-md inset-ring"></div>
 					{/if}
 				</div>
-			{/if}
+
+				<!-- The outcome color floods in from the edge where the tiles collided -->
+				<!-- The tile itself does not clip, because clipping at its own radius eats into the client tile's 1px ring on fractional positions -->
+				<div
+					class={[
+						'fill absolute inset-0 rounded-[inherit]',
+						fills[result ?? 'success'],
+						{ flooded: result }
+					]}
+				></div>
+
+				{#if result}
+					<div class="glyph absolute inset-0 grid place-items-center">
+						{#if result === 'success'}
+							<CheckIcon class="text-success-solid size-7" />
+						{:else if result === 'warning'}
+							<WarningIcon class="text-warning-solid size-7" />
+						{:else}
+							<CrossIcon class="text-danger-solid size-5.5" />
+						{/if}
+					</div>
+				{/if}
+			</div>
 		</div>
 	</div>
-</div>
+{/if}
 
 <style>
 	.fill {

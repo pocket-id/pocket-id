@@ -23,6 +23,7 @@
 	import SkipForwardIcon from '~icons/solar/skip-next-bold';
 	import { toast } from 'svelte-sonner';
 	import { fade } from 'svelte/transition';
+	import PasskeyIcon from '~icons/solar/key-minimalistic-bold-duotone';
 
 	let { data } = $props();
 
@@ -106,7 +107,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile {success} warning={skipOnly} error={!!failure} />
+	<AuthTile icon={PasskeyIcon} {success} warning={skipOnly} error={!!failure} />
 	<AuthHeading
 		title={success
 			? m.auth_passkey_added()

@@ -17,6 +17,7 @@
 	import { tryCatch } from '#lib/utils/try-catch-util.ts';
 	import { goto } from '$app/navigation';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
+	import UserPlusIcon from '~icons/solar/user-plus-bold-duotone';
 
 	let { data } = $props();
 	const userService = new UserService();
@@ -64,6 +65,7 @@
 
 <SignInWrapper bind:this={wrapper}>
 	<AuthTile
+		icon={UserPlusIcon}
 		warning={passkeysUnavailable && canContinue}
 		error={!!error || (passkeysUnavailable && !canContinue)}
 	/>

@@ -22,6 +22,7 @@
 	import { deepEqual } from '#lib/utils/form-util.ts';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
+	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import { Input } from '@pocket-id/ui/input';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { cn } from '@pocket-id/ui/utils';
@@ -183,6 +184,7 @@
 		<RadioGroup.Root
 			aria-label={m.appearance_sign_in_layout()}
 			class="flex flex-col gap-2"
+			disabled={appearance.value.loginWidget}
 			bind:value={
 				() => appearance.value.signInLayout,
 				(v) => (appearance.value.signInLayout = v as SignInLayout)
@@ -196,7 +198,12 @@
 					class={cn(tileClass, 'flex items-center gap-4 p-2.5 pe-4')}
 				>
 					{#snippet children({ checked })}
-						<AppearancePreview screen="signin" signInLayout={layout.value} class="w-24 shrink-0" />
+						<AppearancePreview
+							screen="signin"
+							signInLayout={layout.value}
+							loginWidget={false}
+							class="w-24 shrink-0"
+						/>
 						<span class="flex min-w-0 flex-1 flex-col">
 							<span id="{uid}-signin-{layout.value}" class="text-control font-medium">
 								{layout.label()}
@@ -210,6 +217,22 @@
 				</RadioGroup.Item>
 			{/each}
 		</RadioGroup.Root>
+		<div class="flex items-start gap-3">
+			<Checkbox
+				id="{uid}-login-widget"
+				class="mt-0.5"
+				aria-describedby="{uid}-login-widget-description"
+				bind:checked={appearance.value.loginWidget}
+			/>
+			<div class="flex min-w-0 flex-col">
+				<label for="{uid}-login-widget" class="text-control text-fg cursor-pointer font-medium">
+					{m.appearance_login_widget()}
+				</label>
+				<p id="{uid}-login-widget-description" class="text-caption text-fg-muted">
+					{m.appearance_login_widget_description()}
+				</p>
+			</div>
+		</div>
 	</PreviewSection>
 
 	<PreviewSection title={m.appearance_typography()} preview={typePreview}>

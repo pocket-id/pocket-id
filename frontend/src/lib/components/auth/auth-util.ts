@@ -4,18 +4,34 @@ import { match } from '$app/paths';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
 import { cssMs } from '#lib/utils/style.ts';
+import { getContext, setContext } from 'svelte';
 import type { Attachment } from 'svelte/attachments';
 
+// The tiles also appear in dialogs and previews, so only login-wrapper turns the login widget's header on for the steps inside it
+const loginWidgetContext = Symbol('login-widget');
+
+export function setLoginWidget(active: () => boolean) {
+	setContext(loginWidgetContext, active);
+}
+
+export function getLoginWidget(): () => boolean {
+	return getContext<(() => boolean) | undefined>(loginWidgetContext) ?? (() => false);
+}
+
 // The one filled button of an auth step, full width and taller in the desktop card
-export const authPrimaryClass = 'h-(--h-xl) w-full text-heading sm:h-13';
+// The login widget rounds it into a pill from the medium corner radius on, while a square or subtle radius still shows
+export const authPrimaryClass =
+	'h-(--h-xl) w-full text-heading sm:h-13 in-data-login-widget:rounded-[calc(32px*var(--tile-radius-scale,1))]';
 
 // Every other path on an auth step is a quiet text action with a full-height hit area
+// The login widget lists them as links in the primary color along the card's start edge
 export const authQuietClass =
-	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted';
+	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted in-data-login-widget:h-8 in-data-login-widget:self-start in-data-login-widget:px-0 in-data-login-widget:text-(--widget-link) in-data-login-widget:hover:underline in-data-login-widget:underline-offset-4';
 
 // The primary action of an auth step takes focus so Enter works right away, but the ring only shows once a key is pressed
 export const focusPrimary: Attachment<HTMLElement> = (node) => {
-	node.focus({ focusVisible: false });
+	// The login widget's decision already sticks to the bottom of its card, so scrolling to it would only push the logo out of view
+	node.focus({ focusVisible: false, preventScroll: !!node.closest('[data-login-widget]') });
 
 	// Chrome keeps a focus taken without a ring ringless through later key presses, so the first one focuses it again
 	function showFocusRing() {

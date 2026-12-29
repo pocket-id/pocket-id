@@ -27,6 +27,7 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import ShieldIcon from '~icons/solar/shield-keyhole-bold-duotone';
 
 	let { data } = $props();
 
@@ -105,7 +106,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile {success} />
+	<AuthTile icon={ShieldIcon} {success} />
 	<AuthHeading
 		title={success ? m.auth_signed_in() : sentTo ? m.auth_check_your_email() : m.auth_enter_code()}
 	>

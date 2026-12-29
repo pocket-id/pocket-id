@@ -11,6 +11,7 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import { onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
+	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
 
 	const sessionService = new SessionService();
 
@@ -32,7 +33,7 @@
 </script>
 
 <div class="flex flex-col" in:fade={{ duration: cssMs('--dur-base') }}>
-	<AuthTile />
+	<AuthTile icon={ShieldCheckIcon} />
 	<AuthHeading title={m.auth_stay_signed_in_question()}>
 		{m.auth_stay_signed_in_description()}
 	</AuthHeading>

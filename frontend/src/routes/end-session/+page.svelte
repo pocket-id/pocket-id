@@ -9,6 +9,7 @@
 	import OidcService from '#lib/services/oidc-service.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { PageProps } from './$types';
+	import LogOutIcon from '~icons/solar/logout-2-bold-duotone';
 
 	let { data }: PageProps = $props();
 
@@ -41,7 +42,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile error={!!data.error || failed} />
+	<AuthTile icon={LogOutIcon} error={!!data.error || failed} />
 	{#if data.error}
 		<AuthHeading title={m.auth_sign_out_failed_title()}>{data.error}</AuthHeading>
 		<Button class={authPrimaryClass} onclick={() => history.back()}>{m.go_back()}</Button>
