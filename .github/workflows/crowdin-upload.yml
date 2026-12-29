@@ -1,12 +1,7 @@
 name: Crowdin Upload
 
+# This fork only starts it by hand, because Bamboo builds its image
 on:
-  push:
-    branches: [main]
-    paths:
-      - frontend/messages/en.json
-      - backend/resources/i18n/email/en.json
-      - crowdin.yml
   workflow_dispatch:
 
 permissions:

@@ -23,8 +23,11 @@ RUN --mount=type=cache,target=/app/frontend/node_modules/.vite,uid=1000,gid=1000
   BUILD_OUTPUT_PATH=dist vp -C frontend run build
 
 # Stage 2: Build Backend
-FROM golang:1.27.5-alpine AS backend-builder
+# It runs on the build machine and cross-compiles, so a second architecture needs no emulation
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS backend-builder
 ARG BUILD_TAGS
+ARG TARGETOS
+ARG TARGETARCH
 WORKDIR /build
 COPY ./backend/go.mod ./backend/go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
@@ -39,7 +42,8 @@ RUN --mount=type=cache,target=/go/pkg/mod \
   --mount=type=cache,target=/root/.cache/go-build \
   VERSION=$(cat /build/.version) && \
   CGO_ENABLED=0 \
-  GOOS=linux \
+  GOOS=${TARGETOS:-linux} \
+  GOARCH=${TARGETARCH} \
   go build \
     -tags "nomsgpack,${BUILD_TAGS}" \
     -ldflags="-w -s -X github.com/pocket-id/pocket-id/backend/internal/version.Current=${VERSION} -buildid=${VERSION}" \

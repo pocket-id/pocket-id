@@ -1,8 +1,7 @@
 name: Crowdin Download
 
+# This fork only starts it by hand, because Bamboo builds its image
 on:
-  schedule:
-    - cron: "0 3 * * 1" # Runs every Monday at 03:00 UTC
   workflow_dispatch:
   workflow_call: # Called by the release workflow so every release ships the latest translations
     outputs:
