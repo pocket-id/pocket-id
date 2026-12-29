@@ -407,7 +407,7 @@
 		margin-top: 1cqw;
 	}
 
-	/* The login widget centers the logo, the step's badge on the divider and the title, and keeps its links at the start edge */
+	/* The login widget centers the logo, the step's badge on the divider, the title and the links */
 	.widget {
 		width: 31%;
 		align-items: center;
@@ -441,7 +441,6 @@
 
 	.widget .bar.link {
 		width: 40%;
-		align-self: flex-start;
 		background: var(--primary-control);
 	}
 </style>
