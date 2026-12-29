@@ -1,9 +1,12 @@
 package oidc
 
 import (
+	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"strings"
@@ -550,6 +553,20 @@ func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
 		require.ErrorIs(t, unloadableKeysErr, fosite.ErrInvalidClient)
 
 		require.Equal(t, fosite.ErrorToRFC6749Error(unknownKeyErr).GetDescription(), fosite.ErrorToRFC6749Error(unloadableKeysErr).GetDescription())
+	})
+
+	t.Run("refuses an RSA key that takes long to verify with", func(t *testing.T) {
+		signingKey, _ := generateKeyPair(t)
+		require.NoError(t, signingKey.Set(jwk.KeyIDKey, "huge"))
+		modulus := bytes.Repeat([]byte{0xff}, 1025)
+		authenticator := newAuthenticator(t, model.ClientFederatedIdentity{
+			Issuer:     issuer,
+			PublicKeys: []json.RawMessage{fmt.Appendf(nil, `{"kty":"RSA","kid":"huge","n":%q,"e":"AQAB"}`, base64.RawURLEncoding.EncodeToString(modulus))},
+		})
+
+		_, err := authenticator.authenticateAssertion(t.Context(), signAssertion(t, signingKey), clientID)
+		require.ErrorIs(t, err, fosite.ErrInvalidClient)
+		require.ErrorContains(t, errors.Unwrap(err), "larger than")
 	})
 
 	t.Run("configured public keys take precedence over a JWKS URL", func(t *testing.T) {

@@ -29,6 +29,8 @@ type EndNotifier interface {
 	SessionsEnded(ctx context.Context, userID string, sessionIDs []string)
 	// SessionsExpired is called for sessions that ran out, and an error makes the expiry alarm retry
 	SessionsExpired(ctx context.Context, userID string, sessionIDs []string) error
+	// DeleteLoginCodes deletes the user's unused login codes, and is called before the sessions end when the user is signed out everywhere
+	DeleteLoginCodes(ctx context.Context, userID string) error
 	// SignedOutEverywhere is called after the user was signed out of every session because an admin asked for it or the user was disabled, after SessionsEnded for those sessions
 	SignedOutEverywhere(ctx context.Context, userID string) error
 }

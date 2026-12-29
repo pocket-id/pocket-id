@@ -25,10 +25,14 @@ func (c expiryJobTestConfig) GetConfig(context.Context) (*appconfig.AppConfigMod
 }
 
 type expiryJobTestSender struct {
-	keyNames []string
+	keyNames      []string
+	fullNames     []string
+	greetingNames []string
 }
 
-func (s *expiryJobTestSender) SendAPIKeyExpiringSoon(_ context.Context, _ *appconfig.AppConfigModel, _, _ string, _ *string, _, apiKeyName string, _ time.Time) error {
+func (s *expiryJobTestSender) SendAPIKeyExpiringSoon(_ context.Context, _ *appconfig.AppConfigModel, fullName, _ string, _ *string, greetingName, apiKeyName string, _ time.Time) error {
+	s.fullNames = append(s.fullNames, fullName)
+	s.greetingNames = append(s.greetingNames, greetingName)
 	s.keyNames = append(s.keyNames, apiKeyName)
 	return nil
 }
@@ -185,9 +189,27 @@ func TestAPIKeyExpiryCronJobLimitsMailsToAnUnconfirmedAddress(t *testing.T) {
 	}
 	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
 	require.Len(t, sender.keyNames, maxNightlyUnconfirmedMails)
-	require.NotContains(t, sender.keyNames, "0")
+	require.NotContains(t, sender.keyNames, "0…")
 
 	// The key that expires last is not lost, it only waits for the next night
 	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
-	require.Equal(t, "0", sender.keyNames[maxNightlyUnconfirmedMails])
+	require.Equal(t, "0…", sender.keyNames[maxNightlyUnconfirmedMails])
+}
+
+func TestAPIKeyExpiryCronJobSendsNoChosenTextToAnUnconfirmedAddress(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{Username: "unconfirmed-user", FirstName: "Open evil.example", Email: new("stranger@example.com"), EmailUnconfirmed: true}
+	testutils.CreateUser(t, db, &user)
+	require.NoError(t, db.Create(&ApiKey{Name: "Unlock at evil.example", Key: "hash", ExpiresAt: datatype.DateTime(time.Now().Add(3 * 24 * time.Hour)), UserID: user.ID}).Error)
+
+	sender := &expiryJobTestSender{}
+	job := &expiryJob{
+		service:   newService(db, "", nopAuditLogger{}),
+		appConfig: expiryJobTestConfig{config: &appconfig.AppConfigModel{SmtpEnabled: "true"}},
+		email:     sender,
+	}
+	require.NoError(t, job.checkAndNotifyExpiringAPIKeys(t.Context()))
+	require.Equal(t, []string{"Unl…"}, sender.keyNames)
+	require.Equal(t, []string{""}, sender.fullNames)
+	require.Equal(t, []string{"unconfirmed-user"}, sender.greetingNames)
 }

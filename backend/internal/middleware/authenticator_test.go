@@ -334,6 +334,8 @@ func (noEndNotifier) SessionsEnded(context.Context, string, []string) {}
 
 func (noEndNotifier) SessionsExpired(context.Context, string, []string) error { return nil }
 
+func (noEndNotifier) DeleteLoginCodes(context.Context, string) error { return nil }
+
 func (noEndNotifier) SignedOutEverywhere(context.Context, string) error { return nil }
 
 type noIPLocation struct{}

@@ -147,11 +147,11 @@ func (c notificationConfig) GetConfig(context.Context) (*appconfig.AppConfigMode
 	return c.config, nil
 }
 
-type loginNotification struct{ recipient, ip, method string }
+type loginNotification struct{ name, recipient, ip, device, method string }
 type loginNotificationSender struct{ sent chan loginNotification }
 
-func (s loginNotificationSender) SendNewLogin(_ context.Context, _ *appconfig.AppConfigModel, _, email string, _ *string, ip, _, _, _, method string, _ time.Time) error {
-	s.sent <- loginNotification{recipient: email, ip: ip, method: method}
+func (s loginNotificationSender) SendNewLogin(_ context.Context, _ *appconfig.AppConfigModel, name, email string, _ *string, ip, _, _, device, method string, _ time.Time) error {
+	s.sent <- loginNotification{name: name, recipient: email, ip: ip, device: device, method: method}
 	return nil
 }
 
@@ -167,7 +167,7 @@ func TestSignInNotificationsForEveryMethod(t *testing.T) {
 		t.Run(tt.method, func(t *testing.T) {
 			db := testutils.NewDatabaseForTest(t)
 			email := "user@example.test"
-			user := model.User{ID: "user", Username: "user", Email: &email}
+			user := model.User{ID: "user", Username: "user", FirstName: "Tim", Email: &email}
 			testutils.CreateUser(t, db, &user)
 			sender := loginNotificationSender{sent: make(chan loginNotification, 1)}
 			config := &appconfig.AppConfigModel{SmtpEnabled: "true"}
@@ -180,7 +180,7 @@ func TestSignInNotificationsForEveryMethod(t *testing.T) {
 			service.SendSignInNotification(t.Context(), result)
 			select {
 			case sent := <-sender.sent:
-				require.Equal(t, loginNotification{recipient: email, ip: "192.0.2.1", method: tt.method}, sent)
+				require.Equal(t, loginNotification{name: user.FullName(), recipient: email, ip: "192.0.2.1", device: "browser", method: tt.method}, sent)
 			case <-time.After(5 * time.Second):
 				t.Fatal("sign-in notification was not delivered")
 			}
@@ -224,6 +224,27 @@ func TestSignInNotificationsToAnUnconfirmedAddressAreLimited(t *testing.T) {
 	require.NoError(t, db.Model(&user).Update("email_unconfirmed", false).Error)
 	signIn(100)
 	require.Len(t, sender.sent, maxHourlyUnconfirmedNotifications+1)
+}
+
+func TestSignInNotificationToAnUnconfirmedAddressCarriesNoChosenText(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{Username: "user", FirstName: "Open evil.example", Email: new("stranger@example.test"), EmailUnconfirmed: true}
+	testutils.CreateUser(t, db, &user)
+	sender := loginNotificationSender{sent: make(chan loginNotification, 1)}
+	var module *Module
+	testutils.NewActorHostForTest(t, func(t *testing.T, h *local.Host) {
+		var err error
+		module, err = New(t.Context(), Dependencies{
+			DB: db, Actors: h, EnvConfig: &common.EnvConfigSchema{}, AppURL: testAppURL, InternalTokenKeys: internaltoken.NewKeysFromSecret([]byte(testInternalTokenSecret)), CleanupDisabled: true,
+			EmailSender: sender, IPLocator: signInLocationResolver{}, AppConfig: notificationConfig{&appconfig.AppConfigModel{SmtpEnabled: "true"}},
+		})
+		require.NoError(t, err)
+	})
+
+	result := module.CreateSignIn(t.Context(), EventSignIn, "192.0.2.1", "Unlock your account at evil.example/1 Mozilla/5.0 (Windows NT 10.0)", user.ID, "", db)
+	module.SendSignInNotification(t.Context(), result)
+	require.NoError(t, background.Wait(t.Context()))
+	require.Equal(t, loginNotification{recipient: "stranger@example.test", ip: "192.0.2.1", device: "Windows", method: "sign_in_method_passkey"}, <-sender.sent)
 }
 
 // browserTokenStub exercises sign-in decisions while JWT validation is covered by the token service tests

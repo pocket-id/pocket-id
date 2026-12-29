@@ -197,7 +197,7 @@ func TestService_GetConfig(t *testing.T) {
 }
 
 // adminAccess is a caller that may change every setting, and isn't a browser session that would need sudo mode
-var adminAccess = authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite)}
+var adminAccess = authz.Principal{Scopes: authz.NewScopeSet(authz.AdminAccessWrite, authz.UsersWrite)}
 
 func TestService_UpdateAppConfig(t *testing.T) {
 	t.Run("replaces the configuration and returns all variables", func(t *testing.T) {
@@ -265,6 +265,25 @@ func TestService_UpdateAppConfig(t *testing.T) {
 		require.NoError(t, err)
 		session.SudoUntil = time.Now().Add(time.Minute)
 		_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"smtpHost": "smtp2.example.com"}), session)
+		require.NoError(t, err)
+	})
+
+	t.Run("needs access to users or groups to change what new accounts get", func(t *testing.T) {
+		setUIConfigDisabled(t, false)
+		svc := newActorBackedService(t)
+
+		for key, value := range map[string]string{
+			"signupDefaultUserGroupIDs": `["staff"]`,
+			"signupDefaultCustomClaims": `[{"key":"role","value":"admin"}]`,
+		} {
+			_, err := svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{key: value}), authz.Principal{})
+			require.True(t, apperror.IsCode(err, apperror.CodeForbidden), key)
+			_, err = svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{key: value}), authz.Principal{Scopes: authz.NewScopeSet(authz.GroupsWrite)})
+			require.NoError(t, err, key)
+		}
+
+		// A client that sends every setting back keeps working as long as it leaves these alone
+		_, err := svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"appName": "Renamed", "signupDefaultUserGroupIDs": `["staff"]`}), authz.Principal{})
 		require.NoError(t, err)
 	})
 

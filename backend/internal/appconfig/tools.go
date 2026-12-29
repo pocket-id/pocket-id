@@ -37,8 +37,8 @@ type updateConfigInput struct {
 	EmailsVerified                     *bool                 `json:"emailsVerified,omitempty" jsonschema:"Whether new email addresses count as verified without a check"`
 	AllowOwnAccountEdit                *bool                 `json:"allowOwnAccountEdit,omitempty" jsonschema:"Whether users may edit their own name, username and email"`
 	AllowUserSignups                   *string               `json:"allowUserSignups,omitempty" jsonschema:"Who may sign up: disabled, withToken (with a sign-up link) or open (anyone)"`
-	SignupDefaultUserGroupIDs          *[]string             `json:"signupDefaultUserGroupIDs,omitempty" jsonschema:"IDs of the groups new sign-ups join, replacing the current ones"`
-	SignupDefaultCustomClaims          *[]dto.CustomClaimDto `json:"signupDefaultCustomClaims,omitempty" jsonschema:"Custom claims new sign-ups get, replacing the current ones"`
+	SignupDefaultUserGroupIDs          *[]string             `json:"signupDefaultUserGroupIDs,omitempty" jsonschema:"IDs of the groups new sign-ups join, replacing the current ones, which requires the users:write or groups:write scope"`
+	SignupDefaultCustomClaims          *[]dto.CustomClaimDto `json:"signupDefaultCustomClaims,omitempty" jsonschema:"Custom claims new sign-ups get, replacing the current ones, which requires the users:write or groups:write scope"`
 	RequireUserEmail                   *bool                 `json:"requireUserEmail,omitempty" jsonschema:"Whether every user must have an email address"`
 	SmtpEnabled                        *bool                 `json:"smtpEnabled,omitempty" jsonschema:"Whether Pocket ID sends emails, which needs smtpHost and smtpFrom"`
 	SmtpHost                           *string               `json:"smtpHost,omitempty"`

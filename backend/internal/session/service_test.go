@@ -60,6 +60,14 @@ func (r endRecorder) SessionsExpired(_ context.Context, userID string, sessionID
 	return nil
 }
 
+func (r endRecorder) DeleteLoginCodes(ctx context.Context, userID string) error {
+	if ctx.Err() != nil {
+		return ctx.Err()
+	}
+	r <- []string{"codes", userID}
+	return nil
+}
+
 func (r endRecorder) SignedOutEverywhere(ctx context.Context, userID string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
@@ -343,6 +351,35 @@ func TestSudo(t *testing.T) {
 	})
 }
 
+func TestCreateEndsTheLeastActiveSessionOfAUserWithTooMany(t *testing.T) {
+	service, ended := newServiceForTest(t)
+	userID := testutils.UserID("many-sessions")
+
+	tokens := make([]string, 101)
+	for i := range tokens {
+		token, err := service.Create(t.Context(), userID, "phr", "", "", time.Hour, true, false)
+		require.NoError(t, err)
+		tokens[i] = token
+
+		// The first session is used again after the second one started
+		if i == 1 {
+			_, sessionID, _, _ := parseToken(tokens[0])
+			_, err = service.actorService.Invoke(t.Context(), ActorType, userID, methodTouch, sessionRequest{SessionID: sessionID})
+			require.NoError(t, err)
+		}
+	}
+
+	_, _, err := service.Validate(t.Context(), tokens[1])
+	require.True(t, apperror.IsCode(err, apperror.CodeNotSignedIn))
+	_, sessionID, _, _ := parseToken(tokens[1])
+	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
+
+	for _, token := range []string{tokens[0], tokens[2], tokens[100]} {
+		_, _, err = service.Validate(t.Context(), token)
+		require.NoError(t, err)
+	}
+}
+
 func TestSignOutEverywhere(t *testing.T) {
 	service, ended := newServiceForTest(t)
 
@@ -351,6 +388,7 @@ func TestSignOutEverywhere(t *testing.T) {
 	_, sessionID, _, _ := parseToken(token)
 
 	require.NoError(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", testutils.UserID("everywhere")}, ended.next(t))
 	require.Equal(t, []string{"ended", testutils.UserID("everywhere"), sessionID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
@@ -365,6 +403,7 @@ func TestSignOutDeletedUser(t *testing.T) {
 
 	auditLog.events = nil
 	require.NoError(t, service.SignOutDeletedUser(t.Context(), userID))
+	require.Equal(t, []string{"codes", userID}, ended.next(t))
 	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
 	require.Empty(t, auditLog.events, "an entry can't reference a user who no longer exists")
@@ -395,6 +434,7 @@ func TestSigningOutSurvivesAClientThatHangsUp(t *testing.T) {
 	require.Equal(t, []string{"ended", userID, sessionID}, ended.next(t))
 
 	require.NoError(t, service.SignOutEverywhere(canceled, userID, auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", userID}, ended.next(t))
 	require.Equal(t, []string{"everywhere", userID}, ended.next(t))
 }
 
@@ -404,6 +444,7 @@ func TestSignOutEverywhereNotifiesWhenTheSessionsCannotBeEnded(t *testing.T) {
 	service := newService(host.Service(), fakeIPLocator{}, &fakeAuditLogger{}, ended)
 
 	require.Error(t, service.SignOutEverywhere(t.Context(), testutils.UserID("everywhere"), auditlogs.Origin{}))
+	require.Equal(t, []string{"codes", testutils.UserID("everywhere")}, ended.next(t))
 	require.Equal(t, []string{"everywhere", testutils.UserID("everywhere")}, ended.next(t))
 }
 

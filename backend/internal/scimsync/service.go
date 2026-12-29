@@ -54,7 +54,7 @@ const (
 	// scimResourceBodyLimit caps what Pocket ID reads of the provider's copy of a created user
 	scimResourceBodyLimit = 1 << 20 // 1MB
 
-	// maxScimResourceIDLength bounds the ID the provider gives a created user, because the IDs of all created users are kept for the whole sync
+	// maxScimResourceIDLength bounds the IDs the provider gives its resources, because they are kept for the whole sync and a user's ID is repeated in every group they belong to
 	maxScimResourceIDLength = 1024
 
 	// scimSyncTimeout caps how long one provider's sync may hold the sync actor's turn, because the provider decides how long its requests take
@@ -69,6 +69,8 @@ const (
 	// maxRetryDelay is the longest wait a rate-limiting provider may ask for before a request is retried
 	maxRetryDelay = time.Minute
 )
+
+var errScimResourceIDTooLong = fmt.Errorf("SCIM provider returned an ID longer than %d bytes", maxScimResourceIDLength)
 
 type scimSyncAction int
 
@@ -809,7 +811,7 @@ func indexByExternalID[T ScimResource](resources []T) map[string]*T {
 	return index
 }
 
-func listScimResources[T any](s *Service, ctx context.Context, provider ServiceProvider, path string) (result ScimListResponse[T], err error) {
+func listScimResources[T ScimResource](s *Service, ctx context.Context, provider ServiceProvider, path string) (result ScimListResponse[T], err error) {
 	// Bound the listing in time and size, so a provider that keeps reporting more results can neither hold the sync forever nor exhaust memory
 	ctx, cancel := context.WithTimeout(ctx, scimListTimeout)
 	defer cancel()
@@ -843,7 +845,7 @@ func listScimResources[T any](s *Service, ctx context.Context, provider ServiceP
 }
 
 // fetchScimListPage requests the page of a listing that starts at startIndex and reads it from body, the budget the whole listing shares
-func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceProvider, path string, startIndex int, body *io.LimitedReader) (page ScimListResponse[T], err error) {
+func fetchScimListPage[T ScimResource](s *Service, ctx context.Context, provider ServiceProvider, path string, startIndex int, body *io.LimitedReader) (page ScimListResponse[T], err error) {
 	queryParams := map[string]string{
 		"startIndex": strconv.Itoa(startIndex),
 		"count":      strconv.Itoa(scimPageSize),
@@ -866,6 +868,11 @@ func fetchScimListPage[T any](s *Service, ctx context.Context, provider ServiceP
 	}
 	if err != nil {
 		return page, fmt.Errorf("failed to decode SCIM list response: %w", err)
+	}
+	for _, resource := range page.Resources {
+		if len(resource.GetID()) > maxScimResourceIDLength {
+			return page, errScimResourceIDTooLong
+		}
 	}
 	return page, nil
 }
@@ -892,7 +899,7 @@ func (s *Service) createScimUser(ctx context.Context, provider ServiceProvider, 
 		return nil, fmt.Errorf("failed to decode SCIM create response: %w", err)
 	}
 	if len(resource.ID) > maxScimResourceIDLength {
-		return nil, fmt.Errorf("SCIM provider returned an ID longer than %d bytes", maxScimResourceIDLength)
+		return nil, errScimResourceIDTooLong
 	}
 
 	payload.ID = resource.ID

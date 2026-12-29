@@ -8,7 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import userStore from '#lib/stores/user-store.js';
-	import LogOutIcon from '~icons/solar/logout-2-bold-duotone';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 
 	const webauthnService = new WebAuthnService();
 
@@ -49,7 +49,7 @@
 			<IdentityRow user={$userStore} />
 		</div>
 		<div class="flex flex-col items-center gap-3">
-			<Button class={authPrimaryClass} {isLoading} onclick={signOut}>
+			<Button {@attach clickGuard} class={authPrimaryClass} {isLoading} onclick={signOut}>
 				{failed ? m.try_again() : m.sign_out()}
 			</Button>
 			<Button variant="link" class={authQuietClass} onclick={() => history.back()}>

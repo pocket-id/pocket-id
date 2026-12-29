@@ -54,6 +54,29 @@ jobs:
         env:
           CROWDIN_PERSONAL_TOKEN: ${{ secrets.CROWDIN_PERSONAL_TOKEN }}
 
+      # Anyone can suggest translations, so a link that isn't in the English text could send users to a phishing site
+      - name: Refuse links that the English text doesn't have
+        run: |
+          failed=false
+          for dir in frontend/messages backend/resources/i18n/email; do
+            # Domains count without a scheme too, because mail clients turn them into links
+            # The Danish abbreviation "f.eks." only looks like one
+            links=$(jq -r --slurpfile source "$dir/en.json" '
+              def links: [ascii_downcase | scan("[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.[a-z]{2,}|://")] - ["f.eks"];
+              paths(strings) as $path
+              | ((getpath($path) | links) - ($source[0] | getpath($path) // "" | links))[]
+              | "\(input_filename) \($path | join(".")): \(.)"
+            ' "$dir"/*.json)
+            if [[ -n "$links" ]]; then
+              echo "$links"
+              failed=true
+            fi
+          done
+          if [[ "$failed" == true ]]; then
+            echo "::error::Some translations contain a link or domain that their English text doesn't have. Correct them in Crowdin and run this again."
+            exit 1
+          fi
+
       - name: Create bot app token
         id: app-token
         uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0

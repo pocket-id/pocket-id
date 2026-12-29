@@ -341,12 +341,8 @@ func (h *clientHandler) updateClientTool(ctx context.Context, call mcp.Call, inp
 
 func (h *clientHandler) addClientGroupsTool(ctx context.Context, call mcp.Call, input clientGroupsInput) (any, error) {
 	client, err := h.service.ChangeAllowedUserGroups(ctx, input.ID, func(groupIDs []string) ([]string, error) {
-		for _, groupID := range input.GroupIDs {
-			if !slices.Contains(groupIDs, groupID) {
-				groupIDs = append(groupIDs, groupID)
-			}
-		}
-		return groupIDs, nil
+		// The service drops repeated IDs
+		return append(groupIDs, input.GroupIDs...), nil
 	}, auditlogs.OriginFromMCP(call))
 	if err != nil {
 		return nil, err

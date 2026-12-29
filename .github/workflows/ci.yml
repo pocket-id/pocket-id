@@ -209,6 +209,14 @@ jobs:
         working-directory: backend
         run: go test -race "-tags=exclude_frontend,unit" ./...
 
+      # The package that serves the frontend only compiles with a built one, for which its tests accept a stub
+      - name: Run frontend server tests with the race detector
+        working-directory: backend
+        run: |
+          mkdir -p frontend/dist
+          echo '<script></script>' > frontend/dist/index.html
+          go test -race ./frontend/
+
   svelte-check:
     name: Svelte check
     needs: changes

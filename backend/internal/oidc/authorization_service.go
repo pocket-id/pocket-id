@@ -166,6 +166,14 @@ func (s *authorizationService) authorize(ctx context.Context, input authorizeInp
 		return authorizationResult{}, err
 	}
 
+	// The parameters are stored with the interaction or the grant, and those of a resumed interaction were checked when it started
+	if interactionSession == nil {
+		err = validateStoredForm(input.requester.GetRequestForm())
+		if err != nil {
+			return authorizationResult{}, err
+		}
+	}
+
 	// Reject authorization requests that require PAR when the request is not a resumed interaction and doesn't have a valid PAR
 	if client.RequiresPushedAuthorizationRequests && !input.hasPushedAuthorizationRequest && interactionSession == nil {
 		return authorizationResult{}, apperror.OidcPARRequired()
@@ -282,7 +290,17 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		}
 	}
 
-	requirements, authenticationTime, err := s.resolveRequirements(ctx, req, interactionSession)
+	// The grant is resolved once, so the steps are decided for exactly the scopes that are granted
+	resource, err := req.requester.GetResource()
+	if err != nil {
+		return authorizationResult{}, err
+	}
+	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
+	if err != nil {
+		return authorizationResult{}, err
+	}
+
+	requirements, authenticationTime, err := s.resolveRequirements(ctx, req, interactionSession, audience, grantedScopes, consentKeys)
 	if err != nil {
 		return authorizationResult{}, err
 	}
@@ -290,8 +308,9 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 	if requirements.any() {
 		if interactionSession != nil {
 			// The interaction page only shows stored steps, so one that was added since the interaction started must be saved
-			if requirements.ReauthenticationRequired != interactionSession.ReauthenticationRequired {
+			if requirements.ReauthenticationRequired != interactionSession.ReauthenticationRequired || requirements.ConsentRequired != interactionSession.ConsentRequired {
 				interactionSession.ReauthenticationRequired = requirements.ReauthenticationRequired
+				interactionSession.ConsentRequired = requirements.ConsentRequired
 				err = s.interactionSessionService.update(ctx, *interactionSession)
 				if err != nil {
 					return authorizationResult{}, err
@@ -319,16 +338,7 @@ func (s *authorizationService) authorizeAuthenticated(ctx context.Context, req a
 		}
 	}
 
-	resource, err := req.requester.GetResource()
-	if err != nil {
-		return authorizationResult{}, err
-	}
-	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
-	if err != nil {
-		return authorizationResult{}, err
-	}
-
-	hasAlreadyAuthorizedClient, err := s.consent(ctx, req.userID, req.client.GetID(), consentKeys)
+	hasAlreadyAuthorizedClient, err := s.consent(ctx, req.userID, req.client.GetID(), consentKeys, nil)
 	if err != nil {
 		return authorizationResult{}, err
 	}
@@ -369,19 +379,11 @@ func flagPkceSupportedClient(ctx context.Context, clientID string, tx *gorm.DB) 
 	return nil
 }
 
-// resolveRequirements determines the interaction steps still required; the requirements
-// of a resumed interaction session win over the ones derived from the request.
-func (s *authorizationService) resolveRequirements(ctx context.Context, req authorizeRequest, interactionSession *InteractionSession) (interactionRequirements, time.Time, error) {
+// resolveRequirements determines the interaction steps still required
+// A resumed interaction keeps the steps it still requires, and gets a consent or passkey step added when the grant needs one by now
+func (s *authorizationService) resolveRequirements(ctx context.Context, req authorizeRequest, interactionSession *InteractionSession, audience string, grantedScopes, consentKeys []string) (interactionRequirements, time.Time, error) {
 	authenticationTime := req.authenticationTime
 
-	resource, err := req.requester.GetResource()
-	if err != nil {
-		return interactionRequirements{}, authenticationTime, err
-	}
-	audience, grantedScopes, consentKeys, err := s.resolveClientGrant(ctx, req.client, req.userID, resource, req.requester.GetRequestedScopes())
-	if err != nil {
-		return interactionRequirements{}, authenticationTime, err
-	}
 	hasAlreadyAuthorizedClient, err := s.hasAuthorizedClient(ctx, req.client.GetID(), req.userID, consentKeys)
 	if err != nil {
 		return interactionRequirements{}, authenticationTime, err
@@ -403,8 +405,9 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 		// A user who became an admin since the interaction started now gets admin access from it, which always takes the passkey
 		adminAccessAdded := interactionSession.ReauthenticatedAt == nil && grantsAdminAccess(audience, grantedScopes)
 
+		// A consent that was revoked since the interaction started, or doesn't cover what the user can grant by now, has to be given again
 		requirements = interactionRequirements{
-			ConsentRequired:          interactionSession.ConsentRequired,
+			ConsentRequired:          interactionSession.ConsentRequired || consentRequired(hasAlreadyAuthorizedClient, skipsConsent(req.client.Client, audience), nil),
 			ReauthenticationRequired: interactionSession.ReauthenticationRequired || adminAccessAdded,
 			AccountSelectionRequired: interactionSession.AccountSelectionRequired,
 			AuthenticationRequired:   interactionSession.AuthenticationRequired,
@@ -527,15 +530,6 @@ func signInRequirements(client Client, prompt promptValues) interactionRequireme
 }
 
 func (s *authorizationService) createInteractionSession(ctx context.Context, requester fosite.AuthorizeRequester, requestParams map[string]string, sessionID string, requirements interactionRequirements) (InteractionSession, error) {
-	// Anyone can start an interaction, which keeps its parameters for an hour, so they are bounded like the URL most proxies accept
-	var size int
-	for key, value := range requestParams {
-		size += len(key) + len(value)
-	}
-	if size > maxRequestParametersSize {
-		return InteractionSession{}, fosite.ErrInvalidRequest.WithHint("The authorization request is too large.")
-	}
-
 	parameters := make(map[string]string, len(requestParams))
 	maps.Copy(parameters, requestParams)
 
@@ -785,17 +779,18 @@ func (s *authorizationService) completeReauthenticationStep(ctx context.Context,
 
 func (s *authorizationService) completeConsentStep(ctx context.Context, interactionSession *InteractionSession, userID string, approvedScopes []string, meta requestMeta) error {
 	// Narrow the request to the scopes the user approved before recording consent, so deselected scopes are neither consented to nor granted
+	offeredScopes := interactionSession.Scopes
 	if err := narrowInteractionScopes(interactionSession, approvedScopes); err != nil {
 		return err
 	}
 
 	// Record consent for the approved scopes only
 	resource := interactionSession.Parameters["resource"]
-	_, _, consentKeys, err := s.resolveGrant(ctx, interactionSession.ClientID, userID, resource, interactionSession.Scopes)
+	audience, _, consentKeys, err := s.resolveGrant(ctx, interactionSession.ClientID, userID, resource, interactionSession.Scopes)
 	if err != nil {
 		return err
 	}
-	hasAlreadyAuthorizedClient, err := s.consent(ctx, userID, interactionSession.ClientID, consentKeys)
+	hasAlreadyAuthorizedClient, err := s.consent(ctx, userID, interactionSession.ClientID, consentKeys, consentScopeKeys(audience, offeredScopes))
 	if err != nil {
 		return err
 	}
@@ -933,7 +928,9 @@ func requiresReauthenticationForMaxAge(maxAgeRaw string, authenticationTime time
 	return !now.Before(authenticationTime.UTC().Add(time.Duration(maxAge) * time.Second)), nil
 }
 
-func (s *authorizationService) consent(ctx context.Context, userID string, clientID string, scope []string) (hasAlreadyAuthorizedClient bool, err error) {
+// consent records the scope keys the user approved
+// Offered keys that the user didn't approve are dropped from an earlier consent, so the next request has to ask for them again
+func (s *authorizationService) consent(ctx context.Context, userID string, clientID string, scope, offered []string) (hasAlreadyAuthorizedClient bool, err error) {
 	now := datatype.DateTime(time.Now())
 	err = dbFromContext(ctx, s.db).Transaction(func(tx *gorm.DB) error {
 		// Create the record without scopes if the user has not authorized the client yet, so concurrent consents lock the same row instead of racing to insert it
@@ -957,11 +954,12 @@ func (s *authorizationService) consent(ctx context.Context, userID string, clien
 
 		// Merge the requested scopes into the authorized ones, since the user may authorize scopes for several resources
 		hasAlreadyAuthorizedClient = !created && consentScopesInclude(existing.Scope, scope)
+		kept := slices.DeleteFunc(existing.Scope, func(key string) bool { return slices.Contains(offered, key) })
 		return tx.
 			Model(&model.UserAuthorizedClient{}).
 			Where("user_id = ? AND client_id = ?", userID, clientID).
 			Updates(map[string]any{
-				"scope":        mergeConsentScopes(existing.Scope, scope),
+				"scope":        mergeConsentScopes(kept, scope),
 				"last_used_at": now,
 			}).
 			Error

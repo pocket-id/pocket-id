@@ -134,6 +134,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, p
 	}
 
 	// Narrow the request to the scopes the user approved before resolving the grant, so deselected scopes are neither consented to nor granted
+	offeredScopes := request.GetRequestedScopes()
 	if err := narrowDeviceRequestScopes(request, approvedScopes); err != nil {
 		return false, err
 	}
@@ -183,7 +184,7 @@ func (s *deviceService) acceptDeviceCode(ctx context.Context, userCode string, p
 
 		request.SetSession(session)
 
-		hasAlreadyAuthorizedClient, err := s.authorizationService.consent(ctx, userID, client.GetID(), consentKeys)
+		hasAlreadyAuthorizedClient, err := s.authorizationService.consent(ctx, userID, client.GetID(), consentKeys, consentScopeKeys(audience, offeredScopes))
 		if err != nil {
 			return err
 		}

@@ -34,7 +34,7 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 	require.NoError(t, err)
 	strategy := compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret})
 
-	for _, scenario := range []string{"retry", "concurrent", "reuse after grace", "expired token", "wrong client", "disabled user", "token revocation", "logout", "app revocation"} {
+	for _, scenario := range []string{"retry", "concurrent", "reuse after grace", "expired token", "wrong client", "disabled user", "token revocation", "logout", "logout with an old ID token", "app revocation"} {
 		t.Run(scenario, func(t *testing.T) {
 			db := testutils.NewConcurrentDatabaseForTest(t)
 			require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
@@ -134,6 +134,12 @@ func TestRefreshTokenRotationGrace(t *testing.T) {
 				require.NoError(t, db.Create(&model.Client{ID: "other-client", Name: "Other", IsPublic: true}).Error)
 				require.Equal(t, "invalid_grant", body(refresh("other-client", token), http.StatusBadRequest)["error"])
 				body(refresh(clientID, first["refresh_token"].(string)), http.StatusOK)
+			case "logout with an old ID token":
+				// The client kept the ID token of the sign-in, although the refresh returned a new one
+				require.NoError(t, db.Model(&OAuth2Session{}).Where("kind = ? AND key = ?", sessionKindRefreshToken, sessionKey(signature)).
+					Update("rotated_at", datatype.DateTime(time.Now().UTC().Add(-refreshTokenGracePeriod-time.Second))).Error)
+				require.NoError(t, store.RevokeSessionsByIDTokenHint(t.Context(), userID, clientID, "grace-jti"))
+				require.Equal(t, "invalid_grant", body(refresh(clientID, first["refresh_token"].(string)), http.StatusBadRequest)["error"])
 			case "disabled user":
 				require.NoError(t, db.Model(&model.User{}).Where("id = ?", userID).Update("disabled", true).Error)
 				require.Equal(t, "invalid_grant", body(refresh(clientID, token), http.StatusBadRequest)["error"])

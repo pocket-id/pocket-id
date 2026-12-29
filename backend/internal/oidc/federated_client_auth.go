@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"net/url"
 	"strings"
@@ -28,6 +29,9 @@ const clientAssertionTypeJWTBearer = "urn:ietf:params:oauth:client-assertion-typ
 
 // maxClientAssertionLength bounds a client assertion, which is decoded before its signature is verified and takes many times its length in memory once decoded
 const maxClientAssertionLength = 16 << 10
+
+// maxFederatedRSAKeyBits is the largest RSA key an assertion may be signed with, which is also the largest one crypto/tls accepts by default
+const maxFederatedRSAKeyBits = 8192
 
 // clientAssertionSkew is how long an assertion is still accepted after it expired, for issuers whose clock differs
 const clientAssertionSkew = 30 * time.Second
@@ -203,6 +207,18 @@ func (a *federatedClientAuthenticator) authenticateAssertion(ctx context.Context
 		return nil, reject(err)
 	}
 
+	// Go prepares the whole modulus before it looks at the signature, so anyone could keep a core busy for minutes with a garbage signature for a huge key
+	for _, key := range jwks.All() {
+		rsaKey, ok := key.(jwk.RSAPublicKey)
+		if !ok {
+			continue
+		}
+		modulus, _ := rsaKey.N()
+		if new(big.Int).SetBytes(modulus).BitLen() > maxFederatedRSAKeyBits {
+			return nil, reject(fmt.Errorf("the key set has an RSA key larger than %d bits", maxFederatedRSAKeyBits))
+		}
+	}
+
 	audience := federatedIdentity.Audience
 	if audience == "" {
 		audience = a.defaultAudience
@@ -289,7 +305,8 @@ func (a *federatedClientAuthenticator) fetchJWKSet(ctx context.Context, jwksURL 
 		}
 	}
 
-	jwks, err := a.jwksCache.CachedSet(jwksURL)
+	// The keys must not change between checking them and verifying with them, so this is not a set that follows the cache
+	jwks, err := a.jwksCache.Lookup(ctx, jwksURL)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get cached JWK set: %w", err)
 	}

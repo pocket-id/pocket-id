@@ -23,6 +23,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/httpserver"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
 )
@@ -381,6 +382,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 		CallbackURLs: datatype.StringList{callbackURL, otherCallbackURL},
 		Credentials:  testClientCredentials("test-client-secret"),
 	}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
 	interaction := InteractionSession{
 		ClientID:    clientID,
 		Scopes:      datatype.StringList{"openid"},
@@ -423,4 +425,61 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 	require.NotEmpty(t, location.Query().Get("code"), rec.Body.String())
 	require.Equal(t, callbackURL, location.Scheme+"://"+location.Host+location.Path)
 	require.Equal(t, "state-with-enough-entropy", location.Query().Get("state"))
+}
+
+// A metadata document client's host can hold a request open until after the user was signed out everywhere
+func TestAuthorizationHandlerRefusesAGrantForASessionThatEnded(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const (
+		baseURL     = "https://issuer.example.com"
+		callbackURL = "https://client.example.com/callback"
+		clientID    = "client"
+		userID      = "test-user"
+	)
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	require.NoError(t, err)
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Client", CallbackURLs: datatype.StringList{callbackURL}, Credentials: testClientCredentials("test-client-secret")}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
+	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys}, nil)
+	require.NoError(t, err)
+
+	for _, active := range []bool{true, false} {
+		// The user signed in only for this request, so the grant ends the session and is tied to none
+		interaction := InteractionSession{
+			ClientID:    clientID,
+			Scopes:      datatype.StringList{"openid"},
+			RequestedAt: datatype.DateTime(time.Now().Add(-time.Minute)),
+			Parameters: InteractionSessionParameters{
+				"client_id":     clientID,
+				"response_type": "code",
+				"redirect_uri":  callbackURL,
+				"scope":         "openid",
+				"state":         "state-with-enough-entropy",
+			},
+		}
+		require.NoError(t, db.Create(&interaction).Error)
+		handler := newAuthorizationHandler(provider, newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil), fakeSessions{"session": active})
+
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/authorize?interaction="+interaction.ID, nil)
+		req.AddCookie(&http.Cookie{Name: cookie.InteractionCookieName, Value: interaction.ID, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
+		rec := httptest.NewRecorder()
+		router := gin.New()
+		router.GET("/authorize", func(c *gin.Context) {
+			authz.SetPrincipal(c, &authz.Principal{Kind: authz.KindSession, UserID: userID, SessionID: "session", Scopes: authz.UserScopes(false, authz.KindSession), AuthenticationTime: time.Now().UTC()})
+			handler.authorize(c)
+		})
+		router.ServeHTTP(rec, req)
+
+		location, err := url.Parse(rec.Header().Get("Location"))
+		require.NoError(t, err)
+		if active {
+			require.NotEmpty(t, location.Query().Get("code"))
+		} else {
+			require.Empty(t, location.Query().Get("code"))
+			require.Equal(t, "login_required", location.Query().Get("error"))
+		}
+	}
 }

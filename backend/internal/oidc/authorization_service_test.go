@@ -204,6 +204,9 @@ func TestAuthorizationServiceConsentStepGrantsOnlyApprovedScopes(t *testing.T) {
 
 	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
 	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+	// The user approved every scope before, also one of another API
+	otherAPIKey := consentScopeKey("https://other.example.com", "users.write")
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid", "email", consentScopeKey(api, "users.read"), consentScopeKey(api, "users.write"), otherAPIKey}}).Error)
 	require.NoError(t, db.Create(&InteractionSession{
 		ID:              interactionID,
 		Scopes:          datatype.StringList{"openid", "email", "users.read", "users.write"},
@@ -224,11 +227,12 @@ func TestAuthorizationServiceConsentStepGrantsOnlyApprovedScopes(t *testing.T) {
 	require.Equal(t, datatype.StringList{"openid", "email", "users.read"}, interactionSession.Scopes)
 	require.Equal(t, "openid email users.read", interactionSession.Parameters["scope"])
 
-	// Consent is only recorded for the approved scopes
+	// The earlier consent for the deselected scope is gone, or the next request would get it without asking
 	var authorizedClient model.UserAuthorizedClient
 	require.NoError(t, db.First(&authorizedClient, "user_id = ? AND client_id = ?", userID, clientID).Error)
 	require.Contains(t, authorizedClient.Scope, consentScopeKey(api, "users.read"))
 	require.NotContains(t, authorizedClient.Scope, consentScopeKey(api, "users.write"))
+	require.Contains(t, authorizedClient.Scope, otherAPIKey)
 
 	authorize := func(scopes ...string) (fosite.AuthorizeRequester, authorizationResult, error) {
 		requester := newTestAuthorizeRequesterWithForm("resumed-request", clientID, url.Values{"resource": {api}})
@@ -395,7 +399,7 @@ func TestAuthorizationServiceConcurrentConsents(t *testing.T) {
 		for i := range scopes {
 			scopes[i] = fmt.Sprintf("scope-%d", i)
 			wg.Go(func() {
-				_, errs[i] = service.consent(t.Context(), user.ID, client.ID, []string{scopes[i]})
+				_, errs[i] = service.consent(t.Context(), user.ID, client.ID, []string{scopes[i]}, nil)
 			})
 		}
 		wg.Wait()
@@ -433,11 +437,11 @@ func TestAuthorizationServiceConsentMergesAudienceQualifiedScopeKeys(t *testing.
 	apiAConsent := consentKeysForGrant(apiA, apiA, []string{"openid", "read"})
 	apiBConsent := consentKeysForGrant(apiB, apiB, []string{"openid", "read"})
 
-	hasAlreadyAuthorized, err := service.consent(t.Context(), userID, clientID, apiAConsent)
+	hasAlreadyAuthorized, err := service.consent(t.Context(), userID, clientID, apiAConsent, nil)
 	require.NoError(t, err)
 	require.False(t, hasAlreadyAuthorized)
 
-	hasAlreadyAuthorized, err = service.consent(t.Context(), userID, clientID, apiBConsent)
+	hasAlreadyAuthorized, err = service.consent(t.Context(), userID, clientID, apiBConsent, nil)
 	require.NoError(t, err)
 	require.False(t, hasAlreadyAuthorized)
 
@@ -512,7 +516,7 @@ func TestAuthorizationServiceRequiresReauthenticationForAdminAccess(t *testing.T
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			// The consent is already on record, so only the reauthentication can still ask for an interaction
-			_, err := service.consent(t.Context(), userID, clientID, consentKeysForGrant(canonicalResource(tt.resource), tt.resource, []string{string(tt.scope)}))
+			_, err := service.consent(t.Context(), userID, clientID, consentKeysForGrant(canonicalResource(tt.resource), tt.resource, []string{string(tt.scope)}), nil)
 			require.NoError(t, err)
 
 			requester := newTestAuthorizeRequesterWithForm(tt.name, clientID, url.Values{"resource": {tt.resource}})
@@ -640,7 +644,7 @@ func TestAuthorizationServiceRequiresConsentForScopelessAPIAccess(t *testing.T) 
 	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
 
 	// The user has already signed in to this client, so a bare identity consent is on record
-	_, err := service.consent(t.Context(), userID, clientID, []string{"openid"})
+	_, err := service.consent(t.Context(), userID, clientID, []string{"openid"}, nil)
 	require.NoError(t, err)
 
 	// That consent must not carry over to a request audienced at the API
@@ -657,7 +661,7 @@ func TestAuthorizationServiceRequiresConsentForScopelessAPIAccess(t *testing.T) 
 	require.Error(t, err)
 
 	// Once the API access itself is consented to, the same silent request goes through
-	_, err = service.consent(t.Context(), userID, clientID, consentKeysForGrant(api, api, []string{"openid"}))
+	_, err = service.consent(t.Context(), userID, clientID, consentKeysForGrant(api, api, []string{"openid"}), nil)
 	require.NoError(t, err)
 
 	requester = newTestAuthorizeRequesterWithForm("silent-api-request-2", clientID, form)
@@ -820,6 +824,7 @@ func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing
 		ID:   clientID,
 		Name: "Test Client",
 	}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
 
 	newInteractionSession := func(id string) {
 		require.NoError(t, db.Create(&InteractionSession{
@@ -857,6 +862,55 @@ func TestAuthorizationServiceAuthorizeBindsScopesToInteractionSession(t *testing
 	var authorizedClient model.UserAuthorizedClient
 	require.NoError(t, db.First(&authorizedClient, "user_id = ? AND client_id = ?", userID, clientID).Error)
 	require.Equal(t, datatype.StringList{"openid"}, authorizedClient.Scope)
+}
+
+func TestAuthorizationServiceAuthorizeAsksAgainForConsentRevokedDuringTheInteraction(t *testing.T) {
+	const (
+		userID    = "test-user"
+		clientID  = "test-client"
+		sessionID = "session"
+	)
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+	reauth := &fakeReauthenticationConsumer{token: testReauthenticationToken, userID: userID, reauthenticatedAt: time.Now().UTC()}
+	service := newAuthorizationService(db, newInteractionSessionService(db), reauth, nil, nil)
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
+
+	authorize := func(interactionID string) authorizationResult {
+		result, err := service.authorize(t.Context(), authorizeInput{
+			userID:             userID,
+			sessionID:          sessionID,
+			authenticationTime: time.Now().UTC(),
+			requester:          newTestAuthorizeRequester("request", clientID, "login"),
+			interactionID:      interactionID,
+			requestParams:      map[string]string{"prompt": "login", "scope": "openid"},
+		})
+		require.NoError(t, err)
+		return result
+	}
+
+	// The user already consented, so the interaction only asks for the passkey
+	started := authorize("")
+	require.True(t, started.RequiresInteraction)
+	_, err := service.completeInteractionStep(t.Context(), started.InteractionID, userID, sessionID, interactionStepReauthenticate, nil, testReauthenticationToken, time.Now().UTC(), requestMeta{})
+	require.NoError(t, err)
+
+	// A metadata document client that changes its redirect URIs loses every consent
+	_, err = NewStore(db, nil).revokeClientGrants(t.Context(), clientID)
+	require.NoError(t, err)
+
+	// The resumed request must not grant and record the consent that is gone
+	require.True(t, authorize(started.InteractionID).RequiresInteraction)
+	interaction, err := service.getInteractionSession(t.Context(), started.InteractionID, userID)
+	require.NoError(t, err)
+	require.Equal(t, interactionStepConsent, interaction.CurrentStep)
+
+	// Consenting again completes the request
+	_, err = service.completeInteractionStep(t.Context(), started.InteractionID, userID, sessionID, interactionStepConsent, nil, "", time.Now().UTC(), requestMeta{})
+	require.NoError(t, err)
+	require.False(t, authorize(started.InteractionID).RequiresInteraction)
 }
 
 func TestAuthorizationServiceAuthorizeRejectsInteractionSessionOfOtherClient(t *testing.T) {
@@ -1030,18 +1084,28 @@ func TestAuthorizationServiceAuthorizeReusesInteractionWhileNotSignedIn(t *testi
 	require.Equal(t, int64(1), count)
 }
 
-func TestAuthorizationServiceAuthorizeRejectsOversizedInteraction(t *testing.T) {
+func TestAuthorizationServiceAuthorizeRejectsOversizedRequest(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
 	service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
 
-	const clientID = "test-client"
-	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+	const clientID, userID = "test-client", "test-user"
+	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client", SkipConsent: true}).Error)
 
-	_, err := service.authorize(t.Context(), authorizeInput{
-		requester:     newTestAuthorizeRequester("oversized-request", clientID, ""),
-		requestParams: map[string]string{"client_id": clientID, "state": strings.Repeat("a", maxRequestParametersSize)},
-	})
-	require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+	// Each character takes six bytes once stored
+	// A visitor's request would be stored with an interaction, and a signed-in user's one with the grant
+	form := url.Values{"nonce": {"small", strings.Repeat("<", maxRequestParametersSize/2)}}
+	for _, user := range []string{"", userID} {
+		requester := newTestAuthorizeRequesterWithForm("oversized-request", clientID, form)
+		requester.(*fosite.AuthorizeRequest).Client = Client{ID: clientID, Name: "Test Client", SkipConsent: true}
+		_, err := service.authorize(t.Context(), authorizeInput{
+			userID:             user,
+			authenticationTime: time.Now().UTC(),
+			requester:          requester,
+		})
+		require.ErrorIs(t, err, fosite.ErrInvalidRequest)
+	}
 
 	var count int64
 	require.NoError(t, db.Model(&InteractionSession{}).Count(&count).Error)

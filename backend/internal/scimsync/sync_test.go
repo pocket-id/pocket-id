@@ -1167,6 +1167,19 @@ func TestListScimResourcesStopsAtBodyLimit(t *testing.T) {
 	assert.LessOrEqual(t, requests, scimBodyLimit>>20+1)
 }
 
+func TestListScimResourcesRejectsOverlongIDs(t *testing.T) {
+	fixture := newSCIMSyncFixture(t, false)
+	fixture.service.httpClient = &http.Client{Transport: scimTransportFunc(func(req *http.Request) (*http.Response, error) {
+		return mockSCIMJSONResponse(req, http.StatusOK, ScimListResponse[ScimUser]{
+			Resources:    []ScimUser{{ID: strings.Repeat("a", maxScimResourceIDLength+1)}},
+			TotalResults: 1,
+		}), nil
+	})}
+
+	_, err := listScimResources[ScimUser](fixture.service, t.Context(), fixture.provider, "/Users")
+	require.ErrorContains(t, err, "ID longer than")
+}
+
 // Empty resources cost far more memory than their JSON, so the byte budget alone doesn't bound a listing
 func TestListScimResourcesCapsResourceCount(t *testing.T) {
 	list := func(t *testing.T, pageSize int) error {

@@ -24,6 +24,20 @@ func TestCustomClaimUpdatesRejectMissingOwner(t *testing.T) {
 	require.True(t, apperror.IsCode(err, apperror.CodeNotFound))
 }
 
+func TestCustomClaimUpdatesRejectTooManyClaims(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := &Service{db: db}
+	group := model.UserGroup{Name: "group", FriendlyName: "Group"}
+	require.NoError(t, db.Create(&group).Error)
+
+	claims := make([]CustomClaimCreateDto, 1001)
+	for i := range claims {
+		claims[i].Key = strconv.Itoa(i)
+	}
+	_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, claims)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
 func TestIsReservedClaimIgnoresUnicodeCase(t *testing.T) {
 	for _, key := range []string{"ſub", "groupſ"} {
 		require.True(t, isReservedClaim(key), key)

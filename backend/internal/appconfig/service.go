@@ -221,6 +221,14 @@ func (s *AppConfigService) UpdateAppConfig(ctx context.Context, update dto.Updat
 		break
 	}
 
+	// New accounts get these groups and custom claims, so choosing them takes the access to do the same to an existing user
+	if (effective.SignupDefaultUserGroupIDs != current.SignupDefaultUserGroupIDs || effective.SignupDefaultCustomClaims != current.SignupDefaultCustomClaims) && !principal.Scopes.Has(authz.UsersWrite) {
+		err = principal.Require(authz.GroupsWrite)
+		if err != nil {
+			return nil, err
+		}
+	}
+
 	// Refuse the rule violations the changes introduce
 	var currentDto, effectiveDto AppConfigUpdateDto
 	err = errors.Join(dto.MapStruct(current, &currentDto), dto.MapStruct(effective, &effectiveDto))

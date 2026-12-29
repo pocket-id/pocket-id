@@ -8,6 +8,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import userStore from '#lib/stores/user-store.ts';
+	import { clickGuard } from '#lib/utils/click-guard-util.ts';
 	import type { PageProps } from './$types';
 	import LogOutIcon from '~icons/solar/logout-2-bold-duotone';
 
@@ -63,7 +64,7 @@
 			</div>
 		{/if}
 		<div class="flex flex-col items-center gap-3">
-			<Button class={authPrimaryClass} {isLoading} onclick={signOut}>
+			<Button {@attach clickGuard} class={authPrimaryClass} {isLoading} onclick={signOut}>
 				{failed ? m.try_again() : m.sign_out()}
 			</Button>
 			<Button variant="link" class={authQuietClass} onclick={() => history.back()}>

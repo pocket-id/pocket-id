@@ -9,6 +9,7 @@ import (
 	"github.com/italypaleale/francis/builtin/cronjob"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
 const maxNightlyUnconfirmedMails = 5
@@ -71,22 +72,25 @@ func (j *expiryJob) checkAndNotifyExpiringAPIKeys(ctx context.Context) error {
 		}
 
 		// An address the user entered without confirming it may be a stranger's, so it gets a few emails a night at most and the keys that expire later wait for the next nights
+		// The name and most of the key name are left out too, because the sender can choose them
+		fullName, greetingName, keyName := key.User.FullName(), key.User.FirstName, key.Name
 		if key.User.EmailUnconfirmed {
 			if unconfirmedMails[key.UserID] == maxNightlyUnconfirmedMails {
 				continue
 			}
 			unconfirmedMails[key.UserID]++
+			fullName, greetingName, keyName = "", key.User.Username, utils.Truncate(key.Name, 3)+"…"
 		}
 
 		// Continue processing other recipients when one delivery fails
 		err = j.email.SendAPIKeyExpiringSoon(
 			ctx,
 			dbConfig,
-			key.User.FullName(),
+			fullName,
 			*key.User.Email,
 			key.User.Locale,
-			key.User.FirstName,
-			key.Name,
+			greetingName,
+			keyName,
 			key.ExpiresAt.ToTime(),
 		)
 		if err != nil {

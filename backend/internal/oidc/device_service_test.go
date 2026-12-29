@@ -18,6 +18,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/authz"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
+	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/utils/cookie"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 	"github.com/stretchr/testify/require"
@@ -135,7 +136,9 @@ func TestDeviceServiceAcceptGrantsOnlyApprovedScopes(t *testing.T) {
 	service, store, provider := newTestDeviceService(t, clientID, userID, false, nil, nil)
 	userCode, deviceCode := createTestDeviceCode(t, service, clientID, "openid email groups")
 
-	// The user deselects email and does not send openid, which must still be kept
+	require.NoError(t, store.db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid", "email"}}).Error)
+
+	// The user deselects email, which they approved before, and does not send openid, which must still be kept
 	_, err := service.acceptDeviceCode(t.Context(), userCode, testApprover(userID), []string{"groups"}, "", requestMeta{})
 	require.NoError(t, err)
 
