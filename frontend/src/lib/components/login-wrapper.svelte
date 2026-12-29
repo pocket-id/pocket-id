@@ -7,6 +7,7 @@
 
 <script lang="ts">
 	import { beforeNavigate, onNavigate } from '$app/navigation';
+	import { setLoginWidget } from '#lib/components/auth/auth-util.ts';
 	import StaySignedInStep from '#lib/components/auth/stay-signed-in-step.svelte';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
 	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
@@ -45,12 +46,19 @@
 	// Matches the lg breakpoint where a wide card splits into two columns
 	const isTwoColumn = new MediaQuery('(min-width: 1024px)');
 	const photo = $derived(backgroundImageExists !== false);
+	// The login widget is one narrow card for every step, so it replaces the panel and never splits into columns
+	const widget = $derived(appearance.saved.loginWidget);
+	setLoginWidget(() => widget);
 	// The panel layout puts the content beside the photo on desktop instead of on it, so without a photo the card stays
-	const split = $derived(appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo);
+	const split = $derived(
+		!widget && appearance.saved.signInLayout === 'panel' && isTwoColumn.current && photo
+	);
 	// The second column of a wide step becomes a sheet on the photo, so only a wide step without one widens the content
 	const sideOnPhoto = $derived(split && wide && !!side && !keepSignedIn.asking);
 	const sheet = $derived(sideOnPhoto && !done);
-	const columnsWide = $derived(wide && !sideOnPhoto);
+	const columnsWide = $derived(wide && !sideOnPhoto && !widget);
+	// Side content of a finished step only fills a second column, which the login widget lacks
+	const sideInCard = $derived(!!side && !sideOnPhoto && !(widget && done));
 
 	let card = $state<HTMLDivElement>();
 	let frame = $state<HTMLDivElement>();
@@ -255,12 +263,15 @@
 
 <!-- The placeholder fill holds the photo's place until it loads -->
 <!-- The content panel stays between 550px and 800px wide, and the photo frame takes the rest of the window -->
+<!-- The control color only promises enough contrast for controls, so the login widget's links blend it with the text color to stay readable in both modes -->
 <div
 	class={cn(
 		'fixed inset-0 isolate overflow-hidden',
+		widget && '[--widget-link:color-mix(in_oklab,var(--primary-control)_70%,var(--fg))]',
 		split ? 'bg-surface' : 'sm:bg-sidebar',
 		photo && 'max-sm:bg-fill-muted'
 	)}
+	data-login-widget={widget || undefined}
 	style:--panel={split ? (columnsWide ? '800px' : 'clamp(550px, 50%, 800px)') : undefined}
 >
 	{#if photo}
@@ -316,7 +327,8 @@
 				: [
 						'sm:bg-surface sm:inset-ring-border sm:absolute sm:inset-0 sm:m-auto sm:h-fit sm:max-h-[calc(100%-64px)] sm:w-[min(520px,100%-64px)] sm:overflow-hidden sm:rounded-2xl sm:inset-ring',
 						photo && 'sm:shadow-overlay',
-						wide && 'lg:w-[min(1040px,100%-64px)]',
+						widget && 'sm:w-[min(440px,100%-64px)]',
+						wide && !widget && 'lg:w-[min(1040px,100%-64px)]',
 						photo
 							? 'max-sm:bg-surface max-sm:shadow-overlay max-sm:after:bg-surface max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-full max-sm:rounded-t-md max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-dvh'
 							: 'max-sm:h-full',
@@ -329,7 +341,8 @@
 		<div
 			bind:this={column}
 			class={cn(
-				'group/sheet flex min-h-0 flex-col overflow-y-auto max-sm:px-(--sheet-x) max-sm:pb-(--sheet-b) max-sm:has-data-action-panel:scroll-pb-[calc(176px+var(--sheet-b))] sm:px-12',
+				'group/sheet flex min-h-0 flex-col overflow-y-auto max-sm:px-(--sheet-x) max-sm:pb-(--sheet-b) max-sm:has-data-action-panel:scroll-pb-[calc(176px+var(--sheet-b))]',
+				widget ? 'sm:px-10 sm:has-data-action-panel:scroll-pb-40' : 'sm:px-12',
 				photo
 					? '[--sheet-b:calc(24px+env(safe-area-inset-bottom))] [--sheet-x:24px] max-[360px]:[--sheet-x:16px] max-sm:pt-6'
 					: '[--sheet-b:24px] [--sheet-x:max(16px,calc((100vw_-_var(--col-auth))/2))]'
@@ -338,14 +351,18 @@
 			onscroll={updateContentBelow}
 		>
 			<!-- Balances the spacer below so the stack stays centered, and keeps a phone page without the photo clear of the top edge -->
-			<div class={cn('shrink-0 sm:h-18', photo ? 'max-sm:hidden' : 'max-sm:h-17')}></div>
+			<!-- The login widget's header starts at the card's top edge instead -->
+			{#if !widget}
+				<div class={cn('shrink-0 sm:h-18', photo ? 'max-sm:hidden' : 'max-sm:h-17')}></div>
+			{/if}
 
 			<!-- In two columns the stack shrinks with the card so the side column scrolls on its own instead of the whole card -->
 			<main
 				bind:this={main}
 				style:align-items={pinned === undefined ? undefined : 'flex-start'}
 				class={cn(
-					'flex flex-[1_0_auto] items-center justify-center sm:pt-4 sm:pb-8',
+					'flex flex-[1_0_auto] justify-center',
+					widget ? 'items-start sm:pb-10' : 'items-center sm:pt-4 sm:pb-8',
 					columnsWide && side && 'lg:min-h-0 lg:shrink'
 				)}
 			>
@@ -364,7 +381,7 @@
 					<!-- Every sign-in page asks in its own card, so the question sits here instead of in each page -->
 					{#if keepSignedIn.asking}
 						<StaySignedInStep />
-					{:else if side && !sideOnPhoto}
+					{:else if side && sideInCard}
 						<!-- The columns dissolve outside the wide layout, so the phone action panel still sticks to the whole sheet -->
 						<div class={cn('contents', columnsWide && 'lg:flex lg:flex-col')}>
 							{@render children()}
@@ -390,7 +407,9 @@
 
 			<!-- Balances the spacer above so the stack stays centered in the desktop card -->
 			<!-- On short windows it gives way before the card has to scroll -->
-			<div class="max-sm:hidden sm:h-16 sm:min-h-4"></div>
+			{#if !widget}
+				<div class="max-sm:hidden sm:h-16 sm:min-h-4"></div>
+			{/if}
 		</div>
 	</div>
 

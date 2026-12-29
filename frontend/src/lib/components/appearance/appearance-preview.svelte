@@ -12,6 +12,7 @@
 	let {
 		layout,
 		signInLayout,
+		loginWidget,
 		screen = 'app',
 		flush = false,
 		class: className
@@ -20,6 +21,8 @@
 		layout?: Layout;
 		// Defaults to the draft's sign-in layout, the sign-in layout picker passes each option instead
 		signInLayout?: SignInLayout;
+		// Defaults to the draft's choice, the sign-in layout picker turns it off to show its own options
+		loginWidget?: boolean;
 		screen?: 'app' | 'signin';
 		// Fills a card edge to edge, so the card's own border and corners frame it
 		flush?: boolean;
@@ -36,8 +39,12 @@
 		!!photo && failedPhoto !== photo && (screen === 'signin' || shown === 'backdrop')
 	);
 	// Like the sign-in pages, the panel needs a photo to sit beside and falls back to the card without one
+	const widget = $derived(loginWidget ?? appearance.value.loginWidget);
 	const panel = $derived(
-		screen === 'signin' && (signInLayout ?? appearance.value.signInLayout) === 'panel' && showPhoto
+		!widget &&
+			screen === 'signin' &&
+			(signInLayout ?? appearance.value.signInLayout) === 'panel' &&
+			showPhoto
 	);
 </script>
 
@@ -68,11 +75,17 @@
 
 		{#if screen === 'signin'}
 			<div class={cn('signin', !showPhoto && 'plain', panel && 'panel')}>
-				<div class="card">
+				<div class={cn('card', widget && 'widget')}>
 					{@render mark()}
+					{#if widget}
+						<i class="divider"><u></u></i>
+					{/if}
 					<i class="bar title"></i>
 					<i class="bar" style:width="70%"></i>
 					<i class="button"></i>
+					{#if widget}
+						<i class="bar link"></i>
+					{/if}
 				</div>
 			</div>
 		{:else}
@@ -399,5 +412,43 @@
 	.card .button {
 		width: 100%;
 		margin-top: 1cqw;
+	}
+
+	/* The login widget centers the logo, the step's badge on the divider and the title, and keeps its links at the start edge */
+	.widget {
+		width: 31%;
+		align-items: center;
+		padding: 3cqw 3cqw 3.6cqw;
+	}
+
+	.widget :global(.mark) {
+		align-self: center;
+	}
+
+	.widget .divider {
+		display: grid;
+		align-self: stretch;
+		place-items: center;
+		margin-inline: -3cqw;
+		background: linear-gradient(var(--border), var(--border)) center / 100% max(1px, 0.2cqw)
+			no-repeat;
+	}
+
+	.widget .divider u {
+		width: 5.6cqw;
+		height: 5.6cqw;
+		border: max(1px, 0.3cqw) solid var(--border-strong);
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--primary-control) 12%, var(--surface));
+	}
+
+	.widget .button {
+		border-radius: calc(2cqw * var(--k));
+	}
+
+	.widget .bar.link {
+		width: 40%;
+		align-self: flex-start;
+		background: var(--primary-control);
 	}
 </style>

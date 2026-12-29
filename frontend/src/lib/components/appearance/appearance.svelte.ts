@@ -28,6 +28,8 @@ export type Appearance = {
 	layout: Layout;
 	// The sign-in pages on desktop: a panel beside the background image, or a card on top of it
 	signInLayout: SignInLayout;
+	// Replaces the sign-in layout with a compact centered card: the logo above a divider, a badge for the step and links below the button
+	loginWidget: boolean;
 	surfaces: Record<Mode, Surfaces>;
 	// One color for both modes, which each mode adjusts until its text passes contrast, null keeps the theme's monochrome ink
 	primary: string | null;
@@ -61,6 +63,7 @@ const layoutSurfaces: Record<Layout, Record<Mode, Surfaces>> = {
 export const defaultAppearance: Appearance = {
 	layout: 'backdrop',
 	signInLayout: 'panel',
+	loginWidget: false,
 	surfaces: layoutSurfaces.backdrop,
 	primary: null,
 	font: { kind: 'serif' },
@@ -263,6 +266,7 @@ const withDefaults = (a: Partial<Appearance>): Appearance => {
 		signInLayout: signInLayouts.some((l) => l.value === a.signInLayout)
 			? a.signInLayout!
 			: defaultAppearance.signInLayout,
+		loginWidget: a.loginWidget === true,
 		font: a.font?.kind === 'custom' ? a.font : defaultAppearance.font,
 		primary: typeof a.primary === 'string' ? a.primary : defaultAppearance.primary,
 		textSize: typeof a.textSize === 'number' ? a.textSize : defaultAppearance.textSize,

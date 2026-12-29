@@ -2,9 +2,9 @@ name: PR Quality
 
 permissions: {}
 
+# This fork only starts it by hand, because Bamboo builds its image
 on:
-  pull_request_target:
-    types: [opened, reopened]
+  workflow_dispatch:
 
 jobs:
   pr-quality:

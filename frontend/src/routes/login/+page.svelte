@@ -11,6 +11,7 @@
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
+	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
@@ -22,6 +23,7 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 	import { fade } from 'svelte/transition';
+	import PasskeyIcon from '~icons/solar/key-minimalistic-bold-duotone';
 
 	let { data } = $props();
 
@@ -30,6 +32,8 @@
 	let isLoading = $state(false);
 	let success = $state(false);
 	let failure: { message: string; closed: boolean } | undefined = $state();
+
+	const canSignUp = $derived($appConfigStore.allowUserSignups === 'open');
 
 	// A browser without WebAuthn can never finish a passkey sign-in, so the page points to the other ways right away
 	const passkeysSupported = browserSupportsWebAuthn();
@@ -59,7 +63,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile {success} warning={!passkeysSupported} error={!!failure} />
+	<AuthTile icon={PasskeyIcon} {success} warning={!passkeysSupported} error={!!failure} />
 	<AuthHeading
 		title={success
 			? m.auth_signed_in()
@@ -71,9 +75,8 @@
 			{m.auth_passkeys_not_supported()}
 		{:else if failure}
 			{failure.closed ? m.auth_passkey_prompt_closed() : failure.message}
-		{:else if $appConfigStore.allowUserSignups === 'open'}
-			{m.auth_new_here()}
-			<a href="/signup" class="inline-link">{m.auth_create_an_account()}</a>
+		{:else if canSignUp && !appearance.saved.loginWidget}
+			{@render signUpLink()}
 		{:else}
 			{m.auth_confirm_its_you_to_continue()}
 		{/if}
@@ -93,5 +96,21 @@
 				</Button>
 			{/if}
 		</div>
+		<!-- The login widget offers signing up below its links instead of in the subtitle -->
+		{#if canSignUp && appearance.saved.loginWidget}
+			<p
+				class="text-body text-fg-muted border-border mt-4 border-t pt-5"
+				out:fade={{ duration: cssMs('--dur-fast') }}
+			>
+				{@render signUpLink()}
+			</p>
+		{/if}
 	{/if}
 </SignInWrapper>
+
+{#snippet signUpLink()}
+	{m.auth_new_here()}
+	<a href="/signup" class="inline-link in-data-login-widget:text-(--widget-link)">
+		{m.auth_create_an_account()}
+	</a>
+{/snippet}

@@ -15,6 +15,7 @@
 	import { tryCatch } from '#lib/utils/try-catch-util.ts';
 	import { goto } from '$app/navigation';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
+	import UserPlusIcon from '~icons/solar/user-plus-bold-duotone';
 
 	const userService = new UserService();
 
@@ -53,7 +54,11 @@
 </svelte:head>
 
 <SignInWrapper bind:this={wrapper}>
-	<AuthTile warning={!showForm && canContinue} error={!!error || (!showForm && !canContinue)} />
+	<AuthTile
+		icon={UserPlusIcon}
+		warning={!showForm && canContinue}
+		error={!!error || (!showForm && !canContinue)}
+	/>
 	{#if showForm}
 		<AuthHeading title={m.auth_set_up_pocket_id()}>
 			{error ?? m.auth_setup_description()}

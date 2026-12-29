@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
+	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
 	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
@@ -26,6 +27,7 @@
 	import CopyIcon from '~icons/solar/copy-bold';
 	import { fade } from 'svelte/transition';
 	import { MediaQuery } from 'svelte/reactivity';
+	import SmartphoneIcon from '~icons/solar/smartphone-bold-duotone';
 
 	let { data } = $props();
 
@@ -53,9 +55,11 @@
 	const remaining = $derived(expired ? 0 : (secondsLeft * 1000) / lifetime);
 	const active = $derived(!!request && !expired && !success);
 	// Phones and short landscape windows put the code beside its text so it does not push the way back far below, while the narrowest phones have no room beside it
+	// The login widget's narrow card has no second column either
 	const compactScan = new MediaQuery(
 		'(width >= 360px) and ((width < 640px) or ((width < 1024px) and (height < 640px)))'
 	);
+	const compact = $derived(compactScan.current || appearance.saved.loginWidget);
 	const verificationUrl = $derived(request?.verificationUri.replace(/^https?:\/\//, '') ?? '');
 	let requestController: AbortController | undefined;
 
@@ -180,10 +184,9 @@
 	<!-- On narrow cards this column follows the typing instructions, and phones keep it so another phone can scan it -->
 	<div
 		class={cn(
-			'bg-surface-sunken mb-6 flex gap-4 rounded-xl lg:mb-0 lg:h-full lg:justify-center',
-			compactScan.current
-				? 'items-center p-4'
-				: 'flex-col items-center p-6 text-center max-[360px]:px-4'
+			'bg-surface-sunken mb-6 flex gap-4 rounded-xl',
+			!appearance.saved.loginWidget && 'lg:mb-0 lg:h-full lg:justify-center',
+			compact ? 'items-center p-4' : 'flex-col items-center p-6 text-center max-[360px]:px-4'
 		)}
 		out:fade={{ duration: cssMs('--dur-fast') }}
 	>
@@ -191,7 +194,7 @@
 		<div
 			class={cn(
 				'relative grid aspect-square place-items-center',
-				compactScan.current ? 'w-32 shrink-0' : 'w-full max-w-58'
+				compact ? 'w-32 shrink-0' : 'w-full max-w-58'
 			)}
 		>
 			<svg class="absolute inset-0" viewBox="0 0 232 232" aria-hidden="true">
@@ -225,7 +228,7 @@
 				value={request!.verificationUriComplete}
 				role="img"
 				aria-label={m.device_login_qr_code()}
-				class={compactScan.current
+				class={compact
 					? 'w-[68%] rounded-[calc(10px*var(--tile-radius-scale,1))] p-2'
 					: 'w-[62%] rounded-[calc(18px*var(--tile-radius-scale,1))] p-4'}
 			/>
@@ -238,7 +241,7 @@
 {/snippet}
 
 <SignInWrapper wide={active} side={active ? scan : undefined}>
-	<AuthTile {success} error={ended?.kind === 'failed'} />
+	<AuthTile icon={SmartphoneIcon} {success} error={ended?.kind === 'failed'} />
 	<AuthHeading title={success ? m.auth_signed_in() : m.auth_use_another_device()}>
 		{#if success}
 			{takingYouMessage(data.redirect)}
