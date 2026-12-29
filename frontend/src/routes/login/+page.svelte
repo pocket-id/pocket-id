@@ -23,7 +23,6 @@
 	import { cssMs } from '#lib/utils/style.ts';
 	import { browserSupportsWebAuthn, startAuthentication } from '@simplewebauthn/browser';
 	import { fade } from 'svelte/transition';
-	import PasskeyIcon from '~icons/solar/key-minimalistic-bold-duotone';
 
 	let { data } = $props();
 
@@ -63,7 +62,7 @@
 </svelte:head>
 
 <SignInWrapper>
-	<AuthTile icon={PasskeyIcon} {success} warning={!passkeysSupported} error={!!failure} />
+	<AuthTile {success} warning={!passkeysSupported} error={!!failure} />
 	<AuthHeading
 		title={success
 			? m.auth_signed_in()

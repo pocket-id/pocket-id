@@ -71,7 +71,7 @@
 				<div class={cn('card', widget && 'widget')}>
 					{@render mark()}
 					{#if widget}
-						<i class="divider"><u></u></i>
+						<i class="divider"></i>
 					{/if}
 					<i class="bar title"></i>
 					<i class="bar" style:width="70%"></i>
@@ -407,7 +407,7 @@
 		margin-top: 1cqw;
 	}
 
-	/* The login widget centers the logo, the step's badge on the divider, the title and the links */
+	/* The login widget centers the logo above the divider, the title and the links */
 	.widget {
 		width: 31%;
 		align-items: center;
@@ -419,20 +419,10 @@
 	}
 
 	.widget .divider {
-		display: grid;
 		align-self: stretch;
-		place-items: center;
-		margin-inline: -3cqw;
-		background: linear-gradient(var(--border), var(--border)) center / 100% max(1px, 0.2cqw)
-			no-repeat;
-	}
-
-	.widget .divider u {
-		width: 5.6cqw;
-		height: 5.6cqw;
-		border: max(1px, 0.3cqw) solid var(--border-strong);
-		border-radius: 999px;
-		background: color-mix(in srgb, var(--primary-control) 12%, var(--surface));
+		height: max(1px, 0.2cqw);
+		margin: 0 -3cqw 1.6cqw;
+		background: var(--border);
 	}
 
 	.widget .button {
