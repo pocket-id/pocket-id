@@ -20,7 +20,11 @@
 	const userService = new UserService();
 
 	const sorted = $derived(
-		[...passkeys].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime())
+		[...passkeys].sort(
+			(a, b) =>
+				Number(a.replaced) - Number(b.replaced) ||
+				new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+		)
 	);
 
 	function deletePasskey(passkey: Passkey) {

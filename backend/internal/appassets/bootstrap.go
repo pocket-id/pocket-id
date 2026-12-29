@@ -7,9 +7,8 @@ import (
 	"path"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	"github.com/pocket-id/pocket-id/backend/resources"
@@ -25,7 +24,7 @@ const (
 // Every replica runs it on startup, and the copies of two replicas write the same file and keep the row of the first one
 func Init(ctx context.Context, db *gorm.DB, fileStorage storage.FileStorage) error {
 	// Load the assets that are already recorded, including the ones an admin removed
-	var rows []model.KV
+	var rows []kv.Row
 	err := db.WithContext(ctx).Where("key LIKE ?", assetKeyPrefix+"%").Find(&rows).Error
 	if err != nil {
 		return fmt.Errorf("failed to load application assets: %w", err)
@@ -61,10 +60,7 @@ func Init(ctx context.Context, db *gorm.DB, fileStorage storage.FileStorage) err
 
 // recordAsset stores the file of an asset unless another replica recorded it first
 func recordAsset(ctx context.Context, db *gorm.DB, name, file string) error {
-	err := db.WithContext(ctx).
-		Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&model.KV{Key: assetKeyPrefix + name, Value: &file}).
-		Error
+	_, err := kv.Create(ctx, db, assetKeyPrefix+name, file)
 	if err != nil {
 		return fmt.Errorf("failed to record application asset '%s': %w", name, err)
 	}

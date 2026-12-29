@@ -1,0 +1,7 @@
+{{define "root"}}{{.T "passkey_move_title"}}
+
+{{.T "passkey_move_description" "appName" (.AppName) "previousDomain" (.Data.PreviousDomain) "domain" (.Data.Domain)}}
+
+{{.T "passkey_move_button"}} {{.AppURL}}/settings/account#passkeys
+
+{{.T "passkey_move_check" "previousDomain" (.Data.PreviousDomain)}}{{end}}

@@ -38,6 +38,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/dto"
 	"github.com/pocket-id/pocket-id/backend/internal/emailverification"
 	"github.com/pocket-id/pocket-id/backend/internal/internaltoken"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
 	"github.com/pocket-id/pocket-id/backend/internal/oidc"
@@ -468,6 +469,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				AttestationType: "none",
 				Transport:       webauthn.AuthenticatorTransportList{protocol.Internal},
 				UserID:          users[0].ID,
+				RPID:            "localhost",
 			},
 			{
 				Name:            "Passkey 2",
@@ -476,6 +478,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 				AttestationType: "none",
 				Transport:       webauthn.AuthenticatorTransportList{protocol.Internal},
 				UserID:          users[1].ID,
+				RPID:            "localhost",
 			},
 		}
 		for _, credential := range webauthnCredentials {
@@ -521,7 +524,7 @@ func (s *Service) SeedDatabase(baseURL string) error {
 			}
 		}
 
-		keyValues := []model.KV{
+		keyValues := []kv.Row{
 			{
 				Key: jwkutils.PrivateKeyDBKey,
 				// {"alg":"RS256","d":"mvMDWSdPPvcum0c0iEHE2gbqtV2NKMmLwrl9E6K7g8lTV95SePLnW_bwyMPV7EGp7PQk3l17I5XRhFjze7GqTnFIOgKzMianPs7jv2ELtBMGK0xOPATgu1iGb70xZ6vcvuEfRyY3dJ0zr4jpUdVuXwKmx9rK4IdZn2dFCKfvSuspqIpz11RhF1ALrqDLkxGVv7ZwNh0_VhJZU9hcjG5l6xc7rQEKpPRkZp0IdjkGS8Z0FskoVaiRIWAbZuiVFB9WCW8k1czC4HQTPLpII01bUQx2ludbm0UlXRgVU9ptUUbU7GAImQqTOW8LfPGklEvcgzlIlR_oqw4P9yBxLi-yMQ","dp":"pvNCSnnhbo8Igw9psPR-DicxFnkXlu_ix4gpy6efTrxA-z1VDFDioJ814vKQNioYDzpyAP1gfMPhRkvG_q0hRZsJah3Sb9dfA-WkhSWY7lURQP4yIBTMU0PF_rEATuS7lRciYk1SOx5fqXZd3m_LP0vpBC4Ujlq6NAq6CIjCnms","dq":"TtUVGCCkPNgfOLmkYXu7dxxUCV5kB01-xAEK2OY0n0pG8vfDophH4_D_ZC7nvJ8J9uDhs_3JStexq1lIvaWtG99RNTChIEDzpdn6GH9yaVcb_eB4uJjrNm64FhF8PGCCwxA-xMCZMaARKwhMB2_IOMkxUbWboL3gnhJ2rDO_QO0","e":"AQAB","kid":"8uHDw3M6rf8","kty":"RSA","n":"yaeEL0VKoPBXIAaWXsUgmu05lAvEIIdJn0FX9lHh4JE5UY9B83C5sCNdhs9iSWzpeP11EVjWp8i3Yv2CF7c7u50BXnVBGtxpZpFC-585UXacoJ0chUmarL9GRFJcM1nPHBTFu68aRrn1rIKNHUkNaaxFo0NFGl_4EDDTO8HwawTjwkPoQlRzeByhlvGPVvwgB3Fn93B8QJ_cZhXKxJvjjrC_8Pk76heC_ntEMru71Ix77BoC3j2TuyiN7m9RNBW8BU5q6lKoIdvIeZfTFLzi37iufyfvMrJTixp9zhNB1NxlLCeOZl2MXegtiGqd2H3cbAyqoOiv9ihUWTfXj7SxJw","p":"_Yylc9e07CKdqNRD2EosMC2mrhrEa9j5oY_l00Qyy4-jmCA59Q9viyqvveRo0U7cRvFA5BWgWN6GGLh1DG3X-QBqVr0dnk3uzbobb55RYUXyPLuBZI2q6w2oasbiDwPdY7KpkVv_H-bpITQlyDvO8hhucA6rUV7F6KTQVz8M3Ms","q":"y5p3hch-7jJ21TkAhp_Vk1fLCAuD4tbErwQs2of9ja8sB4iJOs5Wn6HD3P7Mc8Plye7qaLHvzc8I5g0tPKWvC0DPd_FLPXiWwMVAzee3NUX_oGeJNOQp11y1w_KqdO9qZqHSEPZ3NcFL_SZMFgggxhM1uzRiPzsVN0lnD_6prZU","qi":"2Grt6uXHm61ji3xSdkBWNtUnj19vS1-7rFJp5SoYztVQVThf_W52BAiXKBdYZDRVoItC_VS2NvAOjeJjhYO_xQ_q3hK7MdtuXfEPpLnyXKkmWo3lrJ26wbeF6l05LexCkI7ShsOuSt-dsyaTJTszuKDIA6YOfWvfo3aVZmlWRaI","use":"sig"}
@@ -804,7 +807,7 @@ func (s *Service) ResetAppConfig(ctx context.Context) error {
 
 	// Name this reset once its keys are stored, which is when the other replicas can load them
 	s.resetID = uuid.NewV4().String()
-	return s.db.WithContext(ctx).Create(&model.KV{Key: resetMarkerKey, Value: &s.resetID}).Error
+	return kv.Set(ctx, s.db, resetMarkerKey, s.resetID)
 }
 
 func (s *Service) reloadKeys(ctx context.Context) error {
@@ -818,22 +821,21 @@ func (s *Service) reloadKeys(ctx context.Context) error {
 // ReloadKeysAfterReset loads the keys of the last reset if another replica handled it, since each replica keeps its keys in memory
 func (s *Service) ReloadKeysAfterReset(ctx context.Context) error {
 	// No row means that no reset finished yet, or that one is replacing the data right now
-	var row model.KV
-	err := s.db.WithContext(ctx).Where("key = ?", resetMarkerKey).Limit(1).Find(&row).Error
-	if err != nil || row.Value == nil {
+	resetID, err := kv.Get(ctx, s.db, resetMarkerKey)
+	if err != nil || resetID == "" {
 		return err
 	}
 
 	s.resetMu.Lock()
 	defer s.resetMu.Unlock()
-	if *row.Value == s.resetID {
+	if resetID == s.resetID {
 		return nil
 	}
 	err = s.reloadKeys(ctx)
 	if err != nil {
 		return err
 	}
-	s.resetID = *row.Value
+	s.resetID = resetID
 	return nil
 }
 

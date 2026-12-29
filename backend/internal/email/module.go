@@ -190,6 +190,18 @@ func (m *Module) SendAPIKeyExpiringSoon(ctx context.Context, dbConfig *appconfig
 	})
 }
 
+// SendPasskeyMoveReminder asks a user to replace their passkey of the domain Pocket ID moved away from
+func (m *Module) SendPasskeyMoveReminder(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, previousDomain, domain string) error {
+	return send(ctx, m, dbConfig, address{
+		name:   userFullName,
+		email:  userEmail,
+		locale: userLocale,
+	}, passkeyMoveTemplate, &passkeyMoveTemplateData{
+		PreviousDomain: previousDomain,
+		Domain:         domain,
+	})
+}
+
 func send[V any](ctx context.Context, module *Module, dbConfig *appconfig.AppConfigModel, recipient address, tmpl template[V], data *V) error {
 	if !dbConfig.SmtpEnabled.IsTrue() {
 		return apperror.EmailDisabled()

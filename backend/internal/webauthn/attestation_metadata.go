@@ -12,6 +12,7 @@ import (
 	"github.com/go-webauthn/webauthn/metadata/providers/memory"
 	"gorm.io/gorm"
 
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 )
 
@@ -44,7 +45,7 @@ func (m *attestationMetadata) provider(ctx context.Context) (metadata.Provider, 
 	state := metadataState{Path: m.handPlacedPath}
 	if m.handPlacedPath == "" {
 		var err error
-		state, err = loadMetadataState(ctx, m.db, attestationMetadataKey)
+		state, err = kv.Load[metadataState](ctx, m.db, attestationMetadataKey)
 		if err != nil && m.loaded == nil {
 			return nil, err
 		}

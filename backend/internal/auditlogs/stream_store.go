@@ -3,16 +3,14 @@ package auditlogs
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"log/slog"
 	"time"
 	"uuid"
 
 	"github.com/italypaleale/go-kit/auditlogs/siem"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 )
 
 // StreamCursorKey is the kv key that holds how far the audit log stream has shipped
@@ -32,24 +30,19 @@ type streamRow struct {
 }
 
 func (s *streamStore) GetPosition(ctx context.Context) (siem.Position, error) {
-	var row model.KV
-	err := s.db.WithContext(ctx).Where("key = ?", StreamCursorKey).Take(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return siem.Position{}, siem.ErrPositionNotFound
-	} else if err != nil {
+	cursor, err := kv.Get(ctx, s.db, StreamCursorKey)
+	if err != nil {
 		return siem.Position{}, err
 	}
-
-	return siem.ParsePosition(*row.Value)
+	if cursor == "" {
+		return siem.Position{}, siem.ErrPositionNotFound
+	}
+	return siem.ParsePosition(cursor)
 }
 
 func (s *streamStore) SetPosition(ctx context.Context, prev siem.Position, next siem.Position) (bool, error) {
 	// The encoded cursor is byte-stable, so comparing it against the stored value is a compare-and-swap
-	res := s.db.WithContext(ctx).
-		Model(&model.KV{}).
-		Where("key = ? AND value = ?", StreamCursorKey, prev.Encode()).
-		Update("value", next.Encode())
-	return res.RowsAffected == 1, res.Error
+	return kv.Swap(ctx, s.db, StreamCursorKey, prev.Encode(), next.Encode())
 }
 
 // bootstrapToHead stores a cursor at the newest entry unless there is one already, so turning the stream on doesn't ship the history before it
@@ -76,12 +69,9 @@ func (s *streamStore) bootstrapToHead(ctx context.Context) (bool, error) {
 	}
 
 	// Store the head unless a cursor exists
-	value := head.Encode()
-	res := s.db.WithContext(ctx).
-		Clauses(clause.OnConflict{DoNothing: true}).
-		Create(&model.KV{Key: StreamCursorKey, Value: &value})
-	if res.Error != nil || res.RowsAffected == 1 || s.db.Name() == "sqlite" {
-		return res.RowsAffected == 1, res.Error
+	created, err := kv.Create(ctx, s.db, StreamCursorKey, head.Encode())
+	if err != nil || created || s.db.Name() == "sqlite" {
+		return created, err
 	}
 
 	// A Postgres cursor ahead of the next transaction ID comes from another server, such as one the database was copied from with pg_dump, and nothing would ship until this server caught up with it

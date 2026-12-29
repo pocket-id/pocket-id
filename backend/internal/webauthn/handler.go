@@ -78,7 +78,7 @@ func (h *handler) verifyRegistration(c *gin.Context) error {
 		return apperror.InvalidWebAuthnResponse(withDevInfo(err))
 	}
 
-	credential, err := h.service.VerifyRegistration(c.Request.Context(), dbConfig, sessionID, authz.PrincipalFrom(c), credentialCreationData, c.ClientIP(), c.Request.UserAgent())
+	credential, err := h.service.VerifyRegistration(c.Request.Context(), dbConfig, sessionID, authz.PrincipalFrom(c), credentialCreationData, c.Query("replaces"), c.ClientIP(), c.Request.UserAgent())
 	if err != nil {
 		return err
 	}
@@ -98,7 +98,10 @@ func (h *handler) beginLogin(c *gin.Context) error {
 		return fmt.Errorf("error loading app configuration: %w", err)
 	}
 
-	options, err := h.service.BeginLogin(c.Request.Context(), dbConfig)
+	// An unparsable parameter falls back to the current domain, whose passkeys are always accepted
+	previousDomain, _ := strconv.ParseBool(c.Query("previous"))
+
+	options, err := h.service.BeginLogin(c.Request.Context(), dbConfig, previousDomain)
 	if err != nil {
 		return err
 	}
@@ -126,13 +129,13 @@ func (h *handler) verifyLogin(c *gin.Context) error {
 
 	browserToken, _ := c.Cookie(cookie.KnownBrowserCookieName)
 	remember := cookie.RememberSignIn(c)
-	user, tokens, err := h.service.VerifyLogin(c.Request.Context(), dbConfig, sessionID, credentialAssertionData, c.ClientIP(), c.Request.UserAgent(), browserToken, remember)
+	user, tokens, outdatedPasskeyID, err := h.service.VerifyLogin(c.Request.Context(), dbConfig, sessionID, credentialAssertionData, c.ClientIP(), c.Request.UserAgent(), browserToken, remember)
 	if err != nil {
 		return err
 	}
 
-	var userDto dto.UserDto
-	if err := dto.MapStruct(user, &userDto); err != nil {
+	login := loginDto{OutdatedPasskeyID: outdatedPasskeyID}
+	if err := dto.MapStruct(user, &login.UserDto); err != nil {
 		return err
 	}
 
@@ -142,7 +145,7 @@ func (h *handler) verifyLogin(c *gin.Context) error {
 		cookie.AddKnownBrowserCookie(c, tokens.KnownBrowserToken, int(auditlogs.KnownBrowserLifetime.Seconds()))
 	}
 
-	c.JSON(http.StatusOK, userDto)
+	c.JSON(http.StatusOK, login)
 	return nil
 }
 
@@ -266,4 +269,47 @@ func (h *handler) getAuthenticatorIcon(c *gin.Context) error {
 func (h *handler) passkeyEndpoints(*gin.Context) (passkeyEndpointsDto, error) {
 	passkeysURL := h.appURL + "/settings/account#passkeys"
 	return passkeyEndpointsDto{Enroll: passkeysURL, Manage: passkeysURL}, nil
+}
+
+// relatedOrigins lets browsers use the passkeys of the previous domain at the current address
+func (h *handler) relatedOrigins(c *gin.Context) (relatedOriginsDto, error) {
+	if h.service.previousWebAuthn == nil {
+		return relatedOriginsDto{}, apperror.NotFound("Related origins document")
+	}
+	// The domain move page reads this public document from the previous domain, to check that browsers can
+	c.Header("Access-Control-Allow-Origin", "*")
+	return relatedOriginsDto{Origins: []string{h.appURL}}, nil
+}
+
+func (h *handler) getDomainMove(c *gin.Context) (domainMoveDto, error) {
+	return h.service.GetDomainMove(c.Request.Context())
+}
+
+func (h *handler) listRemainingUsers(c *gin.Context) (dto.Paginated[remainingUserDto], error) {
+	users, pagination, err := h.service.ListRemainingUsers(c.Request.Context(), c.Query("search"), utils.ParseListRequestOptions(c))
+	if err != nil {
+		return dto.Paginated[remainingUserDto]{}, err
+	}
+
+	var usersDto []remainingUserDto
+	if err := dto.MapStructList(users, &usersDto); err != nil {
+		return dto.Paginated[remainingUserDto]{}, err
+	}
+	return dto.Paginated[remainingUserDto]{Data: usersDto, Pagination: pagination}, nil
+}
+
+func (h *handler) updateDomainMove(c *gin.Context, input domainMoveUpdateDto) error {
+	return h.service.SetAppsUpdated(c.Request.Context(), input.AppsUpdated)
+}
+
+func (h *handler) remindRemainingUsers(c *gin.Context) error {
+	dbConfig, err := h.appConfig.GetConfig(c.Request.Context())
+	if err != nil {
+		return fmt.Errorf("error loading app configuration: %w", err)
+	}
+	return h.service.RemindRemainingUsers(c.Request.Context(), dbConfig)
+}
+
+func (h *handler) deleteOutdatedPasskeys(c *gin.Context) error {
+	return h.service.DeleteOutdatedPasskeys(c.Request.Context(), auditlogs.OriginFrom(c))
 }

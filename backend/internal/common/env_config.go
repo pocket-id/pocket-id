@@ -67,6 +67,7 @@ type EnvConfigSchema struct {
 	AppEnv                    AppEnv `env:"APP_ENV" options:"toLower"`
 	EncryptionKey             []byte `env:"ENCRYPTION_KEY" options:"file"`
 	AppURL                    string `env:"APP_URL" options:"toLower,trimTrailingSlash"`
+	PreviousAppURL            string `env:"PREVIOUS_APP_URL" options:"toLower,trimTrailingSlash"`
 	DbProvider                DbProvider
 	DbConnectionString        string           `env:"DB_CONNECTION_STRING" options:"file"`
 	TrustProxy                TrustProxyConfig `env:"TRUST_PROXY"`
@@ -590,6 +591,13 @@ func validateAppURLs(config *EnvConfigSchema) error {
 		return err
 	}
 
+	if config.PreviousAppURL != "" {
+		err := validatePreviousAppURL(config)
+		if err != nil {
+			return err
+		}
+	}
+
 	// Derive INTERNAL_APP_URL from APP_URL if not set; validate only when provided
 	if config.InternalAppURL == "" {
 		config.InternalAppURL = config.AppURL
@@ -597,6 +605,32 @@ func validateAppURLs(config *EnvConfigSchema) error {
 	}
 
 	return validateURLWithoutPath(config.InternalAppURL, "INTERNAL_APP_URL")
+}
+
+// validatePreviousAppURL only accepts an address whose passkeys browsers let APP_URL use, because they look up the permission at https://<previous domain>/.well-known/webauthn
+func validatePreviousAppURL(config *EnvConfigSchema) error {
+	previousURL, err := url.Parse(config.PreviousAppURL)
+	if err != nil {
+		return errors.New("PREVIOUS_APP_URL is not a valid URL")
+	}
+	if config.PreviousAppURL != "https://"+previousURL.Hostname() {
+		return errors.New("PREVIOUS_APP_URL must be an HTTPS URL without a port or path")
+	}
+
+	appURL, err := url.Parse(config.AppURL)
+	if err != nil {
+		return err
+	}
+	if previousURL.Hostname() == appURL.Hostname() {
+		return errors.New("PREVIOUS_APP_URL must have a different domain than APP_URL")
+	}
+
+	return nil
+}
+
+// PreviousDomain is the domain of PREVIOUS_APP_URL, and empty unless Pocket ID is moving to a new domain
+func (c *EnvConfigSchema) PreviousDomain() string {
+	return strings.TrimPrefix(c.PreviousAppURL, "https://")
 }
 
 func validateURLWithoutPath(rawURL, envName string) error {

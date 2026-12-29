@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
 	import EmailVerificationStateBox from '#lib/components/email-verification-state-box.svelte';
 	import ProfilePictureSettings from '#lib/components/form/profile-picture-settings.svelte';
 	import FormattedMessage from '#lib/components/formatted-message.svelte';
@@ -36,6 +37,10 @@
 	// API keys stay out of reach until the email is verified, so the tab would only lead to failing requests
 	const showDevelopers = $derived(data.features?.apiKeys.enabled && !emailRequired);
 
+	// Passkeys of the previous domain stop working once the move is finished, so they don't count as a way to sign in
+	const currentPasskeys = $derived(passkeys.filter((p) => !p.outdated));
+	const passkeysToReplace = $derived(passkeys.filter((p) => p.outdated && !p.replaced).length);
+
 	const tasks = $derived.by(() => {
 		const list: BannerItem[] = [];
 		if (
@@ -65,7 +70,19 @@
 		}
 		// A user who gets login codes by email can sign in without a passkey, so the passkey tasks would only nag
 		if (!getsLoginCodes(user, preferences, $appConfigStore)) {
-			if (passkeys.length === 0) {
+			if (passkeysToReplace > 0) {
+				list.push({
+					tone: 'warning',
+					title: m.passkeys_need_to_be_replaced({ count: passkeysToReplace }),
+					description: m.passkeys_need_to_be_replaced_description({
+						appName: $appConfigStore.appName
+					}),
+					action:
+						tab === 'passkeys'
+							? undefined
+							: { label: m.view_passkeys(), run: () => goto('#passkeys') }
+				});
+			} else if (currentPasskeys.length === 0) {
 				list.push({
 					tone: 'destructive',
 					title: m.add_a_passkey(),
@@ -73,13 +90,13 @@
 					action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() }
 				});
 			} else if (
-				passkeys.length === 1 &&
+				currentPasskeys.length === 1 &&
 				!isRecentlyDismissed(preferences.backupPasskeyReminderDismissedAt)
 			) {
 				list.push({
 					tone: 'warning',
 					title: m.add_backup_passkey(),
-					description: m.add_backup_passkey_description({ name: passkeys[0].name }),
+					description: m.add_backup_passkey_description({ name: currentPasskeys[0].name }),
 					action: { label: m.add_passkey(), run: () => passkeyList!.createPasskey() },
 					onDismiss: dismissBackupPasskeyReminder
 				});

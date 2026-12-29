@@ -9,6 +9,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-fuego/fuego/option"
+	"github.com/go-fuego/fuego/param"
 	francishost "github.com/italypaleale/francis/host"
 	"gorm.io/gorm"
 
@@ -32,10 +33,16 @@ type AuditLogger interface {
 	Record(ctx context.Context, event auditlogs.Event, origin auditlogs.Origin, userID string, data auditlogs.Data, tx *gorm.DB)
 }
 
+type EmailSender interface {
+	SendPasskeyMoveReminder(ctx context.Context, dbConfig *appconfig.AppConfigModel, userFullName, userEmail string, userLocale *string, previousDomain, domain string) error
+}
+
 type Dependencies struct {
 	DB     *gorm.DB
 	Actors francishost.Host
 	AppURL string
+	// PreviousRPID is the domain Pocket ID moved away from, whose passkeys are accepted next to the ones for AppURL, and empty otherwise
+	PreviousRPID string
 	// TopOrigins are the origins of the pages that may embed Pocket ID in an iframe to sign in or register a passkey there
 	TopOrigins []string
 
@@ -48,9 +55,10 @@ type Dependencies struct {
 	// DisplayMetadataURL is where the FIDO convenience metadata with the authenticators' names and icons is downloaded from, and empty never downloads it
 	DisplayMetadataURL string
 
-	Sessions  SessionStore
-	AuditLog  AuditLogger
-	AppConfig appconfig.AppConfigResolver
+	Sessions    SessionStore
+	AuditLog    AuditLogger
+	EmailSender EmailSender
+	AppConfig   appconfig.AppConfigResolver
 
 	// CronJobsDisabled skips registering the cron jobs that delete expired rows from the database and download the FIDO metadata, for example in tests
 	CronJobsDisabled bool
@@ -63,6 +71,11 @@ type Module struct {
 
 func New(deps Dependencies) (*Module, error) {
 	service, err := newService(deps)
+	if err != nil {
+		return nil, err
+	}
+
+	err = service.assignRPID()
 	if err != nil {
 		return nil, err
 	}
@@ -111,6 +124,12 @@ func (m *Module) RegisterRoutes(root, r *authz.Router, loginStartRateLimit, logi
 		option.Tags("Well Known"),
 	)
 
+	root.GET("/.well-known/webauthn", authz.Public, httpserver.JSON(http.StatusOK, m.handler.relatedOrigins),
+		option.Summary("Get related origins"),
+		option.Description("Returns the WebAuthn related origins document, which lets passkeys of the previous domain sign in at the current address and only exists while PREVIOUS_APP_URL is set"),
+		option.Tags("Well Known"),
+	)
+
 	r.GET("/webauthn/register/start", authz.AccountPasskeysEnroll, httpserver.Handle(m.handler.beginRegistration))
 	// Verifying an attestation takes up to a second of CPU time, since the keys of its certificates can be as large as the body allows
 	r.With(registerRateLimit).POST("/webauthn/register/finish", authz.AccountPasskeysEnroll, httpserver.Handle(m.handler.verifyRegistration))
@@ -127,6 +146,36 @@ func (m *Module) RegisterRoutes(root, r *authz.Router, loginStartRateLimit, logi
 	r.DELETE("/webauthn/credentials/:id", authz.AccountPasskeys, httpserver.Handle(m.handler.deleteCredential))
 
 	r.GET("/webauthn/authenticator-icons/:aaguid", authz.Public, httpserver.Handle(m.handler.getAuthenticatorIcon))
+
+	admin := r.Group("/admin")
+	admin.GET("/webauthn/migration", authz.ConfigRead, httpserver.JSON(http.StatusOK, m.handler.getDomainMove),
+		option.Summary("Get passkey migration progress"),
+		option.Description("Returns how many users and passkeys are left from another domain after Pocket ID moved to a new one"),
+		option.Tags("Application Configuration"),
+	)
+	admin.PATCH("/webauthn/migration", authz.ConfigWrite, httpserver.BodyNoContent(m.handler.updateDomainMove),
+		option.Summary("Update passkey migration"),
+		option.Description("Records whether every app uses the new address, which is refused unless PREVIOUS_APP_URL is set"),
+		option.Tags("Application Configuration"),
+	)
+	admin.GET("/webauthn/migration/users", authz.UsersRead, httpserver.JSON(http.StatusOK, m.handler.listRemainingUsers),
+		option.Summary("List users without a new passkey"),
+		option.Description("Get a paginated list of the enabled users who only have passkeys of another domain, sorted by display name with those without an email address first"),
+		option.Tags("Users"),
+		option.Query("search", "Search term to filter users"),
+		option.QueryInt("pagination[page]", "Page number for pagination", param.Default(1)),
+		option.QueryInt("pagination[limit]", "Number of items per page", param.Default(20)),
+	)
+	admin.POST("/webauthn/migration/reminders", authz.ConfigWrite, httpserver.NoContent(m.handler.remindRemainingUsers),
+		option.Summary("Remind users to replace their passkey"),
+		option.Description("Emails every enabled user who only has passkeys of the previous domain, which is refused unless PREVIOUS_APP_URL is set"),
+		option.Tags("Application Configuration"),
+	)
+	admin.DELETE("/webauthn/outdated-passkeys", authz.ConfigWrite, httpserver.NoContent(m.handler.deleteOutdatedPasskeys),
+		option.Summary("Delete outdated passkeys"),
+		option.Description("Deletes every passkey that belongs to another domain, which is refused while PREVIOUS_APP_URL is set"),
+		option.Tags("Application Configuration"),
+	)
 }
 
 // Run keeps up with the authenticators' names and icons the cluster downloads, until the context is canceled

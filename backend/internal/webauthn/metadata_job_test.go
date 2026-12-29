@@ -1,7 +1,6 @@
 package webauthn
 
 import (
-	"encoding/json"
 	"io"
 	"net/http"
 	"os"
@@ -12,10 +11,9 @@ import (
 
 	"github.com/stretchr/testify/require"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	"github.com/pocket-id/pocket-id/backend/internal/storage"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -28,10 +26,7 @@ func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 
 func saveTestMetadataState(t *testing.T, db *gorm.DB, key string, state metadataState) {
 	t.Helper()
-
-	value, err := json.Marshal(state)
-	require.NoError(t, err)
-	require.NoError(t, db.Clauses(clause.OnConflict{UpdateAll: true}).Create(&model.KV{Key: key, Value: new(string(value))}).Error)
+	require.NoError(t, kv.Store(t.Context(), db, key, state))
 }
 
 // testMetadataJob is a downloader whose requests to FIDO are recorded and answered by respond
@@ -69,7 +64,7 @@ func newTestMetadataJob(t *testing.T, attestation appconfig.AppConfigValue) *tes
 func (j *testMetadataJob) state(t *testing.T, key string) metadataState {
 	t.Helper()
 
-	state, err := loadMetadataState(t.Context(), j.db, key)
+	state, err := kv.Load[metadataState](t.Context(), j.db, key)
 	require.NoError(t, err)
 	return state
 }

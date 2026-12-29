@@ -10,9 +10,8 @@ import (
 
 	"github.com/lestrrat-go/jwx/v4/jwk"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 
-	"github.com/pocket-id/pocket-id/backend/internal/model"
+	"github.com/pocket-id/pocket-id/backend/internal/kv"
 	cryptoutils "github.com/pocket-id/pocket-id/backend/internal/utils/crypto"
 )
 
@@ -123,24 +122,18 @@ func (f *KeyProviderDatabase) ReplaceKeySet(ctx context.Context, set jwk.Set) er
 
 // loadRow returns the stored value and the data it decrypts to, or nil for both when nothing is stored
 func (f *KeyProviderDatabase) loadRow(ctx context.Context) (*string, []byte, error) {
-	row := model.KV{
-		Key: f.dbKey,
-	}
-
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	err := f.db.WithContext(ctx).First(&row).Error
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, nil, nil
-	} else if err != nil {
+	value, err := kv.Get(ctx, f.db, f.dbKey)
+	if err != nil {
 		return nil, nil, fmt.Errorf("failed to retrieve key from the database: %w", err)
 	}
-	if row.Value == nil || *row.Value == "" {
+	if value == "" {
 		return nil, nil, nil
 	}
 
 	// Decode from base64
-	enc, err := base64.StdEncoding.DecodeString(*row.Value)
+	enc, err := base64.StdEncoding.DecodeString(value)
 	if err != nil {
 		return nil, nil, fmt.Errorf("failed to read encrypted key: not a valid base64-encoded value: %w", err)
 	}
@@ -151,7 +144,7 @@ func (f *KeyProviderDatabase) loadRow(ctx context.Context) (*string, []byte, err
 		return nil, nil, fmt.Errorf("failed to decrypt key: %w", err)
 	}
 
-	return row.Value, data, nil
+	return &value, data, nil
 }
 
 func (f *KeyProviderDatabase) SaveKey(ctx context.Context, key jwk.Key) error {
@@ -172,28 +165,18 @@ func (f *KeyProviderDatabase) storeRow(ctx context.Context, previous *string, da
 
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	var result *gorm.DB
+	var stored bool
 	if previous == nil {
-		result = f.db.
-			WithContext(ctx).
-			Clauses(clause.OnConflict{
-				Columns:   []clause.Column{{Name: "key"}},
-				DoNothing: true,
-			}).
-			Create(&model.KV{Key: f.dbKey, Value: &value})
+		stored, err = kv.Create(ctx, f.db, f.dbKey, value)
 	} else {
-		result = f.db.
-			WithContext(ctx).
-			Model(&model.KV{}).
-			Where("key = ? AND value = ?", f.dbKey, *previous).
-			Update("value", value)
+		stored, err = kv.Swap(ctx, f.db, f.dbKey, *previous, value)
 	}
-	if result.Error != nil {
+	if err != nil {
 		// Preserve ordinary database failures because only a changed row can be resolved by reloading
-		return fmt.Errorf("failed to store key in database: %w", result.Error)
+		return fmt.Errorf("failed to store key in database: %w", err)
 	}
 
-	if result.RowsAffected == 0 {
+	if !stored {
 		return ErrRetryKeyStorage
 	}
 	return nil
@@ -216,14 +199,7 @@ func (f *KeyProviderDatabase) replaceRow(ctx context.Context, data []byte) error
 	// Upsert explicitly because key rotation must replace an existing key and can also recover a missing row
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
-	err = f.db.
-		WithContext(ctx).
-		Clauses(clause.OnConflict{
-			Columns:   []clause.Column{{Name: "key"}},
-			DoUpdates: clause.AssignmentColumns([]string{"value"}),
-		}).
-		Create(&model.KV{Key: f.dbKey, Value: &value}).
-		Error
+	err = kv.Set(ctx, f.db, f.dbKey, value)
 	if err != nil {
 		return fmt.Errorf("failed to replace key in database: %w", err)
 	}

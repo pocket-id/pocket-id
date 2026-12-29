@@ -19,6 +19,7 @@ export type AppConfig = {
 	tracingEnabled: boolean;
 	iconLibrary: 'default' | 'custom' | 'disabled';
 	smtpEnabled: boolean;
+	previousPasskeyDomain: string;
 };
 
 export type AllAppConfig = AppConfig & {

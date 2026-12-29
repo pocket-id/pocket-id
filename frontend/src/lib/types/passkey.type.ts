@@ -6,4 +6,16 @@ export type Passkey = {
 	hasIcon: boolean;
 	attestationVerified: boolean;
 	verifiedAuthenticatorName?: string;
+	outdated: boolean;
+	replaced: boolean;
+};
+
+export type PasskeyMigration = {
+	previousDomain?: string;
+	appsUpdated: boolean;
+	usersAffected: number;
+	usersRemaining: number;
+	usersRemindable: number;
+	remindedAt?: string;
+	outdatedPasskeys: number;
 };

@@ -136,6 +136,30 @@ func TestParseEnvConfig(t *testing.T) {
 		assert.ErrorContains(t, err, "INTERNAL_APP_URL must not contain a path")
 	})
 
+	t.Run("should only accept a PREVIOUS_APP_URL browsers can look up", func(t *testing.T) {
+		tests := map[string]string{
+			"https://Old.example.com/":     "",
+			"http://old.example.com":       "must be an HTTPS URL",
+			"https://old.example.com:8443": "must be an HTTPS URL",
+			"https://old.example.com/path": "must be an HTTPS URL",
+			"https://new.example.com":      "must have a different domain",
+		}
+		for previousAppURL, wantError := range tests {
+			EnvConfig = defaultConfig()
+			t.Setenv("DB_CONNECTION_STRING", "file:test")
+			t.Setenv("APP_URL", "https://new.example.com")
+			t.Setenv("PREVIOUS_APP_URL", previousAppURL)
+
+			err := parseAndValidateEnvConfig(t)
+			if wantError == "" {
+				require.NoError(t, err)
+				assert.Equal(t, "old.example.com", EnvConfig.PreviousDomain())
+				continue
+			}
+			require.ErrorContains(t, err, wantError)
+		}
+	})
+
 	t.Run("should parse boolean environment variables correctly", func(t *testing.T) {
 		EnvConfig = defaultConfig()
 		t.Setenv("DB_CONNECTION_STRING", "file:test")
