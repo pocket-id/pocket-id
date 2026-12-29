@@ -24,9 +24,9 @@ export const authPrimaryClass =
 	'h-(--h-xl) w-full text-heading sm:h-13 in-data-login-widget:rounded-[calc(32px*var(--tile-radius-scale,1))]';
 
 // Every other path on an auth step is a quiet text action with a full-height hit area
-// The login widget lists them as links in the primary color along the card's start edge
+// The login widget lists them as centered links in the primary color
 export const authQuietClass =
-	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted in-data-login-widget:h-8 in-data-login-widget:self-start in-data-login-widget:px-0 in-data-login-widget:text-(--widget-link) in-data-login-widget:hover:underline in-data-login-widget:underline-offset-4';
+	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted in-data-login-widget:h-8 in-data-login-widget:self-center in-data-login-widget:px-0 in-data-login-widget:text-(--widget-link) in-data-login-widget:hover:underline in-data-login-widget:underline-offset-4';
 
 // The primary action of an auth step takes focus so Enter works right away, but the ring only shows once a key is pressed
 export const focusPrimary: Attachment<HTMLElement> = (node) => {

@@ -99,7 +99,7 @@
 		<!-- The login widget offers signing up below its links instead of in the subtitle -->
 		{#if canSignUp && appearance.saved.signInLayout === 'widget'}
 			<p
-				class="text-body text-fg-muted border-border mt-4 border-t pt-5"
+				class="text-body text-fg-muted border-border mt-4 border-t pt-5 text-center"
 				out:fade={{ duration: cssMs('--dur-fast') }}
 			>
 				{@render signUpLink()}
