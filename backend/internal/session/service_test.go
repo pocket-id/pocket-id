@@ -363,6 +363,8 @@ func TestCreateEndsTheLeastActiveSessionOfAUserWithTooMany(t *testing.T) {
 
 		// The first session is used again after the second one started
 		if i == 1 {
+			// The Windows clock can stand still for up to 16 ms, and the second session must be older than all later activity
+			time.Sleep(20 * time.Millisecond)
 			_, sessionID, _, _ := parseToken(tokens[0])
 			_, err = service.actorService.Invoke(t.Context(), ActorType, userID, methodTouch, sessionRequest{SessionID: sessionID})
 			require.NoError(t, err)
