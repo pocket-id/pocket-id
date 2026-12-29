@@ -354,9 +354,11 @@
 						widget && 'sm:w-[min(440px,100%-64px)]',
 						wide && !widget && 'lg:w-[min(1040px,100%-64px)]',
 						photo
-							? 'max-sm:bg-surface max-sm:shadow-overlay max-sm:after:bg-surface max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-full max-sm:rounded-t-md max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-dvh'
+							? 'max-sm:bg-surface max-sm:shadow-overlay max-sm:after:bg-surface max-sm:absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-full max-sm:after:absolute max-sm:after:inset-x-0 max-sm:after:top-full max-sm:after:h-dvh'
 							: 'max-sm:h-full',
-						photo && fullHeight && 'max-sm:rounded-none'
+						// The login widget fills the phone down from a strip of the photo, so every step starts at the same height
+						photo &&
+							(widget ? 'max-sm:min-h-[calc(100%-72px)]' : !fullHeight && 'max-sm:rounded-t-md')
 					]
 		)}
 	>

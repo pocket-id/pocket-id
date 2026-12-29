@@ -30,7 +30,7 @@
 <!-- The negative margins mirror the side padding of login-wrapper's column, so the divider reaches the card's edges -->
 <div class="mb-6 flex flex-col items-center max-sm:-mx-(--sheet-x) sm:-mx-10" aria-hidden="true">
 	<!-- A custom logo can be wide, so it keeps its height and grows sideways -->
-	<AuthLogo class="mt-4 mb-6 aspect-auto h-11 w-auto max-w-56 sm:mt-9" />
+	<AuthLogo class="mt-8 mb-6 aspect-auto h-11 w-auto max-w-56 sm:mt-9" />
 
 	{#if Icon || badge || outcome}
 		<div class="flex w-full items-center">
