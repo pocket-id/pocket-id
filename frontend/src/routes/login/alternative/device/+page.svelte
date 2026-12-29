@@ -59,7 +59,7 @@
 	const compactScan = new MediaQuery(
 		'(width >= 360px) and ((width < 640px) or ((width < 1024px) and (height < 640px)))'
 	);
-	const compact = $derived(compactScan.current || appearance.saved.loginWidget);
+	const compact = $derived(compactScan.current || appearance.saved.signInLayout === 'widget');
 	const verificationUrl = $derived(request?.verificationUri.replace(/^https?:\/\//, '') ?? '');
 	let requestController: AbortController | undefined;
 
@@ -185,7 +185,7 @@
 	<div
 		class={cn(
 			'bg-surface-sunken mb-6 flex gap-4 rounded-xl',
-			!appearance.saved.loginWidget && 'lg:mb-0 lg:h-full lg:justify-center',
+			appearance.saved.signInLayout !== 'widget' && 'lg:mb-0 lg:h-full lg:justify-center',
 			compact ? 'items-center p-4' : 'flex-col items-center p-6 text-center max-[360px]:px-4'
 		)}
 		out:fade={{ duration: cssMs('--dur-fast') }}

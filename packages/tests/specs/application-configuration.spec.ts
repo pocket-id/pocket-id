@@ -416,13 +416,13 @@ test('should save the appearance for everyone', async ({ page }) => {
 	expect(JSON.parse(appearance.value).layout).toBe('classic');
 });
 
-test('should turn the login widget on and off', async ({ page }) => {
+test('should switch the sign-in layout to the login widget and back', async ({ page }) => {
 	await page.goto(`${configUrl}/appearance`);
-	const widget = page.getByRole('checkbox', { name: 'Login widget', exact: true });
+	const widget = page.getByRole('radio', { name: 'Login widget', exact: true });
 	const panel = page.getByRole('radio', { name: 'Panel', exact: true });
 
 	await widget.click();
-	await expect(panel).toBeDisabled();
+	await expect(panel).not.toBeChecked();
 	await saveUnsavedChanges(page);
 
 	await page.goto('/logout');
@@ -430,8 +430,8 @@ test('should turn the login widget on and off', async ({ page }) => {
 
 	await page.goto(`${configUrl}/appearance`);
 	await expect(widget).toBeChecked();
-	await widget.click();
-	await expect(panel).toBeEnabled();
+	await panel.click();
+	await expect(widget).not.toBeChecked();
 	await saveUnsavedChanges(page);
 
 	await page.goto('/logout');
