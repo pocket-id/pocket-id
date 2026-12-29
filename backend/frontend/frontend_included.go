@@ -155,7 +155,7 @@ type FileServerWithCaching struct {
 	root                    http.FileSystem
 	lastModified            time.Time
 	lastModifiedHeaderValue string
-	// unpacked keeps the assets that were served without compression by their path, because unpacking one takes far longer than serving it
+	// unpacked keeps the assets that were served without compression by their path for a while, because unpacking one takes far longer than serving it
 	unpacked sync.Map
 }
 
@@ -219,9 +219,10 @@ func (f *FileServerWithCaching) ServeHTTP(w http.ResponseWriter, r *http.Request
 }
 
 func (f *FileServerWithCaching) serveUnpacked(w http.ResponseWriter, r *http.Request) {
-	content, ok := f.unpacked.Load(r.URL.Path)
+	assetPath := r.URL.Path
+	content, ok := f.unpacked.Load(assetPath)
 	if !ok {
-		file, err := f.root.Open(r.URL.Path + ".gz")
+		file, err := f.root.Open(assetPath + ".gz")
 		if err != nil {
 			http.NotFound(w, r)
 			return
@@ -238,7 +239,10 @@ func (f *FileServerWithCaching) serveUnpacked(w http.ResponseWriter, r *http.Req
 			http.Error(w, "Failed to read the asset", http.StatusInternalServerError)
 			return
 		}
-		f.unpacked.Store(r.URL.Path, content)
+		f.unpacked.Store(assetPath, content)
+
+		// Hardly any client needs unpacked assets, so they don't stay in memory for good
+		time.AfterFunc(10*time.Minute, func() { f.unpacked.Delete(assetPath) })
 	}
 
 	// Gin starts the response of an unmatched route with a 404

@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"testing/synctest"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
@@ -185,16 +187,25 @@ func TestFileServerWithCachingServesUnpackedAssetOfUnmatchedRoute(t *testing.T) 
 	router := gin.New()
 	router.NoRoute(gin.WrapH(NewFileServerWithCaching(http.FS(distFS))))
 
-	// The second request must not unpack the asset again, so it works without the packed one
-	for range 2 {
+	synctest.Test(t, func(t *testing.T) {
+		// The second request must not unpack the asset again, so it works without the packed one
+		for range 2 {
+			res := httptest.NewRecorder()
+			router.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil))
+
+			assert.Equal(t, http.StatusOK, res.Code)
+			assert.Equal(t, "original", res.Body.String())
+			assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
+			delete(distFS, "assets/app.js.gz")
+		}
+
+		// The unpacked asset is dropped from memory after a while, and without the packed one there is nothing left to serve
+		time.Sleep(10 * time.Minute)
+		synctest.Wait()
 		res := httptest.NewRecorder()
 		router.ServeHTTP(res, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/assets/app.js", nil))
-
-		assert.Equal(t, http.StatusOK, res.Code)
-		assert.Equal(t, "original", res.Body.String())
-		assert.Equal(t, "text/javascript; charset=utf-8", res.Header().Get("Content-Type"))
-		delete(distFS, "assets/app.js.gz")
-	}
+		assert.Equal(t, http.StatusNotFound, res.Code)
+	})
 }
 
 // The embedded index.html has no nonce, so a visitor must be sent to the page that gets one
