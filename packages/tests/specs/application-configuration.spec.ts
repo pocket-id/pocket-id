@@ -457,6 +457,14 @@ test('should test the sign-in screens with the unsaved appearance', async ({ pag
 	await preview.getByRole('radio', { name: 'Sign-in failed' }).click();
 	await expect(preview.getByRole('button', { name: 'Try again' })).toBeVisible();
 
+	// The phone shows the step that is already open, in the phone layout of a frame that shares it with the bar
+	await preview.getByRole('radio', { name: 'Phone', exact: true }).click();
+	const phone = preview.frameLocator('iframe');
+	await phone.getByRole('button', { name: 'Try again' }).click();
+	await expect(phone.getByRole('heading', { name: 'Stay signed in?' })).toBeVisible();
+	await expect(preview.getByRole('radio', { name: 'Stay signed in', exact: true })).toBeChecked();
+	expect(await phone.locator('html').evaluate((html) => html.clientWidth)).toBe(390);
+
 	// The browser keeps no choice from the preview, and leaving it keeps the draft unsaved
 	expect(await page.evaluate(() => localStorage.getItem('keep-signed-in'))).toBe('true');
 	await page.keyboard.press('Escape');
