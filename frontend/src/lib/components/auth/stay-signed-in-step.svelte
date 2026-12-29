@@ -37,7 +37,9 @@
 	<AuthHeading title={m.auth_stay_signed_in_question()}>
 		{m.auth_stay_signed_in_description()}
 	</AuthHeading>
-	<label class="text-body text-fg-muted mb-6 flex cursor-pointer items-center gap-3">
+	<label
+		class="text-body text-fg-muted mb-6 flex cursor-pointer items-center gap-3 in-data-login-widget:justify-center"
+	>
 		<Checkbox bind:checked={remember} />
 		{m.auth_dont_ask_again_in_this_browser()}
 	</label>
