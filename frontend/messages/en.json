@@ -540,7 +540,7 @@
 	"appearance_sign_in_layout_card_description": "A card over your sign-in background",
 	"appearance_sign_in_layout_widget": "Login widget",
 	"appearance_sign_in_layout_widget_description": "A compact card with your logo on top",
-	"appearance_test_sign_in": "Test sign-in screens",
+	"appearance_test_sign_in": "Preview sign-in screens",
 	"appearance_test_sign_in_description": "Shows your unsaved changes. Nothing here signs in or grants access.",
 	"appearance_test_sign_in_step": "Sign-in screen",
 	"appearance_layout_sidebar": "Sidebar",
