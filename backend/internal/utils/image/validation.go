@@ -13,8 +13,8 @@ const maxImagePixels = 16_000_000 // e.g. 4000x4000 pixels
 
 var errImageDimensionsTooLarge = errors.New("image dimensions exceed the allowed limit")
 
-// maxJPEGScans is far above the ten or so scans that encoders write
-const maxJPEGScans = 100
+// maxJPEGScans is well above the ten or so scans that encoders write, while a photo with a hundred of them takes seconds to decode
+const maxJPEGScans = 30
 
 var errTooManyJPEGScans = errors.New("image has too many scans")
 
