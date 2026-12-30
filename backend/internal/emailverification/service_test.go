@@ -80,6 +80,13 @@ func newServiceForTest(t *testing.T, emailSender *testEmailSender) (*Service, *l
 	t.Helper()
 
 	db := testutils.NewDatabaseForTest(t)
+	service, host := newServiceWithDatabaseForTest(t, db, emailSender)
+	return service, host, db
+}
+
+func newServiceWithDatabaseForTest(t *testing.T, db *gorm.DB, emailSender *testEmailSender) (*Service, *local.Host) {
+	t.Helper()
+
 	releaseKey, err := internaltoken.NewKeysFromSecret(make([]byte, 32)).Key(internaltoken.PurposeEmailRelease, "https://id.example.test")
 	require.NoError(t, err)
 
@@ -90,7 +97,7 @@ func newServiceForTest(t *testing.T, emailSender *testEmailSender) (*Service, *l
 	})
 	require.NotNil(t, service)
 
-	return service, host, db
+	return service, host
 }
 
 func createTestUser(t *testing.T, db *gorm.DB, userID, address string) model.User {
@@ -217,6 +224,20 @@ func TestVerifyRejectsTokenAfterAddressChanges(t *testing.T) {
 
 	var state State
 	require.ErrorIs(t, host.GetState(t.Context(), ActorType, user.ID, &state), actor.ErrStateNotFound)
+}
+
+// Postgres treats İ and i as the same letter, although they are different domains with different mailboxes
+func TestVerifyRejectsTokenOfLookalikeAddress(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		emailSender := &testEmailSender{}
+		service, _ := newServiceWithDatabaseForTest(t, db, emailSender)
+		user := createTestUser(t, db, "7f1c0f6e-3f0b-4c36-9d57-0c6d6a2f4a11", "victim@gmaİl.test")
+
+		require.NoError(t, service.Send(t.Context(), &appconfig.AppConfigModel{}, user.ID))
+		token := verificationTokenFromEmail(t, emailSender.sent[0])
+		require.NoError(t, db.Model(&user).Update("email", "victim@gmail.test").Error)
+		require.True(t, apperror.IsCode(service.Verify(t.Context(), user.ID, token, auditlogs.Origin{}), apperror.CodeEmailVerificationTokenInvalid))
+	})
 }
 
 func TestVerifyDoesNotConsumeStateForWrongToken(t *testing.T) {

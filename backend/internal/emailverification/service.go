@@ -245,7 +245,8 @@ func (s *Service) Verify(ctx context.Context, userID, token string, origin audit
 		// An admin's email only changes with admin access, so a change requested before the user became an admin no longer applies
 		query = query.Where("email = ? AND is_admin = ?", result.State.ReplacesEmail, false)
 	} else {
-		query = query.Where("email = ?", result.State.Email)
+		// Postgres compares the email column after lowercasing, which turns the İ of another domain into i, so it has to compare plain text
+		query = query.Where("CAST(email AS TEXT) = ?", result.State.Email)
 	}
 
 	update := query.Updates(updates)
