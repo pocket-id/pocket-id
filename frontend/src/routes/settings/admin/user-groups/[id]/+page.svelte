@@ -210,7 +210,12 @@
 		size={24}
 	/>
 	<span class="flex min-w-0 flex-1 flex-col">
-		<span class="text-control text-fg truncate font-medium">{client.name}</span>
+		<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+			<span class="text-control text-fg truncate font-medium">{client.name}</span>
+			{#if client.clientType === 'cimd'}
+				<Badge variant="outline">{m.metadata_document()}</Badge>
+			{/if}
+		</span>
 		{#if client.launchURL}
 			<span class="text-caption text-fg-muted truncate">{client.launchURL}</span>
 		{/if}
@@ -437,12 +442,17 @@
 								size={24}
 							/>
 							<span class="flex min-w-0 flex-1 flex-col">
-								<a
-									href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
-									class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
-								>
-									{client.name}
-								</a>
+								<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+									<a
+										href="/settings/admin/clients/{encodeClientIdParam(client.id)}"
+										class="text-control text-fg focus-visible:outline-ring truncate rounded-xs font-medium hover:underline focus-visible:outline-2 focus-visible:outline-offset-2"
+									>
+										{client.name}
+									</a>
+									{#if client.clientType === 'cimd'}
+										<Badge variant="outline">{m.metadata_document()}</Badge>
+									{/if}
+								</span>
 								{#if client.launchURL}
 									<span class="text-caption text-fg-muted truncate">{client.launchURL}</span>
 								{/if}
