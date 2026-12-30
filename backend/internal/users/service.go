@@ -879,7 +879,8 @@ func (s *Service) UpdatePreferences(ctx context.Context, principal authz.Princip
 	}
 
 	// Emailed login codes open the whole account to whoever reads the mailbox, which is more than a key or token that may edit the profile was given
-	if differ(preference.EmailLoginCodes, updated.EmailLoginCodes) {
+	// Sign-in notifications warn the user about someone else in the account, so a key or token must not turn them off either
+	if differ(preference.EmailLoginCodes, updated.EmailLoginCodes) || preference.SignInNotifications != updated.SignInNotifications {
 		err = principal.RequireSession()
 		if err != nil {
 			return model.UserPreference{}, err

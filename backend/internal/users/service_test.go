@@ -838,7 +838,7 @@ func TestUpdatePreferencesMergesOntoTheDefaults(t *testing.T) {
 }
 
 // A key or token that may edit the profile must not open the account to whoever reads the user's mailbox
-func TestUpdatePreferencesLeavesLoginCodesToSessions(t *testing.T) {
+func TestUpdatePreferencesLeavesSecuritySettingsToSessions(t *testing.T) {
 	userService := newTestUserService(t)
 	user, err := userService.CreateUser(t.Context(), appconfig.NewTestConfig(nil), dto.UserCreateDto{Username: "user", FirstName: "User", Email: new("user@example.com")}, auditlogs.Origin{})
 	require.NoError(t, err)
@@ -854,4 +854,8 @@ func TestUpdatePreferencesLeavesLoginCodesToSessions(t *testing.T) {
 
 	// A key that sends the unchanged value along with other preferences is fine
 	require.NoError(t, update(authz.KindAPIKey, false))
+
+	// Turning off the sign-in notifications would hide someone else in the account
+	_, err = userService.UpdatePreferences(t.Context(), authz.Principal{Kind: authz.KindAPIKey, UserID: user.ID}, dto.MergePatch[dto.UserPreferencesDto](map[string]any{"signInNotifications": model.SignInNotificationsDisabled}))
+	require.ErrorIs(t, err, apperror.APIKeyAuthNotAllowed())
 }
