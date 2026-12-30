@@ -197,7 +197,8 @@
 				},
 				signal
 			)
-			.then((res) => res.data)}
+			.then((res) => res.data)
+	}
 	exclude={client.allowedUserGroups.map((g) => g.id)}
 	row={GroupRow}
 	confirmLabel={(n) => (n === 0 ? m.allow_groups() : m.allow_count_groups({ count: n }))}

@@ -51,7 +51,11 @@
 </script>
 
 <!-- The banner stays outside the disabled fieldset, so its Dismiss button still works -->
-{#if envOverrides.has('enabledFeatures') && !$appConfigStore.uiConfigDisabled && !envNoticeDismissed.current}
+{#if
+	envOverrides.has('enabledFeatures') &&
+	!$appConfigStore.uiConfigDisabled &&
+	!envNoticeDismissed.current
+}
 	<AttentionBanner
 		items={[
 			{

@@ -50,7 +50,8 @@
 			<span class="text-heading truncate">{sessionDeviceName(session)}</span>
 			<span class="text-caption text-fg-muted truncate">
 				{#if session.current}
-					<span class="bg-success-solid me-0.5 inline-block size-1.5 rounded-full align-middle"
+					<span
+						class="bg-success-solid me-0.5 inline-block size-1.5 rounded-full align-middle"
 					></span>
 					{m.this_device()} · {sessionLocation(session)}
 				{:else}

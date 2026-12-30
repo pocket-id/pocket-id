@@ -412,9 +412,11 @@
 									)}
 									<span class="hidden min-w-0 flex-col sm:flex">
 										<span class="truncate">{place}</span>
-										{#if device}<span class="text-caption text-fg-muted truncate">
+										{#if device}
+											<span class="text-caption text-fg-muted truncate">
 												{device}
-											</span>{/if}
+											</span>
+										{/if}
 									</span>
 								{:else}
 									<span class="hidden truncate tabular-nums sm:block">{log.ipAddress}</span>
@@ -493,11 +495,8 @@
 									</summary>
 									<div class="bg-surface-sunken relative mt-2 rounded-md border p-4">
 										<pre
-											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pe-28">{JSON.stringify(
-												log,
-												null,
-												2
-											)}</pre>
+											class="text-mono-s font-mono wrap-anywhere whitespace-pre-wrap max-sm:pt-10 sm:pe-28"
+											>{JSON.stringify(log, null, 2)}</pre>
 										<CopyButton
 											labeled
 											value={JSON.stringify(log, null, 2)}

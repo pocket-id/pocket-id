@@ -89,7 +89,7 @@
 				{/snippet}
 			</Tooltip.Trigger>
 			<Tooltip.Content side="right">
-				{name}{#if version}<span class="text-inverse-muted"> · {version}</span>{/if}
+				{name}{#if version}<span class="text-inverse-muted">· {version}</span>{/if}
 			</Tooltip.Content>
 		</Tooltip.Root>
 

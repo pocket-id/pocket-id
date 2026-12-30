@@ -87,10 +87,12 @@
 	isAdmin
 	{filters}
 	{dateRange}
-	onClearFilters={Object.values(filters).some(Boolean)
-		? () => {
-				filters = { ...noFilters };
-				filterRow?.querySelector('button')?.focus();
-			}
-		: undefined}
+	onClearFilters={
+		Object.values(filters).some(Boolean)
+			? () => {
+					filters = { ...noFilters };
+					filterRow?.querySelector('button')?.focus();
+				}
+			: undefined
+	}
 />

@@ -235,19 +235,25 @@
 			</SettingsCard>
 			<AdvancedDisclosure
 				summary={builtIn ? m.signing_algorithm() : m.api_advanced_summary()}
-				changedCount={builtIn
-					? 0
-					: Number(!!$inputs.accessTokenSigningAlg.value) + Number(!!$inputs.clientId.value)}
+				changedCount={
+					builtIn
+						? 0
+						: Number(!!$inputs.accessTokenSigningAlg.value) + Number(!!$inputs.clientId.value)
+				}
 			>
 				<SettingsCard title={m.tokens()}>
 					<SettingRow
 						title={m.signing_algorithm()}
-						description={builtIn
-							? m.built_in_api_signing_algorithm_description()
-							: m.api_signing_algorithm_description({ name: api.name })}
-						consequence={!builtIn && $inputs.accessTokenSigningAlg.value.startsWith('ML-DSA')
-							? m.api_signing_algorithm_ml_dsa_consequence()
-							: undefined}
+						description={
+							builtIn
+								? m.built_in_api_signing_algorithm_description()
+								: m.api_signing_algorithm_description({ name: api.name })
+						}
+						consequence={
+							!builtIn && $inputs.accessTokenSigningAlg.value.startsWith('ML-DSA')
+								? m.api_signing_algorithm_ml_dsa_consequence()
+								: undefined
+						}
 						changed={!builtIn && !!$inputs.accessTokenSigningAlg.value}
 						onReset={() => ($inputs.accessTokenSigningAlg.value = '')}
 					>

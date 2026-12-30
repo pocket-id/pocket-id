@@ -511,10 +511,12 @@
 				},
 				signal
 			)
-			.then((res) => res.data)}
+			.then((res) => res.data)
+	}
 	row={MemberRow}
 	confirmLabel={(n) =>
-		n === 0 ? m.add_members() : n === 1 ? m.add_one_member() : m.add_count_members({ count: n })}
+		n === 0 ? m.add_members() : n === 1 ? m.add_one_member() : m.add_count_members({ count: n })
+	}
 	onConfirm={addMembers}
 />
 <PickerDialog

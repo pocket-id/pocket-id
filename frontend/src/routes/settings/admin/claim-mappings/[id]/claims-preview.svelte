@@ -77,18 +77,25 @@
 </script>
 
 {#snippet jsonValue(value: unknown)}
-	{#if value === null}<span class="text-fg-muted">
-			null
-		</span>{:else if Array.isArray(value)}[{#each value as item, i (i)}{#if i > 0},
-			{/if}{@render jsonValue(item)}{/each}]{:else if typeof value === 'string'}<span
-			class="text-primary"
-		>
+	{#if value === null}
+		<span class="text-fg-muted">null</span>
+	{:else if Array.isArray(value)}
+		[{#each value as item, i (i)}
+			{#if i > 0}
+				,
+			{/if}{@render jsonValue(item)}
+		{/each}]
+	{:else if typeof value === 'string'}
+		<span class="text-primary">
 			{JSON.stringify(value)}
-		</span>{:else if typeof value === 'object'}{JSON.stringify(value)}{:else}<span
-			class="text-fg-muted"
-		>
+		</span>
+	{:else if typeof value === 'object'}
+		{JSON.stringify(value)}
+	{:else}
+		<span class="text-fg-muted">
 			{String(value)}
-		</span>{/if}
+		</span>
+	{/if}
 {/snippet}
 
 <aside
@@ -129,7 +136,8 @@
 				class={cn(
 					'bg-surface text-mono-s focus-visible:outline-ring m-0 rounded-md py-3 font-mono leading-5 wrap-anywhere whitespace-pre-wrap shadow-[inset_0_0_0_1px_var(--border)] transition-opacity duration-(--dur-base) focus-visible:outline-2 focus-visible:outline-offset-2',
 					!preview && 'opacity-50'
-				)}><span class="block px-3">{'{'}</span>{#each lines as line, i (line.key)}<span
+				)}
+			><span class="block px-3">{'{'}</span>{#each lines as line, i (line.key)}<span
 						class={cn(
 							'block ps-7 pe-3 transition-colors duration-(--dur-fast)',
 							!line.claim && 'text-fg-subtle [&_span]:text-inherit',

@@ -20,7 +20,13 @@
 	class="bg-surface-raised inset-ring-border relative mb-6 grid size-14 shrink-0 place-items-center rounded-md inset-ring"
 	aria-hidden="true"
 >
-	{#each [{ on: success, fill: 'bg-success-soft' }, { on: warning, fill: 'bg-warning-soft' }, { on: error, fill: 'bg-danger-soft' }] as layer (layer.fill)}
+	{#each
+		[
+			{ on: success, fill: 'bg-success-soft' },
+			{ on: warning, fill: 'bg-warning-soft' },
+			{ on: error, fill: 'bg-danger-soft' }
+		] as layer (layer.fill)
+	}
 		<div
 			class={cn(
 				'absolute inset-0 rounded-[inherit] transition-[clip-path] duration-(--dur-slow) ease-(--ease-out)',

@@ -18,4 +18,5 @@
 		'text-body text-fg placeholder:text-fg-muted min-h-[86px] w-full flex-1 resize-none bg-transparent px-3.5 py-2.5 outline-hidden max-sm:text-[16px]',
 		className
 	)}
-	{...restProps}></textarea>
+	{...restProps}
+></textarea>

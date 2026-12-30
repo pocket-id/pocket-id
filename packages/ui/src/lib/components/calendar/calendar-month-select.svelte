@@ -28,9 +28,11 @@
 				{#each monthItems as monthItem (monthItem.value)}
 					<option
 						value={monthItem.value}
-						selected={value !== undefined
-							? monthItem.value === value
-							: monthItem.value === selectedMonthItem.value}
+						selected={
+							value !== undefined
+								? monthItem.value === value
+								: monthItem.value === selectedMonthItem.value
+						}
 					>
 						{monthItem.label}
 					</option>

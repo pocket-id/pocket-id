@@ -230,13 +230,15 @@
 				<GroupList
 					groups={user.userGroups}
 					empty={m.not_in_any_group()}
-					remove={readOnly
-						? undefined
-						: {
-								label: (group) =>
-									m.remove_name_from_group({ name: firstName, group: group.friendlyName }),
-								action: removeFromGroup
-							}}
+					remove={
+						readOnly
+							? undefined
+							: {
+									label: (group) =>
+										m.remove_name_from_group({ name: firstName, group: group.friendlyName }),
+									action: removeFromGroup
+								}
+					}
 				/>
 			</SettingsSection>
 		</Tabs.Content>
@@ -274,7 +276,8 @@
 				},
 				signal
 			)
-			.then((res) => res.data)}
+			.then((res) => res.data)
+	}
 	exclude={user.userGroups.map((g) => g.id)}
 	row={GroupRow}
 	confirmLabel={groupsConfirmLabel}

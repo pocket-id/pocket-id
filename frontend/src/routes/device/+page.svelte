@@ -232,7 +232,9 @@
 			class="mb-4 flex items-center font-mono text-xl font-medium"
 			data-testid="device-login-code"
 		>
-			{#each [deviceLoginInfo!.userCode.slice(0, 4), deviceLoginInfo!.userCode.slice(4)] as group, i (i)}
+			{#each
+				[deviceLoginInfo!.userCode.slice(0, 4), deviceLoginInfo!.userCode.slice(4)] as group, i (i)
+			}
 				{#if i > 0}
 					<span class="text-fg-muted w-7 shrink-0 text-center text-xs">–</span>
 				{/if}

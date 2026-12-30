@@ -27,9 +27,11 @@
 				{#each yearItems as yearItem (yearItem.value)}
 					<option
 						value={yearItem.value}
-						selected={value !== undefined
-							? yearItem.value === value
-							: yearItem.value === selectedYearItem.value}
+						selected={
+							value !== undefined
+								? yearItem.value === value
+								: yearItem.value === selectedYearItem.value
+						}
 					>
 						{yearItem.label}
 					</option>

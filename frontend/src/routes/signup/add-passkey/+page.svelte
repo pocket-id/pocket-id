@@ -108,11 +108,13 @@
 <SignInWrapper>
 	<AuthTile {success} warning={skipOnly} error={!!failure} />
 	<AuthHeading
-		title={success
-			? m.auth_passkey_added()
-			: confirmEmail
-				? m.auth_confirm_your_email()
-				: m.auth_add_a_passkey()}
+		title={
+			success
+				? m.auth_passkey_added()
+				: confirmEmail
+					? m.auth_confirm_your_email()
+					: m.auth_add_a_passkey()
+		}
 	>
 		{#if success}
 			{m.auth_taking_you_to_your_account()}

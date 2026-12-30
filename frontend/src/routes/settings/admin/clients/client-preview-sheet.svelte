@@ -106,11 +106,9 @@
 			{/each}
 		</span>
 	{:else if value !== null && typeof value === 'object'}
-		<pre class="text-mono-s font-mono break-all whitespace-pre-wrap">{JSON.stringify(
-				value,
-				null,
-				2
-			)}</pre>
+		<pre class="text-mono-s font-mono break-all whitespace-pre-wrap">{
+			JSON.stringify(value, null, 2)
+		}</pre>
 	{:else if value === '' || value === null}
 		<span class="text-fg-muted font-mono">{value === null ? 'null' : '""'}</span>
 	{:else}
@@ -186,7 +184,8 @@
 					</p>
 				{:else if view === 'json'}
 					<pre
-						class="bg-surface-sunken text-mono-s rounded-[inherit] p-4 font-mono break-all whitespace-pre-wrap">{activeJson}</pre>
+						class="bg-surface-sunken text-mono-s rounded-[inherit] p-4 font-mono break-all whitespace-pre-wrap"
+						>{activeJson}</pre>
 				{:else}
 					<dl data-testid="preview-claims">
 						{#each Object.entries(activeData) as [key, value] (key)}

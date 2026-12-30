@@ -191,9 +191,9 @@
 				label={m.scim_token()}
 				optional
 				type="password"
-				placeholder={$inputs.token?.value === undefined
-					? m.scim_token_saved_placeholder()
-					: undefined}
+				placeholder={
+					$inputs.token?.value === undefined ? m.scim_token_saved_placeholder() : undefined
+				}
 				inputClass="font-mono"
 				bind:input={$inputs.token}
 			/>

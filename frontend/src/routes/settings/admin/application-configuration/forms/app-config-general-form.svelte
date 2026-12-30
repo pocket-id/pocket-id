@@ -58,12 +58,14 @@
 		</div>
 		<SettingRow
 			title={m.config_address()}
-			description={migration.previousDomain
-				? m.config_address_moving({
-						domain: page.url.host,
-						previousDomain: migration.previousDomain
-					})
-				: page.url.host}
+			description={
+				migration.previousDomain
+					? m.config_address_moving({
+							domain: page.url.host,
+							previousDomain: migration.previousDomain
+						})
+					: page.url.host
+			}
 			icon={GlobeIcon}
 		>
 			{#snippet control({ 'aria-describedby': describedBy })}

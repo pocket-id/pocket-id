@@ -68,9 +68,9 @@
 <SignInWrapper>
 	<AuthTile {success} warning={!passkeysSupported} error={!!failure} />
 	<AuthHeading
-		title={success
-			? m.auth_signed_in()
-			: m.sign_in_to_appname({ appName: $appConfigStore.appName })}
+		title={
+			success ? m.auth_signed_in() : m.sign_in_to_appname({ appName: $appConfigStore.appName })
+		}
 	>
 		{#if success}
 			{takingYouMessage(data.redirect)}

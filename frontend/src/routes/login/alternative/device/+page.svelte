@@ -225,9 +225,11 @@
 				value={request!.verificationUriComplete}
 				role="img"
 				aria-label={m.device_login_qr_code()}
-				class={compactScan.current
-					? 'w-[68%] rounded-[calc(10px*var(--tile-radius-scale,1))] p-2'
-					: 'w-[62%] rounded-[calc(18px*var(--tile-radius-scale,1))] p-4'}
+				class={
+					compactScan.current
+						? 'w-[68%] rounded-[calc(10px*var(--tile-radius-scale,1))] p-2'
+						: 'w-[62%] rounded-[calc(18px*var(--tile-radius-scale,1))] p-4'
+				}
 			/>
 		</div>
 		<div class="flex max-w-64 flex-col gap-1">

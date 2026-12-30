@@ -197,8 +197,9 @@
 	{#if phase === 'planning'}
 		{@render heading(m.domain_move_address(), m.domain_move_address_instructions({ appName }))}
 		<div class="bg-surface-sunken flex w-full items-start rounded-lg border py-2 ps-4 pe-2">
-			<pre
-				class="text-mono-s min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap">{variables}</pre>
+			<pre class="text-mono-s min-w-0 flex-1 py-1 font-mono break-all whitespace-pre-wrap">{
+				variables
+			}</pre>
 			<CopyButton value={variables} label={m.domain_move_copy_variables()} />
 		</div>
 		<p class="text-body text-fg-muted">{m.domain_move_address_next()}</p>
@@ -329,12 +330,14 @@
 <div class="flex flex-col gap-8">
 	<PageHeader
 		title={m.domain_move_title()}
-		description={migration.previousDomain
-			? m.domain_move_from_to({
-					previousDomain: migration.previousDomain,
-					domain: page.url.hostname
-				})
-			: m.domain_move_intro()}
+		description={
+			migration.previousDomain
+				? m.domain_move_from_to({
+						previousDomain: migration.previousDomain,
+						domain: page.url.hostname
+					})
+				: m.domain_move_intro()
+		}
 		breadcrumbs={[
 			{ label: m.administration() },
 			{ label: m.configuration(), href: '/settings/admin/application-configuration/general' }

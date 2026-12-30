@@ -228,11 +228,13 @@
 		<SettingRow
 			title={m.config_user_login_codes()}
 			description={m.config_user_login_codes_description()}
-			consequence={loginCodesLocked
-				? m.config_user_login_codes_needs_emails()
-				: $inputs.emailLoginCodes.value !== 'disabled'
-					? m.config_user_login_codes_note()
-					: undefined}
+			consequence={
+				loginCodesLocked
+					? m.config_user_login_codes_needs_emails()
+					: $inputs.emailLoginCodes.value !== 'disabled'
+						? m.config_user_login_codes_note()
+						: undefined
+			}
 			risk={!loginCodesLocked}
 			icon={HashIcon}
 			envOverride={envOverrides.has('emailLoginCodes')}

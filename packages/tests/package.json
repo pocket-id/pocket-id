@@ -8,7 +8,7 @@
 		"format:check": "vp fmt --check"
 	},
 	"dependencies": {
-		"adm-zip": "^0.6.0"
+		"adm-zip": "^0.7.2"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.60.0",

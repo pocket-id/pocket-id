@@ -156,7 +156,11 @@
 
 		<Tabs.Content value={data.category} class="mt-8 flex flex-col gap-4">
 			<!-- The appearance tab explains the lock in its own banner, since its options stay usable as a preview -->
-			{#if $appConfigStore.uiConfigDisabled && !envManagedNoticeDismissed.current && data.category !== 'appearance'}
+			{#if
+				$appConfigStore.uiConfigDisabled &&
+				!envManagedNoticeDismissed.current &&
+				data.category !== 'appearance'
+			}
 				<AttentionBanner
 					items={[
 						{

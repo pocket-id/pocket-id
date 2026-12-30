@@ -230,9 +230,11 @@
 										aria-label={`${m.as_itself()}: ${permissionName(permission)}`}
 										checked={clientIds.includes(permission.id)}
 										disabled={!clientGrantable(permission)}
-										title={clientGrantable(permission)
-											? undefined
-											: m.clients_cant_act_on_an_account_as_themselves()}
+										title={
+											clientGrantable(permission)
+												? undefined
+												: m.clients_cant_act_on_an_account_as_themselves()
+										}
 										onCheckedChange={(checked) => {
 											clientIds = toggle(clientIds, permission.id, checked);
 											if (checked) clientAccess = true;

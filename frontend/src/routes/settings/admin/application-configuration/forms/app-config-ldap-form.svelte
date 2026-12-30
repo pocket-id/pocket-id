@@ -234,9 +234,9 @@
 					<Button
 						size="sm"
 						variant="ghost"
-						disabled={$appConfigStore.uiConfigDisabled ||
-							envOverrides.has('ldapEnabled') ||
-							syncing}
+						disabled={
+							$appConfigStore.uiConfigDisabled || envOverrides.has('ldapEnabled') || syncing
+						}
 						onclick={onDisable}
 					>
 						{m.config_disable_ldap()}
@@ -382,9 +382,9 @@
 									class="h-(--h-sm) font-mono"
 									placeholder={row.placeholder}
 									aria-invalid={!!input.error}
-									aria-describedby={input.error || row.note
-										? `ldap-map-${row.key}-note`
-										: undefined}
+									aria-describedby={
+										input.error || row.note ? `ldap-map-${row.key}-note` : undefined
+									}
 									disabled={envOverride}
 									bind:value={
 										() => input.value as string | undefined,

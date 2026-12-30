@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends {id:string}">
+<script lang="ts" generics="T extends { id: string }">
 	import { goto } from '$app/navigation';
 	import { page as currentPage } from '$app/state';
 	import ActionsMenu from '#lib/components/actions-menu.svelte';
@@ -366,8 +366,9 @@
 							<Checkbox
 								checked={allChecked}
 								disabled={items.data.length === 0}
-								indeterminate={!allChecked &&
-									items.data.some((item) => selectedIds!.includes(item.id))}
+								indeterminate={
+									!allChecked && items.data.some((item) => selectedIds!.includes(item.id))
+								}
 								aria-label={m.select_all_rows_on_this_page()}
 								onCheckedChange={(c: boolean) => onAllCheck(c as boolean)}
 							/>
@@ -382,13 +383,15 @@
 						)}
 						<Table.Head
 							class={columnClass(column, i)}
-							aria-sort={column.sortable
-								? sortDirection === 'asc'
-									? 'ascending'
-									: sortDirection === 'desc'
-										? 'descending'
-										: 'none'
-								: undefined}
+							aria-sort={
+								column.sortable
+									? sortDirection === 'asc'
+										? 'ascending'
+										: sortDirection === 'desc'
+											? 'descending'
+											: 'none'
+									: undefined
+							}
 						>
 							{#if column.sortable}
 								<button

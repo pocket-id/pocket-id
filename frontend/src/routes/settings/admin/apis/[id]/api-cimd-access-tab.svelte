@@ -47,10 +47,8 @@
 							checked={allSelected}
 							indeterminate={!allSelected && $inputs.permissionIds.value.length > 0}
 							onCheckedChange={(checked) =>
-								formStore.setValue(
-									'permissionIds',
-									checked ? api.permissions.map((p) => p.id) : []
-								)}
+								formStore.setValue('permissionIds', checked ? api.permissions.map((p) => p.id) : [])
+							}
 						/>
 						<span class="text-control text-fg font-medium">{m.select_all()}</span>
 					</label>
@@ -67,7 +65,8 @@
 									checked
 										? [...$inputs.permissionIds.value, permission.id]
 										: $inputs.permissionIds.value.filter((id) => id !== permission.id)
-								)}
+								)
+							}
 						/>
 						<span class="flex min-w-0 flex-col">
 							<span class="text-control text-fg font-medium">

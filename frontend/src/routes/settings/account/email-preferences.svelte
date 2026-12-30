@@ -94,11 +94,13 @@
 		<SettingRow
 			title={m.account_email_login_codes()}
 			description={m.account_email_login_codes_description()}
-			consequence={account.emailUnconfirmed
-				? m.account_email_login_codes_unconfirmed_note({ email: account.email })
-				: loginCodesOn
-					? undefined
-					: m.account_email_login_codes_off_note()}
+			consequence={
+				account.emailUnconfirmed
+					? m.account_email_login_codes_unconfirmed_note({ email: account.email })
+					: loginCodesOn
+						? undefined
+						: m.account_email_login_codes_off_note()
+			}
 			icon={LetterIcon}
 		>
 			{#snippet control(props)}

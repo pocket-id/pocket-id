@@ -259,9 +259,9 @@
 			<OidcForm
 				existingClient={client}
 				defaultSigningAlgorithm={data.oidcConfiguration.id_token_signing_alg_values_supported[0]}
-				claimMappingPolicies={data.features?.claimMappings.enabled
-					? data.claimMappingPolicies
-					: undefined}
+				claimMappingPolicies={
+					data.features?.claimMappings.enabled ? data.claimMappingPolicies : undefined
+				}
 				callback={updateClient}
 			/>
 		</Tabs.Content>

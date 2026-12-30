@@ -280,7 +280,8 @@
 						confirmDisableUsers(
 							bulkEditable.filter((u) => !u.disabled),
 							afterBulk
-						)}
+						)
+					}
 				>
 					<UserXIcon />
 					{m.disable_ellipsis()}
@@ -294,7 +295,8 @@
 						enableUsers(
 							bulkEditable.filter((u) => u.disabled),
 							afterBulk
-						)}
+						)
+					}
 				>
 					<UserCheckIcon />
 					{m.enable()}
@@ -377,9 +379,11 @@
 <LoginCodeDialog bind:user={loginCodeUser} />
 <PickerDialog
 	bind:open={groupPickerOpen}
-	title={selectedUsers.length === 1
-		? m.add_name_to_groups({ name: selectedUsers[0].firstName || selectedUsers[0].displayName })
-		: m.add_count_users_to_groups({ count: selectedUsers.length })}
+	title={
+		selectedUsers.length === 1
+			? m.add_name_to_groups({ name: selectedUsers[0].firstName || selectedUsers[0].displayName })
+			: m.add_count_users_to_groups({ count: selectedUsers.length })
+	}
 	searchLabel={m.search_groups()}
 	load={(search, signal) =>
 		userGroupService
@@ -391,7 +395,8 @@
 				},
 				signal
 			)
-			.then((res) => res.data)}
+			.then((res) => res.data)
+	}
 	row={GroupRow}
 	confirmLabel={groupsConfirmLabel}
 	onConfirm={addSelectedToGroups}

@@ -539,7 +539,11 @@
 			</ul>
 		</section>
 	{:else}
-		{#if !searchValue && clients.data.length > 0 && (pinnedApps.length > 0 || !pinHintDismissed.current)}
+		{#if
+			!searchValue &&
+			clients.data.length > 0 &&
+			(pinnedApps.length > 0 || !pinHintDismissed.current)
+		}
 			<section class="mt-10" aria-labelledby="apps-pinned">
 				<h2 id="apps-pinned" class="text-heading text-fg mb-3">{m.pinned()}</h2>
 				<!-- The list stays mounted while empty so the first pin and the last unpin still animate -->

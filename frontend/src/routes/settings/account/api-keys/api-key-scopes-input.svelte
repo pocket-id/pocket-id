@@ -94,13 +94,18 @@
 								class="grid w-64 shrink-0 grid-cols-3 gap-3"
 								value={levelOf(resource, input.value)}
 								onValueChange={(level) =>
-									(input.value = withLevel(resource, input.value, level as ScopeLevel))}
+									(input.value = withLevel(resource, input.value, level as ScopeLevel))
+								}
 							>
 								{#each levelsOf(resource) as level (level.value)}
 									<label class="text-control flex items-center gap-1.5 {level.column}">
 										<RadioGroup.Item value={level.value} />
 										{level.label}
-										{#if level.value === 'write' && resource.write && isAdminEquivalentScope(resource.write)}
+										{#if
+											level.value === 'write' &&
+											resource.write &&
+											isAdminEquivalentScope(resource.write)
+										}
 											<AdminAccessMarker />
 										{/if}
 									</label>

@@ -501,9 +501,11 @@
 				</div>
 				<SettingRow
 					title={m.default_policy()}
-					description={policy.isDefault
-						? m.default_policy_on_description()
-						: m.default_policy_off_description()}
+					description={
+						policy.isDefault
+							? m.default_policy_on_description()
+							: m.default_policy_off_description()
+					}
 				>
 					{#snippet control(props)}
 						<Switch {...props} disabled={policy.isDefault} bind:checked={$inputs.isDefault.value} />
@@ -538,10 +540,12 @@
 				},
 				signal
 			)
-			.then((res) => res.data)}
+			.then((res) => res.data)
+	}
 	row={ClientRow}
 	confirmLabel={(n) =>
-		n === 0 ? m.assign() : n === 1 ? m.assign_one_client() : m.assign_count_clients({ count: n })}
+		n === 0 ? m.assign() : n === 1 ? m.assign_one_client() : m.assign_count_clients({ count: n })
+	}
 	onConfirm={assignClients}
 />
 
