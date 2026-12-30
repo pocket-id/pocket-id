@@ -379,6 +379,9 @@ func flagPkceSupportedClient(ctx context.Context, clientID string, tx *gorm.DB) 
 	return nil
 }
 
+// interactionMaxAgeGracePeriod is how long after a passkey step the rest of the interaction may take without max_age asking for the passkey again
+const interactionMaxAgeGracePeriod = 5 * time.Minute
+
 // resolveRequirements determines the interaction steps still required
 // A resumed interaction keeps the steps it still requires, and gets a consent or passkey step added when the grant needs one by now
 func (s *authorizationService) resolveRequirements(ctx context.Context, req authorizeRequest, interactionSession *InteractionSession, audience string, grantedScopes, consentKeys []string) (interactionRequirements, time.Time, error) {
@@ -402,18 +405,25 @@ func (s *authorizationService) resolveRequirements(ctx context.Context, req auth
 	}
 
 	if interactionSession != nil {
+		if interactionSession.ReauthenticatedAt != nil {
+			authenticationTime = interactionSession.ReauthenticatedAt.UTC()
+		}
+
 		// A user who became an admin since the interaction started now gets admin access from it, which always takes the passkey
 		adminAccessAdded := interactionSession.ReauthenticatedAt == nil && grantsAdminAccess(audience, grantedScopes)
+
+		// An interaction can stay open until its passkey step is older than max_age, while the grace period keeps a short max_age from asking for the passkey over and over
+		authenticationExpired, err := requiresReauthenticationForMaxAge(req.requester.GetRequestForm().Get("max_age"), authenticationTime, req.now.Add(-interactionMaxAgeGracePeriod))
+		if err != nil {
+			return interactionRequirements{}, authenticationTime, err
+		}
 
 		// A consent that was revoked since the interaction started, or doesn't cover what the user can grant by now, has to be given again
 		requirements = interactionRequirements{
 			ConsentRequired:          interactionSession.ConsentRequired || consentRequired(hasAlreadyAuthorizedClient, skipsConsent(req.client.Client, audience), nil),
-			ReauthenticationRequired: interactionSession.ReauthenticationRequired || adminAccessAdded,
+			ReauthenticationRequired: interactionSession.ReauthenticationRequired || adminAccessAdded || authenticationExpired,
 			AccountSelectionRequired: interactionSession.AccountSelectionRequired,
 			AuthenticationRequired:   interactionSession.AuthenticationRequired,
-		}
-		if interactionSession.ReauthenticatedAt != nil {
-			authenticationTime = interactionSession.ReauthenticatedAt.UTC()
 		}
 	}
 

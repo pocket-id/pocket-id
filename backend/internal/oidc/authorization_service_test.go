@@ -1689,6 +1689,51 @@ func TestAuthorizationServiceAuthorizeUsesCompletedReauthenticationTime(t *testi
 	require.Equal(t, reauthenticatedAt, authorization.Session.IDTokenClaims().AuthTime)
 }
 
+func TestAuthorizationServiceAuthorizeChecksMaxAgeOfResumedInteractions(t *testing.T) {
+	const userID, clientID, interactionID = "test-user", "test-client", "test-interaction"
+
+	for name, test := range map[string]struct {
+		sinceLogin           time.Duration
+		sinceReauthenticated time.Duration
+		requiresInteraction  bool
+	}{
+		"passkey step expired":             {sinceLogin: time.Hour, sinceReauthenticated: 30 * time.Minute, requiresInteraction: true},
+		"passkey step within grace period": {sinceLogin: time.Hour, sinceReauthenticated: time.Minute},
+		"sign-in expired":                  {sinceLogin: 30 * time.Minute, requiresInteraction: true},
+		"signed in during the interaction": {sinceLogin: time.Minute},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db := testutils.NewDatabaseForTest(t)
+			require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+			service := newAuthorizationService(db, newInteractionSessionService(db), nil, nil, nil)
+			require.NoError(t, db.Create(&model.User{ID: userID}).Error)
+			require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Test Client"}).Error)
+			require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
+			interaction := InteractionSession{ID: interactionID, ClientID: clientID, Scopes: datatype.StringList{"openid"}, Parameters: map[string]string{"max_age": "0"}}
+			if test.sinceReauthenticated > 0 {
+				interaction.ReauthenticatedAt = new(datatype.DateTime(time.Now().Add(-test.sinceReauthenticated)))
+			}
+			require.NoError(t, db.Create(&interaction).Error)
+
+			authorization, err := service.authorize(t.Context(), authorizeInput{
+				userID:             userID,
+				authenticationTime: time.Now().Add(-test.sinceLogin),
+				requester:          newTestAuthorizeRequesterWithForm("final-request", clientID, url.Values{"max_age": {"0"}}),
+				interactionID:      interactionID,
+				requestParams:      map[string]string{"max_age": "0"},
+			})
+			require.NoError(t, err)
+			require.Equal(t, test.requiresInteraction, authorization.RequiresInteraction)
+
+			if test.requiresInteraction {
+				var stored InteractionSession
+				require.NoError(t, db.First(&stored, "id = ?", interactionID).Error)
+				require.True(t, stored.ReauthenticationRequired)
+			}
+		})
+	}
+}
+
 func TestAuthorizationServiceAuthorizeUsesOriginalInteractionRequestTime(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
