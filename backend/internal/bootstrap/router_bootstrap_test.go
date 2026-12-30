@@ -26,6 +26,9 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"go.opentelemetry.io/otel"
+	sdktrace "go.opentelemetry.io/otel/sdk/trace"
+	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -307,6 +310,22 @@ func TestRequestLoggerOmitsTokens(t *testing.T) {
 }
 
 // A HEAD response with a body, or one that closes the connection unannounced, makes a reverse proxy fail the next request it sends on that connection
+func TestTracesOmitTheQuery(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	previousProvider := otel.GetTracerProvider()
+	t.Cleanup(func() { otel.SetTracerProvider(previousProvider) })
+	spans := tracetest.NewSpanRecorder()
+	otel.SetTracerProvider(sdktrace.NewTracerProvider(sdktrace.WithSpanProcessor(spans)))
+
+	router := gin.New()
+	require.NoError(t, configureEngine(router))
+	router.GET("/api/oidc/end-session", func(*gin.Context) {})
+	router.ServeHTTP(httptest.NewRecorder(), httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/api/oidc/end-session?id_token_hint=secret", nil))
+
+	require.Len(t, spans.Ended(), 1)
+	require.NotContains(t, fmt.Sprint(spans.Ended()[0].Attributes()), "secret")
+}
+
 func TestHeadResponsesHaveNoBodyAndKeepConnectionOpen(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 

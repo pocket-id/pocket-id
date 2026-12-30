@@ -22,6 +22,7 @@ import (
 	"github.com/italypaleale/francis/builtin/ratelimit"
 	"github.com/italypaleale/go-kit/servicerunner"
 	"go.opentelemetry.io/contrib/instrumentation/github.com/gin-gonic/gin/otelgin"
+	semconv "go.opentelemetry.io/otel/semconv/v1.30.0"
 	"go.opentelemetry.io/otel/trace"
 	"gorm.io/gorm"
 
@@ -134,8 +135,10 @@ func configureEngine(r *gin.Engine) error {
 
 	r.Use(otelgin.Middleware(
 		common.Name,
-		otelgin.WithFilter(shouldTraceRequest)),
-	)
+		otelgin.WithFilter(shouldTraceRequest),
+		// The query can hold ID tokens and sign-in codes, which the request log leaves out as well
+		otelgin.WithSpanStartOptions(trace.WithAttributes(semconv.URLQuery(""))),
+	))
 
 	return nil
 }
