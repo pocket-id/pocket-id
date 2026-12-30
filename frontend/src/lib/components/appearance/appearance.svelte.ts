@@ -183,7 +183,7 @@ export const brandImages: {
 		label: m.light,
 		spec: m.config_logo_spec,
 		url: () => cachedApplicationLogo.getUrl(true),
-		accept: 'image/svg+xml, image/png, image/webp',
+		accept: 'image/svg+xml, image/png, image/webp, image/jpeg, image/avif, image/gif',
 		canReset: true,
 		minWidth: 256
 	},
@@ -195,7 +195,7 @@ export const brandImages: {
 		label: m.dark,
 		spec: m.config_logo_spec,
 		url: () => cachedApplicationLogo.getUrl(false),
-		accept: 'image/svg+xml, image/png, image/webp',
+		accept: 'image/svg+xml, image/png, image/webp, image/jpeg, image/avif, image/gif',
 		well: 'dark',
 		canReset: true,
 		minWidth: 256
@@ -207,7 +207,7 @@ export const brandImages: {
 		name: m.config_image_background,
 		spec: m.config_signin_background_spec,
 		url: () => cachedBackgroundImage.getUrl(),
-		accept: 'image/jpeg, image/png, image/webp',
+		accept: 'image/jpeg, image/png, image/webp, image/avif, image/gif, image/svg+xml',
 		variant: 'background',
 		well: 'surface',
 		canRemove: true,
