@@ -1,3 +1,73 @@
+## v3.6.0
+
+### Features
+
+- add ability to move to a new domain without losing passkeys ([\#2084](https://github.com/pocket-id/pocket-id/pull/2084) by @stonith404)
+- add support for token exchange (RFC 8693) ([814315d](https://github.com/pocket-id/pocket-id/commit/814315de3750e417c1429872d446c23608409404) by @stonith404)
+- add squircle corners option ([\#2070](https://github.com/pocket-id/pocket-id/pull/2070) by @cnbrown04)
+- add link previews ([f553c6b](https://github.com/pocket-id/pocket-id/commit/f553c6b08468c1859fb1fc8e679df55111991fc8) by @stonith404)
+- add square logo for home screens and link previews ([92da679](https://github.com/pocket-id/pocket-id/commit/92da679e76cd88542ca03f083e022e29a5a753c9) by @stonith404)
+
+### Bug Fixes
+
+- failed page loads could crash the server ([9980e83](https://github.com/pocket-id/pocket-id/commit/9980e8375bd12975f3d979a46fc1bfcdfecc89c7) by @stonith404)
+- unpack each frontend asset only once ([1ed9fe8](https://github.com/pocket-id/pocket-id/commit/1ed9fe857e2472e1bf9e0e88382a44cb84285d5d) by @stonith404)
+- refuse form submissions from signed-out browsers too ([a440332](https://github.com/pocket-id/pocket-id/commit/a44033264121692856a1446ab9c5f1c73c501bca) by @stonith404)
+- refuse huge RSA keys in federated client assertions ([4b2a439](https://github.com/pocket-id/pocket-id/commit/4b2a4392ca19ec607bac8dcf2f854eedafe3a11b) by @stonith404)
+- logout with an outdated ID token didn't end the grant ([9caac2f](https://github.com/pocket-id/pocket-id/commit/9caac2f1052f1982f6836be188953415c4fcc157) by @stonith404)
+- name metadata document clients by their host on the sign-out page ([0e59d40](https://github.com/pocket-id/pocket-id/commit/0e59d40c667555aca29dcfb32f44eca66890a4b9) by @stonith404)
+- adding many groups to a client could block all writes ([b39727f](https://github.com/pocket-id/pocket-id/commit/b39727ff5c333e5e145bfd943466f0c9faa80e7c) by @stonith404)
+- a consent revoked during sign-in was granted again without asking ([f30c59a](https://github.com/pocket-id/pocket-id/commit/f30c59a726ea4d139a6d9105c3d930eab49f41d6) by @stonith404)
+- bound the stored size of every authorization request ([fc86950](https://github.com/pocket-id/pocket-id/commit/fc86950f369e36cab5e7bfe5ae339252ec52b798) by @stonith404)
+- refuse a grant when its session ended while the request was held open ([90c52b3](https://github.com/pocket-id/pocket-id/commit/90c52b328adcea4ed10430ec8f07112199578413) by @stonith404)
+- a deselected scope was granted again on the next sign-in ([e64a9d3](https://github.com/pocket-id/pocket-id/commit/e64a9d3120b27f43c9d68e36d60b48e548e93780) by @stonith404)
+- announce a session only once when a client's access is revoked ([6635b47](https://github.com/pocket-id/pocket-id/commit/6635b4708dac4b0fdb152483529fd7a6ef24ec27) by @stonith404)
+- limit the number of sessions per user ([0061245](https://github.com/pocket-id/pocket-id/commit/006124540929799fd68bb4f5120cb61a5aa4945c) by @stonith404)
+- delete login codes before ending the sessions when signing out everywhere ([ca6ed02](https://github.com/pocket-id/pocket-id/commit/ca6ed02c2a76631b36a851e591d2e4f00476c0e2) by @stonith404)
+- leave chosen text out of sign-in emails to unconfirmed addresses ([f15fdb4](https://github.com/pocket-id/pocket-id/commit/f15fdb45c657158786317e05653d0cac0970cda6) by @stonith404)
+- leave chosen text out of API key expiry emails to unconfirmed addresses ([1bc7599](https://github.com/pocket-id/pocket-id/commit/1bc75992c13ec6318c250e0cbd0ef767e5eb405d) by @stonith404)
+- config:write could choose the groups and claims of new accounts ([8ca88ae](https://github.com/pocket-id/pocket-id/commit/8ca88ae311a74e84c29b56156e28c8b18baba3d0) by @stonith404)
+- limit the number of custom claims per user and group ([fc0e7ac](https://github.com/pocket-id/pocket-id/commit/fc0e7acdc59aa30435666e635f75be5c7520d054) by @stonith404)
+- refuse overlong resource IDs from SCIM providers ([ac62b7b](https://github.com/pocket-id/pocket-id/commit/ac62b7b0e7a3bf0a39fe5f3f6b1c27f6c2acef58) by @stonith404)
+- pressing Enter quickly could confirm a page that just came to the front ([74bc668](https://github.com/pocket-id/pocket-id/commit/74bc66866b629687fa0d7ecaed92fc9526efeb04) by @stonith404)
+- guard the sign-out pages against double clickjacking ([0a08367](https://github.com/pocket-id/pocket-id/commit/0a083679014c6ac93d430b6b84d550c2621cb676) by @stonith404)
+- drop unpacked frontend assets from memory after ten minutes ([2e42873](https://github.com/pocket-id/pocket-id/commit/2e4287365b1d7a87f0230c439928d0785aa6a24a) by @stonith404)
+- API keys and app tokens could turn on emailed login codes ([248a153](https://github.com/pocket-id/pocket-id/commit/248a153abda9426ecc75d2db6306b96307af1f7b) by @stonith404)
+- client secrets of authorization requests were stored without a size limit ([a1cc49e](https://github.com/pocket-id/pocket-id/commit/a1cc49e23509ede657a9d0ab5df1666e178d298c) by @stonith404)
+- an email link could verify a lookalike address on Postgres ([0846d76](https://github.com/pocket-id/pocket-id/commit/0846d76837bfcd0e810ab437608e9bc2391aa16b) by @stonith404)
+- refuse grants of clients the user no longer authorizes ([b9bc7e1](https://github.com/pocket-id/pocket-id/commit/b9bc7e1a7c2946699a82f63b652cadd4e4d019d6) by @stonith404)
+- limit the total size of custom claims per user and group ([d4f2882](https://github.com/pocket-id/pocket-id/commit/d4f2882086bb31102d476c8df2333b0ee0bcca5f) by @stonith404)
+- refuse JPEG images that take seconds to decode ([34688b3](https://github.com/pocket-id/pocket-id/commit/34688b31f3ffc0f68b8de5310d900479d4014028) by @stonith404)
+- canceled requests skipped the rate limit of another replica ([c984011](https://github.com/pocket-id/pocket-id/commit/c984011788f7fcf0c9a89233dc461aa2b9034373) by @stonith404)
+- API keys and app tokens could turn off sign-in notifications ([9277fa1](https://github.com/pocket-id/pocket-id/commit/9277fa178a55748175cb4b6b789c3253cfb76300) by @stonith404)
+- check max_age again when an interaction is resumed ([631c9d5](https://github.com/pocket-id/pocket-id/commit/631c9d5d08d3ecaa47962897c12f4060e0034342) by @stonith404)
+- warn that key rotation can't stop replicas with a standalone Francis runtime ([7cdeb55](https://github.com/pocket-id/pocket-id/commit/7cdeb554068cb087d688aac7e51b3e3c0fa168de) by @stonith404)
+- remove every metadata chunk from PNG images ([8c864d4](https://github.com/pocket-id/pocket-id/commit/8c864d4f7d0b193f06e46945f506f77514b18ef1) by @stonith404)
+- leave the query out of traces ([143466b](https://github.com/pocket-id/pocket-id/commit/143466b6b7c51114ace11ece9c8fb660e9ea52b2) by @stonith404)
+- stop waiting for clients that don't read their response ([b9a55fd](https://github.com/pocket-id/pocket-id/commit/b9a55fd78924f4cc2e34befd5dcbe5207d7e86c5) by @stonith404)
+- name metadata document clients by their host in the tab title of the sign-in page ([8016b4d](https://github.com/pocket-id/pocket-id/commit/8016b4dce7319206c6730e100b0ab62ecb7b9241) by @stonith404)
+- label metadata document clients wherever admins pick or list clients ([00fc51d](https://github.com/pocket-id/pocket-id/commit/00fc51dcc3667ad06bdafdef603ab1370bc50984) by @stonith404)
+- offer all supported image formats in the background and logo pickers ([bcf5675](https://github.com/pocket-id/pocket-id/commit/bcf5675e12392bf80024861a649a54e9146b33d1) by @stonith404)
+- clean up the device code from the verification link ([\#2086](https://github.com/pocket-id/pocket-id/pull/2086) by @tcoenraad)
+- make QR codes easier to scan ([fadfb95](https://github.com/pocket-id/pocket-id/commit/fadfb95460bf79f8d537e7cccfcbfe5349bbaae3) by @stonith404)
+- passkey registration with security keys fails in Firefox on Windows ([8c9b20d](https://github.com/pocket-id/pocket-id/commit/8c9b20d1b00269610c87fd4727a25d79d420ed43) by @stonith404)
+
+### Documentation
+
+- clean up contribution section in README ([8f79287](https://github.com/pocket-id/pocket-id/commit/8f7928784f3f50e5130803fc8f71813861241fa4) by @stonith404)
+
+### Other
+
+- replace deprecated Svelte `{@const}` tags with `{const}` ([\#2079](https://github.com/pocket-id/pocket-id/pull/2079) by @kmendell)
+- raise the minimum Svelte and SvelteKit versions ([d57ebd5](https://github.com/pocket-id/pocket-id/commit/d57ebd52a92e84f43b32f44de634d3862abcfce2) by @stonith404)
+- replace deprecated Svelte and SvelteKit syntax ([a0b2af9](https://github.com/pocket-id/pocket-id/commit/a0b2af9c0c6ccd85c736c39c55bdc661d6a6572a) by @stonith404)
+- modernize Go code with go fix ([dfa0452](https://github.com/pocket-id/pocket-id/commit/dfa0452c7405072188c05b2a8bbacec5117a5e5a) by @stonith404)
+- refuse translations with links that the English text doesn't have ([a0f03ce](https://github.com/pocket-id/pocket-id/commit/a0f03ce6b6a69514e45cd3ab8bf2f7a820cfce95) by @stonith404)
+- fix session limit test on Windows ([daaaf7a](https://github.com/pocket-id/pocket-id/commit/daaaf7a1ec6c7ed8d1de9282b4532367b0402934) by @stonith404)
+- shorten the metadata document label to CIMD ([b3e943b](https://github.com/pocket-id/pocket-id/commit/b3e943b49f02bd509a7fd869d14fd947d258a8ad) by @stonith404)
+- update dependencies ([c886890](https://github.com/pocket-id/pocket-id/commit/c886890794f17337bcf85fd96a6d372bf24fd926) by @stonith404)
+
+**Full Changelog**: https://github.com/pocket-id/pocket-id/compare/v3.5.0...v3.6.0
 ## v3.5.0
 
 ### Features
