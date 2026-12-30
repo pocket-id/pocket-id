@@ -83,19 +83,24 @@ export function renderQr(value: string, mask?: LogoMask) {
 	for (let r = 0; r < n; r++) {
 		for (let c = 0; c < n; c++) {
 			if (data[r * n + c] && !inEye(r, c) && !inLogo(r, c)) {
-				modules += circle(c + 0.5, r + 0.5, 0.36);
+				// Neighbouring dots have to touch, because scanners read gaps between them as light modules
+				modules += circle(c + 0.5, r + 0.5, 0.5);
 			}
 		}
 	}
 
-	// Each eye is three concentric circles filled even-odd, so the middle one becomes the light ring
+	// Each eye is three concentric squares filled even-odd, so the middle one becomes the light ring
+	// They have to stay square, because scanners find a code by the 1:1:3:1:1 pattern that round eyes only show near their middle
 	let eyes = '';
 	for (const [ox, oy] of [
 		[0, 0],
 		[n - 7, 0],
 		[0, n - 7]
 	]) {
-		for (const radius of [3.5, 2.5, 1.5]) eyes += circle(ox + 3.5, oy + 3.5, radius);
+		for (const inset of [0, 1, 2]) {
+			const side = 7 - 2 * inset;
+			eyes += `M${ox + inset},${oy + inset}h${side}v${side}h${-side}Z`;
+		}
 	}
 
 	return { n, modules, eyes, logo: { start, size: logoSize } };

@@ -300,7 +300,7 @@
 				<Qrcode
 					value={link(created.token!)}
 					size={140}
-					class="shrink-0 self-center rounded-sm bg-white p-2 sm:self-start"
+					class="shrink-0 self-center rounded-sm bg-white p-4 sm:self-start"
 				/>
 				<CopyField
 					label={m.signup_link()}
