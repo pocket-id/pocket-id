@@ -3,6 +3,7 @@ package customclaims
 import (
 	"errors"
 	"strconv"
+	"strings"
 	"sync"
 	"testing"
 
@@ -35,6 +36,19 @@ func TestCustomClaimUpdatesRejectTooManyClaims(t *testing.T) {
 		claims[i].Key = strconv.Itoa(i)
 	}
 	_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, claims)
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
+}
+
+func TestCustomClaimUpdatesRejectOversizedClaims(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	service := &Service{db: db}
+	group := model.UserGroup{Name: "group", FriendlyName: "Group"}
+	require.NoError(t, db.Create(&group).Error)
+
+	value := strings.Repeat("a", maxClaimsSize/2-1)
+	_, err := service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "a", Value: value}, {Key: "b", Value: value}})
+	require.NoError(t, err)
+	_, err = service.UpdateCustomClaimsForUserGroup(t.Context(), group.ID, []CustomClaimCreateDto{{Key: "a", Value: value}, {Key: "bc", Value: value}})
 	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed))
 }
 

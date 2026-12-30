@@ -120,19 +120,27 @@ func lockCustomClaimOwner(ctx context.Context, tx *gorm.DB, ownerType idType, ow
 // maxClaimsPerOwner bounds the claims of a user or user group, because saving 20,000 of them took 47 seconds, in which every other write of a SQLite instance waits
 const maxClaimsPerOwner = 1000
 
+// maxClaimsSize bounds the keys and values of a user or user group in bytes, because every token of the user or of the group's members loads all of them
+const maxClaimsSize = 256 << 10
+
 // updateCustomClaimsInternal keeps claim replacements within the caller's transaction
 func (s *Service) updateCustomClaimsInternal(ctx context.Context, idType idType, value string, claims []CustomClaimCreateDto, tx *gorm.DB) ([]model.CustomClaim, error) {
 	if len(claims) > maxClaimsPerOwner {
 		return nil, apperror.ValidationMessage(fmt.Sprintf("A user or user group can have at most %d custom claims", maxClaimsPerOwner))
 	}
 
-	// Reject duplicate keys before changing persisted claims
+	// Reject duplicate keys and oversized claims before changing persisted claims
 	seenKeys := make(map[string]struct{})
+	size := 0
 	for _, claim := range claims {
+		size += len(claim.Key) + len(claim.Value)
 		if _, ok := seenKeys[claim.Key]; ok {
 			return nil, apperror.DuplicateClaim(claim.Key)
 		}
 		seenKeys[claim.Key] = struct{}{}
+	}
+	if size > maxClaimsSize {
+		return nil, apperror.ValidationMessage(fmt.Sprintf("The custom claims of a user or user group can have at most %d KB", maxClaimsSize>>10))
 	}
 
 	var existingClaims []model.CustomClaim
