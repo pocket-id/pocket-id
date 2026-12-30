@@ -601,6 +601,9 @@ function savedColorVars(mode: Mode, a: Appearance) {
 	};
 }
 
+// A squircle cuts less off a corner than a circle of the same radius, so this factor makes both curves meet the corner's diagonal at the same point
+const SQUIRCLE_RADIUS_SCALE = 1.84;
+
 function typeVars(a: Appearance, base: ThemeBase, full: boolean) {
 	const scale = a.textSize / THEME_TEXT_SIZE;
 	const vars: Record<string, string> = {};
@@ -609,13 +612,18 @@ function typeVars(a: Appearance, base: ThemeBase, full: boolean) {
 		if (t.leading) vars[`text-${t.token}--line-height`] = `calc(${t.leading} * ${scale})`;
 		if (t.tracking) vars[`text-${t.token}--letter-spacing`] = `calc(${t.tracking} + ${TRACKING}em)`;
 	}
-	if (full || a.radius !== 1)
-		for (const { token, value } of base.radii) vars[token] = `calc(${value} * ${a.radius})`;
-	if (full) vars['appearance-radius'] = String(a.radius);
-	vars['corner-shape'] = a.squircle ? 'squircle' : 'round';
+	// Browsers without corner-shape draw round corners, which must keep their radius
+	const squircle = a.squircle && CSS.supports('corner-shape', 'squircle');
+	const radius = a.radius * (squircle ? SQUIRCLE_RADIUS_SCALE : 1);
+	if (full || radius !== 1)
+		for (const { token, value } of base.radii) vars[token] = `calc(${value} * ${radius})`;
+	if (full) vars['appearance-radius'] = String(radius);
+	vars['corner-shape'] = squircle ? 'squircle' : 'round';
 
 	// Small tiles are drawn at the default radius, so they scale relative to it
-	vars['tile-radius-scale'] = String(a.radius / defaultAppearance.radius);
+	vars['tile-radius-scale'] = String(radius / defaultAppearance.radius);
+	// SVG shapes ignore corner-shape, so they keep the radius of round corners
+	vars['svg-radius-scale'] = String(a.radius / defaultAppearance.radius);
 
 	// A custom font replaces the theme's Young Serif, and a preview goes back to it when the draft has none
 	if (a.font.kind === 'custom')

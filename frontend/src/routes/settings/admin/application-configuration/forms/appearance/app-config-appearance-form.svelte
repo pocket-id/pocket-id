@@ -22,7 +22,6 @@
 	import { deepEqual } from '#lib/utils/form-util.ts';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
-	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import { Input } from '@pocket-id/ui/input';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { cn } from '@pocket-id/ui/utils';
@@ -334,10 +333,12 @@
 				</RadioGroup.Item>
 			{/each}
 		</RadioGroup.Root>
-		<label class="text-control text-fg flex items-center gap-3 self-start">
-			<Checkbox bind:checked={appearance.value.squircle} />
-			{m.appearance_squircle()}
-		</label>
+		<div class="flex items-center justify-between gap-4">
+			<label for="{uid}-squircle" class="text-control text-fg font-medium">
+				{m.appearance_squircle()}
+			</label>
+			<Switch id="{uid}-squircle" bind:checked={appearance.value.squircle} />
+		</div>
 	</PreviewSection>
 
 	<PreviewSection title={m.appearance_animations()} preview={motionPreview}>
