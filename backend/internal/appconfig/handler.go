@@ -182,9 +182,8 @@ func (acc *handler) webManifestHandler(c *gin.Context) error {
 		"dir":         "auto",
 		"start_url":   "/",
 		"icons": []map[string]string{
-			{"src": "img/static-logo-rounded-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
-			{"src": "img/static-logo-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
-			{"src": "img/static-logo.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable monochrome"},
+			{"src": "api/application-assets/square-logo", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+			{"src": "api/application-assets/square-logo", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
 		},
 	})
 	if err != nil {

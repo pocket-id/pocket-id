@@ -28,6 +28,13 @@ export const cachedEmailLogo: CachedAsset = {
 	bustCache: () => bustAssetCache(new URL('/api/application-assets/email', window.location.origin))
 };
 
+export const cachedSquareLogo: CachedAsset = {
+	getUrl: () =>
+		getCachedAssetUrl(new URL('/api/application-assets/square-logo', window.location.origin)),
+	bustCache: () =>
+		bustAssetCache(new URL('/api/application-assets/square-logo', window.location.origin))
+};
+
 export const cachedDefaultProfilePicture: CachedAsset = {
 	getUrl: () =>
 		getCachedAssetUrl(

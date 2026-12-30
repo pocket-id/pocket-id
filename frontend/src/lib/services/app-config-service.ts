@@ -4,6 +4,7 @@ import type {
 	AppConfigRawResponse
 } from '#lib/types/application-configuration.type.ts';
 import {
+	cachedSquareLogo,
 	cachedApplicationLogo,
 	cachedBackgroundImage,
 	cachedDefaultProfilePicture,
@@ -50,6 +51,14 @@ export default class AppConfigService extends APIService {
 		formData.append('file', favicon);
 
 		await this.api.put(`/admin/application-assets/favicon`, formData);
+	};
+
+	updateSquareLogo = async (squareLogo: File) => {
+		const formData = new FormData();
+		formData.append('file', squareLogo);
+
+		await this.api.put(`/admin/application-assets/square-logo`, formData);
+		cachedSquareLogo.bustCache();
 	};
 
 	updateLogo = async (logo: File, light = true) => {

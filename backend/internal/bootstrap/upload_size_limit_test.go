@@ -53,6 +53,7 @@ func TestImageUploadRoutesLimitRequestSize(t *testing.T) {
 		"/api/admin/application-assets/email",
 		"/api/admin/application-assets/background",
 		"/api/admin/application-assets/favicon",
+		"/api/admin/application-assets/square-logo",
 		"/api/admin/application-assets/default-profile-picture",
 	}
 

@@ -36,5 +36,5 @@ func linkPreviewTags(texts map[string]map[string]string, path, acceptLanguage, a
 	return `<meta property="og:title" content="` + text(title) + `" />` +
 		`<meta property="og:description" content="` + text(description) + `" />` +
 		`<meta property="og:url" content="` + appURL + `" />` +
-		`<meta property="og:image" content="` + appURL + `/img/static-logo-512.png" />`
+		`<meta property="og:image" content="` + appURL + `/api/application-assets/square-logo" />`
 }

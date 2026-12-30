@@ -349,6 +349,10 @@
 				"value": "logoEmail.png"
 			},
 			{
+				"key": "application_asset_squareLogo",
+				"value": "squareLogo.png"
+			},
+			{
 				"key": "instance_id",
 				"value": "test-instance-id"
 			}

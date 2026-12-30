@@ -441,6 +441,9 @@ test.describe('Update application images', () => {
 			.getByLabel('Replace favicon', { exact: true })
 			.setInputFiles('resources/images/w3-schools-favicon.ico');
 		await page
+			.getByLabel('Replace square logo', { exact: true })
+			.setInputFiles('resources/images/pingvin-share-logo.png');
+		await page
 			.getByLabel('Replace light logo', { exact: true })
 			.setInputFiles('resources/images/pingvin-share-logo.png');
 		await page
@@ -459,6 +462,9 @@ test.describe('Update application images', () => {
 
 		await page.request
 			.get('/api/application-assets/favicon')
+			.then((res) => expect.soft(res.status()).toBe(200));
+		await page.request
+			.get('/api/application-assets/square-logo')
 			.then((res) => expect.soft(res.status()).toBe(200));
 		await page.request
 			.get('/api/application-assets/logo?light=true')

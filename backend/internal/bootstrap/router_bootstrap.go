@@ -543,6 +543,7 @@ func shutdownServer(config *serverConfig) error {
 func initLogger(r *gin.Engine) {
 	loggerSkipPathsPrefix := []string{
 		"GET /api/application-assets/logo",
+		"GET /api/application-assets/square-logo",
 		"GET /api/application-assets/background",
 		"GET /api/application-assets/favicon",
 		"GET /api/application-assets/email",

@@ -131,11 +131,12 @@ type EnvConfigSchema struct {
 	TLSCertFile string `env:"TLS_CERT_FILE"`
 	TLSKeyFile  string `env:"TLS_KEY_FILE"`
 
-	// The asset paths point to files that replace the logos, favicon, email logo, background image, default profile picture and title font, which can then no longer be changed in the UI
+	// The asset paths point to files that replace the logos, favicon, square logo, email logo, background image, default profile picture and title font, which can then no longer be changed in the UI
 	LogoLightPath             string `env:"LOGO_LIGHT_PATH"`
 	LogoDarkPath              string `env:"LOGO_DARK_PATH"`
 	EmailLogoPath             string `env:"EMAIL_LOGO_PATH"`
 	FaviconPath               string `env:"FAVICON_PATH"`
+	SquareLogoPath            string `env:"SQUARE_LOGO_PATH"`
 	BackgroundImagePath       string `env:"BACKGROUND_IMAGE_PATH"`
 	DefaultProfilePicturePath string `env:"DEFAULT_PROFILE_PICTURE_PATH"`
 	FontPath                  string `env:"FONT_PATH"`
@@ -569,6 +570,7 @@ func (c *EnvConfigSchema) AssetFiles() map[string]AssetFile {
 		"logoDark":                {"LOGO_DARK_PATH", c.LogoDarkPath},
 		"logoEmail":               {"EMAIL_LOGO_PATH", c.EmailLogoPath},
 		"favicon":                 {"FAVICON_PATH", c.FaviconPath},
+		"squareLogo":              {"SQUARE_LOGO_PATH", c.SquareLogoPath},
 		"background":              {"BACKGROUND_IMAGE_PATH", c.BackgroundImagePath},
 		"default-profile-picture": {"DEFAULT_PROFILE_PICTURE_PATH", c.DefaultProfilePicturePath},
 		"font":                    {"FONT_PATH", c.FontPath},

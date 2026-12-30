@@ -10,7 +10,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import CloseIcon from '~icons/solar/close-linear';
 	import type { Snippet } from 'svelte';
-	import ImageTile from './image-tile.svelte';
+	import ImageRow from './image-row.svelte';
 	import PreviewSection from './preview-section.svelte';
 
 	const appName = $derived($appConfigStore.appName);
@@ -98,11 +98,9 @@
 {#key appearance.imagesKey}
 	<PreviewSection title={m.appearance_branding()} preview={brandingPreview}>
 		<fieldset class="min-w-0" disabled={$appConfigStore.uiConfigDisabled}>
-			<div class="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3">
-				{#each brandImages as image (image.key)}
-					<ImageTile {image} disabled={$appConfigStore.uiConfigDisabled} />
-				{/each}
-			</div>
+			{#each brandImages as image (image.key)}
+				<ImageRow {image} disabled={$appConfigStore.uiConfigDisabled} />
+			{/each}
 		</fieldset>
 	</PreviewSection>
 {/key}

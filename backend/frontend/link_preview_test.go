@@ -49,7 +49,7 @@ func TestLinkPreviewTags(t *testing.T) {
 				`<meta property="og:title" content="`+tt.title+`" />`+
 					`<meta property="og:description" content="`+tt.description+`" />`+
 					`<meta property="og:url" content="https://id.example.com" />`+
-					`<meta property="og:image" content="https://id.example.com/img/static-logo-512.png" />`,
+					`<meta property="og:image" content="https://id.example.com/api/application-assets/square-logo" />`,
 				linkPreviewTags(texts, tt.path, tt.acceptLanguage, "Homelab"),
 			)
 		})

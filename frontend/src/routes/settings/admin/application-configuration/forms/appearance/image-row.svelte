@@ -22,7 +22,6 @@
 
 	const url = $derived(appearance.imageUrl(image.key));
 	const pending = $derived(appearance.images[image.key]);
-	const name = $derived(image.label ? `${image.title()} · ${image.label()}` : image.title());
 	const setByEnv = $derived(image.envVariable in appearance.envFiles);
 
 	function onFileChange(e: Event & { currentTarget: HTMLInputElement }) {
@@ -41,11 +40,13 @@
 	}
 </script>
 
-<div class="flex min-w-0 flex-col gap-2">
+<div
+	class="flex min-w-0 items-center gap-4 py-3 shadow-[inset_0_-1px_0_var(--border)] last:shadow-none"
+>
 	<div
 		title={image.spec()}
 		class={cn(
-			'border-border relative grid aspect-[4/3] place-items-center overflow-hidden rounded-md border',
+			'border-border grid aspect-[4/3] w-20 shrink-0 place-items-center overflow-hidden rounded-md border',
 			image.well === 'dark' ? 'bg-well-dark' : 'bg-well-light'
 		)}
 	>
@@ -59,8 +60,8 @@
 					image.variant === 'background'
 						? 'size-full object-cover'
 						: image.variant === 'avatar'
-							? 'size-16 rounded-full object-cover'
-							: 'max-h-12 max-w-[60%] object-contain'
+							? 'size-9 rounded-full object-cover'
+							: 'max-h-8 max-w-[60%] object-contain'
 				)}
 			/>
 		{:else if image.key === 'logoLight' || image.key === 'logoDark'}
@@ -68,19 +69,26 @@
 				defaultOnly
 				animate={false}
 				colorScheme={image.key === 'logoDark' ? 'dark' : 'light'}
-				class="size-12"
+				class="size-8"
 			/>
 		{:else if image.variant === 'avatar'}
-			<span class="bg-fill-muted text-fg-muted grid size-16 place-items-center rounded-full">
-				<UserIcon class="size-7" />
+			<span class="bg-fill-muted text-fg-muted grid size-9 place-items-center rounded-full">
+				<UserIcon class="size-4" />
 			</span>
 		{:else}
-			<GalleryIcon class="text-fg-subtle size-8" />
+			<GalleryIcon class="text-fg-subtle size-6" />
 		{/if}
 	</div>
 
-	<div class="flex items-start gap-2">
-		<span class="text-control text-fg line-clamp-2 min-w-0 flex-1 pt-0.5 font-medium">{name}</span>
+	<div class="flex min-w-0 flex-1 flex-col gap-0.5">
+		<span class="text-control text-fg font-medium">{image.title()}</span>
+		<span class="text-caption text-fg-muted">{image.description()}</span>
+		{#if width !== null}
+			<span class="text-caption text-warning-fg">{m.config_image_too_small({ width })}</span>
+		{/if}
+	</div>
+
+	<div class="flex shrink-0 items-center gap-2">
 		{#if pending !== undefined}
 			<span class="text-caption text-fg-muted">
 				{pending
@@ -136,8 +144,4 @@
 			onchange={onFileChange}
 		/>
 	</div>
-
-	{#if width !== null}
-		<p class="text-caption text-warning-fg">{m.config_image_too_small({ width })}</p>
-	{/if}
 </div>

@@ -31,6 +31,10 @@ func (h *handler) getFaviconHandler(ctx *gin.Context) error {
 	return h.getAsset(ctx, "favicon")
 }
 
+func (h *handler) getSquareLogoHandler(ctx *gin.Context) error {
+	return h.getAsset(ctx, "squareLogo")
+}
+
 func (h *handler) getDefaultProfilePicture(ctx *gin.Context) error {
 	return h.getAsset(ctx, "default-profile-picture")
 }
@@ -73,6 +77,10 @@ func (h *handler) deleteBackgroundImageHandler(ctx *gin.Context) error {
 
 func (h *handler) updateFaviconHandler(ctx *gin.Context) error {
 	return h.updateAsset(ctx, "favicon")
+}
+
+func (h *handler) updateSquareLogoHandler(ctx *gin.Context) error {
+	return h.updateAsset(ctx, "squareLogo")
 }
 
 func (h *handler) getFontHandler(ctx *gin.Context) error {

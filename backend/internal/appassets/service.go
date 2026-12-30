@@ -222,7 +222,7 @@ func (s *Service) swapFile(ctx context.Context, name, file string) (previousFile
 	return previousFile, nil
 }
 
-// checkFileType rejects files the asset can't use, since email clients only show PNG and JPEG and browsers only take SVG, PNG and ICO favicons
+// checkFileType rejects files the asset can't use, since email clients only show PNG and JPEG, browsers only take SVG, PNG and ICO favicons, and home screens and chat apps all show PNG
 func checkFileType(name, ext string) error {
 	mimeType := fileMimeType(name, ext)
 	switch {
@@ -230,6 +230,8 @@ func checkFileType(name, ext string) error {
 		return apperror.UnsupportedFileType("PNG or JPEG")
 	case name == "favicon" && !slices.Contains([]string{"image/svg+xml", "image/png", "image/x-icon"}, mimeType):
 		return apperror.UnsupportedFileType("SVG, PNG, or ICO")
+	case name == "squareLogo" && mimeType != "image/png":
+		return apperror.UnsupportedFileType("PNG")
 	case mimeType == "":
 		return apperror.UnsupportedFileType("")
 	}

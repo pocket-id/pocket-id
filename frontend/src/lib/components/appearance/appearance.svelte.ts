@@ -2,6 +2,7 @@ import { m } from '#lib/paraglide/messages.js';
 import AppConfigService from '#lib/services/app-config-service.ts';
 import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
 import {
+	cachedSquareLogo,
 	cachedApplicationLogo,
 	cachedBackgroundImage,
 	cachedDefaultProfilePicture,
@@ -160,6 +161,7 @@ export type BrandImageKey =
 	| 'background'
 	| 'emailLogo'
 	| 'favicon'
+	| 'squareLogo'
 	| 'defaultProfilePicture';
 
 export const brandImages: {
@@ -167,7 +169,7 @@ export const brandImages: {
 	envVariable: string;
 	title: () => string;
 	name: () => string;
-	label?: () => string;
+	description: () => string;
 	spec: () => string;
 	url: () => string;
 	accept: string;
@@ -180,9 +182,9 @@ export const brandImages: {
 	{
 		key: 'logoLight',
 		envVariable: 'LOGO_LIGHT_PATH',
-		title: m.logo,
+		title: m.light_logo,
 		name: m.config_image_light_logo,
-		label: m.light,
+		description: m.config_light_logo_description,
 		spec: m.config_logo_spec,
 		url: () => cachedApplicationLogo.getUrl(true),
 		accept: 'image/svg+xml, image/png, image/webp, image/jpeg, image/avif, image/gif',
@@ -192,9 +194,9 @@ export const brandImages: {
 	{
 		key: 'logoDark',
 		envVariable: 'LOGO_DARK_PATH',
-		title: m.logo,
+		title: m.dark_logo,
 		name: m.config_image_dark_logo,
-		label: m.dark,
+		description: m.config_dark_logo_description,
 		spec: m.config_logo_spec,
 		url: () => cachedApplicationLogo.getUrl(false),
 		accept: 'image/svg+xml, image/png, image/webp, image/jpeg, image/avif, image/gif',
@@ -207,6 +209,7 @@ export const brandImages: {
 		envVariable: 'BACKGROUND_IMAGE_PATH',
 		title: m.config_signin_background,
 		name: m.config_image_background,
+		description: m.config_signin_background_description,
 		spec: m.config_signin_background_spec,
 		url: () => cachedBackgroundImage.getUrl(),
 		accept: 'image/jpeg, image/png, image/webp, image/avif, image/gif, image/svg+xml',
@@ -220,6 +223,7 @@ export const brandImages: {
 		envVariable: 'EMAIL_LOGO_PATH',
 		title: m.email_logo,
 		name: m.config_image_email_logo,
+		description: m.config_email_logo_description,
 		spec: m.config_email_logo_spec,
 		url: () => cachedEmailLogo.getUrl(),
 		accept: 'image/png, image/jpeg'
@@ -229,15 +233,28 @@ export const brandImages: {
 		envVariable: 'FAVICON_PATH',
 		title: m.favicon,
 		name: m.config_image_favicon,
+		description: m.config_favicon_description,
 		spec: m.config_favicon_spec,
 		url: () => '/api/application-assets/favicon',
 		accept: 'image/svg+xml, image/png, image/x-icon'
+	},
+	{
+		key: 'squareLogo',
+		envVariable: 'SQUARE_LOGO_PATH',
+		title: m.square_logo,
+		name: m.config_image_square_logo,
+		description: m.config_square_logo_description,
+		spec: m.config_square_logo_spec,
+		url: () => cachedSquareLogo.getUrl(),
+		accept: 'image/png',
+		minWidth: 512
 	},
 	{
 		key: 'defaultProfilePicture',
 		envVariable: 'DEFAULT_PROFILE_PICTURE_PATH',
 		title: m.default_profile_picture,
 		name: m.config_image_default_profile_picture,
+		description: m.config_default_profile_picture_description,
 		spec: m.config_default_profile_picture_spec,
 		url: () => cachedDefaultProfilePicture.getUrl(),
 		accept: 'image/png, image/jpeg, image/webp',
@@ -362,8 +379,15 @@ class AppearanceDraft {
 
 	// The files go first, so no one gets an appearance whose font or images are still missing
 	async save(update: (config: Partial<AllAppConfig>) => Promise<void>) {
-		const { logoLight, logoDark, background, emailLogo, favicon, defaultProfilePicture } =
-			this.images;
+		const {
+			logoLight,
+			logoDark,
+			background,
+			emailLogo,
+			favicon,
+			squareLogo,
+			defaultProfilePicture
+		} = this.images;
 		const font = this.locked
 			? undefined
 			: this.value.font.kind === 'custom'
@@ -374,6 +398,7 @@ class AppearanceDraft {
 		await Promise.all([
 			font === null ? appConfigService.deleteFont() : font && appConfigService.updateFont(font),
 			favicon && appConfigService.updateFavicon(favicon),
+			squareLogo && appConfigService.updateSquareLogo(squareLogo),
 			emailLogo && appConfigService.updateEmailLogo(emailLogo),
 			logoLight === null
 				? appConfigService.deleteLogo(true)

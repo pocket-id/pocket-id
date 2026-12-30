@@ -20,7 +20,7 @@ import (
 // imageTypes are the types of every image that utils.GetImageMimeType accepts, which the logo, background and default profile picture can have
 var imageTypes = []string{"image/png", "image/jpeg", "image/svg+xml", "image/x-icon", "image/gif", "image/webp", "image/avif", "image/heic"}
 
-// Module serves the logo, background, favicon, title font and default profile picture admins can replace
+// Module serves the logo, background, favicon, square logo, title font and default profile picture admins can replace
 type Module struct {
 	service *Service
 	handler *handler
@@ -80,6 +80,13 @@ func (m *Module) RegisterRoutes(r *authz.Router, uploadLimit gin.HandlerFunc) {
 		fallback,
 		openapi.File("Favicon image", "image/svg+xml", "image/png", "image/x-icon"),
 	)
+	r.GET("/application-assets/square-logo", authz.Public, httpserver.Handle(m.handler.getSquareLogoHandler),
+		option.Summary("Get square logo"),
+		option.Description("Get the icon shown on home screens and in link previews"),
+		option.Tags("Application Assets"),
+		fallback,
+		openapi.File("Square logo", "image/png"),
+	)
 	r.GET("/application-assets/font", authz.Public, httpserver.Handle(m.handler.getFontHandler),
 		option.Summary("Get title font"),
 		option.Description("Get the custom font of page and dialog titles"),
@@ -123,6 +130,12 @@ func (m *Module) RegisterRoutes(r *authz.Router, uploadLimit gin.HandlerFunc) {
 		option.Description("Update the application favicon"),
 		option.Tags("Application Assets"),
 		openapi.UploadOrURL("Favicon file (.svg/.png/.ico)"),
+	)
+	uploads.PUT("/application-assets/square-logo", authz.ConfigWrite, httpserver.NoContent(m.handler.updateSquareLogoHandler),
+		option.Summary("Update square logo"),
+		option.Description("Update the icon shown on home screens and in link previews"),
+		option.Tags("Application Assets"),
+		openapi.UploadOrURL("Square logo file (.png)"),
 	)
 	uploads.PUT("/application-assets/default-profile-picture", authz.ConfigWrite, httpserver.NoContent(m.handler.updateDefaultProfilePicture),
 		option.Summary("Update default profile picture image"),
