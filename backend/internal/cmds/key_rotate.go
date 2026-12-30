@@ -98,6 +98,11 @@ func prepareKeyRotate(flags *keyRotateFlags) error {
 
 // confirmRotation prints the warning and asks for confirmation, unless yes is set, and exits when it is declined
 func confirmRotation(yes bool, warning string, prompt string) error {
+	// Without the embedded runtime nothing notices or stops the running replicas
+	if !common.EnvConfig.HasEmbeddedFrancisRuntime() {
+		fmt.Fprintln(os.Stderr, "WARNING: FRANCIS_RUNTIME_ADDRESS points to a standalone Francis runtime, so Pocket ID replicas will NOT be stopped for you, not even with --forcefully-acquire-lock. Stop every replica first, because a running one keeps using the replaced keys.")
+	}
+
 	if yes {
 		return nil
 	}
