@@ -177,7 +177,7 @@
 </script>
 
 <svelte:head>
-	<title>{m.sign_in_to({ name: client.name })}</title>
+	<title>{m.sign_in_to({ name: clientName })}</title>
 </svelte:head>
 
 <SignInWrapper wide={showScopes} done={view === 'success'}>
