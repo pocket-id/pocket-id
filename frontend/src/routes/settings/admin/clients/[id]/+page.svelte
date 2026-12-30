@@ -185,7 +185,7 @@
 	{#snippet tags()}
 		<Badge variant="outline">{typeLabel(client)}</Badge>
 		{#if client.clientType === 'cimd'}
-			<Badge variant="outline">{m.metadata_document()}</Badge>
+			<Badge variant="outline">{m.cimd()}</Badge>
 		{/if}
 	{/snippet}
 	{#snippet actions()}

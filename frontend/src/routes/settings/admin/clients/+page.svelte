@@ -95,10 +95,10 @@
 						column: 'clientType',
 						hidden: true,
 						value: (client) =>
-							client.clientType === 'cimd' ? m.metadata_document() : m.registered_by_an_admin(),
+							client.clientType === 'cimd' ? m.cimd() : m.registered_by_an_admin(),
 						filterableValues: [
 							{ label: m.registered_by_an_admin(), value: 'standard' },
-							{ label: m.metadata_document(), value: 'cimd' }
+							{ label: m.cimd(), value: 'cimd' }
 						]
 					}
 				] satisfies AdvancedTableColumn<ClientWithAllowedGroups>[])
@@ -165,7 +165,7 @@
 					{item.name}
 				</a>
 				{#if item.clientType === 'cimd' && !registrationVisible}
-					<Badge variant="outline" class="max-sm:hidden">{m.metadata_document()}</Badge>
+					<Badge variant="outline" class="max-sm:hidden">{m.cimd()}</Badge>
 				{/if}
 			</span>
 			<span class="text-caption text-fg-muted truncate sm:hidden">
@@ -177,8 +177,8 @@
 				{:else}
 					{accessLabel(item)}
 				{/if}
-				<!-- Clients with a metadata document are always public, so phones name the document instead of the type -->
-				· {item.clientType === 'cimd' ? m.metadata_document() : typeLabel(item)}
+				<!-- Clients with a metadata document are always public, so phones show CIMD instead of the type -->
+				· {item.clientType === 'cimd' ? m.cimd() : typeLabel(item)}
 			</span>
 		</div>
 	</div>

@@ -133,7 +133,7 @@
 					size={24}
 				/>
 				<span class="flex min-w-0 flex-1 flex-col gap-0.5">
-					<span class="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+					<span class="flex min-w-0 items-center gap-2">
 						<a
 							href="/settings/admin/clients/{encodeClientIdParam(entry.client.id)}"
 							class="text-control text-fg truncate font-medium hover:underline"
@@ -141,7 +141,7 @@
 							{entry.client.name}
 						</a>
 						{#if entry.client.clientType === 'cimd'}
-							<Badge variant="outline">{m.metadata_document()}</Badge>
+							<Badge variant="outline">{m.cimd()}</Badge>
 						{/if}
 					</span>
 					<span class="text-caption text-fg-muted">{summary(entry)}</span>
@@ -199,10 +199,10 @@
 						hasLogo={client.hasLogo || client.hasDarkLogo}
 						size={24}
 					/>
-					<span class="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-0.5">
+					<span class="flex min-w-0 flex-1 items-center gap-2">
 						<span class="text-control text-fg truncate font-medium">{client.name}</span>
 						{#if client.clientType === 'cimd'}
-							<Badge variant="outline">{m.metadata_document()}</Badge>
+							<Badge variant="outline">{m.cimd()}</Badge>
 						{/if}
 					</span>
 				</button>
