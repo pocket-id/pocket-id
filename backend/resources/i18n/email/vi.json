@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Xin chào {name}, một khóa API của bạn sắp hết hạn. Mọi thứ đang dùng khóa này sẽ ngừng hoạt động khi khóa hết hạn.",
 	"api_key_expiring_name": "Khóa API",
 	"api_key_expiring_expires": "Hết hạn",
-	"api_key_expiring_button": "Gia hạn khóa API"
+	"api_key_expiring_button": "Gia hạn khóa API",
+	"passkey_move_subject": "Thay thế passkey của bạn cho {appName}",
+	"passkey_move_preview": "{appName} có địa chỉ mới và cần bạn tạo passkey mới",
+	"passkey_move_title": "Thay thế passkey của bạn",
+	"passkey_move_description": "{appName} đã chuyển từ {previousDomain} sang {domain}. Passkey của bạn cho địa chỉ cũ sẽ sớm ngừng hoạt động, vì vậy hãy đăng nhập và tạo passkey mới. Chỉ mất một chút thời gian thôi.",
+	"passkey_move_button": "Thay thế passkey",
+	"passkey_move_check": "Không chắc email này có thật không? Hãy mở {previousDomain} trong trình duyệt của bạn. Liên kết đó sẽ đưa bạn đến địa chỉ mới."
 }

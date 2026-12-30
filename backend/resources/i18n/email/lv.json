@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Sveiki, {name}! Vienai no jūsu API atslēgām drīz beigsies derīguma termiņš. Viss, kas to izmanto, pārstās darboties, tiklīdz tās derīguma termiņš beigsies.",
 	"api_key_expiring_name": "API atslēga",
 	"api_key_expiring_expires": "Derīga līdz",
-	"api_key_expiring_button": "Atjaunot API atslēgu"
+	"api_key_expiring_button": "Atjaunot API atslēgu",
+	"passkey_move_subject": "Nomaini savu piekļuves atslēgu lietotnei {appName}",
+	"passkey_move_preview": "{appName} ir jauna adrese, un tev ir nepieciešama jauna piekļuves atslēga",
+	"passkey_move_title": "Nomaini savu piekļuves atslēgu",
+	"passkey_move_description": "{appName} ir pārcelts no {previousDomain} uz {domain}. Tava piekļuves atslēga vecajai adresei drīz pārstās darboties, tāpēc pierakstīsies un izveido jaunu. Tas aizņem tikai brīdi.",
+	"passkey_move_button": "Aizstāt piekļuves atslēgu",
+	"passkey_move_check": "Neesi pārliecināts, vai šis e-pasts ir īsts? Tā vietā atver {previousDomain} savā pārlūkprogrammā. Tas tevi aizvedīs uz jauno adresi."
 }

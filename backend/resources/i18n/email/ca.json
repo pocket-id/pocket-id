@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hola, {name}. Una de les teves claus d'API caduca aviat. Tot el que la utilitzi deixarà de funcionar quan caduqui.",
 	"api_key_expiring_name": "Clau d'API",
 	"api_key_expiring_expires": "Caduca",
-	"api_key_expiring_button": "Renova la clau d'API"
+	"api_key_expiring_button": "Renova la clau d'API",
+	"passkey_move_subject": "Substitueix la teva clau d'accés per a {appName}",
+	"passkey_move_preview": "{appName} té una adreça nova i necessita que creïs una clau d'accés nova",
+	"passkey_move_title": "Substitueix la teva clau d'accés",
+	"passkey_move_description": "{appName} s'ha mogut de {previousDomain} a {domain}. La teva clau d'accés per a l'adreça antiga deixarà de funcionar aviat, així que inicia la sessió i crea'n una de nova. Només et portarà un moment.",
+	"passkey_move_button": "Substitueix la clau d'accés",
+	"passkey_move_check": "No estàs segur que aquest correu sigui real? Obre {previousDomain} al navegador. Et durà a la nova adreça."
 }

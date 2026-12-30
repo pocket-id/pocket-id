@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "{name}님, 안녕하세요. API 키 중 하나가 곧 만료됩니다. 만료되면 이 키를 사용하는 모든 항목이 작동하지 않습니다.",
 	"api_key_expiring_name": "API 키",
 	"api_key_expiring_expires": "만료",
-	"api_key_expiring_button": "API 키 갱신"
+	"api_key_expiring_button": "API 키 갱신",
+	"passkey_move_subject": "{appName}용 패스키를 교체하세요",
+	"passkey_move_preview": "{appName}의 주소가 변경되어 새 패스키가 필요해요",
+	"passkey_move_title": "패스키 교체",
+	"passkey_move_description": "{appName}이(가) {previousDomain}에서 {domain}(으)로 이전했어요. 이전 주소에서 사용하던 패스키는 곧 작동하지 않게 되니, 로그인한 후 새 패스키를 만들어 주세요. 잠깐이면 끝나요.",
+	"passkey_move_button": "패스키 교체",
+	"passkey_move_check": "이 이메일이 진짜인지 확실하지 않나요? 대신 브라우저에서 {previousDomain}을(를) 열어 보세요. 새 주소로 연결돼요."
 }

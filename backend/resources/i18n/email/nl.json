@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hallo {name}, een van je API-sleutels verloopt binnenkort. Alles wat deze sleutel gebruikt, werkt niet meer zodra die verlopen is.",
 	"api_key_expiring_name": "API-sleutel",
 	"api_key_expiring_expires": "Verloopt op",
-	"api_key_expiring_button": "API-sleutel vernieuwen"
+	"api_key_expiring_button": "API-sleutel vernieuwen",
+	"passkey_move_subject": "Vervang je passkey voor {appName}",
+	"passkey_move_preview": "{appName} heeft een nieuw adres en heeft een nieuwe passkey van je nodig",
+	"passkey_move_title": "Vervang je passkey",
+	"passkey_move_description": "{appName} is verhuisd van {previousDomain} naar {domain}. Je passkey voor het oude adres werkt binnenkort niet meer, dus log in en maak een nieuwe aan. Het duurt maar even.",
+	"passkey_move_button": "Passkey vervangen",
+	"passkey_move_check": "Weet je niet zeker of deze e-mail echt is? Open dan {previousDomain} in je browser. Je wordt doorgestuurd naar het nieuwe adres."
 }

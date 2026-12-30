@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Tere, {name}. Üks sinu API-võtmetest aegub peagi. Kõik, mis seda kasutab, lakkab pärast aegumist töötamast.",
 	"api_key_expiring_name": "API-võti",
 	"api_key_expiring_expires": "Aegub",
-	"api_key_expiring_button": "Uuenda API-võti"
+	"api_key_expiring_button": "Uuenda API-võti",
+	"passkey_move_subject": "Asenda oma pääsuvõti rakenduse {appName} jaoks",
+	"passkey_move_preview": "Rakendusel {appName} on uus aadress ja see vajab sinult uut pääsuvõtit",
+	"passkey_move_title": "Asenda oma pääsuvõti",
+	"passkey_move_description": "{appName} kolis aadressilt {previousDomain} üle aadressile {domain}. Sinu pääsuvõti vana aadressi jaoks lakkab peagi töötamast, seega logi sisse ja loo uus. See võtab vaid hetke.",
+	"passkey_move_button": "Asenda pääsuvõti",
+	"passkey_move_check": "Pole kindel, kas see e-kiri on tõeline? Ava hoopis oma brauseris {previousDomain}. See suunab sind uuele aadressile."
 }

@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Szia, {name}! Az egyik API-kulcsod hamarosan lejár. Minden, ami ezt használja, a lejárata után leáll.",
 	"api_key_expiring_name": "API-kulcs",
 	"api_key_expiring_expires": "Lejár",
-	"api_key_expiring_button": "API-kulcs megújítása"
+	"api_key_expiring_button": "API-kulcs megújítása",
+	"passkey_move_subject": "Cseréld le a jelkulcsodat a(z) {appName} alkalmazáshoz",
+	"passkey_move_preview": "A(z) {appName} új címre költözött, ezért új jelkulcsra van szüksége tőled",
+	"passkey_move_title": "Cseréld le a jelkulcsodat",
+	"passkey_move_description": "A(z) {appName} átköltözött a(z) {previousDomain} címről a(z) {domain} címre. A régi címhez tartozó jelkulcsod hamarosan nem fog működni, ezért jelentkezz be, és hozz létre egy újat. Csak egy pillanatot vesz igénybe.",
+	"passkey_move_button": "Jelkulcs cseréje",
+	"passkey_move_check": "Nem vagy biztos benne, hogy ez az e-mail valódi? Nyisd meg inkább a(z) {previousDomain} címet a böngésződben. Az az új címre irányít."
 }

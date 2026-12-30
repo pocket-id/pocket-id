@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Pozdravljen, {name}, eden od tvojih API ključev kmalu poteče. Vse, kar ga uporablja, bo po izteku prenehalo delovati.",
 	"api_key_expiring_name": "API ključ",
 	"api_key_expiring_expires": "Poteče",
-	"api_key_expiring_button": "Obnovi API ključ"
+	"api_key_expiring_button": "Obnovi API ključ",
+	"passkey_move_subject": "Zamenjaj svoj ključ za dostop za {appName}",
+	"passkey_move_preview": "{appName} ima nov naslov in potrebuje nov ključ za dostop",
+	"passkey_move_title": "Zamenjaj svoj ključ za dostop",
+	"passkey_move_description": "{appName} se je preselil z {previousDomain} na {domain}. Tvoj ključ za dostop (passkey) za stari naslov kmalu ne bo več deloval, zato se prijavi in ustvari novega. Vzame le trenutek.",
+	"passkey_move_button": "Zamenjaj ključ za dostop",
+	"passkey_move_check": "Nisi prepričan, ali je to e-poštno sporočilo pristno? Namesto tega v brskalniku odpri {previousDomain}. Preusmeril te bo na novi naslov."
 }

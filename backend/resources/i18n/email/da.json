@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hej {name}, en af dine API-nøgler udløber snart. Alt, der bruger den, holder op med at virke, når den udløber.",
 	"api_key_expiring_name": "API-nøgle",
 	"api_key_expiring_expires": "Udløber",
-	"api_key_expiring_button": "Forny API-nøgle"
+	"api_key_expiring_button": "Forny API-nøgle",
+	"passkey_move_subject": "Erstat din adgangsnøgle til {appName}",
+	"passkey_move_preview": "{appName} har fået en ny adresse og har brug for en ny adgangsnøgle fra dig",
+	"passkey_move_title": "Erstat din adgangsnøgle",
+	"passkey_move_description": "{appName} er flyttet fra {previousDomain} til {domain}. Din adgangsnøgle til den gamle adresse holder snart op med at virke, så log ind og opret en ny. Det tager kun et øjeblik.",
+	"passkey_move_button": "Erstat adgangsnøgle",
+	"passkey_move_check": "Er du i tvivl om, hvorvidt denne e-mail er ægte? Åbn i stedet {previousDomain} i din browser. Du bliver sendt videre til den nye adresse."
 }

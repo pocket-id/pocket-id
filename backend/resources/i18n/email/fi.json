@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hei {name}, yksi API-avaimistasi vanhenee pian. Kaikki, mikä sitä käyttää, lakkaa toimimasta, kun avain vanhenee.",
 	"api_key_expiring_name": "API-avain",
 	"api_key_expiring_expires": "Vanhenee",
-	"api_key_expiring_button": "Uusi API-avain"
+	"api_key_expiring_button": "Uusi API-avain",
+	"passkey_move_subject": "Vaihda pääsyavaimesi sovellukseen {appName}",
+	"passkey_move_preview": "Sovelluksella {appName} on uusi osoite, ja se tarvitsee sinulta uuden pääsyavaimen",
+	"passkey_move_title": "Vaihda pääsyavaimesi",
+	"passkey_move_description": "{appName} on siirtynyt osoitteesta {previousDomain} osoitteeseen {domain}. Vanhaa osoitetta varten luomasi pääsyavain lakkaa pian toimimasta, joten kirjaudu sisään ja luo uusi. Siihen menee vain hetki.",
+	"passkey_move_button": "Vaihda pääsyavain",
+	"passkey_move_check": "Etkö ole varma, onko tämä sähköposti aito? Avaa sen sijaan {previousDomain} selaimessasi. Se vie sinut uuteen osoitteeseen."
 }

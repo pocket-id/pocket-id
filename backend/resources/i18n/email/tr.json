@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Merhaba {name}, API anahtarlarınızdan birinin süresi yakında doluyor. Süresi dolduğunda bu anahtarı kullanan her şey çalışmayı durduracak.",
 	"api_key_expiring_name": "API anahtarı",
 	"api_key_expiring_expires": "Sona erme tarihi",
-	"api_key_expiring_button": "API anahtarını yenile"
+	"api_key_expiring_button": "API anahtarını yenile",
+	"passkey_move_subject": "{appName} için geçiş anahtarını değiştir",
+	"passkey_move_preview": "{appName} yeni bir adrese taşındı ve senden yeni bir geçiş anahtarı gerekiyor",
+	"passkey_move_title": "Geçiş anahtarını değiştir",
+	"passkey_move_description": "{appName}, {previousDomain} adresinden {domain} adresine taşındı. Eski adres için oluşturduğun geçiş anahtarı yakında çalışmayacak, bu yüzden giriş yap ve yeni bir tane oluştur. Sadece birkaç saniye sürer.",
+	"passkey_move_button": "Geçiş anahtarını değiştir",
+	"passkey_move_check": "Bu e-postanın gerçek olduğundan emin değil misin? Bunun yerine tarayıcında {previousDomain} adresini aç. Seni yeni adrese yönlendirir."
 }

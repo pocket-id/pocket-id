@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hej {name}! En av dina API-nycklar går snart ut. Allt som använder den slutar fungera när den har gått ut.",
 	"api_key_expiring_name": "API-nyckel",
 	"api_key_expiring_expires": "Går ut",
-	"api_key_expiring_button": "Förnya API-nyckel"
+	"api_key_expiring_button": "Förnya API-nyckel",
+	"passkey_move_subject": "Byt ut din lösennyckel för {appName}",
+	"passkey_move_preview": "{appName} har en ny adress och behöver en ny lösennyckel från dig",
+	"passkey_move_title": "Byt ut din lösennyckel",
+	"passkey_move_description": "{appName} har flyttat från {previousDomain} till {domain}. Din lösennyckel för den gamla adressen slutar snart att fungera, så logga in och skapa en ny. Det tar bara en stund.",
+	"passkey_move_button": "Ersätt lösennyckel",
+	"passkey_move_check": "Är du osäker på om det här e-postmeddelandet är äkta? Öppna {previousDomain} i din webbläsare i stället. Då kommer du till den nya adressen."
 }

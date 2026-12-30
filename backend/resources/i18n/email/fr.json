@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Bonjour {name}, l’une de vos clés API expire bientôt. Tout ce qui l’utilise cessera de fonctionner après son expiration.",
 	"api_key_expiring_name": "Clé API",
 	"api_key_expiring_expires": "Date d’expiration",
-	"api_key_expiring_button": "Renouveler la clé API"
+	"api_key_expiring_button": "Renouveler la clé API",
+	"passkey_move_subject": "Remplace ta clé d’accès pour {appName}",
+	"passkey_move_preview": "{appName} a une nouvelle adresse et a besoin d’une nouvelle clé d’accès de ta part",
+	"passkey_move_title": "Remplace ta clé d’accès",
+	"passkey_move_description": "{appName} est passé de {previousDomain} à {domain}. Ta clé d’accès pour l’ancienne adresse cessera bientôt de fonctionner. Connecte-toi et crées-en une nouvelle. Cela ne prend qu’un instant.",
+	"passkey_move_button": "Remplacer la clé d’accès",
+	"passkey_move_check": "Tu as un doute sur l’authenticité de cet e-mail ? Ouvre plutôt {previousDomain} dans ton navigateur. Tu seras redirigé vers la nouvelle adresse."
 }

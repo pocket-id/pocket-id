@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Dobrý den, {name}, platnost jednoho z vašich klíčů API brzy vyprší. Vše, co jej používá, po vypršení platnosti přestane fungovat.",
 	"api_key_expiring_name": "Klíč API",
 	"api_key_expiring_expires": "Vyprší",
-	"api_key_expiring_button": "Obnovit klíč API"
+	"api_key_expiring_button": "Obnovit klíč API",
+	"passkey_move_subject": "Nahraď svůj přístupový klíč pro {appName}",
+	"passkey_move_preview": "{appName} má novou adresu a potřebuje od tebe nový přístupový klíč",
+	"passkey_move_title": "Nahraď svůj přístupový klíč",
+	"passkey_move_description": "{appName} se přestěhoval z {previousDomain} na {domain}. Tvůj přístupový klíč pro starou adresu brzy přestane fungovat, proto se přihlas a vytvoř si nový. Zabere to jen chvilku.",
+	"passkey_move_button": "Nahradit přístupový klíč",
+	"passkey_move_check": "Nejsi si jistý, jestli je tento e-mail pravý? Otevři raději ve svém prohlížeči {previousDomain}. Přesměruje tě na novou adresu."
 }

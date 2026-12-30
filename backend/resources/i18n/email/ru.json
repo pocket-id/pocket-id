@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Здравствуйте, {name}! Срок действия одного из ваших API-ключей скоро истечёт. Всё, что его использует, перестанет работать после истечения срока.",
 	"api_key_expiring_name": "API-ключ",
 	"api_key_expiring_expires": "Истекает",
-	"api_key_expiring_button": "Обновить API-ключ"
+	"api_key_expiring_button": "Обновить API-ключ",
+	"passkey_move_subject": "Замени свой ключ доступа для {appName}",
+	"passkey_move_preview": "У {appName} новый адрес, и тебе нужно создать новый ключ доступа",
+	"passkey_move_title": "Замени свой ключ доступа",
+	"passkey_move_description": "{appName} переехал с {previousDomain} на {domain}. Твой ключ доступа для старого адреса скоро перестанет работать, поэтому войди и создай новый. Это займёт всего минуту.",
+	"passkey_move_button": "Заменить ключ доступа",
+	"passkey_move_check": "Не уверен, что это письмо настоящее? Лучше открой {previousDomain} в браузере. Он перенаправит тебя на новый адрес."
 }

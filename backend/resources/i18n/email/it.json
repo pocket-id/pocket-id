@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Ciao {name}, una delle tue chiavi API scade a breve. Tutto ciò che la usa smetterà di funzionare alla scadenza.",
 	"api_key_expiring_name": "Chiave API",
 	"api_key_expiring_expires": "Scadenza",
-	"api_key_expiring_button": "Rinnova la chiave API"
+	"api_key_expiring_button": "Rinnova la chiave API",
+	"passkey_move_subject": "Sostituisci la tua passkey per {appName}",
+	"passkey_move_preview": "{appName} ha un nuovo indirizzo e richiede una nuova passkey da parte tua",
+	"passkey_move_title": "Sostituisci la tua passkey",
+	"passkey_move_description": "{appName} è passato da {previousDomain} a {domain}. La tua passkey per il vecchio indirizzo smetterà presto di funzionare, quindi accedi e creane una nuova. Ci vuole solo un attimo.",
+	"passkey_move_button": "Sostituisci la passkey",
+	"passkey_move_check": "Non sei sicuro che questa email sia autentica? Apri invece {previousDomain} nel tuo browser. Ti porterà al nuovo indirizzo."
 }

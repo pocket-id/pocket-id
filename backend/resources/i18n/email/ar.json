@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "مرحبًا {name}، تنتهي صلاحية أحد مفاتيح API الخاصة بك قريبًا. سيتوقف كل ما يستخدمه عن العمل بمجرد انتهاء صلاحيته.",
 	"api_key_expiring_name": "مفتاح API",
 	"api_key_expiring_expires": "تنتهي الصلاحية",
-	"api_key_expiring_button": "تجديد مفتاح API"
+	"api_key_expiring_button": "تجديد مفتاح API",
+	"passkey_move_subject": "استبدل مفتاح المرور الخاص بك لـ {appName}",
+	"passkey_move_preview": "أصبح لدى {appName} عنوان جديد ويحتاج إلى مفتاح مرور جديد منك",
+	"passkey_move_title": "استبدل مفتاح المرور الخاص بك",
+	"passkey_move_description": "انتقل {appName} من {previousDomain} إلى {domain}. سيتوقف مفتاح المرور الخاص بك للعنوان القديم عن العمل قريبًا، لذا سجّل الدخول وأنشئ مفتاحًا جديدًا. لن يستغرق الأمر سوى لحظات.",
+	"passkey_move_button": "استبدال مفتاح المرور",
+	"passkey_move_check": "لست متأكدًا من أن هذا البريد الإلكتروني حقيقي؟ افتح {previousDomain} في المتصفح بدلًا من ذلك. سيوجّهك إلى العنوان الجديد."
 }

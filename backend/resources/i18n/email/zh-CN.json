@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "{name}，您好：您的一个 API 密钥即将过期。过期后，所有使用该密钥的服务都将停止工作。",
 	"api_key_expiring_name": "API 密钥",
 	"api_key_expiring_expires": "过期时间",
-	"api_key_expiring_button": "续期 API 密钥"
+	"api_key_expiring_button": "续期 API 密钥",
+	"passkey_move_subject": "更换你在 {appName} 的通行密钥",
+	"passkey_move_preview": "{appName} 已启用新地址,需要你创建新的通行密钥",
+	"passkey_move_title": "更换你的通行密钥",
+	"passkey_move_description": "{appName} 已从 {previousDomain} 迁移到 {domain}。你在旧地址上使用的通行密钥即将失效，请登录并创建一个新的通行密钥。只需片刻即可完成。",
+	"passkey_move_button": "替换通行密钥",
+	"passkey_move_check": "不确定这封邮件是否真实？请改为在浏览器中打开 {previousDomain}，它会将你带到新地址。"
 }

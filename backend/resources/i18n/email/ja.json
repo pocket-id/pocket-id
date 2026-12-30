@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "{name} さん、API キーの 1 つの有効期限が近づいています。期限が切れると、このキーを使用しているものはすべて動作しなくなります。",
 	"api_key_expiring_name": "API キー",
 	"api_key_expiring_expires": "有効期限",
-	"api_key_expiring_button": "API キーを更新"
+	"api_key_expiring_button": "API キーを更新",
+	"passkey_move_subject": "{appName}のパスキーを置き換えてください",
+	"passkey_move_preview": "{appName}の新しいアドレスに対応するため、新しいパスキーが必要です",
+	"passkey_move_title": "パスキーを置き換える",
+	"passkey_move_description": "{appName}は{previousDomain}から{domain}に移転しました。以前のアドレスのパスキーはまもなく使えなくなるため、サインインして新しいパスキーを作成してください。ほんの数分で完了します。",
+	"passkey_move_button": "パスキーを置き換える",
+	"passkey_move_check": "このメールが本物かどうか不安ですか?代わりにブラウザで{previousDomain}を開いてください。新しいアドレスに移動します。"
 }

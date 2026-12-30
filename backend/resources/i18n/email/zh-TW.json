@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "{name} 您好，您有一個 API 金鑰即將到期。到期後，所有使用此金鑰的項目都將停止運作。",
 	"api_key_expiring_name": "API 金鑰",
 	"api_key_expiring_expires": "到期時間",
-	"api_key_expiring_button": "續期 API 金鑰"
+	"api_key_expiring_button": "續期 API 金鑰",
+	"passkey_move_subject": "更換您在 {appName} 的密碼金鑰",
+	"passkey_move_preview": "{appName} 已啟用新網址，需要您建立新的密碼金鑰",
+	"passkey_move_title": "更換您的密碼金鑰",
+	"passkey_move_description": "{appName} 已從 {previousDomain} 遷移至 {domain}。你在舊網址使用的密碼金鑰即將失效，請登入並建立新的密碼金鑰，只需要一點時間。",
+	"passkey_move_button": "更換密碼金鑰",
+	"passkey_move_check": "不確定這封電子郵件是否真實？請改在瀏覽器中開啟 {previousDomain}，它會將你帶往新的網址。"
 }

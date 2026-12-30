@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hola, {name}. Una de tus claves de API caduca pronto. Todo lo que la use dejará de funcionar cuando caduque.",
 	"api_key_expiring_name": "Clave de API",
 	"api_key_expiring_expires": "Caduca",
-	"api_key_expiring_button": "Renovar clave de API"
+	"api_key_expiring_button": "Renovar clave de API",
+	"passkey_move_subject": "Sustituye tu clave de acceso para {appName}",
+	"passkey_move_preview": "{appName} tiene una nueva dirección y necesita que crees una nueva clave de acceso",
+	"passkey_move_title": "Sustituye tu clave de acceso",
+	"passkey_move_description": "{appName} se ha movido de {previousDomain} a {domain}. Tu clave de acceso para la dirección anterior dejará de funcionar pronto, así que inicia sesión y crea una nueva. Solo te llevará un momento.",
+	"passkey_move_button": "Reemplazar clave de acceso",
+	"passkey_move_check": "¿No estás seguro de que este correo sea real? Abre {previousDomain} en tu navegador. Te llevará a la nueva dirección."
 }

@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Hallo {name}, einer deiner API-Schlüssel läuft bald ab. Alles, was ihn verwendet, funktioniert nach dem Ablauf nicht mehr.",
 	"api_key_expiring_name": "API-Schlüssel",
 	"api_key_expiring_expires": "Ablaufdatum",
-	"api_key_expiring_button": "API-Schlüssel erneuern"
+	"api_key_expiring_button": "API-Schlüssel erneuern",
+	"passkey_move_subject": "Ersetze deinen Passkey für {appName}",
+	"passkey_move_preview": "{appName} hat eine neue Adresse und benötigt einen neuen Passkey von dir",
+	"passkey_move_title": "Passkey ersetzen",
+	"passkey_move_description": "{appName} ist von {previousDomain} zu {domain} umgezogen. Dein Passkey für die alte Adresse funktioniert bald nicht mehr. Melde dich an und erstelle einen neuen. Das dauert nur einen Moment.",
+	"passkey_move_button": "Passkey ersetzen",
+	"passkey_move_check": "Du bist dir nicht sicher, ob diese E-Mail echt ist? Öffne stattdessen {previousDomain} in deinem Browser. Du wirst zur neuen Adresse weitergeleitet."
 }

@@ -62,5 +62,11 @@
 	"api_key_expiring_description": "Cześć {name}, jeden z twoich kluczy API wkrótce wygaśnie. Wszystko, co z niego korzysta, przestanie działać, gdy wygaśnie.",
 	"api_key_expiring_name": "Klucz API",
 	"api_key_expiring_expires": "Wygasa",
-	"api_key_expiring_button": "Odnów klucz API"
+	"api_key_expiring_button": "Odnów klucz API",
+	"passkey_move_subject": "Zastąp swój klucz dostępu dla {appName}",
+	"passkey_move_preview": "{appName} ma nowy adres i potrzebuje od Ciebie nowego klucza dostępu",
+	"passkey_move_title": "Zastąp swój klucz dostępu",
+	"passkey_move_description": "{appName} zmienił adres z {previousDomain} na {domain}. Twój klucz dostępu dla starego adresu wkrótce przestanie działać, więc zaloguj się i utwórz nowy. To zajmie tylko chwilę.",
+	"passkey_move_button": "Zastąp klucz dostępu",
+	"passkey_move_check": "Nie masz pewności, czy ta wiadomość jest prawdziwa? Otwórz zamiast tego {previousDomain} w przeglądarce. Przekieruje Cię na nowy adres."
 }
