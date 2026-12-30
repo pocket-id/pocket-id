@@ -79,6 +79,14 @@ func TestPushedAuthorizationRequestRefusesOversizedRequestObject(t *testing.T) {
 	require.Contains(t, rec.Body.String(), "The authorization request is too large.")
 }
 
+// The client's credentials don't count toward the size limit of the stored form, so they must not end up in the interaction session
+func TestAuthorizeDoesNotStoreClientCredentials(t *testing.T) {
+	requester := fosite.NewAuthorizeRequest()
+	requester.Form = url.Values{"state": {"state"}, "client_secret": {"secret"}, "client_assertion": {"assertion"}}
+
+	require.Equal(t, map[string]string{"state": "state"}, authorizeRequestParams(requester))
+}
+
 func TestParseProtocolFormIgnoresTheBodyOfGetRequests(t *testing.T) {
 	var body bytes.Buffer
 	writer := multipart.NewWriter(&body)

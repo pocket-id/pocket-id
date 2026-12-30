@@ -256,7 +256,8 @@ func requestMetaFromGin(c *gin.Context) requestMeta {
 
 func authorizeRequestParams(requester fosite.AuthorizeRequester) map[string]string {
 	params := make(map[string]string)
-	for key, values := range requester.GetRequestForm() {
+	// The size limit doesn't count the client's credentials, so they must not be stored
+	for key, values := range sanitizeStoredForm(requester.GetRequestForm()) {
 		// The raw "request" object is dropped alongside "request_uri": its claims are already merged
 		// into the form, and replaying the JWT on interaction resume would re-validate its "exp"
 		// against the resume time, failing logins that took longer than the object's lifetime.
