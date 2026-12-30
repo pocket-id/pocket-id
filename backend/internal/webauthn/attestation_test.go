@@ -278,6 +278,7 @@ func newTestAuthenticator(t *testing.T) testAuthenticator {
 }
 
 // registrationResponse answers the challenge with a new credential, attested in the given format
+// It includes the unrequested hmacCreateSecret output that Firefox on Windows adds for security keys
 func (a testAuthenticator) registrationResponse(t *testing.T, challenge protocol.URLEncodedBase64, format string) *protocol.ParsedCredentialCreationData {
 	t.Helper()
 
@@ -335,7 +336,7 @@ func (a testAuthenticator) registrationResponse(t *testing.T, challenge protocol
 		"rawId":                   encode(credentialID),
 		"type":                    "public-key",
 		"authenticatorAttachment": "cross-platform",
-		"clientExtensionResults":  map[string]any{},
+		"clientExtensionResults":  map[string]any{"hmacCreateSecret": true},
 		"response": map[string]any{
 			"clientDataJSON":    encode(clientDataJSON),
 			"attestationObject": encode(attestationObject),

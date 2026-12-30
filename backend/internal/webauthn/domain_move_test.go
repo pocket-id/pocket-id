@@ -408,6 +408,7 @@ func createTestPasskey(t *testing.T, db *gorm.DB, userID, rpID string) testPassk
 }
 
 // finishTestLogin answers the login with a passkey response that signs rpID and was collected on origin
+// It claims an appid that wasn't requested, which must neither fail the sign-in nor make another RP ID acceptable
 func finishTestLogin(t *testing.T, service *Service, login *PublicKeyCredentialRequestOptions, passkey testPasskey, rpID, origin string) (string, error) {
 	t.Helper()
 	clientDataJSON, err := json.Marshal(map[string]string{
@@ -430,7 +431,7 @@ func finishTestLogin(t *testing.T, service *Service, login *PublicKeyCredentialR
 		"id":                     encode(passkey.stored.CredentialID),
 		"rawId":                  encode(passkey.stored.CredentialID),
 		"type":                   "public-key",
-		"clientExtensionResults": map[string]any{},
+		"clientExtensionResults": map[string]any{"appid": true},
 		"response": map[string]any{
 			"clientDataJSON":    encode(clientDataJSON),
 			"authenticatorData": encode(authenticatorData),

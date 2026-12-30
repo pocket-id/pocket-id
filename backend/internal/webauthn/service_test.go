@@ -141,16 +141,10 @@ func TestBeginCeremoniesUseRequestConfig(t *testing.T) {
 			assert.Equal(t, tc.wantAuthenticator, registration.Response.AuthenticatorSelection.AuthenticatorAttachment)
 			assert.Equal(t, protocol.ResidentKeyRequirementRequired, registration.Response.AuthenticatorSelection.ResidentKey)
 
-			// Preserve requested extensions so browser outputs remain valid after loading the session
 			var session WebauthnSession
 			require.NoError(t, db.First(&session, "id = ?", registration.SessionID).Error)
 			assert.Contains(t, session.Extensions.Requested, protocol.ExtensionCredProps)
 			assert.Contains(t, session.Extensions.Requested, protocol.ExtensionPRF)
-			outputs := protocol.AuthenticationExtensionsClientOutputs{
-				CredProps: &protocol.CredentialPropertiesOutput{RK: new(true)},
-				PRF:       &protocol.PRFOutputs{Enabled: new(true)},
-			}
-			require.NoError(t, outputs.Verify(session.Extensions, protocol.CreateCeremony, protocol.UnsolicitedOutputPolicyReject))
 
 			login, err := service.BeginLogin(t.Context(), dbConfig, false)
 			require.NoError(t, err)
@@ -218,64 +212,6 @@ func TestClassifyPasskeyErrorPreservesStructuredLookupFailure(t *testing.T) {
 
 	require.True(t, apperror.IsCode(err, apperror.CodeInternal))
 	require.ErrorIs(t, err, cause)
-}
-
-func TestDiscardUnrequestedFalseAppIDOutput(t *testing.T) {
-	tests := []struct {
-		name      string
-		requested []string
-		appID     bool
-		extra     map[string]any
-		wantAppID *bool
-		wantError string
-	}{
-		{
-			name:      "unrequested false appid is discarded",
-			appID:     false,
-			wantAppID: nil,
-		},
-		{
-			name:      "requested false appid is preserved",
-			requested: []string{protocol.ExtensionAppID},
-			appID:     false,
-			wantAppID: new(false),
-		},
-		{
-			name:      "unrequested true appid is rejected",
-			appID:     true,
-			wantAppID: new(true),
-			wantError: "appid",
-		},
-		{
-			name:      "other unsolicited output is rejected",
-			appID:     false,
-			extra:     map[string]any{"example": true},
-			wantAppID: nil,
-			wantError: "example",
-		},
-	}
-
-	for _, tc := range tests {
-		t.Run(tc.name, func(t *testing.T) {
-			credential := &protocol.ParsedCredentialAssertionData{
-				ClientExtensionResults: protocol.AuthenticationExtensionsClientOutputs{
-					AppID: new(tc.appID),
-					Extra: tc.extra,
-				},
-			}
-			session := protocol.SessionExtensions{Requested: tc.requested}
-
-			discardUnrequestedFalseAppIDOutput(session, credential)
-
-			assert.Equal(t, tc.wantAppID, credential.ClientExtensionResults.AppID)
-			err := credential.ClientExtensionResults.Verify(session, protocol.AssertCeremony, protocol.UnsolicitedOutputPolicyReject)
-			if tc.wantError == "" {
-				require.NoError(t, err)
-			} else {
-				require.ErrorContains(t, err, tc.wantError)
-			}
-		})
-	}
 }
 
 func TestWebAuthnManagementOperationsReturnSpecificNotFoundErrors(t *testing.T) {

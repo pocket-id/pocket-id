@@ -118,6 +118,9 @@ func newRelyingParty(deps Dependencies, rpID string) (*gowebauthn.WebAuthn, erro
 		// A ceremony in a cross-origin iframe is only accepted below an embedding page the admin allowed
 		RPTopOrigins:       deps.TopOrigins,
 		RPAllowCrossOrigin: len(deps.TopOrigins) > 0,
+		// Some browsers and password managers return extension outputs that weren't requested, such as hmacCreateSecret in Firefox on Windows and appid in Safari
+		// Ignoring them is safe because they aren't signed and nothing here relies on them
+		ExtensionsUnsolicitedOutputPolicy: protocol.UnsolicitedOutputPolicyIgnore,
 		AuthenticatorSelection: protocol.AuthenticatorSelection{
 			UserVerification: protocol.VerificationRequired,
 		},
@@ -504,7 +507,6 @@ func (s *Service) verifyAssertion(ctx context.Context, tx *gorm.DB, storedSessio
 		Extensions:       storedSession.Extensions,
 		CredParams:       storedSession.CredentialParams,
 	}
-	discardUnrequestedFalseAppIDOutput(session.Extensions, credentialAssertionData)
 
 	// The authenticator signs which domain the passkey was used for, so that decides which passkeys can match
 	relyingParty := s.webAuthn
@@ -782,19 +784,6 @@ func withDevInfo(err error) error {
 		return fmt.Errorf("%w: %s", err, protocolError.DevInfo)
 	}
 	return err
-}
-
-func discardUnrequestedFalseAppIDOutput(session protocol.SessionExtensions, credential *protocol.ParsedCredentialAssertionData) {
-	if credential == nil || credential.ClientExtensionResults.AppID == nil || *credential.ClientExtensionResults.AppID {
-		return
-	}
-
-	if slices.Contains(session.Requested, protocol.ExtensionAppID) {
-		return
-	}
-
-	// Safari reports appid=false for security keys even when the relying party did not request the legacy extension
-	credential.ClientExtensionResults.AppID = nil
 }
 
 func (s *Service) ConsumeReauthenticationToken(ctx context.Context, tx *gorm.DB, token string, userID string) (time.Time, error) {
