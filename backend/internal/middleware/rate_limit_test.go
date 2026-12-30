@@ -9,8 +9,10 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/italypaleale/francis/actor"
 	"github.com/italypaleale/francis/builtin/ratelimit"
 	"github.com/italypaleale/francis/host/local"
+	"github.com/italypaleale/francis/protocol"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
@@ -187,6 +189,25 @@ func TestRateLimitMiddleware(t *testing.T) {
 		assert.Contains(t, w.Body.String(), `"code":"internal_error"`)
 		assert.NotContains(t, w.Body.String(), "rate limiter service is not configured")
 	})
+}
+
+// canceledActorHost fails like a limiter on another replica does when the request is canceled
+type canceledActorHost struct {
+	actor.Host
+}
+
+func (canceledActorHost) Invoke(context.Context, string, string, string, any, ...actor.InvokeOption) (actor.Envelope, error) {
+	return nil, protocol.NewError(protocol.ErrCodeCanceled, "canceled")
+}
+
+func TestRateLimitRefusesCanceledRequestsOfRemoteLimiters(t *testing.T) {
+	limiter, err := ratelimit.New("test", ratelimit.WithRate(1), ratelimit.WithPer(time.Minute), ratelimit.WithBurst(1))
+	require.NoError(t, err)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+
+	allowed, _ := admit(ctx, limiter.Service(actor.NewService(canceledActorHost{})), "test", "key")
+	require.False(t, allowed)
 }
 
 func TestRateLimitKey(t *testing.T) {

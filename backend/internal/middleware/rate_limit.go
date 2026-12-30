@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"log/slog"
 	"net/netip"
@@ -157,7 +156,8 @@ func (m *RateLimitMiddleware) AllowByIP(policy string) func(c *gin.Context) bool
 func admit(ctx context.Context, svc *ratelimit.RateLimitService, policy, key string) (allowed bool, retryAfter time.Duration) {
 	allowed, retryAfter, err := svc.Allow(ctx, key)
 	// A client can cancel its request context by half-closing the connection, so a cancelled request is turned away instead of skipping the limit
-	if errors.Is(err, context.Canceled) {
+	// The error doesn't tell, because a limiter on another replica reports the cancellation as an error of its own
+	if err != nil && ctx.Err() != nil {
 		return false, 0
 	}
 	if err != nil {
