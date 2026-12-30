@@ -164,7 +164,7 @@ func testAuthorizationHandlerPAR(t *testing.T, clientType string, tt authorizati
 		Credentials:                         testClientCredentials(clientSecret),
 	}).Error)
 	store := NewStore(db, nil)
-	provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(store, nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
@@ -322,7 +322,7 @@ func TestAuthorizationHandlerCancelsInteraction(t *testing.T) {
 			}
 			require.NoError(t, db.Create(&interaction).Error)
 
-			provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+			provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 				BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 			}, nil)
 			require.NoError(t, err)
@@ -397,7 +397,7 @@ func TestAuthorizationHandlerIgnoresBodyWhenResumingInteraction(t *testing.T) {
 	}
 	require.NoError(t, db.Create(&interaction).Error)
 
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
@@ -443,7 +443,7 @@ func TestAuthorizationHandlerRefusesAGrantForASessionThatEnded(t *testing.T) {
 	require.NoError(t, db.Create(&model.User{ID: userID}).Error)
 	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "Client", CallbackURLs: datatype.StringList{callbackURL}, Credentials: testClientCredentials("test-client-secret")}).Error)
 	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID, Scope: datatype.StringList{"openid"}}).Error)
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys}, nil)
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys}, nil)
 	require.NoError(t, err)
 
 	for _, active := range []bool{true, false} {

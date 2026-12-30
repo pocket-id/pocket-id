@@ -54,7 +54,7 @@ type Client struct {
 	BackchannelLogoutURL                string
 	ImageType                           *string
 	DarkImageType                       *string
-	IsPublic                            bool
+	IsPublic                            bool `filterable:"true"`
 	PkceEnabled                         bool `sortable:"true" filterable:"true"`
 	RequiresReauthentication            bool `sortable:"true" filterable:"true"`
 	RequiresPushedAuthorizationRequests bool `sortable:"true" filterable:"true"`

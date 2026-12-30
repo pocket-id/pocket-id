@@ -1,6 +1,6 @@
 {
 	"provider": "sqlite",
-	"version": 20261228120000,
+	"version": 20261230120000,
 	"tableOrder": [
 		"users",
 		"user_groups",
@@ -290,6 +290,7 @@
 				"access_token_signing_alg": "HS256",
 				"allow_cimd_clients": false,
 				"audience": "http://localhost:1411/api",
+				"client_id": null,
 				"created_at": "2026-11-14T12:09:15Z",
 				"id": "00000000-0000-0000-0000-000000000000",
 				"name": "Pocket ID",
@@ -299,6 +300,7 @@
 				"access_token_signing_alg": "",
 				"allow_cimd_clients": false,
 				"audience": "https://api.orders.test",
+				"client_id": null,
 				"created_at": "2026-11-14T12:09:15Z",
 				"id": "f6a8b3c1-2d4e-4a6b-8c9d-0e1f2a3b4c5d",
 				"name": "Orders API",

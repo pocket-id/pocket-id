@@ -43,7 +43,7 @@ require (
 	github.com/nationallibraryofnorway/whatwg-url v0.9.2
 	github.com/oschwald/maxminddb-golang/v2 v2.10.1
 	github.com/pires/go-proxyproto v0.16.0
-	github.com/pocket-id/fosite/v2 v2.1.0
+	github.com/pocket-id/fosite/v2 v2.2.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/quic-go/quic-go v0.67.0
 	github.com/spf13/cobra v1.10.2

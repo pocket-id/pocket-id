@@ -103,8 +103,8 @@ func (m *Module) RequireAdminAccessForNewMembers(ctx context.Context, tx *gorm.D
 	return m.RequireAdminAccessForClients(ctx, tx, principal, clientIDs...)
 }
 
-// RemoveClientSubjectAccess implements the OIDC module's APIAccessProvider interface
-func (m *Module) RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, clientID string) error {
+// RemoveConfidentialClientAccess implements the OIDC module's APIAccessProvider interface
+func (m *Module) RemoveConfidentialClientAccess(ctx context.Context, tx *gorm.DB, clientID string) error {
 	err := tx.WithContext(ctx).
 		Where("client_id = ? AND subject_type = ?", clientID, oidc.SubjectTypeClient).
 		Delete(&ClientAllowedAPIPermission{}).
@@ -119,6 +119,11 @@ func (m *Module) RemoveClientSubjectAccess(ctx context.Context, tx *gorm.DB, cli
 		Error
 	if err != nil {
 		return fmt.Errorf("failed to remove the access the client holds as itself: %w", err)
+	}
+
+	err = tx.WithContext(ctx).Model(&API{}).Where("client_id = ?", clientID).Update("client_id", nil).Error
+	if err != nil {
+		return fmt.Errorf("failed to remove the client from the APIs it exchanges tokens for: %w", err)
 	}
 	return nil
 }
@@ -147,6 +152,13 @@ func (m *Module) APIName(ctx context.Context, audience string) (string, error) {
 	var name string
 	err := m.service.db.WithContext(ctx).Model(&API{}).Select("name").Where("audience = ?", audience).Scan(&name).Error
 	return name, err
+}
+
+// IsAPIClient implements the OIDC module's APIAccessProvider interface
+func (m *Module) IsAPIClient(ctx context.Context, clientID, audience string) (bool, error) {
+	var count int64
+	err := m.service.db.WithContext(ctx).Model(&API{}).Where("audience = ? AND client_id = ?", audience, clientID).Count(&count).Error
+	return count > 0, err
 }
 
 // RegisterRoutes mounts the admin CRUD endpoints

@@ -197,9 +197,21 @@ func (s *Service) Update(ctx context.Context, id string, update dto.Update[apiUp
 		}
 	}
 
+	// A public client doesn't authenticate, so anyone could exchange a stolen token in its name
+	if input.ClientID != nil {
+		client, err := loadClient(ctx, tx.Clauses(clause.Locking{Strength: "SHARE"}), *input.ClientID)
+		if err != nil {
+			return API{}, err
+		}
+		if client.IsPublic {
+			return API{}, apperror.InvalidField("clientId", "public_client", "must not be a public client, which can't exchange tokens")
+		}
+	}
+
 	api.Name = input.Name
 	api.Audience = resource
 	api.AccessTokenSigningAlg = input.AccessTokenSigningAlg
+	api.ClientID = input.ClientID
 	api.UpdatedAt = new(datatype.DateTime(time.Now()))
 
 	err = tx.WithContext(ctx).Save(&api).Error

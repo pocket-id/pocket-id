@@ -22,7 +22,7 @@ func TestClientPreviewBuilderUsesFositeTokenStrategies(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -85,7 +85,7 @@ func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -120,7 +120,7 @@ func TestClientPreviewBuilderReleasesCustomScopeClaims(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -155,7 +155,7 @@ func TestClientPreviewBuilderReleasesClientGroupsWithTheirScope(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -186,7 +186,7 @@ func TestClientPreviewBuilderWithoutOpenIDScope(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),

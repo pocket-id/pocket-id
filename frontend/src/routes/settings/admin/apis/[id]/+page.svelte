@@ -33,6 +33,7 @@
 	import { z } from 'zod/v4';
 	import { backNavigate } from '../../users/navigate-back-util';
 	import { confirmDeleteApi, resourceSchema } from '../api-actions';
+	import ApiClientSelect from './api-client-select.svelte';
 	import ApiCimdAccessTab from './api-cimd-access-tab.svelte';
 	import ApiClientsTab from './api-clients-tab.svelte';
 	import ApiPermissionsInput from './api-permissions-input.svelte';
@@ -67,9 +68,15 @@
 		z.object({
 			name: z.string().min(1).max(50),
 			resource: resourceSchema,
-			accessTokenSigningAlg: z.string()
+			accessTokenSigningAlg: z.string(),
+			clientId: z.string().nullable()
 		}),
-		{ name: api.name, resource: api.resource, accessTokenSigningAlg: api.accessTokenSigningAlg }
+		{
+			name: api.name,
+			resource: api.resource,
+			accessTokenSigningAlg: api.accessTokenSigningAlg,
+			clientId: api.clientId
+		}
 	);
 	const { inputs } = formStore;
 	// Pocket ID drops a trailing slash, so a saved URI typed with one is still the current one
@@ -227,8 +234,10 @@
 				</div>
 			</SettingsCard>
 			<AdvancedDisclosure
-				summary={m.api_advanced_summary()}
-				changedCount={!builtIn && $inputs.accessTokenSigningAlg.value ? 1 : 0}
+				summary={builtIn ? m.signing_algorithm() : m.api_advanced_summary()}
+				changedCount={builtIn
+					? 0
+					: Number(!!$inputs.accessTokenSigningAlg.value) + Number(!!$inputs.clientId.value)}
 			>
 				<SettingsCard title={m.tokens()}>
 					<SettingRow
@@ -252,6 +261,23 @@
 							/>
 						{/snippet}
 					</SettingRow>
+					{#if !builtIn}
+						<SettingRow
+							title={m.token_exchange()}
+							description={m.token_exchange_description({ name: api.name })}
+							consequence={$inputs.clientId.value ? m.token_exchange_consequence() : undefined}
+							changed={!!$inputs.clientId.value}
+							onReset={() => ($inputs.clientId.value = null)}
+						>
+							{#snippet control(props)}
+								<ApiClientSelect
+									{...props}
+									savedClient={data.apiClient}
+									bind:clientId={$inputs.clientId.value}
+								/>
+							{/snippet}
+						</SettingRow>
+					{/if}
 				</SettingsCard>
 			</AdvancedDisclosure>
 		</Tabs.Content>

@@ -30,7 +30,7 @@ type tokenStrategies struct {
 	config      *fosite.Config
 }
 
-func newProvider(store *Store, authenticator *federatedClientAuthenticator, signer TokenSigner, config Config, clientResolver fosite.ClientResolver) (*oidcProvider, error) {
+func newProvider(store *Store, claimsService *ClaimsService, authenticator *federatedClientAuthenticator, signer TokenSigner, config Config, clientResolver fosite.ClientResolver) (*oidcProvider, error) {
 	secret, err := DeriveGlobalSecret(config.Secret)
 	if err != nil {
 		return nil, err
@@ -96,17 +96,21 @@ func newProvider(store *Store, authenticator *federatedClientAuthenticator, sign
 		fositeConfig,
 		store,
 		&strategyProvider{
-			opaque:      compose.NewOAuth2HMACStrategy(fositeConfig),
-			accessToken: accessTokenStrategy,
-			device:      deviceStrategy,
-			idToken:     idTokenStrategy,
-			Signer:      sig,
+			opaque:        compose.NewOAuth2HMACStrategy(fositeConfig),
+			accessToken:   accessTokenStrategy,
+			device:        deviceStrategy,
+			idToken:       idTokenStrategy,
+			claimsService: claimsService,
+			apiAccess:     store.apiAccess,
+			issuer:        config.BaseURL,
+			Signer:        sig,
 		},
 		compose.OAuth2AuthorizeExplicitFactory,
 		compose.OAuth2ClientCredentialsGrantFactory,
 		compose.OAuth2RefreshTokenGrantFactory,
 		compose.RFC8628DeviceFactory,
 		compose.RFC8628DeviceAuthorizationTokenFactory,
+		compose.RFC8693TokenExchangeFactory,
 		compose.OpenIDConnectExplicitFactory,
 		compose.OpenIDConnectRefreshFactory,
 		compose.OpenIDConnectDeviceFactory,

@@ -147,12 +147,12 @@ func New(ctx context.Context, deps Dependencies) (*Module, error) {
 	if err != nil {
 		return nil, fmt.Errorf("failed to create federated client authenticator: %w", err)
 	}
-	provider, err := newProvider(store, authenticator, deps.Signer, deps.Config, cimdResolver)
+	claimsService := newClaimsService(deps.DB, deps.CustomClaims, deps.Config.BaseURL, deps.Signer, deps.AppConfig)
+	provider, err := newProvider(store, claimsService, authenticator, deps.Signer, deps.Config, cimdResolver)
 	if err != nil {
 		return nil, fmt.Errorf("failed to create OAuth2 provider: %w", err)
 	}
 
-	claimsService := newClaimsService(deps.DB, deps.CustomClaims, deps.Config.BaseURL, deps.Signer, deps.AppConfig)
 	previewBuilder := newClientPreviewBuilder(claimsService, provider.tokenStrategies)
 	interactionSessionService := newInteractionSessionService(deps.DB)
 	authorizationService := newAuthorizationService(deps.DB, interactionSessionService, deps.Reauth, deps.AuditLog, deps.APIAccess)

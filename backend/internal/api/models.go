@@ -19,6 +19,8 @@ type API struct {
 	AllowCIMDClients bool `gorm:"column:allow_cimd_clients"`
 	// AccessTokenSigningAlg signs the access tokens issued for the API, where an empty one follows the default key
 	AccessTokenSigningAlg string
+	// ClientID is the client the API itself authenticates with, which may exchange the access tokens the API receives
+	ClientID *string
 
 	Permissions []Permission `gorm:"foreignKey:APIID;references:ID;constraint:OnDelete:CASCADE"`
 }

@@ -19,6 +19,8 @@ export type Api = {
 	allowCimdClients: boolean;
 	// Empty while the default key signs the API's access tokens
 	accessTokenSigningAlg: string;
+	// The client the API itself signs in with, which may exchange the tokens the API receives
+	clientId: string | null;
 };
 
 export type ApiCreate = {
@@ -30,6 +32,7 @@ export type ApiUpdate = {
 	name: string;
 	resource: string;
 	accessTokenSigningAlg: string;
+	clientId: string | null;
 };
 
 export type ApiPermissionInput = {

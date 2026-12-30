@@ -13,6 +13,7 @@ type apiResponseDto struct {
 	Permissions           []apiPermissionResponseDto `json:"permissions"`
 	AllowCIMDClients      bool                       `json:"allowCimdClients"`
 	AccessTokenSigningAlg string                     `json:"accessTokenSigningAlg"`
+	ClientID              *string                    `json:"clientId"`
 }
 
 type apiPermissionResponseDto struct {
@@ -33,9 +34,10 @@ type apiCreateDto struct {
 // apiUpdateDto is the payload for updating an API
 // Changing the resource ends every grant issued for the old one, because those tokens carry it as their audience
 type apiUpdateDto struct {
-	Name                  string `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
-	Resource              string `json:"resource" binding:"required,resource_uri,max=350" unorm:"nfc" copier:"Audience"`
-	AccessTokenSigningAlg string `json:"accessTokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
+	Name                  string  `json:"name" binding:"required,min=1,max=50" unorm:"nfc"`
+	Resource              string  `json:"resource" binding:"required,resource_uri,max=350" unorm:"nfc" copier:"Audience"`
+	AccessTokenSigningAlg string  `json:"accessTokenSigningAlg" binding:"omitempty,oneof=RS256 PS256 ES256 ES384 ML-DSA-65 ML-DSA-87"`
+	ClientID              *string `json:"clientId"`
 }
 
 type apiPermissionInputDto struct {

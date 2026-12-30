@@ -66,7 +66,7 @@ func TestProviderIssuesJWTAccessTokens(t *testing.T) {
 	require.NoError(t, err)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -149,7 +149,7 @@ func TestProviderInsecureCallbackURLCompatibility(t *testing.T) {
 			}).Error)
 
 			// #nosec G101
-			provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+			provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 				BaseURL:                   "https://issuer.example.com",
 				TokenBaseURL:              "https://issuer.example.com",
 				Secret:                    []byte("test-secret"),
@@ -188,7 +188,7 @@ func TestProviderAcceptsWildcardRedirectURI(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -223,7 +223,7 @@ func TestProviderAcceptsPushedAuthorizationWildcardRedirectURI(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -257,7 +257,7 @@ func TestProviderRejectsUnmatchedWildcardRedirectURI(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -299,7 +299,7 @@ func TestProviderAcceptsUnsignedRequestObject(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -342,7 +342,7 @@ func TestProviderRejectsSignedRequestObject(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),
@@ -455,7 +455,7 @@ func TestProviderIssuesAndValidatesTokensForSupportedAlgorithms(t *testing.T) {
 			require.NoError(t, db.Create(&model.Client{ID: "test-client", Name: "Test Client"}).Error)
 
 			// #nosec G101
-			provider, err := newProvider(NewStore(db, nil), nil, algTestSigner{key: tc.gen(t), alg: tc.alg}, Config{
+			provider, err := newProvider(NewStore(db, nil), nil, nil, algTestSigner{key: tc.gen(t), alg: tc.alg}, Config{
 				BaseURL:           "https://issuer.example.com",
 				TokenBaseURL:      "https://issuer.example.com",
 				Secret:            []byte("test-secret"),
@@ -527,7 +527,7 @@ func TestProviderIgnoresUnknownScopes(t *testing.T) {
 	}).Error)
 
 	// #nosec G101
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),

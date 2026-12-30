@@ -65,7 +65,7 @@ func TestTokenHandlerClientCredentialsGrant(t *testing.T) {
 		AccessTokenDurationMinutes: 2 * 60,
 	}).Error)
 
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -125,7 +125,7 @@ func TestTokenHandlerClientCredentialsDropsIdentityScopes(t *testing.T) {
 		IsPublic:    false,
 	}).Error)
 
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -186,7 +186,7 @@ func TestTokenHandlerClientCredentialsUsesClientSubjectGrants(t *testing.T) {
 		},
 	}}
 
-	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, apiAccess), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -258,7 +258,7 @@ func TestTokenHandlerClientCredentialsDefaultsResourceScopes(t *testing.T) {
 		},
 	}}
 
-	provider, err := newProvider(NewStore(db, apiAccess), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, apiAccess), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -418,7 +418,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 
 	doRefresh := func(t *testing.T, db *gorm.DB, clientID, refreshToken string, sessions ...Sessions) map[string]any {
 		t.Helper()
-		provider, err := newProvider(NewStore(db, nil), nil, signer, Config{
+		provider, err := newProvider(NewStore(db, nil), nil, nil, signer, Config{
 			BaseURL:           baseURL,
 			TokenBaseURL:      baseURL,
 			Secret:            []byte(secret),
@@ -662,7 +662,7 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 	// additional form parameters (such as a widened scope) over the base refresh request
 	doRefresh := func(t *testing.T, db *gorm.DB, apiAccess APIAccessProvider, clientID, refreshToken string, extra url.Values) map[string]any {
 		t.Helper()
-		provider, err := newProvider(NewStore(db, apiAccess), nil, signer, Config{
+		provider, err := newProvider(NewStore(db, apiAccess), nil, nil, signer, Config{
 			BaseURL:           baseURL,
 			TokenBaseURL:      baseURL,
 			Secret:            []byte(secret),
@@ -869,7 +869,7 @@ func TestTokenHandlerClientSecretRotation(t *testing.T) {
 		IsPublic:    false,
 	}).Error)
 
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -938,7 +938,7 @@ func TestTokenHandlerClientWithoutSecrets(t *testing.T) {
 		IsPublic: false,
 	}).Error)
 
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),
@@ -1001,7 +1001,7 @@ func TestTokenHandlerMetadataDocumentClient(t *testing.T) {
 		})
 		authenticator, err := newFederatedClientAuthenticator(t.Context(), store, nil, baseURL)
 		require.NoError(t, err)
-		provider, err := newProvider(store, authenticator, testTokenSigner{key: key}, Config{
+		provider, err := newProvider(store, nil, authenticator, testTokenSigner{key: key}, Config{
 			BaseURL:           baseURL,
 			TokenBaseURL:      baseURL,
 			Secret:            []byte("test-secret"),
@@ -1089,7 +1089,7 @@ func TestTokenHandlerRefusesCodesOfEndedSessions(t *testing.T) {
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
 	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte("test-secret"),
@@ -1152,7 +1152,7 @@ func TestTokenHandlerRefusesOversizedBody(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte(secret),

@@ -70,10 +70,20 @@ func TestUpdateAPIToolKeepsFieldsThatWereNotGiven(t *testing.T) {
 	require.Equal(t, "Orders", output.(apiResult).Name)
 	require.Equal(t, "ES384", output.(apiResult).AccessTokenSigningAlg)
 
+	require.NoError(t, db.Create(&model.Client{ID: "server", Name: "Server"}).Error)
+	_, err = h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, ClientID: new("server")})
+	require.NoError(t, err)
+
 	output, err = h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, Name: new("Shop orders")})
 	require.NoError(t, err)
 	require.Equal(t, "Shop orders", output.(apiResult).Name)
 	require.Equal(t, "ES384", output.(apiResult).AccessTokenSigningAlg)
+	require.Equal(t, new("server"), output.(apiResult).ClientID)
+
+	// The schema has no null, so an empty string removes the client
+	output, err = h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, ClientID: new("")})
+	require.NoError(t, err)
+	require.Nil(t, output.(apiResult).ClientID)
 }
 
 func TestUpdateAPIClientAccessToolKeepsFieldsThatWereNotGiven(t *testing.T) {

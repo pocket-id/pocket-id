@@ -454,6 +454,49 @@ func TestUpdateChangesResource(t *testing.T) {
 	assert.Equal(t, "https://orders.example.com/v2", updated.Audience)
 }
 
+func TestUpdateChangesClient(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	require.NoError(t, db.Exec("PRAGMA foreign_keys = ON").Error)
+	module := New(Dependencies{DB: db})
+	svc := module.service
+	for id, isPublic := range map[string]bool{"server": false, "app": true} {
+		require.NoError(t, db.Create(&model.Client{ID: id, Name: id, IsPublic: isPublic}).Error)
+	}
+	orders, err := svc.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+	update := func(clientID *string) (API, error) {
+		return svc.Update(t.Context(), orders.ID, dto.Replace(apiUpdateDto{Name: "Orders", Resource: orders.Audience, ClientID: clientID}))
+	}
+
+	// Anyone could exchange a stolen token in the name of a public client
+	_, err = update(new("app"))
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	_, err = update(new("unknown"))
+	require.True(t, apperror.IsCode(err, apperror.CodeNotFound), err)
+
+	updated, err := update(new("server"))
+	require.NoError(t, err)
+	require.Equal(t, new("server"), updated.ClientID)
+	for clientID, want := range map[string]bool{"server": true, "app": false} {
+		isAPIClient, err := module.IsAPIClient(t.Context(), clientID, orders.Audience)
+		require.NoError(t, err)
+		require.Equal(t, want, isAPIClient, clientID)
+	}
+
+	// The API is left without a client when that one becomes public or is deleted
+	for _, remove := range []func() error{
+		func() error { return module.RemoveConfidentialClientAccess(t.Context(), db, "server") },
+		func() error { return db.Delete(&model.Client{}, "id = ?", "server").Error },
+	} {
+		_, err = update(new("server"))
+		require.NoError(t, err)
+		require.NoError(t, remove())
+		updated, err = svc.Get(t.Context(), nil, orders.ID)
+		require.NoError(t, err)
+		require.Nil(t, updated.ClientID)
+	}
+}
+
 // The grants of an API end when it gives up its resource, so a refresh can't mint tokens for the next API that claims it
 func TestRenameAndDeleteRevokeGrants(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
@@ -794,7 +837,7 @@ func findPermission(api API, key string) *Permission {
 }
 
 // A PATCH fills the update DTO from the current API, so every field must be fillable or the omitted ones would be reset
-func TestRemoveClientSubjectAccessKeepsUserDelegatedAccess(t *testing.T) {
+func TestRemoveConfidentialClientAccessKeepsUserDelegatedAccess(t *testing.T) {
 	db := testutils.NewDatabaseForTest(t)
 	m := New(Dependencies{DB: db})
 	require.NoError(t, db.Create(&model.Client{ID: "shop", Name: "Shop"}).Error)
@@ -813,7 +856,7 @@ func TestRemoveClientSubjectAccessKeepsUserDelegatedAccess(t *testing.T) {
 		require.NoError(t, err)
 	}
 
-	require.NoError(t, m.RemoveClientSubjectAccess(t.Context(), db, "shop"))
+	require.NoError(t, m.RemoveConfidentialClientAccess(t.Context(), db, "shop"))
 
 	shop := clientGrantFor(t, m.service, "shop", orders.ID).APIClientGrant
 	assert.Equal(t, APIClientGrant{UserDelegatedAccess: true, UserDelegatedPermissionIDs: grant.UserDelegatedPermissionIDs, ClientPermissionIDs: []string{}}, shop)

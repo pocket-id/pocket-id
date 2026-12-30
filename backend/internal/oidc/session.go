@@ -24,6 +24,9 @@ type Session struct {
 	Headers   *fositejwt.Headers   `json:"-"`
 	JWTClaims *fositejwt.JWTClaims `json:"-"`
 	JWTHeader *fositejwt.Headers   `json:"-"`
+
+	// ExchangedFrom is the client whose token is being exchanged, which is only logged
+	ExchangedFrom string `json:"-"`
 }
 
 func NewEmptySession() *Session {

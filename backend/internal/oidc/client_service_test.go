@@ -722,7 +722,7 @@ type removedAPIAccess struct {
 	clientIDs *[]string
 }
 
-func (r removedAPIAccess) RemoveClientSubjectAccess(_ context.Context, _ *gorm.DB, clientID string) error {
+func (r removedAPIAccess) RemoveConfidentialClientAccess(_ context.Context, _ *gorm.DB, clientID string) error {
 	*r.clientIDs = append(*r.clientIDs, clientID)
 	return nil
 }

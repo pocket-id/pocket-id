@@ -553,6 +553,93 @@ test('Authorization on behalf of a user cannot request a client-only permission'
 });
 
 // ---------------------------------------------------------------------------
+// Token exchange
+// ---------------------------------------------------------------------------
+
+test('The client of an API exchanges the tokens it receives for tokens of another API', async ({
+	page
+}) => {
+	const app = oidcClients.immich;
+	const server = oidcClients.nextcloud;
+
+	// The server behind the Orders API may access the Billing API for people
+	const billing = await (
+		await page.request.post('/api/admin/apis', {
+			data: { name: 'Billing API', resource: 'https://api.billing.test' }
+		})
+	).json();
+	await page.request.put(`/api/admin/apis/${billing.id}/clients/${server.id}`, {
+		data: {
+			userDelegatedAccess: true,
+			clientAccess: false,
+			userDelegatedPermissionIds: [],
+			clientPermissionIds: []
+		}
+	});
+
+	// A person signs in to the app, which gets a token for the Orders API
+	const params = new URLSearchParams({
+		client_id: app.id,
+		response_type: 'code',
+		scope: `openid profile ${apis.orders.permissions.readOrders.key}`,
+		resource: apis.orders.resource,
+		redirect_uri: app.callbackUrl,
+		state: 'nXx-6Qr-owc1SHBa'
+	});
+	const callbackUrl = await oidcUtil.interceptCallbackRedirect(
+		page,
+		new URL(app.callbackUrl).pathname,
+		async () => {
+			await page.goto(`/authorize?${params.toString()}`);
+			await page.getByRole('button', { name: /^Continue to / }).click();
+		}
+	);
+	const { access_token: subjectToken } = await oidcUtil.exchangeCode(page, {
+		grant_type: 'authorization_code',
+		redirect_uri: app.callbackUrl,
+		code: callbackUrl.searchParams.get('code')!,
+		client_id: app.id,
+		client_secret: app.secret
+	});
+	const exchange = () =>
+		oidcUtil.exchangeCode(page, {
+			grant_type: 'urn:ietf:params:oauth:grant-type:token-exchange',
+			subject_token: subjectToken!,
+			subject_token_type: 'urn:ietf:params:oauth:token-type:access_token',
+			resource: billing.resource,
+			client_id: server.id,
+			client_secret: server.secret
+		});
+
+	// The server can only exchange the token once it is the client of the Orders API
+	expect((await exchange()).error).toBe('invalid_request');
+	await page.goto(`/settings/admin/apis/${apis.orders.id}`);
+	await page.getByRole('button', { name: /^Advanced/ }).click();
+	const client = page.getByRole('combobox', { name: 'Token exchange' });
+	await client.click();
+	await page.getByPlaceholder('Search').fill(server.name);
+	await page.getByRole('option', { name: server.name }).click();
+	await saveUnsavedChanges(page);
+	await page.reload();
+	await expect(client).toHaveText(server.name);
+
+	const res = await exchange();
+	const claims = jose.decodeJwt(res.access_token!);
+	expect(tokenAudiences(claims)).toContain(billing.resource);
+	expect(tokenScopes(claims)).toEqual(['openid', 'profile']);
+	expect(claims.client_id).toBe(server.id);
+
+	const userInfo = await page.request.get('/api/oidc/userinfo', {
+		headers: { Authorization: `Bearer ${res.access_token}` }
+	});
+	expect((await userInfo.json()).preferred_username).toBe('tim');
+
+	await page.getByRole('button', { name: 'Reset Token exchange to default' }).click();
+	await saveUnsavedChanges(page);
+	expect((await exchange()).error).toBe('invalid_request');
+});
+
+// ---------------------------------------------------------------------------
 // Pocket ID's own API as a resource
 // ---------------------------------------------------------------------------
 

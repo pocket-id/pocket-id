@@ -331,7 +331,7 @@ func newTestDeviceService(t *testing.T, clientID, userID string, requiresReauthe
 	signerKey, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 	// #nosec G101
-	provider, err := newProvider(store, nil, testTokenSigner{key: signerKey}, Config{
+	provider, err := newProvider(store, nil, nil, testTokenSigner{key: signerKey}, Config{
 		BaseURL:           "https://issuer.example.com",
 		TokenBaseURL:      "https://issuer.example.com",
 		Secret:            []byte("test-secret"),

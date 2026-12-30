@@ -17,10 +17,12 @@ import (
 
 // fakeAPIAccess implements APIAccessProvider from an audience -> subject type -> allowed-scopes map.
 // An audience present in the map exists as an API; a subject type present under it grants access, together with the scopes that subject may request, which can be none.
+// The clients map holds the client each API authenticates with.
 // Scopes listed in unheld are ones no user holds, standing in for Pocket ID scopes the user's role lacks.
 type fakeAPIAccess struct {
 	allowed map[string]map[SubjectType][]string
 	unheld  []string
+	clients map[string]string
 }
 
 // userAccess builds a fakeAPIAccess with only user-delegated grants, for tests that don't care about the split.
@@ -53,7 +55,7 @@ func (f fakeAPIAccess) RequireAdminAccessForClients(context.Context, *gorm.DB, a
 	return nil
 }
 
-func (f fakeAPIAccess) RemoveClientSubjectAccess(context.Context, *gorm.DB, string) error {
+func (f fakeAPIAccess) RemoveConfidentialClientAccess(context.Context, *gorm.DB, string) error {
 	return nil
 }
 
@@ -71,6 +73,10 @@ func (f fakeAPIAccess) APIName(_ context.Context, audience string) (string, erro
 		return "", nil
 	}
 	return "API " + audience, nil
+}
+
+func (f fakeAPIAccess) IsAPIClient(_ context.Context, clientID, audience string) (bool, error) {
+	return f.clients[audience] == clientID, nil
 }
 
 func (f fakeAPIAccess) DescribePermissions(_ context.Context, audience string, keys []string) ([]dto.ScopeInfoDto, error) {

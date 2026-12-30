@@ -8,6 +8,7 @@ import (
 	fositeoauth2 "github.com/pocket-id/fosite/v2/handler/oauth2"
 	"github.com/pocket-id/fosite/v2/handler/openid"
 	"github.com/pocket-id/fosite/v2/handler/rfc8628"
+	"github.com/pocket-id/fosite/v2/handler/rfc8693"
 	"github.com/pocket-id/fosite/v2/token/jwt"
 )
 
@@ -18,6 +19,7 @@ type strategyProvider struct {
 	device      *deviceStrategy
 	idToken     openid.OpenIDConnectTokenStrategy
 
+	tokenExchangePolicy
 	jwt.Signer
 }
 
@@ -29,6 +31,7 @@ var (
 	_ rfc8628.DeviceRateLimitStrategyProvider    = (*strategyProvider)(nil)
 	_ rfc8628.DeviceCodeStrategyProvider         = (*strategyProvider)(nil)
 	_ rfc8628.UserCodeStrategyProvider           = (*strategyProvider)(nil)
+	_ rfc8693.Policy                             = (*strategyProvider)(nil)
 	_ jwt.Signer                                 = (*strategyProvider)(nil)
 )
 

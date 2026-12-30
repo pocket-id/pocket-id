@@ -64,7 +64,7 @@ func TestUserInfoHandler(t *testing.T) {
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)
 
-	provider, err := newProvider(NewStore(db, nil).WithIssuer(baseURL), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil).WithIssuer(baseURL), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,
 		Secret:            []byte("test-secret"),

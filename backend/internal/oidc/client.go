@@ -8,6 +8,9 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 )
 
+// maxExchangedTokenDurationMinutes limits the lifetime of exchanged tokens, because revoking the token they were exchanged for doesn't end them
+const maxExchangedTokenDurationMinutes int64 = 60
+
 type Client struct {
 	model.Client
 
@@ -58,7 +61,7 @@ func (c Client) GetGrantTypes() fosite.Arguments {
 		grantTypes = append(grantTypes, string(fosite.GrantTypeDeviceCode))
 	}
 	if !c.IsPublic() {
-		grantTypes = append(grantTypes, string(fosite.GrantTypeClientCredentials))
+		grantTypes = append(grantTypes, string(fosite.GrantTypeClientCredentials), string(fosite.GrantTypeTokenExchange))
 	}
 
 	if !c.IsMetadataDocument() {
@@ -112,6 +115,8 @@ func (c Client) GetEffectiveLifespan(grantType fosite.GrantType, tokenType fosit
 		switch grantType {
 		case fosite.GrantTypeAuthorizationCode, fosite.GrantTypeRefreshToken, fosite.GrantTypeDeviceCode, fosite.GrantTypeClientCredentials:
 			minutes = c.AccessTokenDurationMinutes
+		case fosite.GrantTypeTokenExchange:
+			minutes = min(c.AccessTokenDurationMinutes, maxExchangedTokenDurationMinutes)
 		case fosite.GrantTypePassword, fosite.GrantTypeJWTBearer:
 			return fallback
 		default:
@@ -121,7 +126,7 @@ func (c Client) GetEffectiveLifespan(grantType fosite.GrantType, tokenType fosit
 		switch grantType {
 		case fosite.GrantTypeAuthorizationCode, fosite.GrantTypeRefreshToken, fosite.GrantTypeDeviceCode:
 			minutes = c.RefreshTokenDurationMinutes
-		case fosite.GrantTypePassword, fosite.GrantTypeClientCredentials, fosite.GrantTypeJWTBearer:
+		case fosite.GrantTypePassword, fosite.GrantTypeClientCredentials, fosite.GrantTypeJWTBearer, fosite.GrantTypeTokenExchange:
 			return fallback
 		default:
 			return fallback

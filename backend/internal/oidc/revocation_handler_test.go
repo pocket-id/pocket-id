@@ -42,7 +42,7 @@ func TestRevokeToken(t *testing.T) {
 	require.NoError(t, err)
 	strategy := compose.NewOAuth2HMACStrategy(&fosite.Config{GlobalSecret: globalSecret})
 	store := NewStore(db, nil)
-	provider, err := newProvider(store, nil, testTokenSigner{key: key}, Config{BaseURL: issuer, TokenBaseURL: issuer, Secret: []byte(secret), InternalTokenKeys: testInternalTokenKeys}, nil)
+	provider, err := newProvider(store, nil, nil, testTokenSigner{key: key}, Config{BaseURL: issuer, TokenBaseURL: issuer, Secret: []byte(secret), InternalTokenKeys: testInternalTokenKeys}, nil)
 	require.NoError(t, err)
 	tokens := newTokenHandler(provider, newClaimsService(db, nil, issuer, nil, appconfig.StaticResolver{}), nil, nil)
 

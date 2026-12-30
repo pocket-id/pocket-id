@@ -275,9 +275,9 @@ func (s *clientService) UpdateClient(ctx context.Context, clientID string, updat
 		return model.Client{}, err
 	}
 
-	// A public client can't use the client credentials grant, so the API access it held as itself could never be used again
+	// A public client can neither use the client credentials grant nor exchange tokens, so the API access both need could never be used again
 	if !before.IsPublic && client.IsPublic {
-		err = s.apiAccess.RemoveClientSubjectAccess(ctx, tx, client.ID)
+		err = s.apiAccess.RemoveConfidentialClientAccess(ctx, tx, client.ID)
 		if err != nil {
 			return model.Client{}, err
 		}

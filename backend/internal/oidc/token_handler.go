@@ -2,6 +2,7 @@ package oidc
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -53,11 +54,12 @@ func (h *tokenHandler) token(c *gin.Context) {
 		claimsSource, err = h.claimsService.loadGrantClaimsSource(ctx, requestSession.Subject, client)
 		if err != nil {
 			slog.WarnContext(ctx, "Rejected token request: user no longer allowed to access client", "error", err.Error())
-			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, err)
+			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, userRefusal(accessRequest, err))
 			return
 		}
 
-		if claimsSource != nil {
+		// A token exchange needs no consent, because an admin decides which client may exchange tokens
+		if claimsSource != nil && !accessRequest.GetGrantTypes().Has(string(fosite.GrantTypeTokenExchange)) {
 			err = h.claimsService.requireAuthorization(ctx, requestSession.Subject, client.GetID())
 			if err != nil {
 				slog.WarnContext(ctx, "Rejected token request: user no longer authorizes the client", "error", err.Error())
@@ -69,7 +71,7 @@ func (h *tokenHandler) token(c *gin.Context) {
 		err = h.validateGrantSession(ctx, requestSession, accessRequest)
 		if err != nil {
 			slog.WarnContext(ctx, "Rejected token request: the session the grant was issued in has ended", "error", err.Error())
-			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, err)
+			h.provider.WriteAccessError(ctx, c.Writer, accessRequest, userRefusal(accessRequest, err))
 			return
 		}
 
@@ -133,7 +135,22 @@ func (h *tokenHandler) token(c *gin.Context) {
 		return
 	}
 
+	// Clients exchange a token for almost every request they serve, so this is logged instead of audited
+	if requestSession.ExchangedFrom != "" {
+		slog.InfoContext(ctx, "Exchanged an access token", "user_id", requestSession.Subject, "subject_client_id", requestSession.ExchangedFrom, "client_id", accessRequest.GetClient().GetID(), "audience", accessRequest.GetGrantedAudience())
+	}
+
 	h.provider.WriteAccessResponse(ctx, c.Writer, accessRequest, response)
+}
+
+// userRefusal returns the error for a grant whose user may no longer use the client or signed out
+// A token exchange presents a token instead of a grant, and RFC 8693 answers every unacceptable one with invalid_request
+func userRefusal(accessRequest fosite.AccessRequester, err error) error {
+	rfcErr, ok := errors.AsType[*fosite.RFC6749Error](err)
+	if !ok || !accessRequest.GetGrantTypes().Has(string(fosite.GrantTypeTokenExchange)) {
+		return err
+	}
+	return fosite.ErrInvalidRequest.WithWrap(err).WithHint(rfcErr.HintField)
 }
 
 // validateGrantSession rejects a grant whose Pocket ID session has ended, unless it is refreshed with offline_access

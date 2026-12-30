@@ -33,7 +33,7 @@ func newProtocolTestRouter(t *testing.T, client model.Client) *gin.Engine {
 	require.NoError(t, err)
 	db := testutils.NewDatabaseForTest(t)
 	require.NoError(t, db.Create(&client).Error)
-	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
+	provider, err := newProvider(NewStore(db, nil), nil, nil, testTokenSigner{key: key}, Config{
 		BaseURL: baseURL, TokenBaseURL: baseURL, Secret: []byte("test-secret"), InternalTokenKeys: testInternalTokenKeys,
 	}, nil)
 	require.NoError(t, err)
