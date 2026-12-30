@@ -17,12 +17,14 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/pocket-id/pocket-id/backend/internal/middleware"
 )
 
 func TestTrailingSlashRedirectStaysOnOrigin(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	require.NoError(t, RegisterFrontend(router, setupCompleted(true)))
+	require.NoError(t, RegisterFrontend(router, setupCompleted(true), homelab))
 
 	for target, location := range map[string]string{
 		"/settings/?tab=1":     "/settings?tab=1",
@@ -40,12 +42,32 @@ func setupCompleted(completed bool) func(context.Context) (bool, error) {
 	return func(context.Context) (bool, error) { return completed, nil }
 }
 
+func homelab(context.Context) (string, error) {
+	return "Homelab", nil
+}
+
+func TestPageHasLinkPreviewAndNonce(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	router.Use(middleware.NewCspMiddleware().Add())
+	require.NoError(t, RegisterFrontend(router, setupCompleted(true), homelab))
+
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/lc/s3cret", nil))
+
+	page := rec.Body.String()
+	assert.Contains(t, page, `<meta property="og:title" content="Sign in to Homelab" />`)
+	assert.NotContains(t, page, "s3cret")
+	assert.Contains(t, page, `<script nonce="`)
+	assert.NotContains(t, page, "<script>")
+}
+
 func TestSetupRedirect(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 
 	serve := func(completed bool, target string) *httptest.ResponseRecorder {
 		router := gin.New()
-		require.NoError(t, RegisterFrontend(router, setupCompleted(completed)))
+		require.NoError(t, RegisterFrontend(router, setupCompleted(completed), homelab))
 		rec := httptest.NewRecorder()
 		router.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, target, nil))
 		return rec
@@ -72,7 +94,7 @@ func TestSetupRedirect(t *testing.T) {
 func TestConcurrentPageLoadsShareNoState(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	require.NoError(t, RegisterFrontend(router, setupCompleted(true)))
+	require.NoError(t, RegisterFrontend(router, setupCompleted(true), homelab))
 
 	var wg sync.WaitGroup
 	for range 4 {

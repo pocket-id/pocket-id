@@ -195,7 +195,13 @@ func registerRoutes(r *gin.Engine, svc *services, auth *authz.Middleware, rateLi
 		r.Use(svc.testModule.Middleware())
 	}
 
-	err := frontend.RegisterFrontend(r, svc.userSignUpModule.IsInitialAdminSetupCompleted)
+	err := frontend.RegisterFrontend(r, svc.userSignUpModule.IsInitialAdminSetupCompleted, func(ctx context.Context) (string, error) {
+		cfg, err := svc.appConfigService.GetConfig(ctx)
+		if err != nil {
+			return "", err
+		}
+		return cfg.AppName.String(), nil
+	})
 	if errors.Is(err, frontend.ErrFrontendNotIncluded) {
 		slog.Warn("Frontend is not included in the build. Skipping frontend registration.")
 	} else if err != nil {

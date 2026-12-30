@@ -3,10 +3,10 @@
 package frontend
 
 import (
-	"bytes"
 	"compress/gzip"
 	"context"
 	"embed"
+	"encoding/json"
 	"fmt"
 	"io"
 	"io/fs"
@@ -42,40 +42,41 @@ var precompressedExtensions = map[string]struct{}{
 	".xml":  {},
 }
 
-// This function, created by the init() method, writes to "w" the index.html page, populating the nonce
-var writeIndexFn func(w io.Writer, nonce string) error
+var (
+	indexHTML string
+	// linkPreviewTexts holds the messages of link previews by locale and key
+	linkPreviewTexts map[string]map[string]string
+)
 
 func init() {
-	const scriptTag = "<script>"
-
-	// Read the index.html from the bundle
-	index, iErr := fs.ReadFile(frontendFS, "dist/index.html")
-	if iErr != nil {
-		panic(fmt.Errorf("failed to read index.html: %w", iErr))
+	index, err := fs.ReadFile(frontendFS, "dist/index.html")
+	if err != nil {
+		panic(fmt.Errorf("failed to read index.html: %w", err))
 	}
+	indexHTML = string(index)
 
-	writeIndexFn = func(w io.Writer, nonce string) (err error) {
-		// If there's no nonce, write the index as-is
-		if nonce == "" {
-			_, err = w.Write(index)
-			return err
-		}
-
-		// Add nonce to all <script> tags
-		// We replace "<script" with `<script nonce="..."` everywhere it appears
-		modified := bytes.ReplaceAll(
-			index,
-			[]byte(scriptTag),
-			[]byte(`<script nonce="`+nonce+`">`),
-		)
-
-		_, err = w.Write(modified)
-		return err
+	texts, err := fs.ReadFile(frontendFS, "dist/link-previews.json")
+	if err != nil {
+		panic(fmt.Errorf("failed to read link-previews.json: %w", err))
+	}
+	err = json.Unmarshal(texts, &linkPreviewTexts)
+	if err != nil {
+		panic(fmt.Errorf("failed to parse link-previews.json: %w", err))
 	}
 }
 
+// writeIndex writes the index.html page with the nonce on all its scripts and the link preview tags in its head
+func writeIndex(w io.Writer, nonce string, previewTags string) error {
+	// The replacer doesn't scan what it inserts, so nothing in the tags can receive the nonce
+	_, err := strings.NewReplacer(
+		"<script>", `<script nonce="`+nonce+`">`,
+		"</head>", previewTags+"</head>",
+	).WriteString(w, indexHTML)
+	return err
+}
+
 // RegisterFrontend serves the SPA and sends visitors of a fresh install from the landing pages straight to the initial admin setup
-func RegisterFrontend(router *gin.Engine, isSetupCompleted func(ctx context.Context) (bool, error)) error {
+func RegisterFrontend(router *gin.Engine, isSetupCompleted func(ctx context.Context) (bool, error), getAppName func(ctx context.Context) (string, error)) error {
 	distFS, err := fs.Sub(frontendFS, "dist")
 	if err != nil {
 		return fmt.Errorf("failed to create sub FS: %w", err)
@@ -112,13 +113,20 @@ func RegisterFrontend(router *gin.Engine, isSetupCompleted func(ctx context.Cont
 				}
 			}
 
-			nonce := middleware.GetCSPNonce(c)
+			// Chat apps read the link preview from the served page, which works just as well for people without it
+			var previewTags string
+			appName, err := getAppName(c.Request.Context())
+			if err != nil {
+				slog.WarnContext(c.Request.Context(), "Failed to load the app name for the link preview", slog.Any("error", err))
+			} else {
+				previewTags = linkPreviewTags(linkPreviewTexts, path, c.GetHeader("Accept-Language"), appName)
+			}
 
 			// Do not cache the HTML shell, as it embeds a per-request nonce
 			c.Header("Content-Type", "text/html; charset=utf-8")
 			c.Header("Cache-Control", "no-store")
 			c.Status(http.StatusOK)
-			err := writeIndexFn(c.Writer, nonce)
+			err = writeIndex(c.Writer, middleware.GetCSPNonce(c), previewTags)
 			if err != nil {
 				_ = c.Error(fmt.Errorf("failed to write index.html file: %w", err))
 			}

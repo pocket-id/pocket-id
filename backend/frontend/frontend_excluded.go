@@ -8,6 +8,6 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-func RegisterFrontend(_ *gin.Engine, _ func(ctx context.Context) (bool, error)) error {
+func RegisterFrontend(_ *gin.Engine, _ func(ctx context.Context) (bool, error), _ func(ctx context.Context) (string, error)) error {
 	return ErrFrontendNotIncluded
 }

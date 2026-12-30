@@ -7,6 +7,7 @@ import sbom from 'rollup-plugin-sbom';
 import Icons from 'unplugin-icons/vite';
 import { defineConfig, type Plugin, lazyPlugins } from 'vite-plus';
 import { compressedOnly } from './compressed-only-adapter';
+import { linkPreviews } from './vite-plugin-link-previews';
 import { scopeIcons } from './vite-plugin-scope-icons';
 
 const outputPath = process.env.BUILD_OUTPUT_PATH ?? '../backend/frontend/dist';
@@ -40,6 +41,7 @@ export default defineConfig(() => {
 			tailwindcss(),
 			Icons({ compiler: 'svelte' }),
 			scopeIcons(),
+			linkPreviews(),
 			frontendSbom,
 			paraglideVitePlugin({
 				project: './project.inlang',
