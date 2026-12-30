@@ -333,6 +333,12 @@
 				</RadioGroup.Item>
 			{/each}
 		</RadioGroup.Root>
+		<div class="flex items-center justify-between gap-4">
+			<label for="{uid}-squircle" class="text-control text-fg font-medium">
+				{m.appearance_squircle()}
+			</label>
+			<Switch id="{uid}-squircle" bind:checked={appearance.value.squircle} />
+		</div>
 	</PreviewSection>
 
 	<PreviewSection title={m.appearance_animations()} preview={motionPreview}>
