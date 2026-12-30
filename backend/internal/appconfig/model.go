@@ -70,6 +70,7 @@ type AppConfigModel struct {
 	LdapAttributeUserDisplayName       AppConfigValue `json:"ldapAttributeUserDisplayName" env:"LDAP_ATTRIBUTE_USER_DISPLAY_NAME"`
 	LdapAttributeUserProfilePicture    AppConfigValue `json:"ldapAttributeUserProfilePicture" env:"LDAP_ATTRIBUTE_USER_PROFILE_PICTURE"`
 	LdapAttributeUserLanguage          AppConfigValue `json:"ldapAttributeUserLanguage" env:"LDAP_ATTRIBUTE_USER_LANGUAGE"`
+	LdapClaimAttributes                AppConfigValue `json:"ldapClaimAttributes" env:"LDAP_CLAIM_ATTRIBUTES"`
 	LdapAttributeGroupMember           AppConfigValue `json:"ldapAttributeGroupMember" env:"LDAP_ATTRIBUTE_GROUP_MEMBER"`
 	LdapAttributeGroupUniqueIdentifier AppConfigValue `json:"ldapAttributeGroupUniqueIdentifier" env:"LDAP_ATTRIBUTE_GROUP_UNIQUE_IDENTIFIER"`
 	LdapAttributeGroupName             AppConfigValue `json:"ldapAttributeGroupName" env:"LDAP_ATTRIBUTE_GROUP_NAME"`
@@ -180,6 +181,7 @@ func getDefaultConfig() *AppConfigModel {
 		LdapAttributeUserDisplayName:       "cn",
 		LdapAttributeUserProfilePicture:    "",
 		LdapAttributeUserLanguage:          "preferredLanguage",
+		LdapClaimAttributes:                "[]",
 		LdapAttributeGroupMember:           "member",
 		LdapAttributeGroupUniqueIdentifier: "",
 		LdapAttributeGroupName:             "",

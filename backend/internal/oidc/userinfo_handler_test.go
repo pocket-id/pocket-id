@@ -14,7 +14,6 @@ import (
 	"github.com/pocket-id/fosite/v2"
 	"github.com/stretchr/testify/require"
 
-	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/claimmappingpolicy"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
@@ -72,7 +71,7 @@ func TestUserInfoHandler(t *testing.T) {
 	}, nil)
 	require.NoError(t, err)
 
-	handler := newUserInfoHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), baseURL)
+	handler := newUserInfoHandler(provider, ldapTestClaims(t, db, baseURL, "directory"), baseURL)
 
 	issueAccessToken := func(t *testing.T, requestID, tokenClientID, subject string, scopes ...string) string {
 		t.Helper()
@@ -108,6 +107,22 @@ func TestUserInfoHandler(t *testing.T) {
 		handler.userInfo(c)
 		return rec, c
 	}
+
+	t.Run("LDAP templates are scoped to the token subject", func(t *testing.T) {
+		for _, subject := range []string{"directory", userID} {
+			token := issueAccessToken(t, "ldap-"+subject, clientID, subject, "openid", "profile")
+			rec, c := call(t, token)
+			require.Empty(t, c.Errors)
+			require.Equal(t, http.StatusOK, rec.Code)
+			var claims map[string]any
+			require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &claims))
+			if subject == userID {
+				require.NotContains(t, claims, "mail_quota")
+			} else {
+				require.Equal(t, "10", claims["mail_quota"])
+			}
+		}
+	})
 
 	t.Run("valid user access token returns the granted claims", func(t *testing.T) {
 		token := issueAccessToken(t, "req-valid", clientID, userID, "openid", "email")

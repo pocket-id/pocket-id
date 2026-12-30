@@ -415,7 +415,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		return token
 	}
 
-	doRefresh := func(t *testing.T, db *gorm.DB, clientID, refreshToken string, sessions ...Sessions) map[string]any {
+	refreshWithClaims := func(t *testing.T, db *gorm.DB, claims *ClaimsService, clientID, refreshToken string, sessions ...Sessions) map[string]any {
 		t.Helper()
 		provider, err := newProvider(NewStore(db, nil), nil, signer, Config{
 			BaseURL:           baseURL,
@@ -424,7 +424,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 			InternalTokenKeys: testInternalTokenKeys,
 		}, nil)
 		require.NoError(t, err)
-		handler := newTokenHandler(provider, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), nil, nil)
+		handler := newTokenHandler(provider, claims, nil, nil)
 		if len(sessions) > 0 {
 			handler.sessions = sessions[0]
 		}
@@ -451,6 +451,29 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		t.Helper()
 		require.NoError(t, db.Create(&client).Error)
 	}
+
+	doRefresh := func(t *testing.T, db *gorm.DB, clientID, refreshToken string, sessions ...Sessions) map[string]any {
+		t.Helper()
+		return refreshWithClaims(t, db, newClaimsService(db, nil, baseURL, nil, appconfig.StaticResolver{}), clientID, refreshToken, sessions...)
+	}
+
+	t.Run("refresh sees the latest synced quota", func(t *testing.T) {
+		db := testutils.NewDatabaseForTest(t)
+		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+		createClient(t, db, model.Client{ID: "client", Name: "Client", IsPublic: true})
+		claims := ldapTestClaims(t, db, baseURL, "directory")
+		token := mintRefreshToken(t, db, "client", "directory", func(r *fosite.Request) {
+			r.RequestedScope = fosite.Arguments{"openid", "profile"}
+			r.GrantedScope = r.RequestedScope
+		})
+		for _, quota := range []string{"10", "20"} {
+			require.NoError(t, db.Save(&model.LDAPClaimAttributes{UserID: "directory", Attributes: model.LDAPAttributes{"quota": quota}}).Error)
+			body := refreshWithClaims(t, db, claims, "client", token)
+			require.NotEmpty(t, body["id_token"], body)
+			require.Equal(t, quota, decodeJWTPart(t, body["id_token"].(string), 1)["mail_quota"])
+			token = body["refresh_token"].(string)
+		}
+	})
 
 	t.Run("enabled user receives rotated tokens", func(t *testing.T) {
 		db := testutils.NewDatabaseForTest(t)

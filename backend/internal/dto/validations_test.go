@@ -267,3 +267,15 @@ func TestBackchannelLogoutURLValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestLDAPClaimAttributesValidation(t *testing.T) {
+	type input struct {
+		Names string `binding:"ldap_claim_attributes"`
+	}
+	for _, value := range []string{`[]`, `["quota","mailboxTemplate","custom-1"]`} {
+		require.NoError(t, binding.Validator.ValidateStruct(input{value}))
+	}
+	for _, value := range []string{`null`, `{}`, `[""]`, `["*"]`, `["+"]`, `["1.1"]`, `["quota;binary"]`, `["quota","QUOTA"]`, `[" quota"]`, `["uSERpassword"]`, `["unicodePwd"]`, `["sambaNTPassword"]`, `["krbPrincipalKey"]`, `["jpegPhoto"]`, `["authPassword"]`, `["ms-Mcs-AdmPwd"]`} {
+		require.Error(t, binding.Validator.ValidateStruct(input{value}), value)
+	}
+}

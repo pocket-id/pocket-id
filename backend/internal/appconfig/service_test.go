@@ -238,6 +238,7 @@ func TestService_UpdateAppConfig(t *testing.T) {
 
 		for key, value := range map[string]string{
 			"ldapAdminGroupName":       "admins",
+			"ldapClaimAttributes":      `["quota"]`,
 			"smtpHost":                 "smtp.attacker.example",
 			"emailLoginCodesForAdmins": "true",
 			"cimdUrlAllowlist":         `["https://attacker.example/*"]`,
@@ -842,4 +843,26 @@ func TestService_LoadEnvConfig(t *testing.T) {
 		require.Error(t, err)
 		assert.ErrorContains(t, err, "LDAP_BIND_PASSWORD_FILE")
 	})
+}
+
+func TestLDAPClaimAttributesConfig(t *testing.T) {
+	setUIConfigDisabled(t, false)
+	svc := newActorBackedService(t)
+	update := func(value string) error {
+		_, err := svc.UpdateAppConfig(t.Context(), dto.MergePatch[AppConfigUpdateDto](map[string]any{"ldapClaimAttributes": value}), adminAccess)
+		return err
+	}
+	require.Error(t, update(`["USERPASSWORD"]`))
+	require.NoError(t, update(`["quota"]`))
+	cfg, err := svc.GetConfig(t.Context())
+	require.NoError(t, err)
+	require.Equal(t, AppConfigValue(`["quota"]`), cfg.LdapClaimAttributes)
+	public, err := svc.ListAppConfig(t.Context(), false)
+	require.NoError(t, err)
+	_, found := findConfigValue(public, "ldapClaimAttributes")
+	require.False(t, found)
+
+	// Environment overrides go through the same name checks as the admin endpoint
+	_, err = newEnvConfig(map[string]string{"ldapClaimAttributes": `["unicodePwd"]`})
+	require.ErrorContains(t, err, "LDAP_CLAIM_ATTRIBUTES")
 }

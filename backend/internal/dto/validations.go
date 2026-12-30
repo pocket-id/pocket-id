@@ -86,6 +86,10 @@ func init() {
 		"json_string_array": func(fl validator.FieldLevel) bool {
 			return validateJSONStringArray(fl.Field().String())
 		},
+		"ldap_claim_attributes": func(fl validator.FieldLevel) bool {
+			_, err := model.ParseLDAPClaimAttributes(fl.Field().String())
+			return err == nil
+		},
 		"json_custom_claims": func(fl validator.FieldLevel) bool {
 			return validateJSONCustomClaims(fl.Field().String())
 		},
@@ -210,6 +214,8 @@ func ValidationErrorDetails(validationError validator.FieldError) (string, strin
 		return "unique", "must not contain duplicates"
 	case "json_string_array":
 		return "invalid_format", "must be a JSON array of strings"
+	case "ldap_claim_attributes":
+		return "invalid_format", "must be a JSON array of distinct LDAP attribute names without credentials or photos"
 	case "json_custom_claims":
 		return "invalid_format", `must be a JSON array of objects with string "key" and "value" properties`
 	case "cimd_url_allowlist":

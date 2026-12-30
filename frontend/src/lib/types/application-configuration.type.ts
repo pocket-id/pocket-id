@@ -54,6 +54,7 @@ export type AllAppConfig = AppConfig & {
 	ldapAttributeUserDisplayName: string;
 	ldapAttributeUserProfilePicture: string;
 	ldapAttributeUserLanguage: string;
+	ldapClaimAttributes: string[];
 	ldapAttributeGroupMember: string;
 	ldapAttributeGroupUniqueIdentifier: string;
 	ldapAttributeGroupName: string;

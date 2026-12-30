@@ -1338,3 +1338,68 @@ func TestConvertLdapIdToString(t *testing.T) {
 		})
 	}
 }
+
+func TestSyncLDAPClaimAttributes(t *testing.T) {
+	cfg := defaultTestLDAPAppConfig()
+	cfg.LdapClaimAttributes = `["UID","quota","mailboxTemplate","multi","binary","empty","large"]`
+	attrs := map[string][]string{
+		"entryUUID": {"ldap-id"}, "uid": {"tim"}, "QuOtA": {"0012"}, "mailboxTemplate": {"home"},
+		"multi": {"a", "b"}, "binary": {"\xff"}, "empty": {""}, "large": {strings.Repeat("x", 4097)},
+		"unselected": {"private"},
+	}
+	users := ldapSearchResult()
+	client := &fakeLDAPClient{searchFn: func(request *ldap.SearchRequest) (*ldap.SearchResult, error) {
+		if request.Filter != cfg.LdapUserSearchFilter.String() {
+			return ldapSearchResult(), nil
+		}
+		require.Contains(t, request.Attributes, "quota")
+		require.NotContains(t, request.Attributes, "UID")
+		require.NotContains(t, request.Attributes, "unselected")
+		return users, nil
+	}}
+	service, db := newTestLdapService(t, client)
+	sync := func() {
+		t.Helper()
+		users.Entries = []*ldap.Entry{ldapEntry("uid=tim,dc=example", attrs)}
+		require.NoError(t, service.SyncAll(t.Context(), cfg))
+	}
+	read := func() model.LDAPAttributes {
+		t.Helper()
+		var stored model.LDAPClaimAttributes
+		require.NoError(t, db.First(&stored).Error)
+		return stored.Attributes
+	}
+
+	// A returned attribute outside the selection must never reach the snapshot
+	sync()
+	require.Equal(t, model.LDAPAttributes{"uid": "tim", "quota": "0012", "mailboxtemplate": "home"}, read())
+
+	// Attribute-only changes and removals must survive the profile fast path
+	attrs["QuOtA"] = []string{"32"}
+	delete(attrs, "mailboxTemplate")
+	cfg.LdapClaimAttributes = `["quota","mailboxTemplate"]`
+	sync()
+	require.Equal(t, model.LDAPAttributes{"quota": "32"}, read())
+
+	// A failed sync must leave the previous snapshot in place
+	attrs["QuOtA"] = []string{"64"}
+	users.Entries = []*ldap.Entry{ldapEntry("uid=tim,dc=example", attrs)}
+	require.NoError(t, db.Exec("CREATE TRIGGER fail_snapshot BEFORE UPDATE ON ldap_claim_attributes BEGIN SELECT RAISE(ABORT, 'rollback'); END").Error)
+	require.ErrorContains(t, service.SyncAll(t.Context(), cfg), "rollback")
+	require.Equal(t, model.LDAPAttributes{"quota": "32"}, read())
+	require.NoError(t, db.Exec("DROP TRIGGER fail_snapshot").Error)
+
+	// An empty selection of values and soft deprovisioning both remove the row
+	delete(attrs, "QuOtA")
+	sync()
+	var rows []model.LDAPClaimAttributes
+	require.NoError(t, db.Find(&rows).Error)
+	require.Empty(t, rows)
+	attrs["QuOtA"] = []string{"64"}
+	sync()
+	require.Equal(t, "64", read()["quota"])
+	users.Entries = nil
+	require.NoError(t, service.SyncAll(t.Context(), cfg))
+	require.NoError(t, db.Find(&rows).Error)
+	require.Empty(t, rows)
+}
