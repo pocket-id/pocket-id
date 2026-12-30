@@ -34,6 +34,7 @@ func TestRevokeToken(t *testing.T) {
 	require.NoError(t, db.Create(&model.Client{ID: clientID, Name: "CLI", IsPublic: true}).Error)
 	require.NoError(t, db.Create(&model.Client{ID: otherClientID, Name: "Other", IsPublic: true}).Error)
 	require.NoError(t, db.Create(&model.User{ID: userID, Username: "user"}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	require.NoError(t, err)

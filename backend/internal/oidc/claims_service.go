@@ -220,6 +220,16 @@ func (s *ClaimsService) loadGrantClaimsSource(ctx context.Context, userID string
 	return src, nil
 }
 
+// requireAuthorization rejects a grant of a client the user no longer authorizes
+// Revoking the authorization revokes its grants as well, but misses a code or refresh token that is stored at the same moment
+func (s *ClaimsService) requireAuthorization(ctx context.Context, userID, clientID string) error {
+	err := s.db.WithContext(ctx).Select("user_id").First(&model.UserAuthorizedClient{}, "user_id = ? AND client_id = ?", userID, clientID).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return fosite.ErrInvalidGrant.WithHint("The user no longer authorizes this client.")
+	}
+	return err
+}
+
 // ClaimMappingsPreview holds the claims that a list of claim mappings releases into each token type
 type ClaimMappingsPreview struct {
 	IDToken     map[string]any `json:"idToken"`

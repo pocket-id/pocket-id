@@ -412,6 +412,7 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		}
 
 		require.NoError(t, NewStore(db, nil).CreateRefreshTokenSession(t.Context(), signature, "", request))
+		require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		return token
 	}
 
@@ -516,6 +517,22 @@ func TestTokenHandlerRefreshGrantRevalidatesUser(t *testing.T) {
 		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim", Disabled: true}).Error)
 
 		token := mintRefreshToken(t, db, clientID, userID)
+		body := doRefresh(t, db, clientID, token)
+
+		require.Empty(t, body["access_token"])
+		require.Equal(t, "invalid_grant", body["error"])
+	})
+
+	// A refresh that runs while the user revokes the app can store its tokens after the revocation
+	t.Run("user who no longer authorizes the client is rejected on refresh", func(t *testing.T) {
+		db := testutils.NewDatabaseForTest(t)
+		require.NoError(t, claimmappingpolicy.Bootstrap(t.Context(), db))
+		const clientID, userID = "client-revoked", "user-revoked"
+		createClient(t, db, model.Client{ID: clientID, Name: "Client", IsPublic: true})
+		require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
+
+		token := mintRefreshToken(t, db, clientID, userID)
+		require.NoError(t, db.Delete(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 		body := doRefresh(t, db, clientID, token)
 
 		require.Empty(t, body["access_token"])
@@ -633,6 +650,8 @@ func TestTokenHandlerRefreshGrantPreservesAudienceAndScope(t *testing.T) {
 		request.Session = session
 
 		err = NewStore(db, nil).CreateRefreshTokenSession(t.Context(), signature, "", request)
+		require.NoError(t, err)
+		err = db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error
 		require.NoError(t, err)
 
 		return token
@@ -1069,6 +1088,7 @@ func TestTokenHandlerRefusesCodesOfEndedSessions(t *testing.T) {
 	client := model.Client{ID: clientID, Name: "Client", IsPublic: true, CallbackURLs: datatype.StringList{redirectURI}}
 	require.NoError(t, db.Create(&client).Error)
 	require.NoError(t, db.Create(&model.User{ID: userID, Username: "tim"}).Error)
+	require.NoError(t, db.Create(&model.UserAuthorizedClient{UserID: userID, ClientID: clientID}).Error)
 	provider, err := newProvider(NewStore(db, nil), nil, testTokenSigner{key: key}, Config{
 		BaseURL:           baseURL,
 		TokenBaseURL:      baseURL,

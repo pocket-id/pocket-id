@@ -57,6 +57,15 @@ func (h *tokenHandler) token(c *gin.Context) {
 			return
 		}
 
+		if claimsSource != nil {
+			err = h.claimsService.requireAuthorization(ctx, requestSession.Subject, client.GetID())
+			if err != nil {
+				slog.WarnContext(ctx, "Rejected token request: user no longer authorizes the client", "error", err.Error())
+				h.provider.WriteAccessError(ctx, c.Writer, accessRequest, err)
+				return
+			}
+		}
+
 		err = h.validateGrantSession(ctx, requestSession, accessRequest)
 		if err != nil {
 			slog.WarnContext(ctx, "Rejected token request: the session the grant was issued in has ended", "error", err.Error())
