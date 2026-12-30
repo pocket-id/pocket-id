@@ -121,11 +121,10 @@ func stripPNGMetadata(data []byte) []byte {
 		chunkType := string(data[pos+4 : pos+8])
 		chunkEnd := min(pos+12+int64(binary.BigEndian.Uint32(data[pos:pos+4])), size)
 
-		// Drop the EXIF chunk and the text chunks, which also carry XMP
+		// Keep only the chunks that decoders use, because any other one can hold metadata
 		// The chunks are copied whole, so their CRCs stay valid
 		switch chunkType {
-		case "eXIf", "tEXt", "iTXt", "zTXt":
-		default:
+		case "IHDR", "PLTE", "IDAT", "IEND", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "cICP", "mDCV", "cLLI", "sBIT", "bKGD", "pHYs", "acTL", "fcTL", "fdAT":
 			out.Write(data[pos:chunkEnd])
 		}
 		pos = chunkEnd

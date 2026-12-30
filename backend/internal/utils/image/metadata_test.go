@@ -77,13 +77,14 @@ func TestStripMetadata(t *testing.T) {
 		assert.Equal(t, []byte{0xFF, 0xD8, 0xFF, 0xD9}, output)
 	})
 
-	t.Run("removes PNG EXIF and text chunks", func(t *testing.T) {
+	t.Run("removes PNG metadata chunks", func(t *testing.T) {
 		var encoded bytes.Buffer
 		require.NoError(t, png.Encode(&encoded, image.NewRGBA(image.Rect(0, 0, 4, 4))))
 		// The IHDR chunk always ends at byte 33, right after the signature
 		input := append([]byte{}, encoded.Bytes()[:33]...)
 		input = append(input, pngChunk("eXIf", []byte("gps"))...)
 		input = append(input, pngChunk("iTXt", []byte("XML:com.adobe.xmp\x00xmp"))...)
+		input = append(input, pngChunk("caBX", []byte("content credentials"))...)
 		input = append(input, encoded.Bytes()[33:]...)
 
 		output := stripReader(t, input)
