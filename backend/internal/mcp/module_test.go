@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
@@ -114,6 +115,30 @@ func TestServeRejectsBatches(t *testing.T) {
 	module.serve(c)
 
 	require.True(t, apperror.IsCode(c.Errors.Last(), apperror.CodeInvalidRequestBody))
+}
+
+// A subscription to tool changes would stay open until the client ends it
+func TestSubscriptionsEndAtOnce(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	module := New(Dependencies{Tools: &Tools{}, HTTPClient: http.DefaultClient})
+	router := gin.New()
+	router.POST("/mcp", func(c *gin.Context) {
+		authz.SetPrincipal(c, &authz.Principal{Kind: authz.KindAPIKey, UserID: "alice"})
+		module.serve(c)
+	})
+
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"subscriptions/listen","params":{"notifications":{"toolsListChanged":true},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"test","version":"1"},"io.modelcontextprotocol/clientCapabilities":{}}}}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	req.Header.Set("Mcp-Protocol-Version", "2026-07-28")
+	req.Header.Set("Mcp-Method", "subscriptions/listen")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	require.NoError(t, ctx.Err())
+	require.Contains(t, rec.Body.String(), `"result"`)
 }
 
 func TestAddToolRejectsUnknownScope(t *testing.T) {

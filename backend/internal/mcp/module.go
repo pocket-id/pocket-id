@@ -52,7 +52,12 @@ func New(deps Dependencies) *Module {
 		call, _ := r.Context().Value(callContextKey{}).(Call)
 		server := sdk.NewServer(
 			&sdk.Implementation{Name: "pocket-id", Title: "Pocket ID", Version: version.Current},
-			&sdk.ServerOptions{Instructions: instructions, SchemaCache: schemaCache},
+			&sdk.ServerOptions{
+				Instructions: instructions,
+				SchemaCache:  schemaCache,
+				// The tools of a server made for one request never change, and by default a client could subscribe to changes with requests that stay open forever
+				Capabilities: &sdk.ServerCapabilities{Tools: &sdk.ToolCapabilities{}},
+			},
 		)
 		server.AddReceivingMiddleware(recoverPanics)
 		toolName, _ := r.Context().Value(toolNameContextKey{}).(string)
