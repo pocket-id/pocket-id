@@ -217,7 +217,8 @@ jobs:
         working-directory: backend
         run: |
           mkdir -p frontend/dist
-          echo '<script></script>' > frontend/dist/index.html
+          echo '<head><script></script></head>' > frontend/dist/index.html
+          echo '{"en":{"sign_in_to_appname":"Sign in to {appName}"}}' > frontend/dist/link-previews.json
           go test -race ./frontend/
 
   svelte-check:
