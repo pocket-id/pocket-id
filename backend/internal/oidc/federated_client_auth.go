@@ -290,7 +290,8 @@ func (a *federatedClientAuthenticator) keySetForIdentity(ctx context.Context, fe
 func (a *federatedClientAuthenticator) fetchJWKSet(ctx context.Context, jwksURL string) (jwk.Set, error) {
 	if !a.jwksCache.IsRegistered(ctx, jwksURL) {
 		// We set a timeout because otherwise Register will keep trying in case of errors
-		registerCtx, registerCancel := context.WithTimeout(ctx, 15*time.Second)
+		// It is longer than the 30 seconds the HTTP client waits for a slow response, and a caller that disconnects must not end it earlier, since a failed registration throws the fetch away
+		registerCtx, registerCancel := context.WithTimeout(context.WithoutCancel(ctx), 35*time.Second)
 		defer registerCancel()
 
 		// We need to register the URL
@@ -301,6 +302,11 @@ func (a *federatedClientAuthenticator) fetchJWKSet(ctx context.Context, jwksURL 
 		)
 		// In case of race conditions (two goroutines calling jwkCache.Register at the same time), it's possible we can get a conflict anyways, so we ignore that error
 		if err != nil && !errors.Is(err, httprc.ErrResourceAlreadyExists()) {
+			// The cache would wait for the minimum interval before it fetches again, so the URL is registered anew by the next request instead
+			// The timeout only matters during a shutdown, when the cache no longer answers
+			unregisterCtx, unregisterCancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+			defer unregisterCancel()
+			_ = a.jwksCache.Unregister(unregisterCtx, jwksURL)
 			return nil, fmt.Errorf("failed to register JWK set: %w", err)
 		}
 	}

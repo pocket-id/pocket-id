@@ -12,6 +12,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/lestrrat-go/jwx/v4/jwa"
@@ -437,6 +438,31 @@ func TestFederatedClientAuthenticatorCachesJWKS(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, clientID, client.GetID())
 	require.EqualValues(t, 1, requests.Load())
+}
+
+func TestFederatedClientAuthenticatorFetchesJWKSAgainAfterFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		working := newJWKSetHTTPClient(t, jwk.NewSet())
+		failed := false
+		client := &http.Client{Transport: roundTripFunc(func(req *http.Request) (*http.Response, error) {
+			if !failed {
+				failed = true
+				return nil, errors.New("jwks endpoint unavailable")
+			}
+			// A slow response still has to arrive
+			time.Sleep(29 * time.Second)
+			return working.Transport.RoundTrip(req)
+		})}
+		ctx, cancel := context.WithCancel(t.Context())
+		defer cancel()
+		authenticator, err := newFederatedClientAuthenticator(ctx, &fakeFederatedStore{}, client, "https://pocket-id.example.com")
+		require.NoError(t, err)
+
+		_, err = authenticator.fetchJWKSet(ctx, "https://idp.example.com/jwks.json")
+		require.Error(t, err)
+		_, err = authenticator.fetchJWKSet(ctx, "https://idp.example.com/jwks.json")
+		require.NoError(t, err)
+	})
 }
 
 func TestFederatedClientAuthenticatorConfiguredPublicKeys(t *testing.T) {
