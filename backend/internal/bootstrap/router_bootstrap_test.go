@@ -20,6 +20,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -29,6 +30,8 @@ import (
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"golang.org/x/net/http2"
+	"golang.org/x/net/http2/hpack"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
 	"github.com/pocket-id/pocket-id/backend/internal/common"
@@ -345,6 +348,55 @@ func TestStalledClientCannotHoldResponseOpen(t *testing.T) {
 	case <-done:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the response is still open")
+	}
+}
+
+// Once the client stops reading the connection, the server can't even reset the streams whose writes timed out
+func TestStalledHTTP2ClientCannotHoldResponsesOpen(t *testing.T) {
+	protocols := new(http.Protocols)
+	protocols.SetUnencryptedHTTP2(true)
+	config := &serverConfig{}
+	var open sync.WaitGroup
+	open.Add(50)
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		defer open.Done()
+		_, _ = io.Copy(w, bytes.NewReader(make([]byte, 8<<20)))
+	}))
+	config.handler.Store(&handler)
+	server := httptest.NewUnstartedServer(nil)
+	server.Config = newHTTPServer(protocols, config, t.Context())
+	server.Config.HTTP2.WriteByteTimeout = 100 * time.Millisecond
+	server.Start()
+	t.Cleanup(server.Close)
+
+	// The client lifts the flow control, so only the unread socket holds the responses back
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", server.Listener.Addr().String())
+	require.NoError(t, err)
+	defer conn.Close()
+	_, err = io.WriteString(conn, http2.ClientPreface)
+	require.NoError(t, err)
+	framer := http2.NewFramer(conn, nil)
+	require.NoError(t, framer.WriteSettings(http2.Setting{ID: http2.SettingInitialWindowSize, Val: 1<<31 - 1}))
+	require.NoError(t, framer.WriteWindowUpdate(0, 1<<30))
+	var headers bytes.Buffer
+	encoder := hpack.NewEncoder(&headers)
+	for i := range uint32(50) {
+		headers.Reset()
+		for name, value := range map[string]string{":method": "GET", ":path": "/", ":scheme": "http", ":authority": "localhost"} {
+			require.NoError(t, encoder.WriteField(hpack.HeaderField{Name: name, Value: value}))
+		}
+		require.NoError(t, framer.WriteHeaders(http2.HeadersFrameParam{StreamID: 2*i + 1, BlockFragment: headers.Bytes(), EndStream: true, EndHeaders: true}))
+	}
+
+	done := make(chan struct{})
+	go func() {
+		open.Wait()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(20 * time.Second):
+		t.Fatal("the responses are still open")
 	}
 }
 

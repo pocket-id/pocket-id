@@ -402,7 +402,9 @@ func newHTTPServer(protocols *http.Protocols, config *serverConfig, requestsCtx 
 		// There is no WriteTimeout, because it starts with the request and would cut off long polls and syncs, so limitedWriter times each write instead
 		ReadTimeout: 2 * time.Minute,
 		IdleTimeout: 3 * time.Minute,
-		Protocols:   protocols,
+		// On HTTP/2 a write that times out only resets its stream, which takes a write of its own and so never happens when the client stopped reading the connection
+		HTTP2:     &http.HTTP2Config{WriteByteTimeout: 2 * time.Minute},
+		Protocols: protocols,
 		BaseContext: func(net.Listener) context.Context {
 			return requestsCtx
 		},
