@@ -294,7 +294,8 @@ func (h *handler) addAPIPermissionsTool(ctx context.Context, _ mcp.Call, input a
 				current[i].Description = permission.Description
 			}
 		}
-		return current, nil
+		// Each call only adds to the permissions, so their total has to stay within the limit as well
+		return current, httpserver.Validate(&apiPermissionsUpdateDto{Permissions: current})
 	})
 	if err != nil {
 		return nil, err
@@ -304,6 +305,9 @@ func (h *handler) addAPIPermissionsTool(ctx context.Context, _ mcp.Call, input a
 
 func (h *handler) removeAPIPermissionsTool(ctx context.Context, _ mcp.Call, input removeAPIPermissionsInput) (any, error) {
 	api, err := h.service.ChangePermissions(ctx, input.ID, func(current []apiPermissionInputDto) ([]apiPermissionInputDto, error) {
+		if err := checkKeyCount("keys", input.Keys, len(current)); err != nil {
+			return nil, err
+		}
 		for _, key := range input.Keys {
 			if !slices.ContainsFunc(current, func(p apiPermissionInputDto) bool { return p.Key == key }) {
 				return nil, unknownPermissionKey("keys", key)
@@ -391,6 +395,9 @@ func toPermissionInputs(inputs []permissionInput) ([]apiPermissionInputDto, erro
 
 // permissionIDs translates permission keys into IDs, rejecting keys the API doesn't have
 func permissionIDs(permissions []Permission, field string, keys []string) ([]string, error) {
+	if err := checkKeyCount(field, keys, len(permissions)); err != nil {
+		return nil, err
+	}
 	ids := make([]string, 0, len(keys))
 	for _, key := range keys {
 		i := slices.IndexFunc(permissions, func(p Permission) bool { return p.Key == key })
@@ -411,6 +418,14 @@ func permissionKeys(permissions []Permission, ids []string) []string {
 		}
 	}
 	return keys
+}
+
+// checkKeyCount rejects a list that must contain unknown or repeated keys, since comparing a huge one would hold the transaction open
+func checkKeyCount(field string, keys []string, permissionCount int) error {
+	if len(keys) > permissionCount {
+		return apperror.InvalidField(field, "max", "contains more keys than the API has permissions")
+	}
+	return nil
 }
 
 func unknownPermissionKey(field, key string) error {

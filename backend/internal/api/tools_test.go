@@ -1,6 +1,8 @@
 package api
 
 import (
+	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -57,6 +59,28 @@ func TestPermissionToolsChangeOnlyTheGivenPermissions(t *testing.T) {
 	require.Len(t, remaining, 2)
 	require.Equal(t, "eye", remaining[1].Icon)
 	require.Equal(t, []string{"read:orders"}, clientGrantKeys(t, h, "shop", orders.ID))
+}
+
+func TestPermissionToolsLimitHowMuchTheyProcess(t *testing.T) {
+	h := newHandler(New(Dependencies{DB: testutils.NewDatabaseForTest(t)}).service)
+	orders, err := h.service.Create(t.Context(), apiCreateDto{Name: "Orders", Resource: "https://orders.example.com"})
+	require.NoError(t, err)
+
+	permissions := make([]permissionInput, 1000)
+	for i := range permissions {
+		permissions[i] = permissionInput{Key: fmt.Sprintf("key-%d", i), Name: "Permission"}
+	}
+	_, err = h.addAPIPermissionsTool(t.Context(), mcp.Call{}, addAPIPermissionsInput{ID: orders.ID, Permissions: permissions})
+	require.NoError(t, err)
+
+	_, err = h.addAPIPermissionsTool(t.Context(), mcp.Call{}, addAPIPermissionsInput{ID: orders.ID, Permissions: []permissionInput{{Key: "one-more", Name: "Permission"}}})
+	require.ErrorContains(t, err, "'max'")
+
+	repeated := slices.Repeat([]string{"key-0"}, 1001)
+	_, err = h.removeAPIPermissionsTool(t.Context(), mcp.Call{}, removeAPIPermissionsInput{ID: orders.ID, Keys: repeated})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
+	_, err = h.updateAPITool(t.Context(), mcp.Call{}, updateAPIInput{ID: orders.ID, CIMDPermissionKeys: &repeated})
+	require.True(t, apperror.IsCode(err, apperror.CodeValidationFailed), err)
 }
 
 func TestUpdateAPIToolKeepsFieldsThatWereNotGiven(t *testing.T) {
