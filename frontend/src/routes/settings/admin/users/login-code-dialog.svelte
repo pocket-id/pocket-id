@@ -43,9 +43,13 @@
 	const expiration = $derived(expirations().find((e) => e.seconds === seconds)!);
 
 	async function createCode() {
+		const userId = user!.id;
 		busy = 'code';
 		try {
-			code = await userService.createOneTimeAccessToken(user!.id, seconds);
+			const created = await userService.createOneTimeAccessToken(userId, seconds);
+			// The dialog may have been closed and opened for another user in the meantime, who must not get this code
+			if (user?.id !== userId) return;
+			code = created;
 			expiresAt = new Date(Date.now() + seconds * 1000);
 		} catch (e) {
 			axiosErrorToast(e);
@@ -55,11 +59,13 @@
 	}
 
 	async function sendEmail() {
+		const recipient = user!;
 		busy = 'email';
 		try {
-			await userService.requestOneTimeAccessEmailAsAdmin(user!.id, seconds);
-			toast.success(m.login_code_sent_to_email({ email: user!.email ?? '' }));
-			close();
+			await userService.requestOneTimeAccessEmailAsAdmin(recipient.id, seconds);
+			toast.success(m.login_code_sent_to_email({ email: recipient.email ?? '' }));
+			// The dialog may already be closed, or open for another user
+			if (user?.id === recipient.id) close();
 		} catch (e) {
 			axiosErrorToast(e);
 		} finally {

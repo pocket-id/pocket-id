@@ -1,8 +1,9 @@
-import test, { expect } from '@playwright/test';
+import test, { expect, type Page } from '@playwright/test';
 import { oidcClients, userGroups, users } from '../data';
 import { setAppConfigValues } from '../utils/app-config.util';
 import authUtil from '../utils/auth.util';
 import { cleanupBackend } from '../utils/cleanup.util';
+import { test as smtpTest } from '../utils/smtp.util';
 import { saveUnsavedChanges, unsavedChangesBar } from '../utils/unsaved-changes.util';
 
 test.beforeEach(async () => await cleanupBackend());
@@ -98,6 +99,49 @@ test('Create one time access token', async ({ page, context }) => {
 	await page.goto(`/lc/${code!.trim()}`);
 	await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 	await page.waitForURL('/settings/account');
+});
+
+test.describe('Login code dialog closed while its request is running', () => {
+	// Starts a request for Craig, closes the dialog and opens it for Tim before the request is answered
+	async function switchUserDuringRequest(page: Page, url: string, button: string) {
+		let answer = () => {};
+		const answered = new Promise<void>((resolve) => (answer = resolve));
+		await page.route(url, async (route) => {
+			await answered;
+			await route.continue();
+		});
+
+		const openDialog = async (name: string) => {
+			await page.getByRole('row', { name }).getByRole('button').click();
+			await page.getByRole('menuitem', { name: 'Login code' }).click();
+		};
+
+		await page.goto('/settings/admin/users');
+		await openDialog(`${users.craig.firstname} ${users.craig.lastname}`);
+		const response = page.waitForResponse(url);
+		await page.getByRole('button', { name: button }).click();
+		await page.getByRole('button', { name: 'Cancel' }).click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+
+		await openDialog(`${users.tim.firstname} ${users.tim.lastname}`);
+		answer();
+		await (await response).finished();
+	}
+
+	test('The code is not shown for another user', async ({ page }) => {
+		await switchUserDuringRequest(page, '**/one-time-access-token', 'Create code');
+
+		await expect(page.getByRole('button', { name: 'Create code' })).toBeEnabled();
+		await expect(page.getByTestId('login-code')).toHaveCount(0);
+	});
+
+	smtpTest('The sent email is confirmed for its recipient', async ({ page, smtp }) => {
+		await setAppConfigValues(page.request, smtp.config);
+		await switchUserDuringRequest(page, '**/one-time-access-email', 'Send by email');
+
+		await expect(page.getByText(`Login code sent to ${users.craig.email}`)).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Create code' })).toBeEnabled();
+	});
 });
 
 test('Delete user', async ({ page }) => {
