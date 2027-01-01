@@ -305,9 +305,7 @@ test('Email verification fails with expired token', async ({ page, context }) =>
 	await (await passkeyUtil.init(page)).addPasskey('craig');
 
 	await page.getByRole('button', { name: 'Sign in with passkey' }).click();
-	await page.waitForURL(
-		'/settings/account?emailVerificationState=Email+verification+token+is+invalid'
-	);
+	await page.waitForURL('/settings/account?emailVerificationState=failed');
 
-	await expect(page.getByText('Email verification token is invalid')).toBeVisible();
+	await expect(page.getByText('The link may have expired or already been used.')).toBeVisible();
 });

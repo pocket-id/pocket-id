@@ -466,6 +466,7 @@
 	"email_verification_only_page": "Until you do, this is the only page you can use.",
 	"email_verified_title": "{email} is verified",
 	"email_verification_failed_title": "We couldn’t verify your email",
+	"email_verification_failed_description": "The link may have expired or already been used. Request a new one to try again.",
 	"no_apps_match_query": "No apps match “{query}”",
 	"clear_search": "Clear search",
 	"clear_filters": "Clear filters",

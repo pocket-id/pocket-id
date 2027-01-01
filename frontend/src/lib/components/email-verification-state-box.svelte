@@ -39,6 +39,6 @@
 	<Alert.Root variant="destructive" {onDismiss}>
 		<CircleXIcon />
 		<Alert.Title>{m.email_verification_failed_title()}</Alert.Title>
-		<Alert.Description>{emailVerificationState}</Alert.Description>
+		<Alert.Description>{m.email_verification_failed_description()}</Alert.Description>
 	</Alert.Root>
 {/if}

@@ -169,9 +169,7 @@ test.describe('Email change with required verification', () => {
 		await expect(page.getByText(`Waiting for you to confirm ${newEmail}`)).toHaveCount(0);
 
 		await page.goto(verificationLinkPath(smtp, newEmail));
-		await page.waitForURL(
-			'/settings/account?emailVerificationState=Email+verification+token+is+invalid'
-		);
+		await page.waitForURL('/settings/account?emailVerificationState=failed');
 		await expect(page.getByLabel('Email')).toHaveValue(users.craig.email);
 	});
 });

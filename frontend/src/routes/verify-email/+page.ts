@@ -1,5 +1,4 @@
 import UserService from '#lib/services/user-service.ts';
-import { getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 import { redirect } from '@sveltejs/kit';
 import type { PageLoad } from './$types';
 
@@ -14,8 +13,8 @@ export const load: PageLoad = async ({ url }) => {
 		.then(() => {
 			searchParams.set('emailVerificationState', 'success');
 		})
-		.catch((e) => {
-			searchParams.set('emailVerificationState', getAxiosErrorMessage(e));
+		.catch(() => {
+			searchParams.set('emailVerificationState', 'failed');
 		});
 
 	return redirect(302, '/settings/account?' + searchParams.toString());
