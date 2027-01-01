@@ -61,9 +61,10 @@ jobs:
           failed=false
           for dir in frontend/messages backend/resources/i18n/email; do
             # Domains count without a scheme too, because mail clients turn them into links
+            # Placeholders can be part of a domain, and tags and invisible characters in one don't show, so their markup is removed first
             # The Danish abbreviation "f.eks." only looks like one
             links=$(jq -r --slurpfile source "$dir/en.json" '
-              def links: [ascii_downcase | scan("[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.[a-z]{2,}|://")] - ["f.eks"];
+              def links: [gsub("</?\\w+>|\\{[#/]link\\}|[{}\\p{Cf}\\p{Mn}]"; "") | ascii_downcase | scan("[\\p{L}\\p{N}-]+(?:\\.[\\p{L}\\p{N}-]+)*\\.(?:[a-z]{2,}|\\p{L}{2,})|://")] - ["f.eks"];
               paths(strings) as $path
               | ((getpath($path) | links) - ($source[0] | getpath($path) // "" | links))[]
               | "\(input_filename) \($path | join(".")): \(.)"
