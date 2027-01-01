@@ -560,6 +560,24 @@ func TestMatchCallbackURL(t *testing.T) {
 			false,
 		},
 		{
+			"encoded dot segment leaving the path of the wildcard",
+			"https://example.com/acme/*",
+			"https://example.com/acme/..%2fmallory",
+			false,
+		},
+		{
+			"encoded backslash dot segment leaving the path of the globstar",
+			"https://example.com/acme/**",
+			"https://example.com/acme/x/%2E%2E%5cmallory",
+			false,
+		},
+		{
+			"encoded slashes within the wildcard",
+			"https://example.com/acme/*",
+			"https://example.com/acme/https%3A%2F%2Fapp..example.com",
+			true,
+		},
+		{
 			"no slashes after the scheme",
 			"http://notes.lan/callback",
 			`http:notes.lan\ http: @evil.example/../callback`,

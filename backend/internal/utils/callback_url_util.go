@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/url"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -254,6 +255,12 @@ func matchCallbackURL(pattern string, inputCallbackURL string) (matches bool, er
 	}
 	matchedPath := result.Pathname.Input
 	if usedPath != matchedPath && (usedPath != "" || matchedPath != "/") {
+		return false, nil
+	}
+
+	// A server that decodes the path before it resolves dot segments would leave the path a wildcard stands for with "..%2f"
+	pathSegments := strings.FieldsFunc(u.Path, func(r rune) bool { return r == '/' || r == '\\' })
+	if slices.Contains(pathSegments, "..") {
 		return false, nil
 	}
 
