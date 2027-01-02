@@ -99,3 +99,57 @@ func TestGetFileExtension(t *testing.T) {
 		})
 	}
 }
+
+func TestGetImageMimeType(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		ext  string
+		want string
+	}{
+		{"jpg", "image/jpeg"},
+		{"JPG", "image/jpeg"},
+		{"Jpeg", "image/jpeg"},
+		{"png", "image/png"},
+		{"PNG", "image/png"},
+		{"SVG", "image/svg+xml"},
+		{"ICO", "image/x-icon"},
+		{"Gif", "image/gif"},
+		{"WEBP", "image/webp"},
+		{"AvIf", "image/avif"},
+		{"HEIC", "image/heic"},
+		{"txt", ""},
+		{"", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.ext, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, GetImageMimeType(tt.ext))
+		})
+	}
+}
+
+func TestGetFontMimeType(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		ext  string
+		want string
+	}{
+		{"woff2", "font/woff2"},
+		{"WOFF2", "font/woff2"},
+		{"Woff", "font/woff"},
+		{"TTF", "font/ttf"},
+		{"Otf", "font/otf"},
+		{"png", ""},
+		{"", ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.ext, func(t *testing.T) {
+			t.Parallel()
+			assert.Equal(t, tt.want, GetFontMimeType(tt.ext))
+		})
+	}
+}

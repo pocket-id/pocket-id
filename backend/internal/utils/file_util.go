@@ -23,7 +23,7 @@ func SplitFileName(fullName string) (name, ext string) {
 }
 
 func GetImageMimeType(ext string) string {
-	switch ext {
+	switch strings.ToLower(ext) {
 	case "jpg", "jpeg":
 		return "image/jpeg"
 	case "png":
@@ -46,7 +46,7 @@ func GetImageMimeType(ext string) string {
 }
 
 func GetFontMimeType(ext string) string {
-	switch ext {
+	switch strings.ToLower(ext) {
 	case "woff2":
 		return "font/woff2"
 	case "woff":
