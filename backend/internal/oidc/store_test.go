@@ -371,6 +371,47 @@ func TestRevokeRefreshTokenCatchesConcurrentRefresh(t *testing.T) {
 	require.Zero(t, active)
 }
 
+// On Postgres a refresh locks its refresh token before its access token, so a sign-out that takes them the other way around ends in a deadlock
+func TestEndBrowserSessionDuringRefresh(t *testing.T) {
+	// Column types such as DateTime pick their encoding from the configured provider
+	previousProvider := common.EnvConfig.DbProvider
+	common.EnvConfig.DbProvider = common.DbProviderPostgres
+	t.Cleanup(func() {
+		common.EnvConfig.DbProvider = previousProvider
+	})
+
+	for name, scopes := range map[string][]string{"revoked grant": nil, "kept grant": {"offline_access"}} {
+		t.Run(name, func(t *testing.T) {
+			db := testutils.NewPostgresDatabaseForTest(t)
+			store := NewStore(db, nil)
+			require.NoError(t, db.Create(&model.Client{ID: "client", Name: "client"}).Error)
+			grant := newBrowserSessionRequester("grant", "client", "user", "session", scopes...)
+			require.NoError(t, store.CreateAccessTokenSession(t.Context(), "access", grant))
+			require.NoError(t, store.CreateRefreshTokenSession(t.Context(), "refresh", "access", grant))
+
+			// A refresh has locked its refresh token when the session ends
+			refresh := db.Begin()
+			defer refresh.Rollback()
+			require.NoError(t, refresh.Model(&OAuth2Session{}).Where("kind = ?", sessionKindRefreshToken).Update("access_token_key", sessionKey("access")).Error)
+			ended := make(chan error, 1)
+			go func() {
+				_, err := EndBrowserSession(t.Context(), db, "user", "session", false)
+				ended <- err
+			}()
+			require.Eventually(t, func() bool {
+				var waiting int64
+				err := db.Raw(`SELECT count(*) FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`).Scan(&waiting).Error
+				return err == nil && waiting > 0
+			}, 5*time.Second, 10*time.Millisecond)
+
+			// It then goes on to delete its access token
+			require.NoError(t, refresh.Where("kind = ?", sessionKindAccessToken).Delete(&OAuth2Session{}).Error)
+			require.NoError(t, refresh.Commit().Error)
+			require.NoError(t, <-ended)
+		})
+	}
+}
+
 func TestEndBrowserSession(t *testing.T) {
 	testutils.ForEachDatabase(t, testEndBrowserSession)
 }

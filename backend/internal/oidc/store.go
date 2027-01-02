@@ -710,10 +710,13 @@ func endBrowserSession(ctx context.Context, tx *gorm.DB, userID, sessionID strin
 		}
 	}
 
+	// A refresh locks its refresh token before the access token, so Postgres would end this or the refresh as a deadlock if the access tokens came first
 	if !expired {
-		err = sessions.Update("request_data", gorm.Expr(withoutSessionID(tx))).Error
-		if err != nil {
-			return nil, err
+		for _, condition := range []string{"kind = ?", "kind <> ?"} {
+			err = sessions.Session(&gorm.Session{}).Where(condition, sessionKindRefreshToken).Update("request_data", gorm.Expr(withoutSessionID(tx))).Error
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 
