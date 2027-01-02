@@ -196,7 +196,12 @@ func (s *Service) RemindRemainingUsers(ctx context.Context, dbConfig *appconfig.
 	}
 
 	remind := func(ctx context.Context, user model.User) error {
-		err := s.emailSender.SendPasskeyMoveReminder(ctx, dbConfig, user.FullName(), *user.Email, user.Locale, s.previousWebAuthn.Config.RPID, s.webAuthn.Config.RPID)
+		// An address the user entered without confirming it may be a stranger's, who must not get a text the sender can choose
+		fullName := user.FullName()
+		if user.EmailUnconfirmed {
+			fullName = ""
+		}
+		err := s.emailSender.SendPasskeyMoveReminder(ctx, dbConfig, fullName, *user.Email, user.Locale, s.previousWebAuthn.Config.RPID, s.webAuthn.Config.RPID)
 		if err != nil {
 			slog.ErrorContext(ctx, "Failed to remind a user to replace their passkey", slog.String("user", user.ID), slog.Any("error", err))
 		}

@@ -270,10 +270,13 @@ func TestRemindRemainingUsers(t *testing.T) {
 	assert.Nil(t, progress.RemindedAt)
 
 	// A single refused address doesn't keep the others from being reminded
+	// The second one may be a stranger's, so the email to it leaves out the name that the user chose
 	emails.failFor = []string{"first@example.com"}
+	require.NoError(t, db.Model(&model.User{}).Where("username = ?", "second").Update("email_unconfirmed", true).Error)
 	require.NoError(t, service.RemindRemainingUsers(t.Context(), dbConfig))
 	require.NoError(t, background.Wait(t.Context()))
 	assert.Equal(t, []string{"second@example.com"}, emails.sentTo)
+	assert.Equal(t, []string{""}, emails.names)
 	progress, err = service.GetDomainMove(t.Context())
 	require.NoError(t, err)
 	assert.NotNil(t, progress.RemindedAt)
@@ -358,13 +361,15 @@ func (l *moveAuditLogger) Record(_ context.Context, _ auditlogs.Event, _ auditlo
 type moveEmailSender struct {
 	failFor []string
 	sentTo  []string
+	names   []string
 }
 
-func (s *moveEmailSender) SendPasskeyMoveReminder(_ context.Context, _ *appconfig.AppConfigModel, _, userEmail string, _ *string, _, _ string) error {
+func (s *moveEmailSender) SendPasskeyMoveReminder(_ context.Context, _ *appconfig.AppConfigModel, fullName, userEmail string, _ *string, _, _ string) error {
 	if slices.Contains(s.failFor, userEmail) {
 		return errors.New("the mail server refused the email")
 	}
 	s.sentTo = append(s.sentTo, userEmail)
+	s.names = append(s.names, fullName)
 	return nil
 }
 
