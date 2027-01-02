@@ -63,6 +63,7 @@ type updateConfigInput struct {
 	LdapAttributeUserDisplayName       *string               `json:"ldapAttributeUserDisplayName,omitempty"`
 	LdapAttributeUserProfilePicture    *string               `json:"ldapAttributeUserProfilePicture,omitempty"`
 	LdapAttributeUserLanguage          *string               `json:"ldapAttributeUserLanguage,omitempty"`
+	LdapClaimAttributes                *[]string             `json:"ldapClaimAttributes,omitempty" jsonschema:"Text attributes to sync for LDAP custom claim templates, replacing the current selection"`
 	LdapAttributeGroupMember           *string               `json:"ldapAttributeGroupMember,omitempty"`
 	LdapAttributeGroupUniqueIdentifier *string               `json:"ldapAttributeGroupUniqueIdentifier,omitempty"`
 	LdapAttributeGroupName             *string               `json:"ldapAttributeGroupName,omitempty"`

@@ -49,6 +49,7 @@ type AppConfigUpdateDto struct {
 	LdapAttributeUserDisplayName       string `json:"ldapAttributeUserDisplayName"`
 	LdapAttributeUserProfilePicture    string `json:"ldapAttributeUserProfilePicture"`
 	LdapAttributeUserLanguage          string `json:"ldapAttributeUserLanguage"`
+	LdapClaimAttributes                string `json:"ldapClaimAttributes" binding:"omitempty,ldap_claim_attributes"`
 	LdapAttributeGroupMember           string `json:"ldapAttributeGroupMember"`
 	LdapAttributeGroupUniqueIdentifier string `json:"ldapAttributeGroupUniqueIdentifier"`
 	LdapAttributeGroupName             string `json:"ldapAttributeGroupName"`

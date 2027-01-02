@@ -23,6 +23,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"golang.org/x/text/unicode/norm"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 
 	"github.com/pocket-id/pocket-id/backend/internal/appconfig"
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
@@ -55,9 +56,10 @@ type savePicture struct {
 }
 
 type ldapDesiredUser struct {
-	ldapID  string
-	input   dto.UserCreateDto
-	picture string
+	ldapID     string
+	input      dto.UserCreateDto
+	picture    string
+	attributes model.LDAPAttributes
 }
 
 type ldapDesiredGroup struct {
@@ -367,6 +369,22 @@ func (s *Service) fetchGroupsFromLDAP(ctx context.Context, client ldapClient, us
 	return desiredGroups, ldapGroupIDs, nil
 }
 
+// selectedClaimAttributes excludes binary data and values whose meaning would depend on directory ordering
+func selectedClaimAttributes(entry *ldap.Entry, names []string) model.LDAPAttributes {
+	var attrs model.LDAPAttributes
+	for _, name := range names {
+		values := entry.GetEqualFoldAttributeValues(name)
+		if len(values) != 1 || !model.ValidLDAPClaimValue(values[0]) {
+			continue
+		}
+		if attrs == nil {
+			attrs = make(model.LDAPAttributes)
+		}
+		attrs[strings.ToLower(name)] = values[0]
+	}
+	return attrs
+}
+
 func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppConfigModel) (desiredUsers []ldapDesiredUser, ldapUserIDs map[string]struct{}, userIndex ldapUserIndex, err error) {
 	// Query LDAP for all users we want to manage
 	searchAttrs := []string{
@@ -383,6 +401,17 @@ func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppC
 	// Pictures can make up most of the response, so they are only requested when the sync saves them
 	if !dbConfig.LdapAllowProfilePictureOverride.IsTrue() {
 		searchAttrs = append(searchAttrs, dbConfig.LdapAttributeUserProfilePicture.String())
+	}
+
+	// Keep the original spelling of profile mappings when they double as claim attributes
+	claimNames, err := model.ParseLDAPClaimAttributes(dbConfig.LdapClaimAttributes.String())
+	if err != nil {
+		return nil, nil, ldapUserIndex{}, err
+	}
+	for _, name := range claimNames {
+		if !slices.ContainsFunc(searchAttrs, func(attr string) bool { return strings.EqualFold(attr, name) }) {
+			searchAttrs = append(searchAttrs, name)
+		}
 	}
 
 	// Filters must start and finish with ()!
@@ -452,9 +481,10 @@ func (s *Service) fetchUsersFromLDAP(client ldapClient, dbConfig *appconfig.AppC
 		dto.Normalize(&newUser)
 
 		desiredUsers = append(desiredUsers, ldapDesiredUser{
-			ldapID:  ldapID,
-			input:   newUser,
-			picture: value.GetAttributeValue(dbConfig.LdapAttributeUserProfilePicture.String()),
+			ldapID:     ldapID,
+			input:      newUser,
+			picture:    value.GetAttributeValue(dbConfig.LdapAttributeUserProfilePicture.String()),
+			attributes: selectedClaimAttributes(value, claimNames),
 		})
 	}
 
@@ -623,6 +653,7 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 
 	// Apply creates and updates to match the desired LDAP user state
 	savePictures = make([]savePicture, 0, len(desiredUsers))
+	snapshots := make(map[string]model.LDAPAttributes)
 
 	for _, desiredUser := range desiredUsers {
 		databaseUser := ldapUsersByID[desiredUser.ldapID]
@@ -664,6 +695,13 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 			ldapUsersByID[desiredUser.ldapID] = updatedUser
 		}
 
+		// Independent attributes can change even when every profile field stayed the same
+		if len(desiredUser.attributes) > 0 {
+			snapshots[userID] = desiredUser.attributes
+		} else {
+			delete(snapshots, userID)
+		}
+
 		// Collect the picture to save after the transaction commits
 		// When the profile picture override is enabled, users manage their own picture, so the LDAP sync must not overwrite it
 		if desiredUser.picture != "" && !dbConfig.LdapAllowProfilePictureOverride.IsTrue() {
@@ -673,6 +711,11 @@ func (s *Service) reconcileUsers(ctx context.Context, tx *gorm.DB, desiredUsers 
 				picture:  desiredUser.picture,
 			})
 		}
+	}
+
+	// Replace snapshots in the same transaction so a failed sync preserves the last successful values
+	if err := reconcileClaimAttributes(tx, snapshots); err != nil {
+		return nil, nil, nil, false, fmt.Errorf("failed to sync LDAP claim attributes: %w", err)
 	}
 
 	// The authorizations of deleted users are gone once the transaction commits, so the clients to notify must be resolved before deprovisioning
@@ -817,6 +860,37 @@ func keepRejectedFields(ctx context.Context, tx *gorm.DB, input dto.UserCreateDt
 	}
 
 	return input, nil
+}
+
+func reconcileClaimAttributes(tx *gorm.DB, desired map[string]model.LDAPAttributes) error {
+	// Compare in bulk and remove snapshots for users or attributes no longer in the directory
+	var stored []model.LDAPClaimAttributes
+	if err := tx.Find(&stored).Error; err != nil {
+		return err
+	}
+	var removed []string
+	for _, row := range stored {
+		if next, ok := desired[row.UserID]; !ok {
+			removed = append(removed, row.UserID)
+		} else if maps.Equal(row.Attributes, next) {
+			delete(desired, row.UserID)
+		}
+	}
+	for ids := range slices.Chunk(removed, 500) {
+		if err := tx.Where("user_id IN ?", ids).Delete(&model.LDAPClaimAttributes{}).Error; err != nil {
+			return err
+		}
+	}
+
+	// Batch only the new and changed rows to keep large directory syncs bounded
+	if len(desired) == 0 {
+		return nil
+	}
+	rows := make([]model.LDAPClaimAttributes, 0, len(desired))
+	for id, attrs := range desired {
+		rows = append(rows, model.LDAPClaimAttributes{UserID: id, Attributes: attrs})
+	}
+	return tx.Clauses(clause.OnConflict{Columns: []clause.Column{{Name: "user_id"}}, DoUpdates: clause.AssignmentColumns([]string{"attributes"})}).CreateInBatches(rows, 250).Error
 }
 
 // isUpToDate reports whether the stored user already has everything the sync would save, so an unchanged directory causes no writes

@@ -3,6 +3,7 @@ package oidc
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -338,7 +339,7 @@ func TestMergeCustomClaimsIsLinearInTheNumberOfItems(t *testing.T) {
 	require.NoError(t, err)
 
 	start := time.Now()
-	merged := mergeCustomClaims([]model.CustomClaim{{Key: "x", Value: string(firstJSON)}, {Key: "x", Value: string(secondJSON)}})
+	merged := mergeCustomClaims([]model.CustomClaim{{Key: "x", Value: string(firstJSON)}, {Key: "x", Value: string(secondJSON)}}, nil)
 	require.Len(t, merged["x"], 2*count)
 	require.Less(t, time.Since(start), 10*time.Second, "a quadratic merge takes minutes")
 }
@@ -380,6 +381,29 @@ func TestClaimsServiceReleasesSessionIDInBothTokens(t *testing.T) {
 	require.NoError(t, service.applyTokenClaims(session, Client{}, fosite.Arguments{"openid"}, src))
 	require.Equal(t, "browser-session", session.IDTokenClaims().Extra["sid"])
 	require.Equal(t, "browser-session", session.GetJWTClaims().(*fositejwt.JWTClaims).Extra["sid"])
+}
+
+func TestLDAPClaimTemplateUnavailable(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	source := fakeCustomClaimSource{claims: []model.CustomClaim{
+		{Key: "mail_quota", Value: "{{ldap.quota}}"},
+		{Key: "other", Value: "unchanged"},
+	}}
+	service := newClaimsService(db, source, "", nil, appconfig.StaticResolver{})
+	mappings := claimmappingpolicy.ClaimMappings{
+		{ClaimName: "*", SourceType: claimmappingpolicy.MappingSourceCustomClaim, SourceValue: "*", Scope: []string{"profile"}, IDToken: true},
+	}
+	for _, user := range []model.User{
+		{ID: "local", Username: "local"},
+		{ID: "directory", Username: "directory", LdapID: new("directory")},
+	} {
+		t.Run(user.Username, func(t *testing.T) {
+			require.NoError(t, db.Create(&user).Error)
+			preview, err := service.PreviewClaimMappings(t.Context(), user.ID, []string{"openid", "profile"}, mappings)
+			require.NoError(t, err)
+			require.Equal(t, map[string]any{"other": "unchanged"}, preview.IDToken)
+		})
+	}
 }
 
 func TestClaimsServicePreviewClaimMappingsIgnoresTheDefaultPolicy(t *testing.T) {
@@ -430,4 +454,64 @@ func TestClaimsServicePreviewClaimMappingsWithoutOpenIDScope(t *testing.T) {
 	require.Nil(t, preview.IDToken, "no ID token is issued without the openid scope")
 	require.Nil(t, preview.UserInfo, "userinfo rejects tokens without the openid scope")
 	require.Equal(t, map[string]any{"mail": "tim@example.com"}, preview.AccessToken)
+}
+
+func TestLDAPClaimTemplateResolution(t *testing.T) {
+	db := testutils.NewDatabaseForTest(t)
+	user := model.User{ID: "tim", Username: "tim", LdapID: new("directory")}
+	require.NoError(t, db.Create(&user).Error)
+	require.NoError(t, db.Create(&model.LDAPClaimAttributes{UserID: user.ID, Attributes: model.LDAPAttributes{
+		"quota": "0012", "mailboxtemplate": `box"},"admin":true`, "other": "{{ldap.quota}}", "removed": "private",
+	}}).Error)
+	cfg := &appconfig.AppConfigModel{LdapEnabled: "true", LdapClaimAttributes: `["Quota","mailboxTemplate","other"]`}
+	source := fakeCustomClaimSource{claims: []model.CustomClaim{
+		{Key: "mail_quota", Value: "{{ldap.quota}}"},
+		{Key: "box", Value: `{"items":["{{ldap.mailboxTemplate}}","{{ldap.other}}",true,42]}`},
+		{Key: "label", Value: "mail-{{ldap.QUOTA}}-{{ldap.quota}}"},
+		{Key: "label", Value: "mail-0012-0012"},
+		{Key: "label", Value: "{{ldap.missing}}"},
+		{Key: "private", Value: `["valid","{{ldap.removed}}"]`},
+		{Key: "missing", Value: "prefix-{{ldap.unknown}}"},
+		{Key: "malformed", Value: "{{ldap.quota}"},
+		{Key: "invalid", Value: "{{ldap. quota}}"},
+		{Key: "too_large", Value: strings.Repeat("{{ldap.quota}}", maxLDAPClaimBytes/4+1)},
+		{Key: "escaped", Value: `"\u007b\u007bldap.quota}}"`},
+		{Key: "keys", Value: `{"{{ldap.quota}}":"42"}`},
+		{Key: "literal", Value: "{{other.quota}}"},
+	}}
+	service := newClaimsService(db, source, "", nil, appconfig.StaticResolver{Config: cfg})
+	mappings := claimmappingpolicy.ClaimMappings{
+		{ClaimName: "*", SourceType: claimmappingpolicy.MappingSourceCustomClaim, SourceValue: "*", Scope: []string{"profile"}, IDToken: true, UserInfo: true},
+		{ClaimName: "limit", SourceType: claimmappingpolicy.MappingSourceCustomClaim, SourceValue: "mail_quota", Scope: []string{"profile"}, AccessToken: true},
+		{ClaimName: "static", SourceType: claimmappingpolicy.MappingSourceStatic, SourceValue: "{{ldap.quota}}", Scope: []string{"profile"}, AccessToken: true},
+	}
+	preview, err := service.PreviewClaimMappings(t.Context(), user.ID, []string{"openid", "profile"}, mappings)
+	require.NoError(t, err)
+	require.Equal(t, "0012", preview.IDToken["mail_quota"])
+	require.Equal(t, map[string]any{
+		"mail_quota": "0012",
+		"box":        map[string]any{"items": []any{`box"},"admin":true`, "{{ldap.quota}}", true, int64(42)}},
+		"label":      "mail-0012-0012",
+		"literal":    "{{other.quota}}",
+		"escaped":    "0012",
+		"keys":       map[string]any{"{{ldap.quota}}": "42"},
+	}, preview.IDToken)
+	require.Equal(t, "0012", preview.UserInfo["mail_quota"])
+	require.Equal(t, map[string]any{"limit": "0012", "static": "{{ldap.quota}}"}, preview.AccessToken)
+
+	// Existing snapshots grant no access when LDAP is disabled
+	cfg.LdapEnabled = "false"
+	preview, err = service.PreviewClaimMappings(t.Context(), user.ID, []string{"openid", "profile"}, mappings)
+	require.NoError(t, err)
+	require.NotContains(t, preview.IDToken, "mail_quota")
+	require.NotContains(t, preview.AccessToken, "limit")
+}
+
+// ldapTestClaims wires a group template to the same snapshot used by token, preview and UserInfo tests
+func ldapTestClaims(t *testing.T, db *gorm.DB, baseURL, userID string) *ClaimsService {
+	t.Helper()
+	require.NoError(t, db.Create(&model.User{ID: userID, Username: userID, LdapID: new(userID)}).Error)
+	require.NoError(t, db.Create(&model.LDAPClaimAttributes{UserID: userID, Attributes: model.LDAPAttributes{"quota": "10"}}).Error)
+	cfg := appconfig.StaticResolver{Config: &appconfig.AppConfigModel{LdapEnabled: "true", LdapClaimAttributes: `["quota"]`}}
+	return newClaimsService(db, fakeCustomClaimSource{claims: []model.CustomClaim{{Key: "mail_quota", Value: "{{ldap.quota}}"}}}, baseURL, nil, cfg)
 }

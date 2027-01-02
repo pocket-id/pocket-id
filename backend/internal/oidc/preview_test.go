@@ -76,6 +76,15 @@ func TestClientPreviewBuilderUsesFositeTokenStrategies(t *testing.T) {
 
 	require.Equal(t, email, preview.UserInfo["email"])
 	require.Equal(t, true, preview.UserInfo["email_verified"])
+
+	t.Run("LDAP attributes follow the profile scope", func(t *testing.T) {
+		builder := newClientPreviewBuilder(ldapTestClaims(t, db, "https://issuer.example.com", "directory"), provider.tokenStrategies)
+		preview, err := builder.BuildClientPreview(t.Context(), model.Client{ID: clientID, Name: "Test Client", AccessTokenDurationMinutes: 120}, "directory", []string{"openid", "profile"}, "phr")
+		require.NoError(t, err)
+		require.Equal(t, "10", preview.IDToken["mail_quota"])
+		require.Equal(t, "10", preview.UserInfo["mail_quota"])
+		require.NotContains(t, preview.AccessToken, "mail_quota")
+	})
 }
 
 func TestClientPreviewBuilderIgnoresUnknownScopes(t *testing.T) {

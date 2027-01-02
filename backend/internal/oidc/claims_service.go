@@ -93,6 +93,8 @@ func (s *ClaimsService) loadUserClaimsSource(ctx context.Context, userID string,
 func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loadPolicy func(ctx context.Context) (*claimmappingpolicy.ClaimMappingPolicy, error)) (*userClaimsSource, error) {
 	// The transaction only reads, so that on SQLite it doesn't wait for the write lock
 	var src userClaimsSource
+	var customClaims []model.CustomClaim
+	var snapshot model.LDAPClaimAttributes
 	err := withTx(ctx, s.db, func(ctx context.Context) error {
 		db := dbFromContext(ctx, s.db)
 
@@ -119,26 +121,48 @@ func (s *ClaimsService) loadClaimsSource(ctx context.Context, userID string, loa
 			return nil
 		}
 
-		customClaims, err := s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
+		customClaims, err = s.customClaims.GetCustomClaimsForUserWithUserGroups(ctx, src.user.ID, db)
 		if err != nil {
 			return err
 		}
-		src.customClaims = mergeCustomClaims(customClaims)
+
+		// Read the snapshot alongside the user's claims, including templates escaped in JSON strings
+		if src.user.LdapID != nil && slices.ContainsFunc(customClaims, mayReferenceLDAP) {
+			return db.Where("user_id = ?", src.user.ID).Find(&snapshot).Error
+		}
 		return nil
 	}, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		return nil, err
 	}
 
+	// Consult the config actor outside the transaction so a removed attribute stops being released before the next sync
+	attributes, err := s.allowedLDAPAttributes(ctx, snapshot.Attributes)
+	if err != nil {
+		return nil, err
+	}
+	if len(customClaims) > 0 {
+		src.customClaims = mergeCustomClaims(customClaims, attributes)
+	}
 	return &src, nil
 }
 
 // mergeCustomClaims parses the custom claim values and combines the ones that share a key, which happens when several groups set the same claim
 // A single distinct value stays as it is, while several values or any array value become one array without duplicates
-func mergeCustomClaims(customClaims []model.CustomClaim) map[string]any {
+func mergeCustomClaims(customClaims []model.CustomClaim, attributes model.LDAPAttributes) map[string]any {
 	values := make(map[string][]any, len(customClaims))
 	for _, claim := range customClaims {
-		values[claim.Key] = append(values[claim.Key], parseCustomClaimValue(claim.Value))
+		// Parse first so directory text cannot change the JSON structure or type of a claim
+		value := parseCustomClaimValue(claim.Value)
+		if mayReferenceLDAP(claim) {
+			remaining := maxLDAPClaimBytes
+			resolved, ok := resolveLDAPClaim(value, attributes, &remaining)
+			if !ok {
+				continue
+			}
+			value = resolved
+		}
+		values[claim.Key] = append(values[claim.Key], value)
 	}
 
 	merged := make(map[string]any, len(values))

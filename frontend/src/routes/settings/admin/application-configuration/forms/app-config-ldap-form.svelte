@@ -58,6 +58,7 @@
 		ldapAttributeUserDisplayName: z.string().optional(),
 		ldapAttributeUserProfilePicture: z.string().optional(),
 		ldapAttributeUserLanguage: z.string().optional(),
+		ldapClaimAttributes: z.string(),
 		ldapAttributeGroupMember: z.string().optional(),
 		ldapAttributeGroupUniqueIdentifier: z.string().min(1),
 		ldapAttributeGroupName: z.string().min(1),
@@ -66,7 +67,13 @@
 		ldapAllowProfilePictureOverride: z.boolean()
 	});
 
-	const formStore = createForm(formSchema, pickSchemaValues(formSchema, appConfig));
+	const formStore = createForm(
+		formSchema,
+		pickSchemaValues(formSchema, {
+			...appConfig,
+			ldapClaimAttributes: (appConfig.ldapClaimAttributes ?? []).join(', ')
+		})
+	);
 	const inputs = formStore.inputs;
 
 	const mapping: {
@@ -138,7 +145,11 @@
 	];
 
 	async function saveLdap(data: z.infer<typeof formSchema>, enable: boolean) {
-		await callback({ ...data, ldapEnabled: enable });
+		const ldapClaimAttributes = data.ldapClaimAttributes
+			.split(',')
+			.map((name) => name.trim())
+			.filter(Boolean);
+		await callback({ ...data, ldapEnabled: enable, ldapClaimAttributes });
 	}
 
 	trackFormChanges(
@@ -323,6 +334,15 @@
 		</SettingsCard>
 
 		<SettingsCard title={m.config_ldap_synced_people()}>
+			<FormInput
+				class="py-4"
+				inputClass="font-mono"
+				label={m.config_ldap_claim_attributes()}
+				description={m.config_ldap_claim_attributes_description({ example: '{{ldap.quota}}' })}
+				placeholder="quota, mailboxTemplate"
+				envOverride={envOverrides.has('ldapClaimAttributes')}
+				bind:input={$inputs.ldapClaimAttributes}
+			/>
 			<SettingRow
 				title={m.config_keep_removed_ldap_users()}
 				description={m.config_keep_removed_ldap_users_description()}

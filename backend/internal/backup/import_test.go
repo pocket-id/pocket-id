@@ -13,6 +13,7 @@ import (
 	"gorm.io/gorm"
 
 	"github.com/pocket-id/pocket-id/backend/internal/common"
+	"github.com/pocket-id/pocket-id/backend/internal/model"
 	"github.com/pocket-id/pocket-id/backend/internal/utils"
 	testutils "github.com/pocket-id/pocket-id/backend/internal/utils/testing"
 )
@@ -152,5 +153,21 @@ func TestImportDatabase(t *testing.T) {
 			require.NoError(t, db.Table(table).Count(&count).Error)
 			require.Equal(t, int64(insertBatchSize+1), count, table)
 		}
+	})
+}
+
+func TestLDAPClaimAttributesRoundTrip(t *testing.T) {
+	testutils.ForEachDatabase(t, func(t *testing.T, db *gorm.DB) {
+		user := model.User{Username: "directory", LdapID: new("ldap-id")}
+		require.NoError(t, db.Create(&user).Error)
+		snapshot := model.LDAPClaimAttributes{UserID: user.ID, Attributes: model.LDAPAttributes{"quota": "0012", "mailboxtemplate": "box"}}
+		require.NoError(t, db.Create(&snapshot).Error)
+
+		var buf strings.Builder
+		require.NoError(t, NewExportService(db, nil, nil).exportDatabase(t.Context(), &buf))
+		require.NoError(t, importDatabaseJson(t, db, buf.String()))
+		var restored model.LDAPClaimAttributes
+		require.NoError(t, db.First(&restored).Error)
+		require.Equal(t, snapshot, restored)
 	})
 }
