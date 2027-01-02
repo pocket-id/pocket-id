@@ -31,7 +31,7 @@ type EmailSender interface {
 	SendEmailUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, username, userEmail string, userLocale *string, releaseLink string, expiration time.Duration) error
 }
 
-// SendLimiter limits how many verification emails one key, the user's ID, may trigger
+// SendLimiter limits how many emails one key, which contains the user's ID, may trigger
 type SendLimiter interface {
 	Allow(ctx context.Context, key string) (allowed bool, retryAfter time.Duration, err error)
 }
@@ -280,6 +280,13 @@ func (s *Service) Verify(ctx context.Context, userID, token string, origin audit
 // SendUnconfirmed tells the owner of a mailbox that a login code was requested for an account whose email was never confirmed
 // The email links to the account settings, where the account's user can confirm it, and to a page where anyone else who owns the mailbox can remove it from the account
 func (s *Service) SendUnconfirmed(ctx context.Context, dbConfig *appconfig.AppConfigModel, user model.User) error {
+	// Anyone can request login codes from many addresses, which must not flood a stranger's mailbox
+	// No sign-in depends on this email, so the ones over the limit are dropped, and it has a budget of its own so that it can't use up the verification emails
+	err := s.AllowSend(ctx, "unconfirmed-"+user.ID)
+	if err != nil {
+		return nil //nolint:nilerr
+	}
+
 	token, err := jwt.NewBuilder().
 		Subject(user.ID).
 		Claim(emailClaim, *user.Email).

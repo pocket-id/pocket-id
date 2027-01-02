@@ -481,6 +481,16 @@ func TestCancelEmailChangeOnlyDropsPendingChange(t *testing.T) {
 	})
 }
 
+func TestSendUnconfirmedDropsThrottledEmails(t *testing.T) {
+	emailSender := &testEmailSender{}
+	service, _, db := newServiceForTest(t, emailSender)
+	service.sendLimiter = exhaustedSendLimiter{}
+	user := createTestUser(t, db, "squatter", "victim@example.test")
+
+	require.NoError(t, service.SendUnconfirmed(t.Context(), &appconfig.AppConfigModel{}, user))
+	require.Empty(t, emailSender.releaseLinks)
+}
+
 func TestReleaseRemovesOnlyAnUnconfirmedEmail(t *testing.T) {
 	emailSender := &testEmailSender{}
 	service, _, db := newServiceForTest(t, emailSender)
