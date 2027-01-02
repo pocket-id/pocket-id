@@ -572,6 +572,12 @@ func TestMatchCallbackURL(t *testing.T) {
 			false,
 		},
 		{
+			"dot segment with a path parameter leaving the path of the globstar",
+			"https://example.com/acme/**",
+			"https://example.com/acme/..;x=1/mallory",
+			false,
+		},
+		{
 			"encoded slashes within the wildcard",
 			"https://example.com/acme/*",
 			"https://example.com/acme/https%3A%2F%2Fapp..example.com",

@@ -258,9 +258,9 @@ func matchCallbackURL(pattern string, inputCallbackURL string) (matches bool, er
 		return false, nil
 	}
 
-	// A server that decodes the path before it resolves dot segments would leave the path a wildcard stands for with "..%2f"
+	// A server that decodes the path or drops path parameters before it resolves dot segments would leave the path a wildcard stands for with "..%2f" or "..;"
 	pathSegments := strings.FieldsFunc(u.Path, func(r rune) bool { return r == '/' || r == '\\' })
-	if slices.Contains(pathSegments, "..") {
+	if slices.ContainsFunc(pathSegments, func(segment string) bool { return segment == ".." || strings.HasPrefix(segment, "..;") }) {
 		return false, nil
 	}
 
