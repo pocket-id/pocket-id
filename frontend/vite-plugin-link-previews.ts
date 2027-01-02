@@ -31,7 +31,7 @@ export function linkPreviews(): Plugin {
 
 			// Messages without a translation yet are in English, like in the UI
 			const texts = Object.fromEntries(
-				fs.readdirSync('messages').map((file) => {
+				fs.globSync('*.json', { cwd: 'messages' }).map((file) => {
 					const messages = readMessages(file);
 					return [
 						file.replace('.json', ''),
