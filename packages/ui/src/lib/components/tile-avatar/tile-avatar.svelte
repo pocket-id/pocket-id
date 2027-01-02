@@ -30,12 +30,15 @@
 	let {
 		name,
 		src,
+		cover = false,
 		icon: Icon,
 		size = 32
 	}: {
 		name: string;
 		// The logo, without one the tile shows the icon or the name's initials
 		src?: string;
+		// Lets the image fill the tile, for avatars that bring their own background
+		cover?: boolean;
 		icon?: Component<{ class?: string }>;
 		size?: keyof typeof sizeClasses;
 	} = $props();
@@ -57,11 +60,13 @@
 			sizeClasses[size]
 		)}
 	>
+		<!-- A logo on another site's server doesn't need to tell that server where it is shown -->
 		<img
 			{src}
 			loading="lazy"
+			referrerpolicy="no-referrer"
 			alt={labels.nameLogo({ name })}
-			class="size-[70%] object-contain"
+			class={cover ? 'size-full object-cover' : 'size-[70%] object-contain'}
 			onerror={() => (failed = true)}
 		/>
 	</span>
