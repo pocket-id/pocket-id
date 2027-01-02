@@ -2,10 +2,10 @@
 	import { goto } from '$app/navigation';
 	import EmailVerificationStateBox from '#lib/components/email-verification-state-box.svelte';
 	import ProfilePictureSettings from '#lib/components/form/profile-picture-settings.svelte';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
 	import HashTabs from '#lib/components/hash-tabs.svelte';
-	import AttentionBanner, { type BannerItem } from '#lib/components/attention-banner.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { AttentionBanner, type BannerItem } from '@pocket-id/ui/attention-banner';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import UserService from '#lib/services/user-service.ts';

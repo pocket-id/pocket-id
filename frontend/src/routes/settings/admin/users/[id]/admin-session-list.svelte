@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import SessionRow from '#lib/components/session-row.svelte';
 	import SessionSheet from '#lib/components/session-sheet.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionService from '#lib/services/session-service.ts';

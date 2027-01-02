@@ -1,10 +1,10 @@
 <script lang="ts">
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import * as Alert from '@pocket-id/ui/alert';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';

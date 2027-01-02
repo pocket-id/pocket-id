@@ -1,4 +1,4 @@
-import { finalLogoPath, logoViewBox } from '#lib/components/logo.svelte';
+import { finalLogoPath, logoViewBox } from '@pocket-id/ui/logo';
 import { cachedApplicationLogo } from '#lib/utils/cached-asset-util.ts';
 import QRCode from 'qrcode';
 

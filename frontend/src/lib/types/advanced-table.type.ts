@@ -1,4 +1,5 @@
-import type { Component, Snippet } from 'svelte';
+import type { MenuAction } from '@pocket-id/ui/actions-menu';
+import type { Snippet } from 'svelte';
 
 export type AdvancedTableColumn<T extends Record<string, any>> = {
 	label: string;
@@ -19,12 +20,8 @@ export type CreateAdvancedTableActions<T extends Record<string, any>> = (
 	item: T
 ) => AdvancedTableAction<T>[];
 
-export type AdvancedTableAction<T> = {
-	label: string;
-	icon?: Component;
-	variant?: 'primary' | 'secondary' | 'danger' | 'outline' | 'ghost';
+export type AdvancedTableAction<T> = MenuAction<T> & {
 	onClick: (item: T) => void;
-	hidden?: boolean;
+	// What a click on the row itself does
 	primary?: boolean;
-	disabled?: boolean;
 };

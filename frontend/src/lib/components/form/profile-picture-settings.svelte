@@ -12,7 +12,7 @@
 	import RotateCcwIcon from '~icons/solar/restart-bold';
 	import UploadIcon from '~icons/solar/upload-bold';
 	import { onMount } from 'svelte';
-	import { openConfirmDialog } from '../confirm-dialog';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import ProfilePictureCropDialog from './profile-picture-crop-dialog.svelte';
 
 	let {

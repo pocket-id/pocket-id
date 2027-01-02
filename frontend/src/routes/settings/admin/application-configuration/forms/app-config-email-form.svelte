@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { EnvOverrideLock } from '@pocket-id/ui/env-override-lock';
+	import { FormInput } from '@pocket-id/ui/form-input';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Switch } from '@pocket-id/ui/switch';
@@ -26,7 +26,7 @@
 	import { tick } from 'svelte';
 	import { toast } from 'svelte-sonner';
 	import { z } from 'zod/v4';
-	import OptionSelect from '#lib/components/form/option-select.svelte';
+	import { OptionSelect } from '@pocket-id/ui/option-select';
 
 	let {
 		callback,

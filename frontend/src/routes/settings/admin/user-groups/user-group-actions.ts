@@ -1,4 +1,4 @@
-import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 import { m } from '#lib/paraglide/messages.js';
 import UserGroupService from '#lib/services/user-group-service.ts';
 import { axiosErrorToast } from '#lib/utils/error-util.ts';

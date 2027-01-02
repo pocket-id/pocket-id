@@ -2,13 +2,12 @@
 	import {
 		previewMode,
 		appearance,
-		derivedPrimary,
 		primaryColors,
 		surfaceRoles,
-		swatches,
-		type SurfaceRole
+		swatches
 	} from '#lib/components/appearance/appearance.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
+	import { derivedPrimary, type SurfaceRole } from '@pocket-id/ui/appearance';
 	import { cn } from '@pocket-id/ui/utils';
 	import { RadioGroup } from 'bits-ui';
 	import PipetteIcon from '~icons/solar/pipette-linear';

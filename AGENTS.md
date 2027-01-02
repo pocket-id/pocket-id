@@ -7,7 +7,7 @@ the binary for production). This file lists what isn't obvious from reading the 
 
 - `backend/` — Go module (gin, GORM, [ory/fosite fork](#backend-go)). Its own toolchain, not part of the repository.
 - `frontend/` — SvelteKit 5 SPA. Builds into `backend/frontend/dist` and is embedded via `go:embed`.
-- `packages/ui/` — `@pocket-id/ui` on npm: the bits-ui based primitives, design tokens and fonts, shared with other Pocket ID projects. The frontend consumes its source via `workspace:*`, so edits apply without a build step. `release.yml` publishes it with every Pocket ID release that includes commits to it, under its own version derived from those commits and tracked by `ui-v*` tags.
+- `packages/ui/` — `@pocket-id/ui` on npm: the components, app shell, sign-in frame, appearance theming, design tokens and fonts, shared with other Pocket ID projects. The frontend consumes its source via `workspace:*`, so edits apply without a build step. `release.yml` publishes it with every Pocket ID release that includes commits to it, under its own version derived from those commits and tracked by `ui-v*` tags.
 - `packages/tests/` — Playwright end-to-end tests (drives a Dockerized full stack).
 - `packages/email-templates/` — React Email templates, built into `backend/resources/email-templates`.
 - `charts/pocket-id/` — Helm chart, which always runs Pocket ID in high-availability mode on Postgres. It configures Pocket ID through the `env` and `secretEnv` maps instead of one value per setting, so a new environment variable needs no chart change, and each file in `ci/` is a values file that CI lints and renders.
@@ -117,18 +117,20 @@ To update the suite, raise `suiteVersion` in `conformance.ts`.
 - **Svelte 5 runes only:** `$state`, `$derived`, `$props`, `$bindable`. No `export let`. Event
   modifiers are gone — use `preventDefault` from `#lib/utils/event-util.ts` (`onsubmit={preventDefault(fn)}`).
 - **Forms:** use the custom `createForm(schema, initial)` from `#lib/utils/form-util.ts` with
-  `form-input.svelte` — match the surrounding file. Import zod as `import { z } from 'zod/v4'`.
-- **UI primitives live in `packages/ui`**, imported as `@pocket-id/ui/<component>` and `cn` from `@pocket-id/ui/utils`.
+  `FormInput` from `@pocket-id/ui/form-input` — match the surrounding file. Import zod as `import { z } from 'zod/v4'`.
+- **UI that isn't about Pocket ID's own data lives in `packages/ui`**, imported as `@pocket-id/ui/<component>` and `cn` from `@pocket-id/ui/utils`.
+  That includes the dashboard layouts (`shell`), the sign-in card (`auth`), the theme an admin picks (`appearance`) and the page building blocks (`page-header`, `setting-row`, `copy-button`, …).
   Single components are named exports (`import { Button } from '@pocket-id/ui/button'`), compound ones are namespaces with unprefixed parts (`import * as Dialog from '@pocket-id/ui/dialog'`, then `Dialog.Content`).
   They must stay app-agnostic because Astro and other SvelteKit apps use them: no Paraglide, `$app/*`, `mode-watcher` or Pocket ID services.
-  The few strings they render come from `setUiLabels` in the root layout; app behavior goes in a wrapper under `frontend/src/lib/components` (e.g. `hash-tabs.svelte`).
+  The strings they render come from `setUiLabels` in the root layout, so a new one needs a key in `labels.ts` and a message in `en.json`.
+  App behavior goes in a wrapper under `frontend/src/lib/components` (e.g. `hash-tabs.svelte`, `logo.svelte`, `login-wrapper.svelte`), which is then what the app imports.
 - **Entry transitions set `translate` and `scale` as arbitrary properties** (`starting:[translate:0_100%]`, `starting:[scale:var(--pop-scale)]`), never `starting:translate-*` or `starting:scale-*`, because WebKit can drop Tailwind's registered `--tw-*` properties inside `@starting-style`, which made Safari skip the phone drawer's and sheet's slide-in.
 - **Icons are Solar**, bundled at build time by `unplugin-icons` (`import TrashIcon from '~icons/solar/trash-bin-minimalistic-bold'`), never Lucide, in `packages/ui` too, so its consumers need the plugin.
   Bold for actions (buttons, menu items and the "…" that opens them, command palette commands, confirm dialogs), Bold Duotone for icons that stand for something (nav items, features, setting rows, devices, claims, states), Linear for controls (close, chevrons, arrows, checkmarks, search, sidebar toggles).
-- **Groups of settings are cards, lists stay open.** On settings pages a group of fields or setting rows goes in `settings-card.svelte`, also when it is the only group on its tab.
-  A list that fills a tab (members, groups, passkeys, devices, clients, permissions, custom claims) goes in `settings-section.svelte`, as open rows with hairlines like the index tables and My account.
+- **Groups of settings are cards, lists stay open.** On settings pages a group of fields or setting rows goes in a `SettingsCard`, also when it is the only group on its tab.
+  A list that fills a tab (members, groups, passkeys, devices, clients, permissions, custom claims) goes in a `SettingsSection`, as open rows with hairlines like the index tables and My account.
   Never mix both on one tab, and never put a card in a dialog or sheet.
-  Inside a card every block brings its own `py-4`, like `setting-row.svelte` does, and a list inside a card has no border of its own.
+  Inside a card every block brings its own `py-4`, like `SettingRow` does, and a list inside a card has no border of its own.
 - **Sheets create or edit, dialogs pick or confirm.** A form that creates or edits something (a user, client, API, claim, permissions) opens in a sheet (`@pocket-id/ui/sheet`) with its Save in the footer.
   A short single-purpose step opens in a dialog: picking items to add (`user-groups/picker-dialog.svelte`, which new pickers reuse), renaming, renewing and confirming.
   Dialogs already turn into bottom sheets on phones, so never make a sheet just for the phone layout.

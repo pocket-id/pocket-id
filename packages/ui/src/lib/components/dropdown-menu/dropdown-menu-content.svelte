@@ -36,6 +36,13 @@
 		};
 	});
 
+	// The page crossfade would otherwise show the phone's sheet sliding away under the new page
+	function jump(e: MouseEvent & { currentTarget: HTMLElement }) {
+		if ((e.target as HTMLElement).closest('a[href]:not([target])')) {
+			e.currentTarget.dataset.jumping = '';
+		}
+	}
+
 	// Phones show the menu as a bottom sheet, which a downward swipe from its top closes like a native one
 	// Svelte adds touchmove handlers as passive, so these listeners are added by hand to keep the page from scrolling along
 	$effect(() => {
@@ -97,6 +104,7 @@
 		data-slot="dropdown-menu-content"
 		{sideOffset}
 		{align}
+		onclickcapture={jump}
 		class={cn(
 			'text-fg shadow-popover bg-surface-raised/72 border-fg/6 dark:border-fg/10 [@media(prefers-reduced-transparency:reduce)]:bg-surface-raised! transition-motion z-(--z-popover) max-h-(--bits-dropdown-menu-content-available-height) min-w-50 origin-(--bits-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 backdrop-blur-[40px] backdrop-saturate-150 duration-(--dur-base) outline-none data-closed:pointer-events-none data-closed:opacity-0 data-closed:duration-(--dur-fast) data-closed:ease-in starting:[scale:var(--pop-scale)] starting:opacity-0 [@media(prefers-reduced-transparency:reduce)]:backdrop-filter-none!',
 			className

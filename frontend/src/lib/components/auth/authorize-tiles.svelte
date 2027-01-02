@@ -5,7 +5,7 @@
 	import type { InteractionClient } from '#lib/types/oidc.type.ts';
 	import { untrack } from 'svelte';
 	import { cubicIn, cubicOut } from 'svelte/easing';
-	import { reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
+	import { reducedMotion } from '@pocket-id/ui/appearance';
 	import { Tween } from 'svelte/motion';
 	import CheckIcon from '~icons/solar/check-bold';
 	import CrossIcon from '~icons/solar/close-bold';

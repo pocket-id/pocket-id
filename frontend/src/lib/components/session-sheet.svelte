@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CopyButton from '#lib/components/copy-button.svelte';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Sheet from '@pocket-id/ui/sheet';
 	import { m } from '#lib/paraglide/messages.js';

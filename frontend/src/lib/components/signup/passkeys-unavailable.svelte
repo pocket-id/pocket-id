@@ -1,8 +1,7 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
-	import { authPrimaryClass, authQuietClass } from '#lib/components/auth/auth-util.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 
 	let {

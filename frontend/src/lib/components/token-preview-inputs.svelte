@@ -1,6 +1,6 @@
 <script lang="ts">
-	import MultiSelect from '#lib/components/form/multi-select.svelte';
-	import SearchableSelect from '#lib/components/form/searchable-select.svelte';
+	import { MultiSelect } from '@pocket-id/ui/multi-select';
+	import { SearchableSelect } from '@pocket-id/ui/searchable-select';
 	import * as Field from '@pocket-id/ui/field';
 	import { m } from '#lib/paraglide/messages.js';
 	import UserService from '#lib/services/user-service.ts';

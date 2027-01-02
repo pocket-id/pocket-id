@@ -15,7 +15,7 @@
 
 <script lang="ts">
 	import { page } from '$app/state';
-	import CopyButton from '#lib/components/copy-button.svelte';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
 	import Qrcode from '#lib/components/qrcode/qrcode.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Dialog from '@pocket-id/ui/dialog';

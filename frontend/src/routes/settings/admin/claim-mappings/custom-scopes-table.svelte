@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import ScopeIcon from '#lib/components/scope-icon.svelte';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Badge } from '@pocket-id/ui/badge';

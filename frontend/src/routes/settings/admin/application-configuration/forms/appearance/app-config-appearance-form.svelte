@@ -1,25 +1,27 @@
 <script lang="ts">
-	import AttentionBanner from '#lib/components/attention-banner.svelte';
+	import { AttentionBanner } from '@pocket-id/ui/attention-banner';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
-	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
+	import { EnvOverrideLock } from '@pocket-id/ui/env-override-lock';
 	import AppearancePreview from '#lib/components/appearance/appearance-preview.svelte';
 	import {
 		appearance,
 		trackAppearance,
-		defaultAppearance,
 		textSizes,
 		fonts,
 		layouts,
 		radii,
-		signInLayouts,
-		type Font,
-		type Layout,
-		type SignInLayout
+		signInLayouts
 	} from '#lib/components/appearance/appearance.svelte.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
 	import { deepEqual } from '#lib/utils/form-util.ts';
+	import {
+		defaultAppearance,
+		type Font,
+		type Layout,
+		type SignInLayout
+	} from '@pocket-id/ui/appearance';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Input } from '@pocket-id/ui/input';

@@ -13,7 +13,7 @@
 	import { commandPalette } from '#lib/stores/command-palette-store.svelte.ts';
 	import { cachedProfilePicture } from '#lib/utils/cached-asset-util.ts';
 	import { encodeClientIdParam } from '#lib/utils/client-id-util.ts';
-	import { setModeInstantly } from '#lib/utils/color-theme-util.ts';
+	import { setModeInstantly } from '#lib/utils/color-mode-util.ts';
 	import { signOut } from '#lib/utils/sign-out-util.ts';
 	import ArrowUpRight from '~icons/solar/arrow-right-up-linear';
 	import LogOut from '~icons/solar/logout-2-bold';
@@ -32,7 +32,7 @@
 	import type { Component } from 'svelte';
 	import type { Features } from '#lib/types/feature.type.ts';
 	import { featureSections } from '#lib/utils/feature-util.ts';
-	import type { NavGroup } from './nav-items.ts';
+	import type { NavGroup } from '@pocket-id/ui/shell';
 
 	let {
 		groups,

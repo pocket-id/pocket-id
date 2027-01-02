@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import DocsLink from '#lib/components/docs-link.svelte';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import EmptyList from '#lib/components/empty-list.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { EmptyList } from '@pocket-id/ui/empty-list';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';

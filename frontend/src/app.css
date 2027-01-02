@@ -2,14 +2,8 @@
 @import '@pocket-id/ui/styles.css';
 
 :root {
-	--col-auth: 464px;
-	--col-content: 1120px;
 	/* The identity column gives way on tablets so the other columns fit without scrolling sideways */
 	--table-id-max: clamp(240px, 36vw, 440px);
-	--sidebar-w: 256px;
-	--rail-w: 60px;
-	/* The height of a shell bar that sticks to the top of the window, which a page's own sticky panels stay below */
-	--clear-top: 0px;
 
 	/* Phones show only the identity column, which already truncates at the free width of its cell */
 	@variant max-sm {
@@ -22,18 +16,6 @@ html.theme-switching *,
 html.theme-switching *::before,
 html.theme-switching *::after {
 	transition: none !important;
-}
-
-/* A small tile's own radius in px, because the control radii would round it into a circle, and circles are people */
-@utility rounded-tile-* {
-	border-radius: calc(--value(integer) * 1px * var(--tile-radius-scale, 1));
-}
-
-/* Circles stay circles */
-:not([class*='rounded-full']),
-:not([class*='rounded-full'])::before,
-:not([class*='rounded-full'])::after {
-	corner-shape: var(--corner-shape, round);
 }
 
 /* A key in a shortcut hint, in the palette footer and on its trigger */
@@ -54,61 +36,6 @@ html.theme-switching *::after {
 	color: var(--fg-muted);
 }
 
-.settings-content {
-	view-transition-name: settings-content;
-}
-
-/* Pages keep the scrollbar's space when they don't scroll, so switching between a short and a long tab doesn't shift the layout */
-/* Only the shell reserves it, because the full-bleed sign-in photo would leave an empty strip in the gutter */
-html:has(.settings-content) {
-	scrollbar-gutter: stable;
-}
-
-/* The shell stays live during page transitions because Firefox and Safari drop backdrop-filter from snapshots, which would unblur the backdrop layout's sidebar */
-:root {
-	view-transition-name: none;
-}
-
-/* The phone top bar swaps instantly and stays above the content, whose new snapshot is otherwise painted last because only the new page has its name */
-/* The top bar layout's bands join them, because the old page's snapshot covers them where it was scrolled under the tabs */
-::view-transition-group(phone-top-bar),
-::view-transition-group(top-bar-brand),
-::view-transition-group(top-bar-tabs) {
-	z-index: 1;
-	animation: none;
-}
-
-/* A band that faded in would let the old page show through it, and the old tabs would ghost the underline while it slides */
-::view-transition-old(top-bar-brand),
-::view-transition-old(top-bar-tabs) {
-	display: none;
-}
-
-::view-transition-new(top-bar-brand),
-::view-transition-new(top-bar-tabs) {
-	animation: none;
-}
-
-::view-transition-old(settings-content-old) {
-	animation: 120ms ease-out both vt-fade-out;
-}
-
-::view-transition-new(settings-content) {
-	animation: 180ms ease-out both vt-fade-in;
-}
-
-@keyframes vt-fade-out {
-	to {
-		opacity: 0;
-	}
-}
-
-@keyframes vt-fade-in {
-	from {
-		opacity: 0;
-	}
-}
-
 /* The sign-up card unfolds into a bare surface, so the shell's bars take on their fill and contents on it */
 /* Backwards fill only, so no animated translate lingers and turns the content into a containing block for fixed elements */
 .app-reveal :is([data-slot='app-sidebar'], [data-slot='app-top-bar'], [data-slot='phone-top-bar']) {
@@ -121,7 +48,7 @@ html:has(.settings-content) {
 	animation: app-reveal-slide var(--dur-slow) var(--ease-out) backwards;
 }
 
-.app-reveal .settings-content {
+.app-reveal .shell-content {
 	animation: app-reveal-rise var(--dur-slow) var(--ease-out) 40ms backwards;
 }
 
@@ -143,72 +70,4 @@ html:has(.settings-content) {
 		opacity: 0;
 		translate: 0 var(--rise);
 	}
-}
-
-@keyframes shake {
-	0%,
-	100% {
-		transform: translateX(0);
-	}
-
-	25% {
-		transform: translateX(-10px);
-	}
-
-	50% {
-		transform: translateX(10px);
-	}
-
-	75% {
-		transform: translateX(-10px);
-	}
-}
-
-.animate-shake {
-	animation: shake 0.5s ease-in-out;
-}
-
-/* Marks a moment: the bar arriving, a save settling, a blocked navigation */
-@keyframes bloom {
-	0% {
-		opacity: 0;
-	}
-
-	30% {
-		opacity: 1;
-	}
-
-	100% {
-		opacity: 0;
-	}
-}
-
-.animate-bloom {
-	animation: bloom 1.5s ease-out forwards;
-}
-
-/* The bar's inverse surface is dark in both themes, so one glow rising from under it reads as light in light and dark mode */
-.bloom-pending,
-.bloom-success,
-.bloom-error {
-	background: radial-gradient(
-		130% 150% at 50% 130%,
-		color-mix(in srgb, var(--bloom-tint) 30%, transparent),
-		transparent 70%
-	);
-}
-
-.bloom-pending {
-	--bloom-tint: var(--warning-solid);
-}
-
-/* Waits out the bar's 380ms motion so it blooms after the width settles, and `both` keeps it hidden during that wait */
-.bloom-success {
-	--bloom-tint: var(--success-solid);
-	animation-delay: 380ms;
-	animation-fill-mode: both;
-}
-
-.bloom-error {
-	--bloom-tint: var(--danger-solid);
 }

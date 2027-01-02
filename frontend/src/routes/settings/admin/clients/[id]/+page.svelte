@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
-	import ActionsMenu from '#lib/components/actions-menu.svelte';
-	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
+	import { ActionsMenu } from '@pocket-id/ui/actions-menu';
+	import { AdvancedDisclosure } from '@pocket-id/ui/advanced-disclosure';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import * as Alert from '@pocket-id/ui/alert';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
@@ -23,7 +23,7 @@
 	} from '#lib/types/oidc.type.ts';
 	import type { ScimServiceProviderCreate } from '#lib/types/scim.type.ts';
 	import { cachedClientLogo } from '#lib/utils/cached-asset-util.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import EnableIcon from '~icons/solar/check-circle-bold';
 	import EyeIcon from '~icons/solar/eye-bold';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';

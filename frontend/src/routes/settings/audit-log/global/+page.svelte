@@ -1,7 +1,7 @@
 <script lang="ts">
 	import AuditLogDateFilter from '#lib/components/audit-log-date-filter.svelte';
 	import AuditLogList from '#lib/components/audit-log-list.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import AdvancedTableFilter from '#lib/components/table/advanced-table-filter.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import AuditLogService from '#lib/services/audit-log-service.ts';

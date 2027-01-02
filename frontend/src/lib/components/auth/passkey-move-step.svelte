@@ -1,18 +1,14 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import {
-		authPrimaryClass,
-		authQuietClass,
-		isPasskeyPromptClosed
-	} from '#lib/components/auth/auth-util.ts';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
+	import { isPasskeyPromptClosed } from '#lib/components/auth/auth-util.ts';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { Button } from '@pocket-id/ui/button';
 	import { onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';

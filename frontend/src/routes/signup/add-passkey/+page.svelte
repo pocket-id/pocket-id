@@ -1,13 +1,8 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import {
-		authPrimaryClass,
-		authQuietClass,
-		isPasskeyPromptClosed,
-		successHold
-	} from '#lib/components/auth/auth-util.ts';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { isPasskeyPromptClosed, successHold } from '#lib/components/auth/auth-util.ts';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
@@ -17,7 +12,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import { axiosErrorToast, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { getsLoginCodes } from '#lib/utils/login-code-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { goto } from '$app/navigation';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 	import SkipForwardIcon from '~icons/solar/skip-next-bold';

@@ -7,7 +7,7 @@
 	import PlusIcon from '~icons/solar/add-circle-bold';
 	import XIcon from '~icons/solar/close-linear';
 	import { onMount, tick } from 'svelte';
-	import AutoCompleteInput from './auto-complete-input.svelte';
+	import { AutoCompleteInput } from '@pocket-id/ui/auto-complete-input';
 
 	let { customClaims = $bindable() }: { customClaims: CustomClaim[] } = $props();
 

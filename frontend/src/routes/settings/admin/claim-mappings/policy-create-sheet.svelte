@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Field from '@pocket-id/ui/field';
 	import * as Select from '@pocket-id/ui/select';

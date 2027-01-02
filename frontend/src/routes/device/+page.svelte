@@ -1,22 +1,24 @@
 <script lang="ts">
-	import ActionPanel from '#lib/components/auth/action-panel.svelte';
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		alternativeSignInHref,
-		authPrimaryClass,
-		authQuietClass,
 		isPasskeyPromptClosed,
 		mayLackPasskey
 	} from '#lib/components/auth/auth-util.ts';
 	import OtherPasskeyDomainButton from '#lib/components/auth/other-passkey-domain-button.svelte';
 	import AuthorizeTiles from '#lib/components/auth/authorize-tiles.svelte';
-	import CodeGroup from '#lib/components/auth/code-group.svelte';
-	import CodeLine from '#lib/components/auth/code-line.svelte';
 	import TrustLine from '#lib/components/auth/trust-line.svelte';
 	import IdentityRow from '#lib/components/identity-row.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import ScopeList from '#lib/components/scope-list.svelte';
+	import {
+		ActionPanel,
+		AuthHeading,
+		authPrimaryClass,
+		authQuietClass,
+		CodeGroup,
+		CodeLine
+	} from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { Label } from '@pocket-id/ui/label';
 	import { m } from '#lib/paraglide/messages.js';
@@ -29,7 +31,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { DeviceLoginVerificationInfo } from '#lib/types/device-login.type.ts';
 	import type { OidcDeviceCodeInfo } from '#lib/types/oidc.type.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';

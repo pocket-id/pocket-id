@@ -1,10 +1,9 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import { authPrimaryClass, authQuietClass } from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import PasskeysUnavailable from '#lib/components/signup/passkeys-unavailable.svelte';
 	import SignupForm from '#lib/components/signup/signup-form.svelte';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import { getLocale } from '#lib/paraglide/runtime.js';

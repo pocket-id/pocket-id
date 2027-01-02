@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { authQuietClass } from '@pocket-id/ui/auth';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { Button } from '@pocket-id/ui/button';
-	import { authQuietClass } from './auth-util.ts';
 
 	let { disabled, onclick }: { disabled: boolean; onclick: () => void } = $props();
 </script>

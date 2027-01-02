@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ActionsMenu from '#lib/components/actions-menu.svelte';
+	import { ActionsMenu } from '@pocket-id/ui/actions-menu';
 	import ApiPermissionsSheet from '#lib/components/api-permissions-sheet.svelte';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import ApisService from '#lib/services/apis-service.ts';

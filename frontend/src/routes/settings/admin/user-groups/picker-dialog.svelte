@@ -12,7 +12,7 @@
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { ScrollArea } from '@pocket-id/ui/scroll-area';
 	import { Skeleton } from '@pocket-id/ui/skeleton';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';

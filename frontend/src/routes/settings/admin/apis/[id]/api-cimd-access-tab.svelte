@@ -1,6 +1,6 @@
 <script lang="ts">
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';

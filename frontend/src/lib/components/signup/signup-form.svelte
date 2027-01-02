@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { authPrimaryClass } from '#lib/components/auth/auth-util.ts';
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { authPrimaryClass } from '@pocket-id/ui/auth';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { UserSignUp } from '#lib/types/user.type.ts';

@@ -2,10 +2,9 @@
 	import { Button, buttonVariants } from '@pocket-id/ui/button';
 	import * as Popover from '@pocket-id/ui/popover';
 	import { Switch } from '@pocket-id/ui/switch';
-	import { cn } from '@pocket-id/ui/utils';
+	import { cn, cssMs } from '@pocket-id/ui/utils';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { AdvancedTableColumn } from '#lib/types/advanced-table.type.ts';
-	import { cssMs } from '#lib/utils/style.ts';
 	import ReorderIcon from '~icons/solar/reorder-linear';
 	import SlidersHorizontalIcon from '~icons/solar/tuning-2-bold';
 	import { tick } from 'svelte';

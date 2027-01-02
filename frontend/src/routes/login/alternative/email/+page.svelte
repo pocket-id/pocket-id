@@ -1,15 +1,10 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import {
-		authPrimaryClass,
-		authQuietClass,
-		emailedLoginCode
-	} from '#lib/components/auth/auth-util.ts';
-	import CodeLine from '#lib/components/auth/code-line.svelte';
+	import { emailedLoginCode } from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
+	import { AuthHeading, authPrimaryClass, authQuietClass, CodeLine } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { Input } from '@pocket-id/ui/input';
 	import { Label } from '@pocket-id/ui/label';

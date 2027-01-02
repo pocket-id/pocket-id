@@ -1,6 +1,6 @@
 <script lang="ts">
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
-	import { monogram } from '#lib/components/client-avatar.svelte';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
+	import { monogram } from '@pocket-id/ui/tile-avatar';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Command from '@pocket-id/ui/command';
 	import * as Popover from '@pocket-id/ui/popover';

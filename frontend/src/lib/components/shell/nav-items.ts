@@ -1,5 +1,6 @@
 import { m } from '#lib/paraglide/messages.js';
 import type { Features } from '#lib/types/feature.type.ts';
+import type { NavGroup, NavItem } from '@pocket-id/ui/shell';
 import Blocks from '~icons/solar/blocks-bold-duotone';
 import Braces from '~icons/solar/code-bold-duotone';
 import FileText from '~icons/solar/document-text-bold-duotone';
@@ -10,14 +11,6 @@ import Server from '~icons/solar/server-bold-duotone';
 import SlidersHorizontal from '~icons/solar/tuning-2-bold-duotone';
 import User from '~icons/solar/user-bold-duotone';
 import UsersRound from '~icons/solar/users-group-rounded-bold-duotone';
-import type { Component } from 'svelte';
-
-type NavItem = {
-	href: string;
-	label: string;
-	icon: Component;
-};
-export type NavGroup = { label: string; items: NavItem[] };
 
 // The sidebar, the rail and the phone drawer share these destinations
 export function navGroups({
@@ -106,12 +99,4 @@ export function navGroups({
 	}
 
 	return groups;
-}
-
-// The most specific destination wins, so the global audit log is not also marked as Activity
-export function activeHref(groups: NavGroup[], pathname: string) {
-	return groups
-		.flatMap((g) => g.items.map((i) => i.href))
-		.filter((href) => pathname === href || pathname.startsWith(href + '/'))
-		.sort((a, b) => b.length - a.length)[0];
 }

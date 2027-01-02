@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SearchableSelect from '#lib/components/form/searchable-select.svelte';
+	import { SearchableSelect } from '@pocket-id/ui/searchable-select';
 	import { getLocale, type Locale } from '#lib/paraglide/runtime.js';
 	import UserService from '#lib/services/user-service.ts';
 	import { setLocale } from '#lib/utils/locale.util.ts';

@@ -1,8 +1,6 @@
 <script lang="ts">
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
-		authPrimaryClass,
-		authQuietClass,
 		isPasskeyPromptClosed,
 		mayLackPasskey,
 		successHold
@@ -14,6 +12,7 @@
 	import { sudoPrompt } from '#lib/stores/request-prompt-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
+	import { authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import * as AlertDialog from '@pocket-id/ui/alert-dialog';
 	import { Button } from '@pocket-id/ui/button';
 

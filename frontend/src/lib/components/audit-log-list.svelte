@@ -1,6 +1,6 @@
 <script lang="ts">
-	import CopyButton from '#lib/components/copy-button.svelte';
-	import ListPagination from '#lib/components/list-pagination.svelte';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
+	import { ListPagination } from '@pocket-id/ui/list-pagination';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import AdvancedTableColumnSelection from '#lib/components/table/advanced-table-column-selection.svelte';
 	import * as Avatar from '@pocket-id/ui/avatar';

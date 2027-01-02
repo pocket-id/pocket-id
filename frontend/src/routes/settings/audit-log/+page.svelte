@@ -2,7 +2,7 @@
 	import AuditLogDateFilter from '#lib/components/audit-log-date-filter.svelte';
 	import AuditLogList from '#lib/components/audit-log-list.svelte';
 	import HashTabs from '#lib/components/hash-tabs.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { AuditLogDateRange } from '#lib/types/audit-log.type.ts';

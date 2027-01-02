@@ -1,6 +1,6 @@
 <script lang="ts">
 	import AdminAccessMarker from '#lib/components/admin-access-marker.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import * as Alert from '@pocket-id/ui/alert';
 	import { Button } from '@pocket-id/ui/button';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
@@ -9,7 +9,7 @@
 	import { m } from '#lib/paraglide/messages.js';
 	import { builtInApiId, type Api, type ApiClientGrant } from '#lib/types/api.type.ts';
 	import { isAdminEquivalentScope, isAdminScope, scopeLabel } from '#lib/utils/api-key-scopes.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 	import TriangleAlertIcon from '~icons/solar/danger-triangle-bold-duotone';

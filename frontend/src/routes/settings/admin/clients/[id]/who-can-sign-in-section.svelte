@@ -1,8 +1,8 @@
 <script lang="ts">
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import GroupList from '#lib/components/group-list.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Field from '@pocket-id/ui/field';
 	import * as RadioGroup from '@pocket-id/ui/radio-group';
@@ -12,7 +12,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { ClientWithAllowedUserGroups } from '#lib/types/oidc.type.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import LockOpenIcon from '~icons/solar/lock-unlocked-bold';
 	import PlusIcon from '~icons/solar/add-circle-bold';

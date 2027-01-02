@@ -1,5 +1,4 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import PasskeysUnavailable from '#lib/components/signup/passkeys-unavailable.svelte';
@@ -15,6 +14,7 @@
 	import { tryCatch } from '#lib/utils/try-catch-util.ts';
 	import { goto } from '$app/navigation';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
+	import { AuthHeading } from '@pocket-id/ui/auth';
 
 	const userService = new UserService();
 

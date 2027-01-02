@@ -1,12 +1,12 @@
 <script lang="ts">
-	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
-	import DurationInput from '#lib/components/form/duration-input.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
-	import OptionSelect from '#lib/components/form/option-select.svelte';
-	import SearchableSelect from '#lib/components/form/searchable-select.svelte';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { AdvancedDisclosure } from '@pocket-id/ui/advanced-disclosure';
+	import { DurationInput } from '@pocket-id/ui/duration-input';
+	import { FormInput } from '@pocket-id/ui/form-input';
+	import { OptionSelect } from '@pocket-id/ui/option-select';
+	import { SearchableSelect } from '@pocket-id/ui/searchable-select';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { Textarea } from '@pocket-id/ui/textarea';
 	import { m } from '#lib/paraglide/messages.js';

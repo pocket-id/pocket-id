@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';

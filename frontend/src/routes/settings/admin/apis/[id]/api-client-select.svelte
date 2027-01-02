@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SearchableSelect from '#lib/components/form/searchable-select.svelte';
+	import { SearchableSelect } from '@pocket-id/ui/searchable-select';
 	import { m } from '#lib/paraglide/messages.js';
 	import OidcService from '#lib/services/oidc-service.ts';
 	import { debounced } from '#lib/utils/debounce-util.ts';

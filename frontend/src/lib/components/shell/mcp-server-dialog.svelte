@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import CopyButton from '#lib/components/copy-button.svelte';
-	import DocsLink from '#lib/components/docs-link.svelte';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
 	import { m } from '#lib/paraglide/messages.js';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Dialog from '@pocket-id/ui/dialog';

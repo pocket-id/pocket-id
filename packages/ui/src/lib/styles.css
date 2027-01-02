@@ -39,6 +39,27 @@
 
 @source './components';
 
+:root {
+	--col-auth: 464px;
+	--col-content: 1120px;
+	--sidebar-w: 256px;
+	--rail-w: 60px;
+	/* The height of a shell bar that sticks to the top of the window, which a page's own sticky panels stay below */
+	--clear-top: 0px;
+}
+
+/* A small tile's own radius in px, because the control radii would round it into a circle, and circles are people */
+@utility rounded-tile-* {
+	border-radius: calc(--value(integer) * 1px * var(--tile-radius-scale, 1));
+}
+
+/* Circles stay circles */
+:not([class*='rounded-full']),
+:not([class*='rounded-full'])::before,
+:not([class*='rounded-full'])::after {
+	corner-shape: var(--corner-shape, round);
+}
+
 @layer base {
 	* {
 		@apply border-border outline-ring;
@@ -248,7 +269,7 @@ html[data-modality='keyboard']
 			transition-timing-function: var(--ease-in);
 		}
 
-		/* An item that navigates sets data-jumping before the menu closes, because the page crossfade would otherwise show the sheet sliding away under the new page */
+		/* Set once an item navigates */
 		&[data-state='closed'][data-jumping] {
 			transition: none;
 		}
@@ -315,5 +336,60 @@ html[data-modality='keyboard']
 		[data-variant='destructive'][data-highlighted] {
 			background-color: var(--danger-soft);
 		}
+	}
+}
+
+.shell-content {
+	view-transition-name: shell-content;
+}
+
+/* Pages keep the scrollbar's space when they don't scroll, so switching between a short and a long tab doesn't shift the layout */
+/* Only the shell reserves it, because the full-bleed sign-in photo would leave an empty strip in the gutter */
+html:has(.shell-content) {
+	scrollbar-gutter: stable;
+}
+
+/* The shell stays live during page transitions because Firefox and Safari drop backdrop-filter from snapshots, which would unblur the backdrop layout's sidebar */
+:root {
+	view-transition-name: none;
+}
+
+/* The phone top bar swaps instantly and stays above the content, whose new snapshot is otherwise painted last because only the new page has its name */
+/* The top bar layout's bands join them, because the old page's snapshot covers them where it was scrolled under the tabs */
+::view-transition-group(phone-top-bar),
+::view-transition-group(top-bar-brand),
+::view-transition-group(top-bar-tabs) {
+	z-index: 1;
+	animation: none;
+}
+
+/* A band that faded in would let the old page show through it, and the old tabs would ghost the underline while it slides */
+::view-transition-old(top-bar-brand),
+::view-transition-old(top-bar-tabs) {
+	display: none;
+}
+
+::view-transition-new(top-bar-brand),
+::view-transition-new(top-bar-tabs) {
+	animation: none;
+}
+
+::view-transition-old(shell-content-old) {
+	animation: 120ms ease-out both vt-fade-out;
+}
+
+::view-transition-new(shell-content) {
+	animation: 180ms ease-out both vt-fade-in;
+}
+
+@keyframes vt-fade-out {
+	to {
+		opacity: 0;
+	}
+}
+
+@keyframes vt-fade-in {
+	from {
+		opacity: 0;
 	}
 }

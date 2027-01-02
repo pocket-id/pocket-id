@@ -1,6 +1,6 @@
 <script lang="ts">
-	import DocsLink from '#lib/components/docs-link.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import type { Client, ClientFederatedIdentity } from '#lib/types/oidc.type.ts';

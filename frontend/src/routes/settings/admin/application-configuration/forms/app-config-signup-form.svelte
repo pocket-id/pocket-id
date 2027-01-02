@@ -1,8 +1,8 @@
 <script lang="ts">
-	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
+	import { EnvOverrideLock } from '@pocket-id/ui/env-override-lock';
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
 	import UserGroupInput from '#lib/components/form/user-group-input.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import * as Field from '@pocket-id/ui/field';
 	import * as RadioGroup from '@pocket-id/ui/radio-group';
 	import { m } from '#lib/paraglide/messages.js';

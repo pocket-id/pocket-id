@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import PasskeyRow from '#lib/components/passkey-row.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import UserService from '#lib/services/user-service.ts';

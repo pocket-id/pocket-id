@@ -1,5 +1,5 @@
 <script lang="ts">
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Field from '@pocket-id/ui/field';

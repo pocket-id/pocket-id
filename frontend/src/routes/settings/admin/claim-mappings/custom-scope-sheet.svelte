@@ -1,5 +1,5 @@
 <script lang="ts">
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import ScopeIconPicker from '#lib/components/form/scope-icon-picker.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Sheet from '@pocket-id/ui/sheet';

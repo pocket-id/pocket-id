@@ -1,5 +1,5 @@
 <script lang="ts">
-	import MultiSelect from '#lib/components/form/multi-select.svelte';
+	import { MultiSelect } from '@pocket-id/ui/multi-select';
 	import UserGroupService from '#lib/services/user-group-service.ts';
 	import { m } from '#lib/paraglide/messages.js';
 	import { debounced } from '#lib/utils/debounce-util.ts';

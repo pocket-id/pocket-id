@@ -1,17 +1,22 @@
 <script lang="ts">
 	import { onNavigate } from '$app/navigation';
 	import { page } from '$app/state';
-	import AttentionBanner, { type BannerItem } from '#lib/components/attention-banner.svelte';
+	import { AttentionBanner, type BannerItem } from '@pocket-id/ui/attention-banner';
 	import CommandPalette from '#lib/components/shell/command-palette.svelte';
 	import { navGroups } from '#lib/components/shell/nav-items.ts';
-	import { appearance, reducedMotion } from '#lib/components/appearance/appearance.svelte.ts';
-	import { shells } from '#lib/components/shell/variants/registry.ts';
+	import { appearance } from '#lib/components/appearance/appearance.svelte.ts';
+	import Logo from '#lib/components/logo.svelte';
+	import AccountMenuItems from '#lib/components/shell/account-menu-items.svelte';
+	import McpServerDialog from '#lib/components/shell/mcp-server-dialog.svelte';
+	import { activeHref, Shell } from '@pocket-id/ui/shell';
 	import * as Tooltip from '@pocket-id/ui/tooltip';
 	import { m } from '#lib/paraglide/messages.js';
 	import { appReveal } from '#lib/stores/app-reveal-store.svelte.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
-	import { pageTransition } from '#lib/stores/page-transition-store.svelte.ts';
+	import { commandPalette } from '#lib/stores/command-palette-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
+	import { cachedBackgroundImage, cachedProfilePicture } from '#lib/utils/cached-asset-util.ts';
+	import { signOut } from '#lib/utils/sign-out-util.ts';
 	import { isEmailVerificationPending } from '#lib/utils/email-verification-util.ts';
 	import { cn } from '@pocket-id/ui/utils';
 	import type { Snippet } from 'svelte';
@@ -54,7 +59,6 @@
 			homePageUrl: $appConfigStore.homePageUrl
 		})
 	);
-	const Shell = $derived(shells[appearance.saved.layout]);
 
 	// List pages run gutter to gutter, the other pages keep the centered column
 	const listPage = $derived(
@@ -70,7 +74,8 @@
 		].includes(page.route.id ?? '')
 	);
 
-	let mainEl: HTMLElement;
+	let shell: Shell;
+	let mcpServerOpen = $state(false);
 
 	// Only the first render after the sign-up card unfolded plays the shell's entrance
 	const revealing = appReveal.pending;
@@ -99,12 +104,9 @@
 		);
 	});
 
-	// Only the content region crossfades between pages, so the shell never moves
 	onNavigate((navigation) => {
 		if (
 			navigation.shallow ||
-			!document.startViewTransition ||
-			reducedMotion.current ||
 			!navigation.to?.url.pathname.startsWith('/settings/') ||
 			navigation.from?.url.pathname === navigation.to.url.pathname ||
 			// Configuration tabs are routes, but switching them swaps only the tab content
@@ -115,38 +117,55 @@
 		}
 
 		// onNavigate runs after the load functions resolved, so the transition never delays the new page
-		return new Promise((resolve) => {
-			pageTransition.running = true;
-			// The outgoing column fades out where it was instead of at the new page's scroll position
-			mainEl.style.viewTransitionName = 'settings-content-old';
-			const transition = document.startViewTransition(async () => {
-				mainEl.style.viewTransitionName = '';
-				resolve();
-				await navigation.complete;
-			});
-			transition.finished.finally(() => (pageTransition.running = false));
-		});
+		return shell.crossfade(navigation.complete);
 	});
 </script>
 
 <Tooltip.Provider>
 	<div class={cn('contents', revealing && 'app-reveal')}>
-		<Shell {groups} {versionInformation} {showUpdate}>
-			<main
-				bind:this={mainEl}
-				class={cn(
-					'settings-content mx-auto flex w-full flex-col gap-4 px-4 pt-6 pb-[calc(--spacing(20)+env(safe-area-inset-bottom))] sm:px-8 sm:pt-10 xl:px-10',
-					!listPage && 'max-w-[calc(var(--col-content)+5rem)]'
-				)}
-			>
-				<AttentionBanner items={warningBannerItems} />
-				<!-- SvelteKit reuses the page when only the id changes, so a remount makes its state start from the new entity -->
-				{#key page.params.id}
-					{@render children()}
-				{/key}
-			</main>
+		<Shell
+			bind:this={shell}
+			layout={appearance.saved.layout}
+			{groups}
+			current={activeHref(groups, page.url.pathname)}
+			name={$appConfigStore.appName}
+			title={m.settings()}
+			background={cachedBackgroundImage.getUrl()}
+			user={
+				$userStore && {
+					name: $userStore.displayName || $userStore.username,
+					email: $userStore.email,
+					picture: cachedProfilePicture.getUrl($userStore.id),
+					initial: $userStore.firstName?.[0]
+				}
+			}
+			version="Pocket ID {versionInformation.currentVersion}"
+			update={
+				showUpdate
+					? {
+							version: `Pocket ID ${versionInformation.newestVersion}`,
+							href: 'https://github.com/pocket-id/pocket-id/releases/latest'
+						}
+					: undefined
+			}
+			wide={listPage}
+			onSearch={() => (commandPalette.open = true)}
+			onSignOut={signOut}
+		>
+			{#snippet logo(className)}
+				<Logo class={className} />
+			{/snippet}
+			{#snippet menu(inline)}
+				<AccountMenuItems {inline} onOpenMcpServer={() => (mcpServerOpen = true)} />
+			{/snippet}
+			<AttentionBanner items={warningBannerItems} />
+			<!-- SvelteKit reuses the page when only the id changes, so a remount makes its state start from the new entity -->
+			{#key page.params.id}
+				{@render children()}
+			{/key}
 		</Shell>
 	</div>
+	<McpServerDialog bind:open={mcpServerOpen} />
 	<CommandPalette
 		{groups}
 		features={verificationPending ? null : data.features}

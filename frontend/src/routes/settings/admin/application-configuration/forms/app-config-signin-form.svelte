@@ -1,7 +1,7 @@
 <script lang="ts">
-	import DurationInput from '#lib/components/form/duration-input.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { DurationInput } from '@pocket-id/ui/duration-input';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
@@ -15,7 +15,7 @@
 	import ShieldCheckIcon from '~icons/solar/shield-check-bold-duotone';
 	import SmartphoneIcon from '~icons/solar/smartphone-bold-duotone';
 	import { z } from 'zod/v4';
-	import OptionSelect from '#lib/components/form/option-select.svelte';
+	import { OptionSelect } from '@pocket-id/ui/option-select';
 
 	let {
 		callback,

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ActionsMenu from '#lib/components/actions-menu.svelte';
+	import { ActionsMenu } from '@pocket-id/ui/actions-menu';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Tooltip from '@pocket-id/ui/tooltip';

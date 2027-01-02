@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
-	import ListPagination from '#lib/components/list-pagination.svelte';
+	import { ListPagination } from '@pocket-id/ui/list-pagination';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import type { Paginated } from '#lib/types/list-request.type.ts';

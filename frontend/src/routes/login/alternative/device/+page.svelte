@@ -1,16 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import {
-		authPrimaryClass,
-		authQuietClass,
-		goToRedirect,
-		successHold,
-		takingYouMessage
-	} from '#lib/components/auth/auth-util.ts';
+	import { goToRedirect, successHold, takingYouMessage } from '#lib/components/auth/auth-util.ts';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import Qrcode from '#lib/components/qrcode/qrcode.svelte';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import DeviceLoginService from '#lib/services/device-login-service.ts';
@@ -18,8 +12,7 @@
 	import userStore from '#lib/stores/user-store.ts';
 	import type { DeviceLoginRequest } from '#lib/types/device-login.type.ts';
 	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
-	import { cn } from '@pocket-id/ui/utils';
+	import { cn, cssMs } from '@pocket-id/ui/utils';
 	import { isAxiosError } from 'axios';
 	import { onMount } from 'svelte';
 	import CheckIcon from '~icons/solar/check-linear';

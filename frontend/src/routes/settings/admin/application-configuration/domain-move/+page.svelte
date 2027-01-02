@@ -1,17 +1,17 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import CopyButton from '#lib/components/copy-button.svelte';
-	import CopyRows from '#lib/components/copy-rows.svelte';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
+	import { CopyRows } from '@pocket-id/ui/copy-rows';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { onMount, untrack, type Snippet } from 'svelte';

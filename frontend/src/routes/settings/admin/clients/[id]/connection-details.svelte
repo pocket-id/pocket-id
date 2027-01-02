@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CopyRows from '#lib/components/copy-rows.svelte';
+	import { CopyRows } from '@pocket-id/ui/copy-rows';
 	import { Button } from '@pocket-id/ui/button';
 	import { cn } from '@pocket-id/ui/utils';
 	import { m } from '#lib/paraglide/messages.js';

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CopyField from '#lib/components/copy-field.svelte';
+	import { CopyField } from '@pocket-id/ui/copy-field';
 	import { m } from '#lib/paraglide/messages.js';
 	import InfoIcon from '~icons/solar/info-circle-bold-duotone';
 

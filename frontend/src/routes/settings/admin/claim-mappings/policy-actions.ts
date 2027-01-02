@@ -1,5 +1,5 @@
 import { goto } from '$app/navigation';
-import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 import { m } from '#lib/paraglide/messages.js';
 import ClaimMappingPolicyService from '#lib/services/claim-mapping-policy-service.ts';
 import type { ClaimMappingPolicyMetadataDto } from '#lib/types/claim-mapping-policy.type.ts';

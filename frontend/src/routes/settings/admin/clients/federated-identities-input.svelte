@@ -1,5 +1,5 @@
 <script lang="ts">
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Field from '@pocket-id/ui/field';
 	import { Input } from '@pocket-id/ui/input';

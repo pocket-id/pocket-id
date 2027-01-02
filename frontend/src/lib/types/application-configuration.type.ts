@@ -1,4 +1,4 @@
-import type { Appearance } from '#lib/components/appearance/appearance.svelte.ts';
+import type { Appearance } from '@pocket-id/ui/appearance';
 import type { CustomClaim } from './custom-claim.type';
 import type { Feature } from './feature.type';
 

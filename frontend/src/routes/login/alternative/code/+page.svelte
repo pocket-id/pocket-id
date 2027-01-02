@@ -1,17 +1,19 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
-		authPrimaryClass,
-		authQuietClass,
 		emailedLoginCode,
 		goToRedirect,
 		successHold,
 		takingYouMessage
 	} from '#lib/components/auth/auth-util.ts';
-	import CodeGroup from '#lib/components/auth/code-group.svelte';
-	import CodeLine from '#lib/components/auth/code-line.svelte';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
+	import {
+		AuthHeading,
+		authPrimaryClass,
+		authQuietClass,
+		CodeGroup,
+		CodeLine
+	} from '@pocket-id/ui/auth';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import { Input } from '@pocket-id/ui/input';
@@ -21,10 +23,9 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.js';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard, cssMs } from '@pocket-id/ui/utils';
 	import { getAxiosErrorCode, getAxiosErrorMessage } from '#lib/utils/error-util.ts';
 	import { preventDefault } from '#lib/utils/event-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
 	import { tick, untrack } from 'svelte';
 	import { fade } from 'svelte/transition';
 

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import AutoCompleteInput from '#lib/components/form/auto-complete-input.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
-	import MultiSelect from '#lib/components/form/multi-select.svelte';
+	import { AutoCompleteInput } from '@pocket-id/ui/auto-complete-input';
+	import { FormInput } from '@pocket-id/ui/form-input';
+	import { MultiSelect } from '@pocket-id/ui/multi-select';
 	import { Button } from '@pocket-id/ui/button';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import * as Field from '@pocket-id/ui/field';

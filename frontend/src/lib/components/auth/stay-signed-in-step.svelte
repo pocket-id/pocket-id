@@ -1,14 +1,13 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
-	import { authPrimaryClass, authQuietClass } from '#lib/components/auth/auth-util.ts';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import { m } from '#lib/paraglide/messages.js';
 	import SessionService from '#lib/services/session-service.ts';
 	import { keepSignedIn } from '#lib/stores/keep-signed-in-store.svelte.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { onDestroy } from 'svelte';
 	import { fade } from 'svelte/transition';
 

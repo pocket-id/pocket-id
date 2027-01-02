@@ -1,13 +1,13 @@
 <script lang="ts">
-	import OptionSelect from '#lib/components/form/option-select.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { OptionSelect } from '@pocket-id/ui/option-select';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import { Button } from '@pocket-id/ui/button';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';
 	import UserService from '#lib/services/user-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { User, UserPreferences } from '#lib/types/user.type.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { loginCodesOffered } from '#lib/utils/login-code-util.ts';
 	import AlarmClockIcon from '~icons/solar/alarm-bold-duotone';

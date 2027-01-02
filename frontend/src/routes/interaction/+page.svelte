@@ -1,11 +1,7 @@
 <script lang="ts">
 	import { refreshAll } from '$app/navigation';
-	import ActionPanel from '#lib/components/auth/action-panel.svelte';
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import {
 		alternativeSignInHref,
-		authPrimaryClass,
-		authQuietClass,
 		focusPrimary,
 		isPasskeyPromptClosed,
 		mayLackPasskey
@@ -16,6 +12,7 @@
 	import IdentityRow from '#lib/components/identity-row.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
 	import ScopeList from '#lib/components/scope-list.svelte';
+	import { ActionPanel, AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { Spinner } from '@pocket-id/ui/spinner';
 	import { m } from '#lib/paraglide/messages.js';
@@ -26,10 +23,9 @@
 	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { InteractionStep } from '#lib/types/oidc.type.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard, cssMs } from '@pocket-id/ui/utils';
 	import { getClientIDHost } from '#lib/utils/client-id-util.ts';
 	import { getAxiosErrorCode, getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 	import { onMount } from 'svelte';
 	import ChevronRightIcon from '~icons/solar/alt-arrow-right-linear';

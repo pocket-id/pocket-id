@@ -1,8 +1,8 @@
 <script lang="ts" generics="T extends { id: string }">
 	import { goto } from '$app/navigation';
 	import { page as currentPage } from '$app/state';
-	import ActionsMenu from '#lib/components/actions-menu.svelte';
-	import ListPagination from '#lib/components/list-pagination.svelte';
+	import { ActionsMenu } from '@pocket-id/ui/actions-menu';
+	import { ListPagination } from '@pocket-id/ui/list-pagination';
 	import { Button } from '@pocket-id/ui/button';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import * as Table from '@pocket-id/ui/table';
@@ -12,10 +12,9 @@
 		CreateAdvancedTableActions
 	} from '#lib/types/advanced-table.type.ts';
 	import type { ListRequestOptions, Paginated, SortRequest } from '#lib/types/list-request.type.ts';
-	import { cn } from '@pocket-id/ui/utils';
+	import { cn, cssMs } from '@pocket-id/ui/utils';
 	import { createRangeSelect } from '#lib/utils/range-select-util.ts';
 	import { latestRequest } from '#lib/utils/latest-request-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowDownIcon from '~icons/solar/arrow-down-linear';
 	import ArrowUpIcon from '~icons/solar/arrow-up-linear';
 	import { PersistedState } from 'runed';

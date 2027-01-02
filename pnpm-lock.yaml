@@ -368,6 +368,9 @@ importers:
       clsx:
         specifier: ^2.1.1
         version: 2.1.1
+      runed:
+        specifier: ^0.38.0
+        version: 0.38.0(@sveltejs/kit@3.7.0(@opentelemetry/api@1.10.0)(@sveltejs/vite-plugin-svelte@7.4.0(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(typescript@7.1.2))(svelte@5.63.1))(@voidzero-dev/vite-plus-core@8.4.5000(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.18)(typescript@7.1.2))(svelte@5.63.1)(typescript@7.1.2))(svelte@5.63.1)(zod@4.6.7)
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.7.3

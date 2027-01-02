@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import CopyField from '#lib/components/copy-field.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { CopyField } from '@pocket-id/ui/copy-field';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import UserGroupInput from '#lib/components/form/user-group-input.svelte';
 	import Qrcode from '#lib/components/qrcode/qrcode.svelte';
 	import { Badge } from '@pocket-id/ui/badge';

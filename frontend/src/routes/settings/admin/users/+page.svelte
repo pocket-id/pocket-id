@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';

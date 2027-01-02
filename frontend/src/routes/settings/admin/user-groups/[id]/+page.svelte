@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import ListPagination from '#lib/components/list-pagination.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { ListPagination } from '@pocket-id/ui/list-pagination';
+	import { PageHeader } from '@pocket-id/ui/page-header';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Textarea } from '@pocket-id/ui/textarea';

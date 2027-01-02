@@ -1,9 +1,9 @@
 <script lang="ts">
-	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { AdvancedDisclosure } from '@pocket-id/ui/advanced-disclosure';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import { Button, buttonVariants } from '@pocket-id/ui/button';
-	import { cn } from '@pocket-id/ui/utils';
+	import { cn, cssMs } from '@pocket-id/ui/utils';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import * as InputGroup from '@pocket-id/ui/input-group';
 	import { m } from '#lib/paraglide/messages.js';
@@ -17,7 +17,6 @@
 	import { debounced } from '#lib/utils/debounce-util.ts';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { formatRelativeTime } from '#lib/utils/locale.util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
 	import ArrowUpRightIcon from '~icons/solar/arrow-right-up-linear';
 	import BanIcon from '~icons/solar/forbidden-circle-bold';
 	import CloseIcon from '~icons/solar/close-linear';

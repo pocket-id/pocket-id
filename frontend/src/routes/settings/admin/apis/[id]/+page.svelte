@@ -1,11 +1,11 @@
 <script lang="ts">
-	import AdvancedDisclosure from '#lib/components/advanced-disclosure.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
-	import OptionSelect from '#lib/components/form/option-select.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { AdvancedDisclosure } from '@pocket-id/ui/advanced-disclosure';
+	import { FormInput } from '@pocket-id/ui/form-input';
+	import { OptionSelect } from '@pocket-id/ui/option-select';
+	import { PageHeader } from '@pocket-id/ui/page-header';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import { Button } from '@pocket-id/ui/button';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
 	import HashTabs from '#lib/components/hash-tabs.svelte';

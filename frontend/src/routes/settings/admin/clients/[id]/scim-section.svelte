@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import DocsLink from '#lib/components/docs-link.svelte';
-	import FormInput from '#lib/components/form/form-input.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
+	import { FormInput } from '@pocket-id/ui/form-input';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import { Switch } from '@pocket-id/ui/switch';

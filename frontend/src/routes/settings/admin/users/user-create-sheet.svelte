@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import FormInput from '#lib/components/form/form-input.svelte';
+	import { FormInput } from '@pocket-id/ui/form-input';
 	import UserGroupInput from '#lib/components/form/user-group-input.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
 	import { Button } from '@pocket-id/ui/button';
 	import { Checkbox } from '@pocket-id/ui/checkbox';
 	import * as Sheet from '@pocket-id/ui/sheet';

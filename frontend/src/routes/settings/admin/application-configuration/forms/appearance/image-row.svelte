@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { appearance, brandImages } from '#lib/components/appearance/appearance.svelte.ts';
-	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
+	import { EnvOverrideLock } from '@pocket-id/ui/env-override-lock';
 	import Logo from '#lib/components/logo.svelte';
 	import { m } from '#lib/paraglide/messages.js';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';

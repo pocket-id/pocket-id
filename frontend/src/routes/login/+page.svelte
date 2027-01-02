@@ -1,10 +1,7 @@
 <script lang="ts">
-	import AuthHeading from '#lib/components/auth/auth-heading.svelte';
 	import AuthTile from '#lib/components/auth/auth-tile.svelte';
 	import {
 		alternativeSignInHref,
-		authPrimaryClass,
-		authQuietClass,
 		focusPrimary,
 		goToRedirect,
 		isPasskeyPromptClosed,
@@ -14,6 +11,7 @@
 	} from '#lib/components/auth/auth-util.ts';
 	import OtherPasskeyDomainButton from '#lib/components/auth/other-passkey-domain-button.svelte';
 	import SignInWrapper from '#lib/components/login-wrapper.svelte';
+	import { AuthHeading, authPrimaryClass, authQuietClass } from '@pocket-id/ui/auth';
 	import { Button } from '@pocket-id/ui/button';
 	import { m } from '#lib/paraglide/messages.js';
 	import WebAuthnService from '#lib/services/webauthn-service.ts';
@@ -22,7 +20,7 @@
 	import { passkeyMove } from '#lib/stores/passkey-move-store.svelte.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import { getWebauthnErrorMessage } from '#lib/utils/error-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { browserSupportsWebAuthn } from '@simplewebauthn/browser';
 	import { fade } from 'svelte/transition';
 

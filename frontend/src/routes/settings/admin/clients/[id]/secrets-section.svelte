@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Dialog from '@pocket-id/ui/dialog';

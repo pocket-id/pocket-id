@@ -1,4 +1,4 @@
-import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 import { m } from '#lib/paraglide/messages.js';
 import ApisService from '#lib/services/apis-service.ts';
 import type { Api } from '#lib/types/api.type.ts';

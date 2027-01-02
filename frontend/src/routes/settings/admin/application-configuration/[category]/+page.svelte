@@ -1,14 +1,14 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
-	import DocsLink from '#lib/components/docs-link.svelte';
-	import AttentionBanner from '#lib/components/attention-banner.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
+	import { AttentionBanner } from '@pocket-id/ui/attention-banner';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import * as Tabs from '@pocket-id/ui/tabs';
 	import { m } from '#lib/paraglide/messages.js';
 	import AppConfigService from '#lib/services/app-config-service.ts';
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import type { AllAppConfig } from '#lib/types/application-configuration.type.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import { PersistedState } from 'runed';
 	import LockIcon from '~icons/solar/lock-keyhole-minimalistic-bold-duotone';
 	import { fade } from 'svelte/transition';

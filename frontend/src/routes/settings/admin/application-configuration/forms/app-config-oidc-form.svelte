@@ -1,11 +1,11 @@
 <script lang="ts">
-	import CopyRows from '#lib/components/copy-rows.svelte';
-	import DocsLink from '#lib/components/docs-link.svelte';
-	import EnvOverrideLock from '#lib/components/env-override-lock.svelte';
-	import UrlListInput from '#lib/components/form/url-list-input.svelte';
-	import FormattedMessage from '#lib/components/formatted-message.svelte';
-	import SettingRow from '#lib/components/setting-row.svelte';
-	import SettingsCard from '#lib/components/settings-card.svelte';
+	import { CopyRows } from '@pocket-id/ui/copy-rows';
+	import { DocsLink } from '@pocket-id/ui/docs-link';
+	import { EnvOverrideLock } from '@pocket-id/ui/env-override-lock';
+	import { UrlListInput } from '@pocket-id/ui/url-list-input';
+	import { FormattedMessage } from '@pocket-id/ui/formatted-message';
+	import { SettingRow } from '@pocket-id/ui/setting-row';
+	import { SettingsCard } from '@pocket-id/ui/settings-card';
 	import * as Field from '@pocket-id/ui/field';
 	import { Switch } from '@pocket-id/ui/switch';
 	import { m } from '#lib/paraglide/messages.js';

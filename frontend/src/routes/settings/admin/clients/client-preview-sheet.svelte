@@ -1,5 +1,5 @@
 <script lang="ts">
-	import CopyButton from '#lib/components/copy-button.svelte';
+	import { CopyButton } from '@pocket-id/ui/copy-button';
 	import TokenPreviewInputs from '#lib/components/token-preview-inputs.svelte';
 	import { Badge } from '@pocket-id/ui/badge';
 	import * as Sheet from '@pocket-id/ui/sheet';

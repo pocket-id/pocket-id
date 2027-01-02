@@ -2,8 +2,8 @@
 	import CustomClaimsInput from '#lib/components/form/custom-claims-input.svelte';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
 	import GroupList from '#lib/components/group-list.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as DropdownMenu from '@pocket-id/ui/dropdown-menu';
@@ -16,7 +16,7 @@
 	import appConfigStore from '#lib/stores/application-configuration-store.ts';
 	import userStore from '#lib/stores/user-store.ts';
 	import type { UserGroupMinimal } from '#lib/types/user-group.type.ts';
-	import { clickGuard } from '#lib/utils/click-guard-util.ts';
+	import { clickGuard } from '@pocket-id/ui/utils';
 	import { axiosErrorToast } from '#lib/utils/error-util.ts';
 	import { trackUnsavedValue } from '#lib/utils/unsaved-changes-util.svelte.ts';
 	import CopyIcon from '~icons/solar/copy-bold';

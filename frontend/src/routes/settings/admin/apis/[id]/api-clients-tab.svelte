@@ -1,9 +1,9 @@
 <script lang="ts">
-	import ActionsMenu from '#lib/components/actions-menu.svelte';
+	import { ActionsMenu } from '@pocket-id/ui/actions-menu';
 	import ApiPermissionsSheet from '#lib/components/api-permissions-sheet.svelte';
-	import { openConfirmDialog } from '#lib/components/confirm-dialog/index.ts';
+	import { openConfirmDialog } from '@pocket-id/ui/confirm-dialog';
 	import ClientAvatar from '#lib/components/client-avatar.svelte';
-	import SettingsSection from '#lib/components/settings-section.svelte';
+	import { SettingsSection } from '@pocket-id/ui/settings-section';
 	import { Badge } from '@pocket-id/ui/badge';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Dialog from '@pocket-id/ui/dialog';

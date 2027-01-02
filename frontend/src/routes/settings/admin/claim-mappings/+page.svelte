@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
 	import HashTabs from '#lib/components/hash-tabs.svelte';
-	import PageHeader from '#lib/components/page-header.svelte';
+	import { PageHeader } from '@pocket-id/ui/page-header';
 	import AdvancedTable from '#lib/components/table/advanced-table.svelte';
 	import { Button } from '@pocket-id/ui/button';
 	import * as Tabs from '@pocket-id/ui/tabs';
@@ -18,7 +18,7 @@
 		type ClaimMappingPolicyMetadataDto
 	} from '#lib/types/claim-mapping-policy.type.ts';
 	import { openOnCreateParam } from '#lib/utils/create-param-util.ts';
-	import { cssMs } from '#lib/utils/style.ts';
+	import { cssMs } from '@pocket-id/ui/utils';
 	import ArrowRightIcon from '~icons/solar/arrow-right-linear';
 	import CopyIcon from '~icons/solar/copy-bold';
 	import PlusIcon from '~icons/solar/add-circle-bold';

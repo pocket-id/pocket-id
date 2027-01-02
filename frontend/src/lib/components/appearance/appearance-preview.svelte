@@ -1,13 +1,8 @@
 <script lang="ts">
 	import Logo from '#lib/components/logo.svelte';
 	import { cn } from '@pocket-id/ui/utils';
-	import {
-		appearance,
-		previewClass,
-		previewMode,
-		type Layout,
-		type SignInLayout
-	} from './appearance.svelte.ts';
+	import { appearance, previewClass, previewMode } from './appearance.svelte.ts';
+	import type { Layout, SignInLayout } from '@pocket-id/ui/appearance';
 
 	let {
 		layout,

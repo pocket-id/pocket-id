@@ -4,15 +4,8 @@ import { match } from '$app/paths';
 import { page } from '$app/state';
 import { m } from '#lib/paraglide/messages.js';
 import { getAxiosErrorCode, PreviousDomainPasskeyError } from '#lib/utils/error-util.ts';
-import { cssMs } from '#lib/utils/style.ts';
+import { cssMs } from '@pocket-id/ui/utils';
 import type { Attachment } from 'svelte/attachments';
-
-// The one filled button of an auth step, full width and taller in the desktop card
-export const authPrimaryClass = 'h-(--h-xl) w-full text-heading sm:h-13';
-
-// Every other path on an auth step is a quiet text action with a full-height hit area
-export const authQuietClass =
-	'h-(--h-xl) px-3 text-body font-normal text-fg-muted hover:text-fg aria-busy:text-fg-muted';
 
 // The primary action of an auth step takes focus so Enter works right away, but the ring only shows once a key is pressed
 export const focusPrimary: Attachment<HTMLElement> = (node) => {
