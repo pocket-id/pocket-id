@@ -1143,7 +1143,7 @@
 	"auth_close_this_tab": "You can close this tab.",
 	"auth_denied": "Denied",
 	"auth_approve_sign_in": "Approve sign-in",
-	"auth_check_code_matches_other_device": "Check that the code matches the one shown on the other device.",
+	"auth_approve_other_device_sign_in": "Another device wants to sign in to your account. Only approve this if you started it yourself and the code matches the one shown on that device.",
 	"auth_location": "Location",
 	"auth_ip_address": "IP address",
 	"auth_device_code_expired_description": "Start again on the device to get a new code.",

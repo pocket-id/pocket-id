@@ -226,7 +226,7 @@
 		<AuthHeading title={m.auth_denied()}>{m.auth_close_this_tab()}</AuthHeading>
 	{:else if view === 'review'}
 		<AuthHeading title={m.auth_approve_sign_in()}>
-			{@render status(m.auth_check_code_matches_other_device())}
+			{@render status(m.auth_approve_other_device_sign_in())}
 		</AuthHeading>
 		<div
 			class="mb-4 flex items-center font-mono text-xl font-medium"
