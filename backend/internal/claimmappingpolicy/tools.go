@@ -186,13 +186,19 @@ func (h *handler) deletePolicyTool(ctx context.Context, _ mcp.Call, input policy
 
 func (h *handler) addClaimMappingsTool(ctx context.Context, _ mcp.Call, input addClaimMappingsInput) (any, error) {
 	return h.changePolicy(ctx, input.ID, func(policy *ClaimMappingPolicyDto) error {
+		// The size of the list is only validated afterwards, so searching it for every mapping would let a huge input hold the transaction open
+		indexes := make(map[string]int, len(policy.ClaimMappings))
+		for i, mapping := range policy.ClaimMappings {
+			indexes[mapping.ClaimName] = i
+		}
 		for _, mapping := range toClaimMappingDtos(input.ClaimMappings) {
-			i := slices.IndexFunc(policy.ClaimMappings, func(m ClaimMappingDto) bool { return m.ClaimName == mapping.ClaimName })
-			if i < 0 {
-				policy.ClaimMappings = append(policy.ClaimMappings, mapping)
-			} else {
+			i, ok := indexes[mapping.ClaimName]
+			if ok {
 				policy.ClaimMappings[i] = mapping
+				continue
 			}
+			indexes[mapping.ClaimName] = len(policy.ClaimMappings)
+			policy.ClaimMappings = append(policy.ClaimMappings, mapping)
 		}
 		return nil
 	})
@@ -201,15 +207,16 @@ func (h *handler) addClaimMappingsTool(ctx context.Context, _ mcp.Call, input ad
 func (h *handler) removeClaimMappingsTool(ctx context.Context, _ mcp.Call, input removeClaimMappingsInput) (any, error) {
 	return h.changePolicy(ctx, input.ID, func(policy *ClaimMappingPolicyDto) error {
 		// Reject a claim the policy doesn't map, so the model learns about a misspelled name instead of seeing nothing change
-		for _, claimName := range input.ClaimNames {
-			if !slices.ContainsFunc(policy.ClaimMappings, func(m ClaimMappingDto) bool { return m.ClaimName == claimName }) {
-				return apperror.ValidationMessage("the policy has no mapping for the claim '" + claimName + "'")
-			}
+		toRemove := make([]ClaimMappingDto, len(input.ClaimNames))
+		for i, claimName := range input.ClaimNames {
+			toRemove[i].ClaimName = claimName
+		}
+		unknown, remaining := utils.Changes(policy.ClaimMappings, toRemove, func(m ClaimMappingDto) string { return m.ClaimName })
+		if len(unknown) > 0 {
+			return apperror.ValidationMessage("the policy has no mapping for the claim '" + unknown[0].ClaimName + "'")
 		}
 
-		policy.ClaimMappings = slices.DeleteFunc(policy.ClaimMappings, func(m ClaimMappingDto) bool {
-			return slices.Contains(input.ClaimNames, m.ClaimName)
-		})
+		policy.ClaimMappings = remaining
 		return nil
 	})
 }

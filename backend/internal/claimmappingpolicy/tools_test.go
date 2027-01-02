@@ -38,6 +38,7 @@ func TestAddClaimMappingsToolAddsAndReplacesByClaimName(t *testing.T) {
 
 	output, err := h.addClaimMappingsTool(t.Context(), mcp.Call{}, addClaimMappingsInput{ID: policy.ID, ClaimMappings: []claimMappingInput{
 		{ClaimName: "nickname", SourceType: "user_field", SourceValue: "display_name", Scope: []string{"profile"}, AccessToken: true},
+		{ClaimName: "tier", SourceType: "static", SourceValue: "silver", Scope: []string{"profile"}, UserInfo: true},
 		{ClaimName: "tier", SourceType: "static", SourceValue: "gold", Scope: []string{"profile"}, UserInfo: true},
 	}})
 	require.NoError(t, err)
@@ -46,6 +47,7 @@ func TestAddClaimMappingsToolAddsAndReplacesByClaimName(t *testing.T) {
 	require.Equal(t, "Wiki", result.Name)
 	require.Equal(t, []string{"email", "nickname", "tier"}, claimNames(result))
 	require.Equal(t, "display_name", result.ClaimMappings[1].SourceValue)
+	require.Equal(t, "gold", result.ClaimMappings[2].SourceValue)
 	require.True(t, result.ClaimMappings[1].AccessToken)
 	require.False(t, result.ClaimMappings[1].IDToken)
 
