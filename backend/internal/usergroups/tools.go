@@ -3,7 +3,6 @@ package usergroups
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/pocket-id/pocket-id/backend/internal/apperror"
@@ -14,6 +13,7 @@ import (
 	"github.com/pocket-id/pocket-id/backend/internal/mcp"
 	"github.com/pocket-id/pocket-id/backend/internal/model"
 	datatype "github.com/pocket-id/pocket-id/backend/internal/model/types"
+	"github.com/pocket-id/pocket-id/backend/internal/utils"
 )
 
 // RegisterTools registers the MCP tools for managing user groups and their members
@@ -158,19 +158,11 @@ func (h *handler) addGroupMembersTool(ctx context.Context, call mcp.Call, input 
 func (h *handler) removeGroupMembersTool(ctx context.Context, call mcp.Call, input groupMembersInput) (any, error) {
 	err := h.service.ChangeUsers(ctx, input.ID, func(memberIDs []string) ([]string, error) {
 		// Check membership against the locked member list, so a concurrent removal can't make the call report a change it didn't make
-		var nonMemberIDs []string
-		for _, userID := range input.UserIDs {
-			if !slices.Contains(memberIDs, userID) {
-				nonMemberIDs = append(nonMemberIDs, userID)
-			}
-		}
+		nonMemberIDs, remainingIDs := utils.Changes(memberIDs, input.UserIDs, func(userID string) string { return userID })
 		if len(nonMemberIDs) > 0 {
 			return nil, apperror.InvalidField("userIds", "not_found", "contains users who are not members of the group: "+strings.Join(nonMemberIDs, ", "))
 		}
-
-		return slices.DeleteFunc(memberIDs, func(userID string) bool {
-			return slices.Contains(input.UserIDs, userID)
-		}), nil
+		return remainingIDs, nil
 	}, auditlogs.OriginFromMCP(call))
 	if err != nil {
 		return nil, err
