@@ -694,6 +694,27 @@ func TestGetCallbackURLFromList_LoopbackSpecialHandling(t *testing.T) {
 			expectMatch:      true,
 		},
 		{
+			name:             "uppercase localhost with dynamic port",
+			urls:             []string{"http://localhost/callback"},
+			inputCallbackURL: "http://LOCALHOST:8080/callback",
+			expectedURL:      "http://LOCALHOST:8080/callback",
+			expectMatch:      true,
+		},
+		{
+			name:             "mixed-case localhost pattern with dynamic port",
+			urls:             []string{"http://LocalHost/callback"},
+			inputCallbackURL: "http://LOCALHOST:8080/callback",
+			expectedURL:      "http://LOCALHOST:8080/callback",
+			expectMatch:      true,
+		},
+		{
+			name:             "https uppercase localhost does not trigger special handling",
+			urls:             []string{"https://localhost/callback"},
+			inputCallbackURL: "https://LOCALHOST:8080/callback",
+			expectedURL:      "",
+			expectMatch:      false,
+		},
+		{
 			name:             "https loopback doesn't trigger special handling",
 			urls:             []string{"https://127.0.0.1/callback"},
 			inputCallbackURL: "https://127.0.0.1:8080/callback",
@@ -803,6 +824,16 @@ func TestLoopbackURLWithWildcardPort(t *testing.T) {
 			name:   "localhost http without port stays same",
 			input:  "http://localhost/callback",
 			output: "http://localhost/callback",
+		},
+		{
+			name:   "uppercase localhost http with port strips port and normalizes host",
+			input:  "http://LOCALHOST:3000/callback",
+			output: "http://localhost/callback",
+		},
+		{
+			name:   "mixed-case localhost http without port normalizes host",
+			input:  "http://LocalHost/callback?code=123",
+			output: "http://localhost/callback?code=123",
 		},
 		{
 			name:   "IPv4 loopback with port strips port",

@@ -156,8 +156,13 @@ func loopbackURLWithWildcardPort(input string) string {
 	}
 
 	host := u.Hostname()
+	if strings.EqualFold(host, "localhost") {
+		u.Host = "localhost"
+		return u.String()
+	}
+
 	ip := net.ParseIP(host)
-	if host != "localhost" && (ip == nil || !ip.IsLoopback()) {
+	if ip == nil || !ip.IsLoopback() {
 		return ""
 	}
 
