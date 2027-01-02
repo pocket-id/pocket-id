@@ -65,6 +65,6 @@ func isCorsPath(path string) bool {
 		authz.MCPResourceMetadataPath:
 		return true
 	default:
-		return false
+		return strings.HasPrefix(path, "/api/application-assets/")
 	}
 }
